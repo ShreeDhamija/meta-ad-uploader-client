@@ -5449,7 +5449,8 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   line-height: 1.5;
 }
 .cs-job-confirm strong { color: var(--cs-ink); }
-.cs-job-section { margin: 4px 0 -4px; color: #8a746c; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+/* Spacing comes from the list's space-y-3, so the heading never overlaps a card. */
+.cs-job-section { padding-top: 4px; color: #78716c; font-size: 12px; font-weight: 600; }
 /* A product setup or weekly auto-run: header plus its steps, in run order. */
 .cs-job-run { padding: 12px; border: 1px solid #e5e5e5; border-radius: 12px; background: #fafaf9; }
 .cs-job-run.has-error { border-color: #fecaca; }
@@ -6305,3 +6306,10 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-comp-skel.is-line { height: 34px; border-radius: 13px; }
 @keyframes cs-comp-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
 @media (prefers-reduced-motion: reduce) { .cs-comp-skel { animation: none; } }
+
+/* Expanded competitor ad: how many to generate. */
+.cs-comp-stepper { display: inline-flex; align-items: center; gap: 8px; }
+.cs-comp-stepper button { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border: 1px solid rgba(108, 52, 3, 0.3); border-radius: 999px; color: #6c3403; background: #fff; }
+.cs-comp-stepper button:hover:not(:disabled) { border-color: rgba(108, 52, 3, 0.7); background: #fdf3ec; }
+.cs-comp-stepper button:disabled { cursor: not-allowed; opacity: 0.4; }
+.cs-comp-stepper output { min-width: 14px; color: #30150a; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
