@@ -65,7 +65,7 @@ export default function CostTracker({ clientId }) {
       {open && (
         <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-neutral-200 bg-white shadow-lg p-4 z-20">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-neutral-500 uppercase tracking-wide">Spend {clientId ? "· this brand" : "· all brands"}</span>
+            <span className="text-xs font-semibold text-neutral-500 uppercase">Spend {clientId ? "· this brand" : "· all brands"}</span>
             <div className="flex gap-1">
               {WINDOWS.map((w) => (
                 <button

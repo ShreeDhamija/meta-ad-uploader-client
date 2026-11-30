@@ -26,7 +26,7 @@ export function JsonView({ data }) {
     <div className="space-y-2">
       {Object.entries(data).map(([k, v]) => (
         <div key={k}>
-          <div className="text-xs font-semibold text-neutral-500 uppercase tracking-wide">{humanize(k)}</div>
+          <div className="text-xs font-semibold text-neutral-500 uppercase">{humanize(k)}</div>
           <div className="text-sm text-neutral-800 pl-1"><JsonView data={v} /></div>
         </div>
       ))}

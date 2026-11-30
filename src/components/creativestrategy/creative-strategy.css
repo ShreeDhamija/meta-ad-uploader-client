@@ -1247,7 +1247,6 @@ html body #root .creative-strategy button.cs-generate-switcher__item.is-active {
   background: #ffe9d6;
   font-size: 11px;
   font-weight: 650;
-  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -2187,7 +2186,6 @@ textarea.cs-research-input {
   color: #6c3403;
   font-size: 11px;
   font-weight: 650;
-  letter-spacing: 0.015em;
 }
 
 .cs-research-nested .cs-research-nested {
@@ -2286,7 +2284,6 @@ textarea.cs-research-input {
   background: #fff;
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.03em;
   text-transform: none;
 }
 
@@ -2334,7 +2331,6 @@ textarea.cs-research-input {
   color: #6c3403;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
   text-transform: none;
 }
 
@@ -2382,7 +2378,6 @@ textarea.cs-research-input {
   color: #9a6038;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.05em;
   text-transform: none;
 }
 
@@ -2598,7 +2593,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   color: #9a6038;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
   text-transform: none;
 }
 
@@ -2642,7 +2636,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   color: #6c3403;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
   text-transform: none;
 }
 
@@ -2780,7 +2773,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   color: #9a6038;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
   text-transform: none;
 }
 
@@ -2837,7 +2829,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
 .cs-research-quote blockquote {
   color: #3b2a22;
   font-size: 12.5px;
-  font-style: italic;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -2908,7 +2899,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   margin-bottom: 9px;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.05em;
   text-transform: none;
 }
 
@@ -3074,7 +3064,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   background: #fffaf4;
   font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.04em;
   text-transform: none;
   box-shadow: inset -1px 0 0 rgba(108, 52, 3, 0.12);
 }
@@ -3541,7 +3530,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   background: rgba(20, 8, 2, 0.58);
   font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
@@ -3583,7 +3571,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   color: #9a6038;
   font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
@@ -3623,7 +3610,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   color: #a08b82;
   font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -3655,7 +3641,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   color: #a08b82;
   font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -3946,7 +3931,6 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   color: #9a7667;
   font-size: 10.5px;
   font-weight: 650;
-  letter-spacing: 0.01em;
 }
 
 .cs-intel-ad-name {
@@ -5144,7 +5128,7 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
 }
 .cs-visual-remove { position: absolute; left: 9px; top: 9px; display: flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 999px; color: #6f4930; background: rgba(255, 255, 255, 0.92); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
 .cs-visual-remove:hover { color: #b91c1c; }
-.cs-select-content .cs-select-group-label { padding: 8px 8px 4px; color: #8a746c; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.cs-select-content .cs-select-group-label { padding: 8px 8px 4px; color: #8a746c; font-size: 10.5px; font-weight: 600; text-transform: uppercase; }
 
 /* First-run onboarding (CreativeStrategyOnboarding.jsx) — matches the research
  * modal's cream surface, warm border and CTA. */
@@ -5190,7 +5174,6 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   color: var(--cs-orange-ink, #6c3403);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -5440,7 +5423,7 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   height: 24px;
   padding: 0 9px;
   border: 1px solid var(--cs-ink);
-  border-radius: 9px;
+  border-radius: 999px;
   color: #fff;
   background: var(--cs-ink);
   font-size: 11.5px;
@@ -5466,6 +5449,28 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   line-height: 1.5;
 }
 .cs-job-confirm strong { color: var(--cs-ink); }
+.cs-job-section { margin: 4px 0 -4px; color: #8a746c; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+/* A product setup or weekly auto-run: header plus its steps, in run order. */
+.cs-job-run { padding: 12px; border: 1px solid #e5e5e5; border-radius: 12px; background: #fafaf9; }
+.cs-job-run.has-error { border-color: #fecaca; }
+.cs-job-run__icon {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center;
+  width: 22px; height: 22px; margin-top: -1px; border-radius: 7px;
+  color: #854413; background: #fdf0e6;
+}
+.cs-job-run__icon.is-weekly { color: #1d4ed8; background: #e8effd; }
+.cs-job-run__toggle {
+  display: inline-flex; min-width: 0; align-items: center; gap: 6px;
+  color: #292524; font-size: 14px; font-weight: 600; text-align: left;
+}
+.cs-job-run__toggle:hover > span:first-child { text-decoration: underline; text-underline-offset: 2px; }
+.cs-job-run__tag {
+  flex-shrink: 0; padding: 1px 7px; border-radius: 999px;
+  color: #1d4ed8; background: #e8effd; font-size: 10.5px; font-weight: 600;
+}
+.cs-job-run__steps { display: grid; gap: 2px; margin: 10px 0 0 30px; padding-top: 8px; border-top: 1px solid #e7e5e4; }
+.cs-job-step { padding: 6px 0; }
+.cs-job-step + .cs-job-step { border-top: 0; }
 .cs-compact-control.cs-job-trigger.is-attention { animation: cs-job-attention 1.4s ease-in-out infinite; border-color: #f59e0b; }
 @keyframes cs-job-attention {
   0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
@@ -5738,8 +5743,8 @@ html body #root .creative-strategy button.cs-sm-cell.is-selected, html body #roo
    columns are equal, so its place follows from the column count. */
 .cs-sm-divider { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(108, 52, 3, 0.38); pointer-events: none;
   left: calc(196px + 4px + var(--sm-split) * ((100% - 196px - var(--sm-cols) * 8px) / var(--sm-cols) + 8px)); }
-.cs-sm-suggested { margin-left: 6px; padding: 1px 7px; border-radius: 999px; color: #fff; background: #c2410c; font-size: 9.5px; letter-spacing: 0.02em; }
-.cs-sm-cell__label { font-size: 10px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.cs-sm-suggested { margin-left: 6px; padding: 1px 7px; border-radius: 999px; color: #fff; background: #c2410c; font-size: 9.5px; }
+.cs-sm-cell__label { font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .cs-sm-cell__spend { color: #30150a; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .cs-sm-cell__stat { font-size: 11px; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .cs-sm-cell__name { overflow: hidden; color: #30150a; font-size: 13px; font-weight: 650; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -5772,7 +5777,7 @@ html body #root .creative-strategy button.cs-sm-detail__close:hover { border-col
 .cs-sm-detail__eyebrow { color: #8a746c; font-size: 10.5px; font-weight: 600; }
 .cs-sm-detail__title { margin-top: 2px; color: #30150a; font-size: 15px; font-weight: 650; line-height: 1.3; }
 .cs-sm-detail__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; color: #51413a; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.cs-sm-pill { padding: 2px 9px; border: 1.5px var(--sm-style, solid) var(--sm-line); border-radius: 999px; color: var(--sm-ink); background: var(--sm-bg); font-size: 10px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.cs-sm-pill { padding: 2px 9px; border: 1.5px var(--sm-style, solid) var(--sm-line); border-radius: 999px; color: var(--sm-ink); background: var(--sm-bg); font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .cs-sm-section { display: grid; gap: 8px; }
 .cs-sm-section > p { color: #6c5a50; font-size: 12px; line-height: 1.5; }
 .cs-sm-actions { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -5814,7 +5819,7 @@ html body #root .creative-strategy button.cs-sm-ad__name:hover { color: #b4560d;
 .cs-sm-idea p { color: #8a746c; font-size: 11px; text-transform: capitalize; }
 .cs-sm-idea .cs-weekly-brief-button, .cs-sm-idea .cs-weekly-static-button, .cs-sm-actions .cs-weekly-brief-button, .cs-sm-actions .cs-weekly-static-button, .cs-sm-card .cs-weekly-brief-button, .cs-sm-card .cs-weekly-static-button { height: 32px; padding: 0 12px; font-size: 11px; }
 .cs-sm-suggestion { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid rgba(234, 119, 24, 0.45); border-radius: 14px; background: #fff8f1; color: #51413a; font-size: 12px; line-height: 1.5; }
-.cs-sm-suggestion strong { color: #a04a08; font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.cs-sm-suggestion strong { color: #a04a08; font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
 .cs-sm-more { justify-self: start; color: #6c3403; font-size: 11.5px; font-weight: 600; }
 html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: underline; }
 
@@ -5967,7 +5972,7 @@ html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: un
 .cs-ad-drawer__media.is-thumb { border-radius: 14px; }
 .cs-ad-drawer__media.is-thumb img, .cs-ad-drawer__media.is-thumb video { max-height: 320px; }
 .cs-ad-drawer__media.is-thumb iframe { height: 320px; }
-.cs-ad-drawer__section-label { margin-bottom: 8px; color: #8a746c; font-size: 10.5px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+.cs-ad-drawer__section-label { margin-bottom: 8px; color: #8a746c; font-size: 10.5px; font-weight: 650; text-transform: uppercase; }
 
 .cs-top-card__launch { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid #bfdbfe; border-radius: 999px; color: #1d4ed8; background: #eff6ff; font-size: 10px; font-weight: 650; }
 

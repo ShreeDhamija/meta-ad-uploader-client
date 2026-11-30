@@ -1,18 +1,218 @@
 // Persistent database-backed history, shared by every creative-strategy view.
-// Running jobs can be cancelled (their chained steps are cancelled with them);
-// finished jobs link to the tab that shows what they made.
+// Jobs come in three kinds, each drawn differently:
+//   - a product setup: one card with its steps in the order they run
+//   - a weekly auto-run: the same kind of card, marked Automatic
+//   - one-off work a person started (statics, briefs, re-runs): a single row
+// Setup and weekly steps carry the run they belong to (job.run, set by the
+// backend), so grouping never guesses. Run cards can always be opened to see
+// each step and its errors. Running jobs can be cancelled (their chained steps
+// are cancelled with them); finished jobs link to the tab that shows what they made.
 import { useState, useRef, useEffect } from "react";
 import PropTypes from "prop-types";
-import { Loader2, CheckCircle2, AlertTriangle, ArrowRight, Ban, ChevronDown, History, Clock, X } from "lucide-react";
+import { Loader2, CheckCircle2, AlertTriangle, ArrowRight, Ban, ChevronDown, History, Clock, X, PackagePlus, CalendarClock } from "lucide-react";
 import { useJobs, describeJob, jobOutcome, dependentSteps } from "./JobsContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import RunBy from "./run-by";
+import { groupTrackerJobs, isPendingJob as PENDING, startedTime, lastActivity } from "./job-groups.js";
 
 const ACTIVE = (status) => status === "queued" || status === "running" || status == null;
 const dateLabel = (value) => value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Time unavailable";
-const startedTime = (job) => new Date(job.executionStartedAt || job.createdAt || job.startedAt || 0).getTime();
+const dayLabel = (value) => value ? new Date(value).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : "";
 const isPlaceholder = (job) => String(job.id).startsWith("waiting:");
 const listSteps = (steps) => steps.length <= 2 ? steps.join(" and ") : `${steps.slice(0, -1).join(", ")} and ${steps[steps.length - 1]}`;
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function StatusIcon({ job }) {
+  const outcome = jobOutcome(job);
+  if (outcome === "completed") return <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-emerald-600" />;
+  if (outcome === "failed") return <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-red-600" />;
+  if (outcome === "cancelled") return <Ban className="h-4 w-4 mt-0.5 shrink-0 text-stone-400" />;
+  if (job.status === "waiting") return <Clock className="h-4 w-4 mt-0.5 shrink-0 text-stone-400" />;
+  return <Loader2 className="h-4 w-4 mt-0.5 shrink-0 animate-spin text-blue-600" />;
+}
+StatusIcon.propTypes = { job: PropTypes.object.isRequired };
+
+function CancelConfirm({ title, message, error, busy, confirmLabel, onKeep, onConfirm }) {
+  return (
+    <div className="cs-job-confirm" role="alertdialog" aria-label={`Cancel ${title}?`}>
+      <p><strong>Cancel {title}?</strong> {message}</p>
+      {error && <p className="text-red-700">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onKeep} disabled={busy} className="cs-job-action is-quiet">Keep running</button>
+        <button type="button" onClick={onConfirm} disabled={busy} className="cs-job-action is-danger">
+          {busy && <Loader2 className="h-3 w-3 animate-spin" />}{confirmLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+CancelConfirm.propTypes = {
+  title: PropTypes.string.isRequired, message: PropTypes.node, error: PropTypes.string, busy: PropTypes.bool,
+  confirmLabel: PropTypes.string.isRequired, onKeep: PropTypes.func.isRequired, onConfirm: PropTypes.func.isRequired,
+};
+
+/** Account · product line under a job or run title. */
+function Scope({ meta, showProduct = true }) {
+  return (
+    <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-stone-600">
+      <span className="truncate" title={meta?.accountName}>{meta?.accountName || (meta?.brandId ? `Account ${meta.brandId.slice(0, 8)}` : "Account unavailable")}</span>
+      {showProduct && meta?.productId && <><span aria-hidden="true">·</span><span className="truncate text-stone-500" title={meta.productName}>{meta.productName || `Product ${meta.productId.slice(0, 8)}`}</span></>}
+    </div>
+  );
+}
+Scope.propTypes = { meta: PropTypes.object, showProduct: PropTypes.bool };
+
+/**
+ * One job: a standalone row (its own card, with Cancel), or a step inside a
+ * run card (no border; the run's header holds Cancel).
+ */
+function JobRow({ job, step = false, showProduct = true, resultTabFor, onViewResult, cancelProps }) {
+  const description = describeJob(job);
+  const outcome = jobOutcome(job);
+  const failed = outcome === "failed";
+  const done = outcome === "completed";
+  const cancelled = outcome === "cancelled";
+  const isWaiting = job.status === "waiting";
+  const resultTab = (done || (failed && job.status === "completed")) ? resultTabFor?.(job) : null;
+  const canCancel = !step && ACTIVE(job.status) && !isPlaceholder(job);
+  const confirming = cancelProps?.confirming === job.id;
+  const steps = dependentSteps(job);
+  const finished = done || failed || cancelled;
+  return (
+    <article className={step ? "cs-job-step" : "rounded-xl border border-neutral-200 bg-stone-50 p-3"}>
+      <div className="flex items-start gap-2">
+        <StatusIcon job={job} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <p className={`text-sm font-semibold ${isWaiting ? "text-stone-500" : "text-stone-800"}`}>{description.title}</p>
+            {canCancel && !confirming && (
+              <button type="button" onClick={() => cancelProps.onAsk(job.id)} className="cs-job-action is-quiet">Cancel</button>
+            )}
+            {resultTab && (
+              <button type="button" onClick={() => onViewResult(job, resultTab)} className="cs-job-action">
+                View results<ArrowRight className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+          {!step && <Scope meta={job.meta} />}
+          {step && showProduct && job.meta?.productName && <p className="mt-0.5 truncate text-xs text-stone-500">{job.meta.productName}</p>}
+          {/* Waiting steps inside a run read from their position; skip the filler line. */}
+          {!(step && isWaiting) && <p className={`mt-1 text-xs break-words ${failed ? "text-red-700" : "text-stone-600"}`}>{description.detail}</p>}
+          {!step && (
+            <p className="mt-2 text-[11px] text-stone-400">
+              {isWaiting ? "Not started yet" : job.executionStartedAt ? `Started ${dateLabel(job.executionStartedAt)}` : "Not started yet"}{" "}<RunBy uid={job.byUid || null} auto={!!job.byAuto} prefix={isWaiting || !job.executionStartedAt ? "· queued by" : "by"} />
+              {!finished && description.eta && <> · {description.eta}</>}
+            </p>
+          )}
+          {step && !isWaiting && !finished && description.eta && <p className="mt-1 text-[11px] text-stone-400">{description.eta}</p>}
+          {description.pct != null && !finished && <div className="mt-2 h-1 rounded-full bg-stone-200 overflow-hidden"><div className="h-full bg-blue-500 transition-[width] duration-700" style={{ width: `${description.pct}%` }} /></div>}
+          {confirming && (
+            <CancelConfirm
+              title={description.title.toLowerCase()}
+              message={<>
+                {steps.length > 0
+                  ? <>The {steps.length === 1 ? "step" : `${steps.length} steps`} waiting on it ({listSteps(steps)}) will be cancelled too.</>
+                  : "Nothing else is waiting on it."}
+                {job.status === "running" && " Work it has already saved stays."}
+              </>}
+              error={cancelProps.error}
+              busy={cancelProps.busy === job.id}
+              confirmLabel={steps.length ? "Cancel all" : "Cancel job"}
+              onKeep={cancelProps.onKeep}
+              onConfirm={() => cancelProps.onConfirm([job])}
+            />
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+JobRow.propTypes = {
+  job: PropTypes.object.isRequired, step: PropTypes.bool, showProduct: PropTypes.bool,
+  resultTabFor: PropTypes.func, onViewResult: PropTypes.func.isRequired, cancelProps: PropTypes.object,
+};
+
+/** A product setup or weekly auto-run: a header that opens to its steps. */
+function RunCard({ entry, expanded, onToggle, resultTabFor, onViewResult, cancelProps }) {
+  const { run, steps } = entry;
+  const weekly = run.kind === "weekly";
+  const active = steps.some(PENDING);
+  const running = steps.filter((job) => ACTIVE(job.status) && !isPlaceholder(job));
+  const failedSteps = steps.filter((job) => jobOutcome(job) === "failed");
+  const doneCount = steps.filter((job) => jobOutcome(job) === "completed").length;
+  const cancelledRun = !active && steps.some((job) => jobOutcome(job) === "cancelled");
+  const meta = steps.find((job) => job.meta?.accountName)?.meta || steps[0]?.meta;
+  const productName = steps.find((job) => job.meta?.productName)?.meta.productName || "new product";
+  const current = steps.find((job) => ACTIVE(job.status)) || steps.find((job) => job.status === "waiting");
+  const confirming = cancelProps.confirming === entry.key;
+
+  const title = weekly
+    ? `Weekly auto-run${run.scheduledFor ? ` · ${dayLabel(run.scheduledFor)}` : ""}`
+    : active ? `Setting up ${productName}`
+    : cancelledRun ? `${productName} setup cancelled`
+    : failedSteps.length ? `${productName} setup stopped` : `${productName} set up`;
+  const status = active
+    ? `Step ${Math.min(doneCount + 1, steps.length)} of ${steps.length}${current ? ` · ${describeJob(current).title}` : ""}`
+    : `${plural(steps.length, "step")} · Finished ${dateLabel(Math.max(...steps.map(lastActivity)))}`;
+  const Icon = weekly ? CalendarClock : PackagePlus;
+  const startedBy = steps.find((job) => !isPlaceholder(job));
+
+  return (
+    <article className={`cs-job-run ${failedSteps.length ? "has-error" : ""}`}>
+      <div className="flex items-start gap-2">
+        <span className={`cs-job-run__icon ${weekly ? "is-weekly" : ""}`} aria-hidden="true"><Icon className="h-3.5 w-3.5" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <button type="button" onClick={onToggle} aria-expanded={expanded} className="cs-job-run__toggle">
+              <span className="truncate">{title}</span>
+              {weekly && <span className="cs-job-run__tag">Automatic</span>}
+              <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
+            </button>
+            {active && running.length > 0 && !confirming && (
+              <button type="button" onClick={() => cancelProps.onAsk(entry.key)} className="cs-job-action is-quiet">Cancel</button>
+            )}
+          </div>
+          <Scope meta={meta} showProduct={false} />
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-600">
+            {active && <Loader2 className="h-3 w-3 shrink-0 animate-spin text-blue-600" />}
+            <span>{status}</span>
+          </p>
+          {failedSteps.length > 0 && (
+            <button type="button" onClick={onToggle} className="mt-1 text-left text-xs font-medium text-red-700 hover:underline">
+              {plural(failedSteps.length, "step")} failed{expanded ? "" : " · show details"}
+            </button>
+          )}
+          {active && <div className="mt-2 h-1 rounded-full bg-stone-200 overflow-hidden"><div className="h-full bg-blue-500 transition-[width] duration-700" style={{ width: `${(doneCount / Math.max(steps.length, 1)) * 100}%` }} /></div>}
+          {!weekly && startedBy && <p className="mt-2 text-[11px] text-stone-400">Started {dateLabel(startedBy.executionStartedAt || startedBy.startedAt)} <RunBy uid={startedBy.byUid || null} auto={!!startedBy.byAuto} prefix="by" /></p>}
+          {confirming && (
+            <CancelConfirm
+              title={weekly ? "this weekly run" : "this setup"}
+              message={`The running ${running.length === 1 ? "step stops" : "steps stop"} and the steps after ${running.length === 1 ? "it" : "them"} won't start. Work already saved stays.`}
+              error={cancelProps.error}
+              busy={running.some((job) => cancelProps.busy === job.id) || cancelProps.busy === entry.key}
+              confirmLabel={weekly ? "Cancel run" : "Cancel setup"}
+              onKeep={cancelProps.onKeep}
+              onConfirm={() => cancelProps.onConfirm(running, entry.key)}
+            />
+          )}
+        </div>
+      </div>
+      {expanded && (
+        <ol className="cs-job-run__steps">
+          {steps.map((job) => (
+            <li key={job.id}>
+              <JobRow job={job} step showProduct={weekly} resultTabFor={resultTabFor} onViewResult={onViewResult} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </article>
+  );
+}
+RunCard.propTypes = {
+  entry: PropTypes.object.isRequired, expanded: PropTypes.bool, onToggle: PropTypes.func.isRequired,
+  resultTabFor: PropTypes.func, onViewResult: PropTypes.func.isRequired, cancelProps: PropTypes.object.isRequired,
+};
 
 export default function JobsIndicator({ resultTabFor, onOpenResult }) {
   const { trackerJobs: jobs, clearHistory, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead, cancel } = useJobs();
@@ -21,6 +221,8 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
   const [cancelling, setCancelling] = useState(null);
   const [cancelError, setCancelError] = useState(null);
   const [attention, setAttention] = useState(false);
+  // Run cards the user opened or closed; others open while running.
+  const [expandedRuns, setExpandedRuns] = useState({});
   const ref = useRef(null);
   const trigger = useRef(null);
 
@@ -47,18 +249,24 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
     return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  const confirmCancel = async (job) => {
-    setCancelling(job.id); setCancelError(null);
-    try { await cancel(job.id); setConfirming(null); }
+  // Cancels one job, or every running step of a run (their chains go with them).
+  const confirmCancel = async (targets, key = targets[0]?.id) => {
+    setCancelling(key); setCancelError(null);
+    try { await Promise.all(targets.map((job) => cancel(job.id))); setConfirming(null); }
     catch (error) { setCancelError(error.message); await refreshHistory(); }
     finally { setCancelling(null); }
   };
+  const cancelProps = {
+    confirming, busy: cancelling, error: cancelError,
+    onAsk: (key) => { setConfirming(key); setCancelError(null); },
+    onKeep: () => setConfirming(null),
+    onConfirm: confirmCancel,
+  };
+  const onViewResult = (job, tab) => { setOpen(false); onOpenResult?.(job, tab); };
 
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  // Running first, then the steps waiting behind them (in chain order), then history.
-  const rank = (job) => ACTIVE(job.status) ? 0 : job.status === "waiting" ? 1 : 2;
-  const list = Object.values(jobs).filter((job) => job.status === "waiting" || startedTime(job) >= cutoff)
-    .sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? (a.waitingOrder ?? 0) - (b.waitingOrder ?? 0) : startedTime(b) - startedTime(a)));
+  const list = Object.values(jobs).filter((job) => job.status === "waiting" || startedTime(job) >= cutoff);
+  const groups = groupTrackerJobs(list);
   const active = Object.values(jobs).filter((job) => ACTIVE(job.status));
   const waiting = Object.values(jobs).filter((job) => job.status === "waiting");
   // e.g. "1 running · 3 waiting · 1 error"; falls back to the single states.
@@ -67,6 +275,14 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
     waiting.length && `${waiting.length} waiting`,
     unreadErrors && `${unreadErrors} error${unreadErrors === 1 ? "" : "s"}`,
   ].filter(Boolean).join(" · ") || (unreadStatus === "completed" ? "Job success" : "Job history");
+
+  const renderEntry = (entry, inProgress) => entry.run
+    ? <RunCard key={entry.key} entry={entry}
+        expanded={expandedRuns[entry.key] ?? inProgress}
+        onToggle={() => setExpandedRuns((current) => ({ ...current, [entry.key]: !(current[entry.key] ?? inProgress) }))}
+        resultTabFor={resultTabFor} onViewResult={onViewResult} cancelProps={cancelProps} />
+    : <JobRow key={entry.key} job={entry.job} resultTabFor={resultTabFor} onViewResult={onViewResult} cancelProps={cancelProps} />;
+
   return <div className="relative" ref={ref}>
     <button ref={trigger} type="button" aria-expanded={open} aria-controls="cs-job-history" onClick={() => { setOpen((value) => !value); setAttention(false); if (!open) refreshHistory(); }}
       className={`cs-compact-control cs-job-trigger ${unreadStatus === "failed" ? "has-error" : unreadStatus === "completed" ? "has-success" : ""} ${attention ? "is-attention" : ""} flex items-center justify-center gap-2 px-4 text-xs max-md:px-3`}>
@@ -81,72 +297,18 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
           <h2 className="text-sm font-semibold text-stone-800">Job history</h2>
           <span className="text-xs text-stone-500">Last 7 days</span>
         </div>
-        <button type="button" onClick={clearHistory} disabled={!list.some((job) => !ACTIVE(job.status) && job.status !== "waiting")}
-          className="inline-flex h-5 items-center gap-1 rounded-md border border-red-500 bg-white px-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-default disabled:border-stone-200 disabled:text-stone-300 disabled:hover:bg-white">
+        <button type="button" onClick={clearHistory} disabled={!list.some((job) => !PENDING(job))}
+          className="inline-flex h-5 items-center gap-1 rounded-full border border-red-500 bg-white px-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-default disabled:border-stone-200 disabled:text-stone-300 disabled:hover:bg-white">
           <X className="h-3 w-3" aria-hidden="true" />Clear
         </button>
       </div>
       <ScrollArea viewportClassName="!h-auto max-h-[min(454px,calc(100dvh-166px))]">
       <div className="space-y-3 pr-3">
         {historyError && <div className="text-xs text-red-700">{historyError} <button type="button" onClick={refreshHistory} className="underline">Retry</button></div>}
-        {list.map((job) => {
-          const description = describeJob(job);
-          const outcome = jobOutcome(job);
-          const failed = outcome === "failed";
-          const done = outcome === "completed";
-          const cancelled = outcome === "cancelled";
-          const isWaiting = job.status === "waiting";
-          const canCancel = ACTIVE(job.status) && !isPlaceholder(job);
-          const resultTab = (done || (failed && job.status === "completed")) ? resultTabFor?.(job) : null;
-          const steps = dependentSteps(job);
-          const isConfirming = confirming === job.id;
-          return <article key={job.id} className="rounded-xl border border-neutral-200 bg-stone-50 p-3">
-            <div className="flex items-start gap-2">
-              {done ? <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-emerald-600" /> : failed ? <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-red-600" /> : cancelled ? <Ban className="h-4 w-4 mt-0.5 shrink-0 text-stone-400" /> : isWaiting ? <Clock className="h-4 w-4 mt-0.5 shrink-0 text-stone-400" /> : <Loader2 className="h-4 w-4 mt-0.5 shrink-0 animate-spin text-blue-600" />}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-semibold text-stone-800">{description.title}</p>
-                  {canCancel && !isConfirming && (
-                    <button type="button" onClick={() => { setConfirming(job.id); setCancelError(null); }} className="cs-job-action is-quiet">Cancel</button>
-                  )}
-                  {resultTab && (
-                    <button type="button" onClick={() => { setOpen(false); onOpenResult?.(job, resultTab); }} className="cs-job-action">
-                      View results<ArrowRight className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-                <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-stone-600">
-                  <span className="truncate" title={job.meta?.accountName}>{job.meta?.accountName || (job.meta?.brandId ? `Account ${job.meta.brandId.slice(0, 8)}` : "Account unavailable")}</span>
-                  {job.meta?.productId && <><span aria-hidden="true">·</span><span className="truncate text-stone-500" title={job.meta.productName}>{job.meta.productName || `Product ${job.meta.productId.slice(0, 8)}`}</span></>}
-                </div>
-                <p className={`mt-1 text-xs break-words ${failed ? "text-red-700" : "text-stone-600"}`}>{description.detail}</p>
-                <p className="mt-2 text-[11px] text-stone-400">
-                  {isWaiting ? "Not started yet" : job.executionStartedAt ? `Started ${dateLabel(job.executionStartedAt)}` : "Not started yet"}{" "}<RunBy uid={job.byUid || null} auto={!!job.byAuto} prefix={isWaiting || !job.executionStartedAt ? "· queued by" : "by"} />
-                  {!done && !failed && !cancelled && description.eta && <> · {description.eta}</>}
-                </p>
-                {description.pct != null && !done && !failed && !cancelled && <div className="mt-2 h-1 rounded-full bg-stone-200 overflow-hidden"><div className="h-full bg-blue-500 transition-[width] duration-700" style={{ width: `${description.pct}%` }} /></div>}
-                {isConfirming && (
-                  <div className="cs-job-confirm" role="alertdialog" aria-label={`Cancel ${description.title}?`}>
-                    <p>
-                      <strong>Cancel {description.title.toLowerCase()}?</strong>{" "}
-                      {steps.length > 0
-                        ? <>The {steps.length === 1 ? "step" : `${steps.length} steps`} waiting on it ({listSteps(steps)}) will be cancelled too.</>
-                        : "Nothing else is waiting on it."}
-                      {job.status === "running" && " Work it has already saved stays."}
-                    </p>
-                    {cancelError && <p className="text-red-700">{cancelError}</p>}
-                    <div className="flex justify-end gap-2">
-                      <button type="button" onClick={() => setConfirming(null)} disabled={cancelling === job.id} className="cs-job-action is-quiet">Keep running</button>
-                      <button type="button" onClick={() => confirmCancel(job)} disabled={cancelling === job.id} className="cs-job-action is-danger">
-                        {cancelling === job.id && <Loader2 className="h-3 w-3 animate-spin" />}{steps.length ? "Cancel all" : "Cancel job"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </article>;
-        })}
+        {groups.active.length > 0 && <h3 className="cs-job-section">In progress</h3>}
+        {groups.active.map((entry) => renderEntry(entry, true))}
+        {groups.earlier.length > 0 && <h3 className="cs-job-section">Earlier</h3>}
+        {groups.earlier.map((entry) => renderEntry(entry, false))}
         {!list.length && <p className="py-6 text-center text-xs text-stone-500">{historyLoading ? "Loading history…" : "No jobs to show."}</p>}
         {nextOffset != null && <button type="button" onClick={loadMore} disabled={historyLoading} className="cs-library-action w-full">{historyLoading ? "Loading…" : "Load more jobs"}</button>}
       </div>

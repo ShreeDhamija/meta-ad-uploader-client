@@ -124,12 +124,14 @@ export function JobsProvider({ children, userId }) {
     finally { loadingOlder.current = false; setHistoryLoading(false); }
   }, [nextOffset, mergeJobs]);
 
-  const track = useCallback((id, meta = {}) => {
+  // `extra` seeds a new record's top-level fields (e.g. the run it belongs to)
+  // until the first poll fills in the rest.
+  const track = useCallback((id, meta = {}, extra = {}) => {
     if (!id) return;
     sessionJobs.current.add(id);
     setJobs((previous) => ({ ...previous, [id]: previous[id]
       ? { ...previous[id], meta: { ...previous[id].meta, ...Object.fromEntries(Object.entries(meta).filter(([, value]) => value != null)) } }
-      : { id, status: "queued", progress: {}, meta, startedAt: Date.now() } }));
+      : { ...extra, id, status: "queued", progress: {}, meta, startedAt: Date.now() } }));
   }, []);
 
   useEffect(() => {
@@ -161,7 +163,8 @@ export function JobsProvider({ children, userId }) {
             if (cancelled || !job) return;
             mergeJobs([job]);
             for (const next of Array.isArray(job.progress?.nextJobs) ? job.progress.nextJobs : []) {
-              track(next.jobId, { kind: next.type, brandId: next.clientId || current.meta?.brandId, productId: next.productId || current.meta?.productId });
+              track(next.jobId, { kind: next.type, brandId: next.clientId || current.meta?.brandId, productId: next.productId || current.meta?.productId },
+                current.run ? { run: current.run } : {});
             }
           } catch { /* Retry transient polling failures. */ }
         }));
@@ -189,7 +192,7 @@ export function JobsProvider({ children, userId }) {
         if (sameRunning) return;
         const id = `waiting:${parent.id}:${index}`;
         out[id] = { id, type: step.type, only: step.only, status: "waiting", progress: {}, waitingOrder: index,
-          startedAt: parent.startedAt, meta: { ...parent.meta, kind: step.type } };
+          startedAt: parent.startedAt, run: parent.run || null, meta: { ...parent.meta, kind: step.type } };
       });
     }
     return out;
