@@ -12,7 +12,12 @@ export const TIER_HINT = {
   unranked: "No signal yet, or a catalog ad.",
 };
 
-export const MEDIA_LABEL = { video: "Video", image: "Image", carousel: "Carousel", catalog: "Catalog", other: "Other" };
+export const MEDIA_LABEL = { video: "Video", image: "Image", carousel: "Carousel", catalog: "Catalog", other: "Restricted or other" };
+
+/** Meta shows some advertisers' creative (age-restricted categories) only to logged-in viewers.
+ *  The Ad Library is read logged out, so those ads arrive as copy with no image, video, headline or link. */
+export const isRestricted = (ad) => ad?.displayFormat === "GATED";
+export const RESTRICTED_NOTE = "Meta shows this ad's creative only to logged-in adults, so there is no preview here. Open it in the Ad Library while signed in to Facebook to see it.";
 
 export const STATUS_LABEL = { active: "Running", stopped: "Stopped", unknown: "Status unknown" };
 

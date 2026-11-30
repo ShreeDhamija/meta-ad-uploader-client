@@ -12,7 +12,6 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
 import { useJobs } from "../JobsContext";
-import { CsScrollArea } from "../ui";
 import { TIER_LABEL, adLibraryPageUrl } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
 import { CompetitorCard } from "./ResearchSections";
@@ -104,7 +103,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
 
       <div className="cs-comp">
         {error && <p className="text-sm text-red-600">{error}</p>}
-        {!overview && !error && <p className="flex items-center gap-2 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Loading…</p>}
+        {!overview && !error && <div className="cs-comp-skel" style={{ height: 62 }} aria-hidden="true" />}
 
         {overview && noAds && (
           <div className="cs-comp-research">
@@ -139,6 +138,13 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           </p>
         ))}
 
+        {overview && overview.gatedAds > 0 && (
+          <p className="cs-comp-note">
+            {overview.gatedAds} of {overview.counts?.stored ?? overview.gatedAds} stored ads are restricted by Meta: it shows their creative only to logged-in adults (common for health, contraception, alcohol and similar categories).
+            {" "}For those we have the primary text but no image, video, headline or landing page, so they cannot be analyzed or used to generate from. Open them in the Ad Library while signed in to Facebook to see them.
+          </p>
+        )}
+
         {overview && !noAds && (tiers.length > 0 || formats.length > 0 || landings.length > 0) && (
           <div className="cs-comp-card__tags">
             {tiers.map((t) => <span key={t.value} className="cs-comp-tag" data-tier={t.value}>{t.count} {TIER_LABEL[t.value] || t.value}</span>)}
@@ -161,7 +167,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
               </div>
               <DialogPrimitive.Close className="cs-ad-drawer__close" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
             </header>
-            <CsScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+            <div className="cs-comp-modal__scroll">
               <div className="cs-comp-modal__body">
                 {text(data.summary) && <p className="cs-comp-modal__summary">{text(data.summary)}</p>}
                 {differ.length > 0 && (
@@ -177,7 +183,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
                     : "This is the brand's entry in your product research. Use Research this brand for a read based on its tracked ads."}
                 </p>
               </div>
-            </CsScrollArea>
+            </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

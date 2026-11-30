@@ -12,7 +12,7 @@ import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ViewLoading, EmptyState, ErrorBanner } from "../ui";
+import { EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import { humanize } from "../JsonView";
 import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON } from "./CompetitorAds";
@@ -29,6 +29,12 @@ function fileToDataUrl(file) {
 }
 
 const PAGE_SIZE = 48;
+
+/** Placeholder cards while a grid loads, so the page keeps its shape. */
+function GridSkeleton({ count = 8 }) {
+  return <div className="cs-comp-grid" aria-hidden="true">{Array.from({ length: count }, (_, i) => <div key={i} className="cs-comp-skel is-card" />)}</div>;
+}
+GridSkeleton.propTypes = { count: PropTypes.number };
 const EMPTY_FILTERS = { media: [], format: [], hook: [], awareness: [], tier: [], status: [] };
 const VIEWS = [{ value: "tracked", label: "Tracked brands" }, { value: "uploaded", label: "Uploaded references" }];
 const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest", label: "Newest" }, { value: "longest", label: "Longest running" }, { value: "rank", label: "Top by impressions" }];
@@ -51,6 +57,8 @@ export default function InspirationView({ ctx }) {
 
   // Tracked brands and their ads.
   const [tracked, setTracked] = useState({ brands: [], used: 0, limit: 10 });
+  const [brandsLoaded, setBrandsLoaded] = useState(false);
+  const [uploadsLoaded, setUploadsLoaded] = useState(false);
   const [ads, setAds] = useState({ items: [], total: 0, nextOffset: null });
   const [adsLoading, setAdsLoading] = useState(false);
   const [facets, setFacets] = useState(null);
@@ -69,12 +77,12 @@ export default function InspirationView({ ctx }) {
   const load = async (cid) => {
     setLoading(true);
     try { const r = await creativeApi.getInspo(cid, selectedProductId || undefined); setItems(r.items); }
-    catch (e) { setErr(e.message); } finally { setLoading(false); }
+    catch (e) { setErr(e.message); } finally { setLoading(false); setUploadsLoaded(true); }
   };
 
   const loadBrands = useCallback(async () => {
     if (!selectedBrandId) return;
-    try { setTracked(await creativeApi.getCompetitors(selectedBrandId)); } catch (e) { setErr(e.message); }
+    try { setTracked(await creativeApi.getCompetitors(selectedBrandId)); } catch (e) { setErr(e.message); } finally { setBrandsLoaded(true); }
   }, [selectedBrandId]);
 
   const adQuery = useMemo(() => ({
@@ -100,6 +108,7 @@ export default function InspirationView({ ctx }) {
   useEffect(() => {
     setBrandFilter(null); setFilters(EMPTY_FILTERS); setQuery(""); setSearch(""); setOpenAdId(null); setUploadQuery("");
     setTracked({ brands: [], used: 0, limit: 10 }); setAds({ items: [], total: 0, nextOffset: null }); setFacets(null);
+    setBrandsLoaded(false); setUploadsLoaded(false);
     if (selectedBrandId) { load(selectedBrandId); loadBrands(); } else setItems([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBrandId, selectedProductId]);
@@ -120,7 +129,7 @@ export default function InspirationView({ ctx }) {
     kind: "inspo_analyze", brandId: selectedBrandId, onComplete: () => load(selectedBrandId),
   });
 
-  // Top right of the page: which view, and (in the uploads view only) the upload button.
+  // Top right of the page: which view.
   const headerAction = renderHeaderActions(
     <div className="flex items-center gap-3">
       <div className="cs-weekly-switcher" role="tablist" aria-label="Inspiration view">
@@ -131,12 +140,13 @@ export default function InspirationView({ ctx }) {
           </button>
         ))}
       </div>
-      {view === "uploaded" && (
-        <button type="button" className="cs-primary-button" onClick={() => fileRef.current?.click()} disabled={!selectedBrandId || busy}>
-          <Upload className="h-4 w-4" />{busy ? "Uploading…" : "Upload reference"}
-        </button>
-      )}
     </div>
+  );
+  // Centred when there is nothing yet; in the row above the grid once there are references.
+  const uploadButton = (
+    <button type="button" className="cs-primary-button" onClick={() => fileRef.current?.click()} disabled={!selectedBrandId || busy}>
+      <Upload className="h-4 w-4" />{busy ? "Uploading…" : "Upload reference"}
+    </button>
   );
 
   if (!selectedBrandId) {
@@ -181,6 +191,7 @@ export default function InspirationView({ ctx }) {
         <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next reference" disabled={busy} />
         {items.length > 0 && (
           <div className="cs-comp-toolbar">
+            {uploadButton}
             <div className="cs-comp-search">
               <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
               <input value={uploadQuery} onChange={(e) => setUploadQuery(e.target.value)} placeholder="Search your references" aria-label="Search uploaded references" />
@@ -188,8 +199,9 @@ export default function InspirationView({ ctx }) {
             <span className="cs-comp-summary">{uploads.length} of {items.length} uploaded</span>
           </div>
         )}
-        {loading && items.length === 0 ? <ViewLoading label="Loading references…" /> : items.length === 0 ? (
-          <EmptyState icon={Heart} title="No references yet" hint="Upload an image or video ad to mine its structure: concept, hook, angle and awareness stage. Images analyze in the background; videos analyze as they upload and are not stored." />
+        {(!uploadsLoaded || loading) && items.length === 0 ? <GridSkeleton count={8} /> : items.length === 0 ? (
+          <EmptyState icon={Heart} title="No references yet" hint="Upload an image or video ad to mine its structure: concept, hook, angle and awareness stage. Images analyze in the background; videos analyze as they upload and are not stored."
+            action={<div className="mt-3">{uploadButton}</div>} />
         ) : uploads.length === 0 ? (
           <EmptyState icon={Heart} title="Nothing matches that search" hint="Try a different word." />
         ) : (
@@ -256,6 +268,25 @@ export default function InspirationView({ ctx }) {
   // A page that synced fine and has nothing live (the brand advertises from another page).
   const noAdsOnPage = selectedBrandRow && selectedBrandRow.syncState === "ok" && selectedBrandRow.storedAds === 0;
 
+  if (!brandsLoaded) {
+    return (
+      <div className="cs-comp" aria-busy="true">
+        {headerAction}
+        <ErrorBanner message={err} />
+        <section className="cs-comp-tracked">
+          <header className="cs-comp-tracked__head"><h2>Tracked brands</h2></header>
+          <div className="cs-comp-brands" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="cs-comp-skel is-brand" />)}</div>
+        </section>
+        <section className="cs-intel-panel">
+          <div className="cs-comp">
+            <div className="cs-comp-skel is-line" style={{ maxWidth: 620 }} aria-hidden="true" />
+            <GridSkeleton count={8} />
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="cs-comp">
       {headerAction}
@@ -312,7 +343,7 @@ export default function InspirationView({ ctx }) {
               {!allTimeOn && activeFilterCount > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}
             </div>
 
-            {gridLoading ? <ViewLoading label="Loading ads…" /> : gridAds.length === 0 ? (
+            {gridLoading ? <GridSkeleton count={allTimeOn ? 8 : 12} /> : gridAds.length === 0 ? (
               activeFilterCount > 0 && !allTimeOn
                 ? <EmptyState icon={Heart} title="Nothing matches these filters" hint="Clear a filter to see more ads." />
                 : <EmptyState icon={Heart} title="No ads yet" hint={fetching ? "Fetching ads for the brands you track. This takes a minute or two." : "Nothing to show here yet."} />

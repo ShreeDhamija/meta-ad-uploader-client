@@ -5,7 +5,7 @@
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, Check, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, Video, X } from "lucide-react";
+import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, Video, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
@@ -13,7 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { CsScrollArea } from "../ui";
 import { humanize } from "../JsonView";
 import { useJobs } from "../JobsContext";
-import { MEDIA_LABEL, TIER_HINT, TIER_LABEL, adHook, adLibraryPageUrl } from "../competitor-labels";
+import { MEDIA_LABEL, RESTRICTED_NOTE, TIER_HINT, TIER_LABEL, adHook, adLibraryPageUrl, isRestricted } from "../competitor-labels";
 
 const compact_ = (n) => (n == null ? "–" : Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n));
 
@@ -283,14 +283,16 @@ export function CompetitorAdCard({ ad, onOpen }) {
   return (
     <button type="button" className="cs-comp-card" onClick={() => onOpen(ad)}>
       <span className="cs-comp-card__media">
-        {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" loading="lazy" /> : "No preview"}
+        {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" loading="lazy" />
+          : isRestricted(ad) ? <span className="cs-comp-card__restricted" title={RESTRICTED_NOTE}><EyeOff className="h-4 w-4" />Preview restricted by Meta</span>
+            : "No preview"}
         {ad.mediaType === "video" && <span className="cs-comp-card__play"><Play className="h-3 w-3 fill-current" /></span>}
         {ad.isActive === false && <span className="cs-comp-card__flag">Stopped</span>}
       </span>
       <span className="cs-comp-card__body">
         <span className="cs-comp-card__tags">
           <TierBadge tier={ad.winnerTier} />
-          <span className="cs-comp-tag">{MEDIA_LABEL[ad.mediaType] || ad.mediaType}</span>
+          <span className="cs-comp-tag">{isRestricted(ad) ? "Restricted" : MEDIA_LABEL[ad.mediaType] || ad.mediaType}</span>
           {ad.collationCount > 1 && <span className="cs-comp-tag" title="Copies of this ad the brand is running">{ad.collationCount} variants</span>}
         </span>
         <span className="cs-comp-card__source">{ad.brandName}{ad.daysRunning != null ? ` · ${ad.isActive === false ? "ran" : "running"} ${ad.daysRunning}d` : ""}</span>
@@ -313,6 +315,9 @@ function AdMedia({ ad, clientId }) {
     try { const r = await creativeApi.getCompetitorAdVideo(ad.id, clientId); setState({ status: "ready", url: r.url }); }
     catch (e) { setState({ status: "failed", message: e.message }); }
   };
+  if (isRestricted(ad)) {
+    return <div className="cs-comp-drawer__media"><div className="cs-comp-drawer__restricted"><EyeOff className="h-5 w-5" /><span>{RESTRICTED_NOTE}</span></div></div>;
+  }
   if (ad.mediaType !== "video") {
     return <div className="cs-comp-drawer__media">{ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" /> : <div className="cs-ad-drawer__media-empty">No preview</div>}</div>;
   }
@@ -441,7 +446,7 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
         <DialogPrimitive.Content className="cs-ad-drawer" aria-describedby={undefined}>
           <header className="cs-ad-drawer__header">
             <div className="min-w-0">
-              <DialogPrimitive.Title className="cs-ad-drawer__title">{ad ? `${ad.brandName} · ${MEDIA_LABEL[ad.mediaType] || ad.mediaType} ad` : "Ad"}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="cs-ad-drawer__title">{ad ? `${ad.brandName} · ${isRestricted(ad) ? "restricted" : MEDIA_LABEL[ad.mediaType] || ad.mediaType} ad` : "Ad"}</DialogPrimitive.Title>
               {ad && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   <TierBadge tier={ad.winnerTier} />
@@ -501,6 +506,8 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
                       </dl>
                     ) : pending ? (
                       <p className="flex items-center gap-2 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Analyzing this ad…</p>
+                    ) : isRestricted(ad) ? (
+                      <p className="cs-comp-note">There is no creative to analyze: Meta withholds it from logged-out viewers. The primary text above is all the Ad Library gives for this ad.</p>
                     ) : ad.mediaType === "catalog" || ad.mediaType === "other" ? (
                       <p className="cs-comp-note">Catalog ads are product feeds, so they are not analyzed.</p>
                     ) : (
