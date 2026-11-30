@@ -5,7 +5,7 @@
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, Maximize2, Minimize2, Minus, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, Video, X } from "lucide-react";
+import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, Video, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
@@ -364,13 +364,11 @@ Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node
 function GenerateActions({ ad, clientId, productId }) {
   const { track } = useJobs();
   const [busy, setBusy] = useState(false);
-  const [count, setCount] = useState(1);
   const isVideo = ad.mediaType === "video";
   const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
   if (!isVideo && !isImage) return null;
   const analyzed = ad.analysisStatus === "analyzed";
   const blocked = !productId ? "Select a product to generate for." : !analyzed ? "Analyze this ad first." : null;
-  const n = (one, many) => (count === 1 ? one : `${count} ${many}`);
   // What each kind makes, and where it lands.
   const options = isVideo
     ? [{ kind: "script", label: "Script", hint: "The spoken script only" }, { kind: "video_brief", label: "Brief", hint: "Concept, three hooks, script and headlines" }]
@@ -381,13 +379,13 @@ function GenerateActions({ ad, clientId, productId }) {
     try {
       const { fileId } = await creativeApi.prepareCompetitorReference(ad.id, clientId);
       if (kind === "static") {
-        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", conceptReferenceIds: [fileId], variationCount: count });
+        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", conceptReferenceIds: [fileId], variationCount: 1 });
         track(jobId, { kind: "generate_ad", brandId: clientId, productId, label: `Static like ${ad.brandName}'s ad` });
-        toast.success(`Making ${n("a static", "statics")} with this ad as the reference. In Generate → Statics when done.`);
+        toast.success("Making a static with this ad as the reference. In Generate → Statics when done.");
       } else {
         const format = kind === "script" ? "script" : kind === "video_brief" ? "video" : "static";
-        const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count, referenceFileId: fileId });
-        const what = kind === "script" ? n("a script", "scripts") : n("a brief", "briefs");
+        const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, referenceFileId: fileId });
+        const what = kind === "script" ? "a script" : "a brief";
         track(jobId, { kind: "generate_brief", brandId: clientId, productId, label: `${kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` });
         toast.success(`Writing ${what} from this ad. In Generate → Briefs when done.`);
       }
@@ -412,18 +410,13 @@ function GenerateActions({ ad, clientId, productId }) {
           {options.map((o) => (
             <DropdownMenuItem key={o.kind} className="cs-comp-option" onSelect={() => run(o.kind)}>
               <span className="grid flex-1 gap-0.5">
-                <span>{count > 1 ? `${count} × ${o.label}` : o.label}</span>
+                <span>{o.label}</span>
                 <span className="cs-comp-option__count">{o.hint}</span>
               </span>
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="cs-comp-stepper" role="group" aria-label="How many to generate">
-        <button type="button" onClick={() => setCount((c) => Math.max(1, c - 1))} disabled={disabled || count <= 1} aria-label="Fewer"><Minus className="h-3 w-3" /></button>
-        <output aria-live="polite">{count}</output>
-        <button type="button" onClick={() => setCount((c) => Math.min(8, c + 1))} disabled={disabled || count >= 8} aria-label="More"><Plus className="h-3 w-3" /></button>
-      </div>
       <p className="cs-comp-note">{blocked || "Built on this ad's structure and style, with your product, personas and voice. Never its wording or claims."}</p>
     </footer>
   );
