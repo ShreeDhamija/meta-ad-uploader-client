@@ -6,7 +6,7 @@
 // analyze inline and are never stored.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Heart, Search, Upload } from "lucide-react";
+import { Heart, Search, Star, Upload } from "lucide-react";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -36,7 +36,7 @@ function GridSkeleton({ count = 8 }) {
 }
 GridSkeleton.propTypes = { count: PropTypes.number };
 const EMPTY_FILTERS = { media: [], format: [], hook: [], awareness: [], tier: [], status: [] };
-const VIEWS = [{ value: "tracked", label: "Tracked brands" }, { value: "uploaded", label: "Uploaded references" }];
+const VIEWS = [{ value: "tracked", label: "Tracked brands" }, { value: "swipe", label: "Swipe file" }, { value: "uploaded", label: "Uploaded references" }];
 const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest", label: "Newest" }, { value: "longest", label: "Longest running" }, { value: "rank", label: "Top by impressions" }];
 // Only analyzed ads have these, so choosing one narrows the grid to analyzed ads.
 const ANALYSIS_FILTERS = ["format", "hook", "awareness"];
@@ -85,9 +85,13 @@ export default function InspirationView({ ctx }) {
     try { setTracked(await creativeApi.getCompetitors(selectedBrandId)); } catch (e) { setErr(e.message); } finally { setBrandsLoaded(true); }
   }, [selectedBrandId]);
 
+  // The swipe file is the same grid showing only starred ads, from every tracked brand.
+  const swipe = view === "swipe";
+  const [starredOnly, setStarredOnly] = useState(false);
   const adQuery = useMemo(() => ({
-    ...filters, brandId: brandFilter || undefined, q: search || undefined, sort,
-  }), [filters, brandFilter, search, sort]);
+    ...filters, brandId: swipe ? undefined : brandFilter || undefined, q: search || undefined, sort,
+    starred: swipe || starredOnly ? 1 : undefined,
+  }), [filters, brandFilter, search, sort, swipe, starredOnly]);
 
   const loadAds = useCallback(async (offset = 0) => {
     if (!selectedBrandId) return;
@@ -179,6 +183,22 @@ export default function InspirationView({ ctx }) {
 
   const openAdd = (name = "") => { setAddQuery(name); setAddOpen(true); };
 
+  // Star or unstar from a card: show it at once, then save.
+  const toggleStar = async (ad) => {
+    const next = !ad.starred;
+    const apply = (value) => (list) => list.map((item) => (item.id === ad.id ? { ...item, starred: value } : item));
+    setAds((prev) => ({ ...prev, items: apply(next)(prev.items) }));
+    setAllTime((prev) => (prev?.items ? { ...prev, items: apply(next)(prev.items) } : prev));
+    try {
+      if (next) await creativeApi.starCompetitorAd(ad.id, selectedBrandId); else await creativeApi.unstarCompetitorAd(ad.id, selectedBrandId);
+      // Where only starred ads are listed, an unstarred one leaves the list.
+      if (!next && (swipe || starredOnly)) loadAds(0);
+    } catch (e) {
+      setAds((prev) => ({ ...prev, items: apply(!next)(prev.items) }));
+      setErr(e.message);
+    }
+  };
+
   // ── Uploaded references view ──
   if (view === "uploaded") {
     const needle = uploadQuery.trim().toLowerCase();
@@ -247,11 +267,11 @@ export default function InspirationView({ ctx }) {
   // ── Tracked brands view ──
   const setFilter = (key) => (value) => setFilters((prev) => ({ ...prev, [key]: value }));
   const options = (key, labels) => (facets?.[key] || []).map((o) => ({ ...o, label: labels?.[o.value] }));
-  const activeFilterCount = Object.values(filters).reduce((n, list) => n + list.length, 0) + (search ? 1 : 0);
+  const activeFilterCount = Object.values(filters).reduce((n, list) => n + list.length, 0) + (search ? 1 : 0) + (starredOnly && !swipe ? 1 : 0);
   const analyzedOnly = ANALYSIS_FILTERS.some((key) => filters[key].length > 0);
-  const clearFilters = () => { setFilters(EMPTY_FILTERS); setQuery(""); setSearch(""); };
+  const clearFilters = () => { setFilters(EMPTY_FILTERS); setQuery(""); setSearch(""); setStarredOnly(false); };
   const hasBrands = tracked.brands.length > 0;
-  const selectedBrandRow = tracked.brands.find((b) => b.brandId === brandFilter);
+  const selectedBrandRow = swipe ? undefined : tracked.brands.find((b) => b.brandId === brandFilter);
 
   const toggleAllTime = async () => {
     if (allTime) { setAllTime(null); return; }
@@ -292,15 +312,17 @@ export default function InspirationView({ ctx }) {
       {headerAction}
       <ErrorBanner message={err} />
 
-      <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter}
-        onSelect={setBrandFilter} onAdd={() => openAdd()} onChanged={() => { loadBrands(); loadAds(0); }} />
+      {!swipe && (
+        <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter}
+          onSelect={setBrandFilter} onAdd={() => openAdd()} onChanged={() => { loadBrands(); loadAds(0); }} />
+      )}
 
       {selectedBrandRow && (
         <CompetitorBrandPanel key={selectedBrandRow.linkId} brand={selectedBrandRow} clientId={selectedBrandId} productId={selectedProductId || null}
           onClose={() => setBrandFilter(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} />
       )}
 
-      {hasBrands && !noAdsOnPage && (
+      {(swipe || (hasBrands && !noAdsOnPage)) && (
         <section className="cs-intel-panel">
           <div className="cs-comp">
             <div className="cs-comp-toolbar">
@@ -312,6 +334,12 @@ export default function InspirationView({ ctx }) {
               )}
               {!allTimeOn && (
                 <>
+                  {!swipe && (
+                    <button type="button" className={`cs-comp-filter ${starredOnly ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
+                      title="Show only the ads in your swipe file">
+                      <Star className="h-3.5 w-3.5" fill={starredOnly ? "currentColor" : "none"} />Starred
+                    </button>
+                  )}
                   <FilterDropdown label="Media" options={options("media", MEDIA_LABEL)} selected={filters.media} onChange={setFilter("media")} icons={MEDIA_ICON} />
                   <FilterDropdown label="Format" options={options("format")} selected={filters.format} onChange={setFilter("format")} format={(v) => v} />
                   <FilterDropdown label="Hook" options={options("hook")} selected={filters.hook} onChange={setFilter("hook")} />
@@ -338,7 +366,9 @@ export default function InspirationView({ ctx }) {
               <span>
                 {allTimeOn
                   ? (allTime.loading ? "Fetching from the Ad Library…" : `${gridAds.length} all-time top ads by impressions, stopped ones included. Filters and search do not apply here.`)
-                  : <>{ads.total} {ads.total === 1 ? "ad" : "ads"} from {selectedBrandRow ? selectedBrandRow.name : "tracked brands"}{analyzedOnly && " · analyzed ads only"}</>}
+                  : swipe
+                    ? <>{ads.total} {ads.total === 1 ? "ad" : "ads"} in your swipe file{analyzedOnly && " · analyzed ads only"}. Starred ads count 30% more when the app ranks competitor ads for research and weekly strategy.</>
+                    : <>{ads.total} {ads.total === 1 ? "ad" : "ads"} from {selectedBrandRow ? selectedBrandRow.name : "tracked brands"}{starredOnly && " · starred only"}{analyzedOnly && " · analyzed ads only"}</>}
               </span>
               {!allTimeOn && activeFilterCount > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}
             </div>
@@ -346,11 +376,13 @@ export default function InspirationView({ ctx }) {
             {gridLoading ? <GridSkeleton count={allTimeOn ? 8 : 12} /> : gridAds.length === 0 ? (
               activeFilterCount > 0 && !allTimeOn
                 ? <EmptyState icon={Heart} title="Nothing matches these filters" hint="Clear a filter to see more ads." />
-                : <EmptyState icon={Heart} title="No ads yet" hint={fetching ? "Fetching ads for the brands you track. This takes a minute or two." : "Nothing to show here yet."} />
+                : swipe || starredOnly
+                  ? <EmptyState icon={Star} title="Your swipe file is empty" hint="Star an ad from a tracked brand, on its card or in its expanded view, to keep it here. Starred ads count 30% more in research and weekly strategy." />
+                  : <EmptyState icon={Heart} title="No ads yet" hint={fetching ? "Fetching ads for the brands you track. This takes a minute or two." : "Nothing to show here yet."} />
             ) : (
               <>
                 <div className="cs-comp-grid">
-                  {gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} />)}
+                  {gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} />)}
                 </div>
                 {!allTimeOn && ads.nextOffset != null && (
                   <div className="cs-comp-more">
@@ -365,7 +397,7 @@ export default function InspirationView({ ctx }) {
         </section>
       )}
 
-      {!hasBrands && (
+      {!hasBrands && !swipe && (
         <EmptyState icon={Heart} title="Track a competitor" hint="Search for a brand by name. Its top ads are analyzed, refreshed every week, and used by research and weekly strategy."
           action={<button type="button" className="cs-primary-button mt-2" onClick={() => openAdd()}>Track a brand</button>} />
       )}

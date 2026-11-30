@@ -6313,3 +6313,16 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-comp-stepper button:hover:not(:disabled) { border-color: rgba(108, 52, 3, 0.7); background: #fdf3ec; }
 .cs-comp-stepper button:disabled { cursor: not-allowed; opacity: 0.4; }
 .cs-comp-stepper output { min-width: 14px; color: #30150a; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
+
+/* Swipe file: the star on a card, and drawer stat cards sized to their text. */
+.cs-comp-cardwrap { position: relative; display: flex; min-width: 0; }
+.cs-comp-cardwrap > .cs-comp-card { flex: 1; }
+.cs-comp-star { position: absolute; z-index: 1; top: 8px; right: 8px; display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border: 1px solid rgba(108, 52, 3, 0.25); border-radius: 999px; color: #6c3403; background: rgba(255, 250, 244, 0.94); opacity: 0; transition: opacity 120ms ease, transform 120ms ease; }
+.cs-comp-cardwrap:hover .cs-comp-star, .cs-comp-star:focus-visible, .cs-comp-cardwrap.is-starred .cs-comp-star { opacity: 1; }
+.cs-comp-star:hover { transform: scale(1.06); }
+.cs-comp-cardwrap.is-starred .cs-comp-star { border-color: #e8a13a; color: #d98a12; }
+@media (hover: none) { .cs-comp-star { opacity: 1; } }
+.cs-ad-drawer__stats.cs-comp-stats { display: flex; flex-wrap: wrap; }
+.cs-ad-drawer__stats.cs-comp-stats > div { flex: 0 0 auto; min-width: 84px; white-space: nowrap; }
+.cs-comp-stats__link { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.cs-comp-filter[aria-pressed="true"] svg { color: #d98a12; }

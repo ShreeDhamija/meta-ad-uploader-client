@@ -5,7 +5,7 @@
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, Video, X } from "lucide-react";
+import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
@@ -279,8 +279,15 @@ FilterDropdown.propTypes = {
 
 // ── Ad card and detail drawer ───────────────────────────────────────────────
 
-export function CompetitorAdCard({ ad, onOpen }) {
+export function CompetitorAdCard({ ad, onOpen, onToggleStar = null }) {
   return (
+    <div className={`cs-comp-cardwrap ${ad.starred ? "is-starred" : ""}`}>
+    {onToggleStar && (
+      <button type="button" className="cs-comp-star" onClick={() => onToggleStar(ad)} aria-pressed={Boolean(ad.starred)}
+        title={ad.starred ? "Remove from swipe file" : "Add to swipe file"} aria-label={ad.starred ? "Remove from swipe file" : "Add to swipe file"}>
+        <Star className="h-4 w-4" fill={ad.starred ? "currentColor" : "none"} />
+      </button>
+    )}
     <button type="button" className="cs-comp-card" onClick={() => onOpen(ad)}>
       <span className="cs-comp-card__media">
         {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" loading="lazy" />
@@ -302,9 +309,10 @@ export function CompetitorAdCard({ ad, onOpen }) {
         )}
       </span>
     </button>
+    </div>
   );
 }
-CompetitorAdCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired };
+CompetitorAdCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, onToggleStar: PropTypes.func };
 
 /** Inline video: a fresh link is fetched when play is pressed (only a poster frame is stored). */
 function AdMedia({ ad, clientId }) {
@@ -361,12 +369,18 @@ Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node
  * The writers keep the ad's structure and register and never its wording,
  * claims or numbers.
  */
-function GenerateActions({ ad, clientId, productId }) {
+function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
   const { track } = useJobs();
   const [busy, setBusy] = useState(false);
   const isVideo = ad.mediaType === "video";
   const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
-  if (!isVideo && !isImage) return null;
+  const swipeButton = onToggleStar && (
+    <button type="button" className="cs-weekly-static-button" onClick={onToggleStar} aria-pressed={Boolean(ad.starred)}>
+      <Star className="h-4 w-4" fill={ad.starred ? "currentColor" : "none"} />{ad.starred ? "In swipe file" : "Add to swipe file"}
+    </button>
+  );
+  // Restricted and catalog ads cannot be generated from, but can still be kept.
+  if (!isVideo && !isImage) return swipeButton ? <footer className="cs-ad-drawer__actions">{swipeButton}</footer> : null;
   const analyzed = ad.analysisStatus === "analyzed";
   const blocked = !productId ? "Select a product to generate for." : !analyzed ? "Analyze this ad first." : null;
   // What each kind makes, and where it lands.
@@ -417,11 +431,12 @@ function GenerateActions({ ad, clientId, productId }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <p className="cs-comp-note">{blocked || "Built on this ad's structure and style, with your product, personas and voice. Never its wording or claims."}</p>
+      {swipeButton}
+      {blocked && <p className="cs-comp-note">{blocked}</p>}
     </footer>
   );
 }
-GenerateActions.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string };
+GenerateActions.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string, onToggleStar: PropTypes.func };
 
 export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, onChanged }) {
   const [ad, setAd] = useState(null);
@@ -449,6 +464,16 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
     setAnalyzing(true);
     try { await creativeApi.analyzeCompetitorAd(adId, clientId); await load(); onChanged?.(); }
     catch (e) { toast.error(e.message); } finally { setAnalyzing(false); }
+  };
+  const toggleStar = async () => {
+    const next = !ad.starred;
+    setAd((current) => (current ? { ...current, starred: next } : current));
+    try {
+      if (next) await creativeApi.starCompetitorAd(adId, clientId); else await creativeApi.unstarCompetitorAd(adId, clientId);
+      toast.success(next ? "Added to your swipe file" : "Removed from your swipe file");
+      await load();
+      onChanged?.();
+    } catch (e) { setAd((current) => (current ? { ...current, starred: !next } : current)); toast.error(e.message); }
   };
   const formula = ad?.hookFormula || {};
   const hook = ad ? ad.firstSpokenSentence || ad.firstOverlayHeadline || ad.title : "";
@@ -482,10 +507,17 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
                     <AdMedia ad={ad} clientId={clientId} />
                     <div className="min-w-0">
                       {hook && <p className="cs-ad-drawer__hook">{hook}</p>}
-                      <dl className="cs-ad-drawer__stats mt-3">
+                      <dl className="cs-ad-drawer__stats cs-comp-stats mt-3">
                         {ad.daysRunning != null && <div><dt>{ad.isActive === false ? "Ran for" : "Running"}</dt><dd>{ad.daysRunning}d</dd></div>}
                         {ad.bestRank != null && <div><dt>Rank by impressions</dt><dd>#{ad.bestRank}</dd></div>}
-                        <div><dt>Variants live</dt><dd>{ad.collationCount || 1}</dd></div>
+                        <div>
+                          <dt>Variants live</dt>
+                          <dd>
+                            {(ad.collationCount || 1) > 1
+                              ? <a href={ad.adLibraryUrl} target="_blank" rel="noopener noreferrer" className="cs-comp-stats__link" title="Open this ad in the Ad Library, where Meta lists the ads that use this creative and text">{ad.collationCount}<ExternalLink className="h-3 w-3" /></a>
+                              : 1}
+                          </dd>
+                        </div>
                       </dl>
                       <p className="cs-comp-note mt-3">Tier, rank and days running are signals. Meta publishes no spend or results for other brands&apos; ads.</p>
                     </div>
@@ -535,7 +567,7 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
               )}
             </div>
           </CsScrollArea>
-          {ad && <GenerateActions ad={ad} clientId={clientId} productId={productId} />}
+          {ad && <GenerateActions ad={ad} clientId={clientId} productId={productId} onToggleStar={toggleStar} />}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
