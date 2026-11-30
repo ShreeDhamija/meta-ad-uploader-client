@@ -103,9 +103,8 @@ import { v4 as uuidv4 } from "uuid";
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://api.withblip.com";
 const NOOP = () => { };
 const META_AD_CREATION_ACTION_REQUIRED = "META_AD_CREATION_ACTION_REQUIRED";
-const META_ACTION_REQUIRED_MESSAGE = "Meta requires you to take certain steps to continue ad creation";
-// TEMP: these users see the Meta action-required UI on every failed job, to preview the 2FA popup. Remove after testing.
-const FORCE_META_ACTION_PREVIEW_USER_IDS = new Set(["10236978990363167"]);
+// Previous copy: "Meta requires you to take certain steps to continue ad creation"
+const META_ACTION_REQUIRED_MESSAGE = "Meta requires you to verify your identity to confirm ad creation";
 const LEGACY_TEMPLATE_AD_NAME_USER_ID = "929470643071391";
 const PIXEL_TRACKING_FORM_ALLOWED_USER_IDS = ["10236978990363167", "10234447959963619", "10162737276661695", "10165258246808665", "10163704737102804", "28883613861256118", "10235270203720983"];
 const INSTANT_EXPERIENCE_USER_IDS = ["10236978990363167", "2901368380250453"];
@@ -10233,10 +10232,7 @@ export default function AdCreationForm({
 
                 {completedJobs.map((job) => {
                   const successfulAdNames = Array.isArray(job.successfulAdNames) ? job.successfulAdNames.filter(Boolean) : [];
-                  // TEMP: preview override, see FORCE_META_ACTION_PREVIEW_USER_IDS.
-                  const forceMetaActionPreview = FORCE_META_ACTION_PREVIEW_USER_IDS.has(String(userId)) &&
-                    (job.status === "error" || job.status === "partial-success");
-                  const requiresMetaAction = forceMetaActionPreview || job.errorMessages?.some((item) => item.errorCode === META_AD_CREATION_ACTION_REQUIRED);
+                  const requiresMetaAction = job.errorMessages?.some((item) => item.errorCode === META_AD_CREATION_ACTION_REQUIRED);
 
                   return (
                     <div key={job.id} className="p-3.5 border-b border-gray-100">
@@ -10270,7 +10266,7 @@ export default function AdCreationForm({
                                     : "text-gray-700"
                               }`}
                           >
-                            {forceMetaActionPreview ? META_ACTION_REQUIRED_MESSAGE : job.message}
+                            {job.message}
                           </p>
                           {job.status === "cancelled" && job.totalCount > 0 && job.successCount > 0 && (
                             <div className="flex gap-2 mt-1.5">
@@ -10370,8 +10366,7 @@ export default function AdCreationForm({
                         <div className="mt-3 ml-9 space-y-2">
                           <Button
                             type="button"
-                            variant="outline"
-                            className="h-10 w-full rounded-xl border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                            className="h-10 w-full rounded-xl bg-blue-600 text-white hover:bg-blue-700"
                             onClick={() => {
                               setMetaActionAdAccountId(job.selectedAdAccount || null);
                               setShowMetaActionHelp(true);
@@ -10381,7 +10376,8 @@ export default function AdCreationForm({
                           </Button>
                           <Button
                             type="button"
-                            className="h-10 w-full rounded-xl bg-blue-600 text-white hover:bg-blue-700"
+                            variant="outline"
+                            className="h-10 w-full rounded-xl border-gray-800 bg-transparent text-gray-900 hover:bg-gray-100 hover:text-gray-900"
                             onClick={showMessenger}
                           >
                             Chat with Support
@@ -14201,7 +14197,7 @@ export default function AdCreationForm({
         </div>
       )}
       <Dialog open={showMetaActionHelp} onOpenChange={setShowMetaActionHelp}>
-        <DialogContent disableSlide className="w-[min(32rem,calc(100vw-2rem))] rounded-[28px] border-gray-200 p-6 sm:rounded-[28px]">
+        <DialogContent disableSlide overlayClassName="bg-gray-900/20" className="w-[min(32rem,calc(100vw-2rem))] rounded-[28px] border-gray-200 p-6 sm:rounded-[28px]">
           {/* Testing a 2FA re-auth workaround. If it doesn't clear the block, restore this copy:
           <DialogHeader>
             <DialogTitle>How to continue ad creation</DialogTitle>
@@ -14233,7 +14229,7 @@ export default function AdCreationForm({
             <img src="https://api.withblip.com/facebooklogo.png" alt="Facebook" className="w-5 h-5" />
             Verify identity
           </Button>
-          <p className="text-sm leading-6 text-gray-700">Once you've verified, come back to Blip and try creating your ads again.</p>
+          <p className="text-sm font-semibold leading-6 text-gray-900">Once you've verified, come back to Blip and try creating your ads again.</p>
         </DialogContent>
       </Dialog>
     </Card>
