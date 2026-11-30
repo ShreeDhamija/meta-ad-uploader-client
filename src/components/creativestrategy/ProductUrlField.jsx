@@ -5,7 +5,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Check, Link2, Star } from "lucide-react";
+import { Check, Link2, Loader2, Star } from "lucide-react";
 import useAdAccountSettings from "@/lib/useAdAccountSettings";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +46,11 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
   const query = bare(value).toLowerCase();
   const options = savedLinks.filter((link) => !query || bare(link.url).toLowerCase().includes(query)
     || String(link.title || link.label || "").toLowerCase().includes(query));
-  const showList = open && options.length > 0;
+  // While the ad account's links are still loading, open the list right away with
+  // a spinner so the saved links don't pop in out of nowhere. If none come back,
+  // the list simply closes.
+  const lookingForLinks = Boolean(adAccountId) && loading;
+  const showList = open && (lookingForLinks || options.length > 0);
   const invalid = value.trim() !== "" && !isValidProductUrl(value);
 
   const pick = (url) => {
@@ -63,7 +67,7 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
         const next = event.key === "ArrowDown" ? index + 1 : index - 1;
         return (next + options.length) % options.length;
       });
-    } else if (event.key === "Enter" && showList) {
+    } else if (event.key === "Enter" && showList && !lookingForLinks) {
       // Enter picks the highlighted link, or keeps what was typed, then closes.
       event.preventDefault();
       if (active >= 0 && options[active]) pick(options[active].url);
@@ -98,9 +102,16 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
         className={cn("cs-modal-input w-full", invalid && "!border-red-400")}
       />
       {showList && (
-        <ul ref={listRef} id="cs-product-url-options" role="listbox" aria-label="Saved links from this ad account" className="cs-url-options">
-          <li className="cs-url-options__label" aria-hidden="true">Saved links from this ad account</li>
-          {options.map((link, index) => (
+        <ul ref={listRef} id="cs-product-url-options" role="listbox" aria-label="Saved links from this ad account" aria-busy={lookingForLinks || undefined} className="cs-url-options">
+          {lookingForLinks ? (
+            <li className="cs-url-options__loading" role="status">
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-neutral-400" />
+              Looking for links in your ad account…
+            </li>
+          ) : (
+            <li className="cs-url-options__label" aria-hidden="true">Saved links from this ad account</li>
+          )}
+          {!lookingForLinks && options.map((link, index) => (
             <li key={link.url} role="option" aria-selected={index === active}>
               <button
                 type="button"
