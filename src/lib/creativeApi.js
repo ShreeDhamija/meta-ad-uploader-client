@@ -32,6 +32,15 @@ async function request(path, { method = "GET", body, binary = false } = {}) {
   return data;
 }
 
+function competitorQuery(clientId, filters) {
+  const params = new URLSearchParams({ clientId });
+  for (const [key, value] of Object.entries(filters)) {
+    const text = Array.isArray(value) ? value.join(",") : value;
+    if (text !== undefined && text !== null && text !== "") params.set(key, String(text));
+  }
+  return params.toString();
+}
+
 export const creativeApi = {
   getModels: () => request("/models"),
   saveModelProfile: (selections, expectedRevision) => request("/models/profile", { method: "PUT", body: { selections, expectedRevision } }),
@@ -108,6 +117,21 @@ export const creativeApi = {
   runInspo: (clientId) => request("/inspo/run", { method: "POST", body: { clientId } }),
   getInspo: (clientId, productId) =>
     request(`/inspo?clientId=${encodeURIComponent(clientId)}${productId ? `&productId=${encodeURIComponent(productId)}` : ""}`),
+  // Competitor tracker (Meta Ad Library). `filters` values are arrays or strings.
+  getCompetitors: (clientId) => request(`/competitors?clientId=${encodeURIComponent(clientId)}`),
+  searchCompetitors: (clientId, q) => request(`/competitors/search?clientId=${encodeURIComponent(clientId)}&q=${encodeURIComponent(q)}`),
+  addCompetitor: (body) => request("/competitors", { method: "POST", body }),
+  updateCompetitor: (linkId, body) => request(`/competitors/${encodeURIComponent(linkId)}`, { method: "PATCH", body }),
+  removeCompetitor: (linkId) => request(`/competitors/${encodeURIComponent(linkId)}`, { method: "DELETE" }),
+  syncCompetitor: (linkId) => request(`/competitors/${encodeURIComponent(linkId)}/sync`, { method: "POST" }),
+  getCompetitorOverview: (linkId) => request(`/competitors/${encodeURIComponent(linkId)}/overview`),
+  getCompetitorAds: (clientId, filters = {}) => request(`/competitors/ads?${competitorQuery(clientId, filters)}`),
+  getCompetitorAdFacets: (clientId, filters = {}) => request(`/competitors/ads/facets?${competitorQuery(clientId, filters)}`),
+  getCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}?clientId=${encodeURIComponent(clientId)}`),
+  getCompetitorAdVideo: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/video?clientId=${encodeURIComponent(clientId)}`),
+  prepareCompetitorReference: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/reference`, { method: "POST", body: { clientId } }),
+  getCompetitorMatrix: (clientId) => request(`/competitors/matrix?clientId=${encodeURIComponent(clientId)}`),
+  analyzeCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/analyze`, { method: "POST", body: { clientId } }),
   runWeekly: (clientId, aiSelections) => request("/weekly/run", { method: "POST", body: { clientId, aiSelections } }),
   getWeekly: (clientId) => request(`/weekly?clientId=${encodeURIComponent(clientId)}`),
   approveIdea: (ideaId) => request(`/weekly/ideas/${encodeURIComponent(ideaId)}/approve`, { method: "POST" }),

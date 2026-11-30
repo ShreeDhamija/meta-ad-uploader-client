@@ -15,7 +15,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { CsScrollArea, EmptyState, ErrorBanner, ProgressiveSection } from "../ui";
 import { useJobs } from "../JobsContext";
 import { AdMediaProvider, AdThumbImg } from "../meta-media";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import AdDetailDrawer from "./AdDetailDrawer";
+import CompetitorMatrix from "./CompetitorMatrix";
 import { COLUMN_AXES, DEFAULT_AXIS, MAP_LAYOUTS, STAGE_LABELS, SUGGESTED, VERDICTS, briefNotes, buildBoard, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
@@ -42,6 +44,8 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
   const [busy, setBusy] = useState(null);
   const [drawerAd, setDrawerAd] = useState(null);
   const [openingAd, setOpeningAd] = useState(null);
+  // Whose ads the grid lays out: this product's own, or the brands the account tracks.
+  const [scope, setScope] = useState("own");
   const currentProduct = useRef(selectedProductId);
   currentProduct.current = selectedProductId;
 
@@ -156,12 +160,31 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
   });
   const actions = { busy, newBrief, ideaBrief, ideaStatic, buildPersona };
 
+  const scopeSwitch = (
+    <div className="cs-weekly-switcher" role="tablist" aria-label="Whose ads">
+      {[["own", "Your ads"], ["competitors", "Competitors"]].map(([key, label]) => (
+        <button key={key} type="button" role="tab" aria-selected={scope === key} onClick={() => { setScope(key); setSelectedId(null); }} className={`cs-weekly-switcher__item ${scope === key ? "is-active" : ""}`}>{label}</button>
+      ))}
+    </div>
+  );
+  // The competitor matrix has brands for rows and no spend, so none of the map's own controls apply.
+  if (scope === "competitors") {
+    return (
+      <div className="cs-sm">
+        <div className="cs-sm-toolbar">{scopeSwitch}</div>
+        <CompetitorMatrix ctx={ctx} />
+      </div>
+    );
+  }
+
   if (!selectedProductId) return <EmptyState icon={Zap} title="No product selected" hint="Select a product above to see its strategy map." className="min-h-[420px]" />;
   if (loading && !data) return <ProgressiveSection title="Strategy map" description="Reading saved analysis, research and concepts…" active cards={4} />;
   if (err && !map) return <ErrorBanner message={err} />;
   if (!map) return null;
   if (map.creatives.length === 0) {
     return (
+      <div className="cs-sm">
+      <div className="cs-sm-toolbar">{scopeSwitch}</div>
       <EmptyState
         icon={Zap}
         title="No analyzed ads to map yet"
@@ -169,6 +192,7 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
         action={<button type="button" className="cs-primary-button mt-2" onClick={() => goTo("intelligence")}>Go to Insights</button>}
         className="min-h-[420px]"
       />
+      </div>
     );
   }
 
@@ -189,6 +213,7 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
         <ErrorBanner message={err} />
 
         <div className="cs-sm-toolbar">
+          {scopeSwitch}
           <div className="cs-weekly-switcher" role="tablist" aria-label="Map layout">
             {MAP_LAYOUTS.map((l) => (
               <button key={l.key} type="button" role="tab" aria-selected={view === l.key} onClick={() => onViewChange(l.key)} className={`cs-weekly-switcher__item ${view === l.key ? "is-active" : ""}`}>{l.label}</button>
@@ -246,14 +271,30 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
           {LEGEND.map((v) => <span key={v} data-verdict={v} title={VERDICTS[v].hint}><i />{VERDICTS[v].label}</span>)}
         </div>
 
-        <div className={`cs-sm-layout ${detail ? "has-detail" : ""}`}>
+        <div className="cs-sm-layout">
           <div className="min-w-0">
             {view === "grid"
               ? <Grid key={axis} grid={grid} axis={axis} media={media} activeId={activeId} onSelect={select} />
               : <Board board={board} activeId={activeId} onSelect={select} actions={actions} onSeeAngles={(key) => { onViewChange("grid"); setAxis("angle"); setSelectedId(`${key}|${SUGGESTED}`); }} />}
           </div>
-          {detail && <DetailPanel detail={detail} baseline={baseline} media={media} actions={actions} onOpenAd={openAd} openingAd={openingAd} onClose={() => setSelectedId(null)} key={activeId} />}
         </div>
+        {/* The cell's detail opens over the page, like the ad drawer, instead of squeezing the grid. */}
+        <DialogPrimitive.Root open={Boolean(detail)} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="cs-ad-drawer-overlay" />
+            <DialogPrimitive.Content className="cs-ad-drawer is-narrow" aria-describedby={undefined}>
+              <DialogPrimitive.Title className="sr-only">{detail?.title || "Details"}</DialogPrimitive.Title>
+              {/* cs-sm scopes the verdict colours; the media provider serves the thumbnails. */}
+              {detail && (
+                <AdMediaProvider productId={selectedProductId}>
+                  <div className="cs-sm min-h-0 flex-1 overflow-hidden">
+                    <DetailPanel detail={detail} baseline={baseline} media={media} actions={actions} onOpenAd={openAd} openingAd={openingAd} onClose={() => setSelectedId(null)} key={activeId} />
+                  </div>
+                </AdMediaProvider>
+              )}
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
 
         {view === "grid" && map.potentialPersonas.length > 0 && (
           <section className="cs-intel-panel">
@@ -536,8 +577,8 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
   const listed = new Set((detail.suggested || []).flatMap((s) => s.ideas.map((i) => i.id)));
   const ideas = detail.ideas.filter((i) => !listed.has(i.id));
   return (
-    <aside className="cs-intel-panel cs-sm-detail" aria-live="polite">
-      <CsScrollArea viewportClassName="cs-sm-detail__viewport">
+    <aside className="cs-sm-detail h-full" aria-live="polite">
+      <CsScrollArea className="h-full" viewportClassName="cs-sm-detail__viewport h-full">
         <div className="cs-sm-detail__body">
           <header className="cs-sm-detail__head">
             <div className="min-w-0">

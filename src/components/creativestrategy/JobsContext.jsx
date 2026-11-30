@@ -285,7 +285,7 @@ const PHASE_LABELS = {
 const KIND_LABEL = {
   research: "Product research", analyze_ads: "Ad analysis",
   generate_ad: "Static ad generation", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
-  ingest_context: "Reading your website", inspo_analyze: "Reference analysis", trending_creative: "Trending creatives",
+  ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", trending_creative: "Trending creatives",
   monthly_review: "Monthly review", cross_account_knowledge: "Cross-account learnings",
   generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Concept brief",
 };

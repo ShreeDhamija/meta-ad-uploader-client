@@ -18,6 +18,8 @@ export const JOB_ESTIMATE_MINUTES = {
   monthly_review: { first: 10, repeat: 5 },
   generate_ad: { first: 4, repeat: 4 },
   inspo_analyze: { first: 2, repeat: 2 },
+  competitor_sync: { first: 4, repeat: 2 },
+  competitor_analyze: { first: 2, repeat: 2 },
   trending_creative: { first: 2, repeat: 2 },
   cross_account_knowledge: { first: 3, repeat: 3 },
   generate_brief: { first: 2, repeat: 2, perPair: true },

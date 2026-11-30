@@ -1,0 +1,495 @@
+// Competitor tracking for the Inspiration page: the row of tracked brands, the
+// "add a brand" search, the filter dropdowns, the ad card and the ad detail
+// drawer. Ads come from Meta's public Ad Library. There is no spend data, so
+// "tier" is a signal (rank by impressions, days running, variants), never
+// performance. Styles: the "Inspiration" block in creative-strategy.css.
+import { useEffect, useRef, useState } from "react";
+import PropTypes from "prop-types";
+import { BadgeCheck, ChevronDown, ExternalLink, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, Sparkles, Trash2, X } from "lucide-react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { toast } from "sonner";
+import { creativeApi } from "@/lib/creativeApi";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { CsScrollArea } from "../ui";
+import { humanize } from "../JsonView";
+import { useJobs } from "../JobsContext";
+import { MEDIA_LABEL, TIER_HINT, TIER_LABEL, adHook, adLibraryPageUrl } from "../competitor-labels";
+
+const compact = (n) => (n == null ? "–" : Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n));
+
+export function TierBadge({ tier }) {
+  if (!tier) return null;
+  return <span className="cs-comp-tag" data-tier={tier} title={TIER_HINT[tier]}>{TIER_LABEL[tier] || tier}</span>;
+}
+TierBadge.propTypes = { tier: PropTypes.string };
+
+export function BrandLogo({ url, name, size = 34 }) {
+  return (
+    <span className="cs-comp-logo" style={{ width: size, height: size }}>
+      {url ? <img src={url} alt="" /> : (name || "?").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+BrandLogo.propTypes = { url: PropTypes.string, name: PropTypes.string, size: PropTypes.number };
+
+// ── Tracked brands: one sideways-scrolling row ──────────────────────────────
+
+/** Card per tracked brand. Clicking one filters the grid to it; the menu pauses, refreshes or removes. */
+export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, onAdd, onChanged }) {
+  const act = async (fn, done) => {
+    try { await fn(); if (done) toast.success(done); onChanged(); } catch (e) { toast.error(e.message); }
+  };
+  return (
+    <section className="cs-intel-panel">
+      <header className="cs-intel-panel__header">
+        <div className="min-w-0">
+          <h2>Tracked brands</h2>
+          <p className="cs-intel-panel__subheader">Their ads are read from Meta&apos;s Ad Library every week. The top ones are analyzed and feed research and weekly strategy.</p>
+        </div>
+        <span className="cs-comp-tag">{used} of {limit}</span>
+      </header>
+      <div className="cs-intel-panel__body">
+        <CsScrollArea axis="x">
+          <div className="cs-comp-brands">
+            {brands.map((b) => {
+              const delta = b.previousActiveAdCount != null && b.activeAdCount != null ? b.activeAdCount - b.previousActiveAdCount : 0;
+              const selected = selectedBrandId === b.brandId;
+              return (
+                <div key={b.linkId} className={`cs-comp-brand ${selected ? "is-selected" : ""} ${b.isActive ? "" : "is-paused"}`}>
+                  <button type="button" className="cs-comp-brand__main" onClick={() => onSelect(selected ? null : b.brandId)} aria-pressed={selected} title={selected ? "Show every brand" : `Show only ${b.name}`}>
+                    <span className="cs-comp-brand__head">
+                      <BrandLogo url={b.logoUrl} name={b.name} />
+                      <span className="min-w-0">
+                        <span className="cs-comp-brand__name"><span>{b.name}</span>{b.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
+                        <span className="cs-comp-brand__domain block">{b.domain || "—"}</span>
+                      </span>
+                    </span>
+                    <span className="cs-comp-brand__stats">
+                      <span>
+                        <span className="cs-comp-brand__count block">{compact(b.activeAdCount)}</span>
+                        <span className="cs-comp-brand__label block">
+                          active ads{delta !== 0 && <span className={delta > 0 ? "is-up" : "is-down"}> {delta > 0 ? "+" : ""}{delta}</span>}
+                        </span>
+                      </span>
+                      <span className="cs-comp-brand__side">
+                        <span className="block">{b.newAds} new in 14d</span>
+                        <SyncState brand={b} />
+                      </span>
+                    </span>
+                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button type="button" className="cs-comp-brand__menu" aria-label={`Options for ${b.name}`}><MoreHorizontal className="h-4 w-4" /></button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="cs-select-content bg-white">
+                      <DropdownMenuItem disabled={!b.canRefresh || !b.isActive} onSelect={() => act(() => creativeApi.syncCompetitor(b.linkId), "Refresh started")}>
+                        <RefreshCw className="mr-2 h-4 w-4" />{b.canRefresh ? "Refresh now" : "Refreshed in the last 24h"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => act(() => creativeApi.updateCompetitor(b.linkId, { isActive: !b.isActive }))}>
+                        {b.isActive ? <><Pause className="mr-2 h-4 w-4" />Pause tracking</> : <><Play className="mr-2 h-4 w-4" />Resume tracking</>}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <a href={adLibraryPageUrl(b.pageId)} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Open in Ad Library</a>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-red-600" onSelect={() => { if (window.confirm(`Stop tracking ${b.name}?`)) act(() => creativeApi.removeCompetitor(b.linkId), `${b.name} removed`); }}>
+                        <Trash2 className="mr-2 h-4 w-4" />Remove
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              );
+            })}
+            <button type="button" className="cs-comp-add" onClick={onAdd} disabled={used >= limit}>
+              <Plus className="h-5 w-5" />
+              {used >= limit ? `Limit of ${limit} reached` : brands.length ? "Track a brand" : "Track your first competitor"}
+            </button>
+          </div>
+        </CsScrollArea>
+      </div>
+    </section>
+  );
+}
+CompetitorRow.propTypes = {
+  brands: PropTypes.array.isRequired, used: PropTypes.number.isRequired, limit: PropTypes.number.isRequired,
+  selectedBrandId: PropTypes.string, onSelect: PropTypes.func.isRequired, onAdd: PropTypes.func.isRequired, onChanged: PropTypes.func.isRequired,
+};
+
+function SyncState({ brand }) {
+  if (!brand.isActive) return <span className="block">Paused</span>;
+  if (brand.syncState === "pending") return <span className="flex items-center justify-end gap-1"><Loader2 className="h-3 w-3 animate-spin" />Fetching ads</span>;
+  if (brand.syncState === "error") return <span className="is-error block" title={brand.lastError || ""}>Last refresh failed</span>;
+  const days = Math.floor((Date.now() - new Date(brand.lastSuccessAt).getTime()) / 86_400_000);
+  return <span className="block">{days <= 0 ? "Updated today" : `Updated ${days}d ago`}</span>;
+}
+SyncState.propTypes = { brand: PropTypes.object.isRequired };
+
+// ── Add a brand: search by name, pick from the list ─────────────────────────
+
+export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, onAdded }) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState(null);
+  const [directPageId, setDirectPageId] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const [adding, setAdding] = useState(null);
+  const [error, setError] = useState(null);
+  const latest = useRef(0);
+
+  useEffect(() => { if (!open) { setQ(""); setResults(null); setDirectPageId(null); setError(null); } }, [open]);
+
+  // Each lookup costs a credit: wait until typing stops, need three characters.
+  useEffect(() => {
+    const text = q.trim();
+    setError(null);
+    if (text.length < 3) { setResults(null); setDirectPageId(null); setSearching(false); return undefined; }
+    const ticket = ++latest.current;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const r = await creativeApi.searchCompetitors(clientId, text);
+        if (ticket !== latest.current) return;
+        setResults(r.candidates || []);
+        setDirectPageId(r.query?.kind === "page_id" ? r.query.pageId : null);
+      } catch (e) { if (ticket === latest.current) { setError(e.message); setResults(null); } }
+      finally { if (ticket === latest.current) setSearching(false); }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [q, clientId]);
+
+  const add = async (pageId, name) => {
+    setAdding(pageId);
+    try {
+      const r = await creativeApi.addCompetitor({ clientId, productId: productId || undefined, pageId, name });
+      toast.success(r.alreadyTracked ? `${name || "That brand"} is already tracked` : `Tracking ${name || "brand"}. Fetching its ads now.`);
+      onAdded();
+      onOpenChange(false);
+    } catch (e) { setError(e.message); } finally { setAdding(null); }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg bg-white">
+        <DialogHeader>
+          <DialogTitle>Track a brand</DialogTitle>
+          <DialogDescription>Search by brand name, or paste a website or a Meta Ad Library link.</DialogDescription>
+        </DialogHeader>
+        <div className="cs-comp-search">
+          <Search className="h-4 w-4" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Glossier" style={{ width: "100%" }} aria-label="Brand name" />
+          {searching && <Loader2 className="h-4 w-4 animate-spin" style={{ left: "auto", right: 11 }} />}
+        </div>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        {directPageId && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 p-3">
+            <span className="text-sm text-neutral-600">Ad Library page <span className="font-mono">{directPageId}</span></span>
+            <button type="button" className="cs-weekly-static-button" disabled={adding === directPageId} onClick={() => add(directPageId)}>
+              {adding === directPageId ? "Adding…" : "Track this page"}
+            </button>
+          </div>
+        )}
+        {results && !directPageId && (results.length === 0
+          ? <p className="text-sm text-neutral-500">No pages found. Try the exact brand name as it appears on Facebook or Instagram.</p>
+          : (
+            <div className="cs-comp-search-list">
+              {results.map((c) => (
+                <button key={c.pageId} type="button" disabled={c.tracked || adding === c.pageId} onClick={() => add(c.pageId, c.name)}>
+                  <BrandLogo url={c.logoUrl} name={c.name} />
+                  <span className="min-w-0 flex-1">
+                    <span className="cs-comp-brand__name"><span>{c.name}</span>{c.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
+                    <span className="cs-comp-brand__domain block">
+                      {[c.category, c.likes != null && `${compact(c.likes)} likes`, c.igUsername && `@${c.igUsername}`].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="cs-comp-tag shrink-0">{c.tracked ? "Tracked" : adding === c.pageId ? "Adding…" : "Track"}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        {results?.length > 1 && <p className="cs-comp-note">Several pages can share a name. The verified one with the most likes is usually the brand.</p>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+AddCompetitorDialog.propTypes = {
+  open: PropTypes.bool.isRequired, onOpenChange: PropTypes.func.isRequired, clientId: PropTypes.string.isRequired,
+  productId: PropTypes.string, onAdded: PropTypes.func.isRequired,
+};
+
+// ── Filters ─────────────────────────────────────────────────────────────────
+
+/** Multi-select dropdown; each option shows how many ads it would leave. */
+export function FilterDropdown({ label, options, selected, onChange, format = humanize }) {
+  const toggle = (value) => onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
+  const empty = options.length === 0 && selected.length === 0;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={empty}>
+        <button type="button" className={`cs-comp-filter ${selected.length ? "is-active" : ""}`}>
+          {label}{selected.length > 0 && <b>{selected.length}</b>}<ChevronDown className="h-3.5 w-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="cs-select-content max-h-80 overflow-y-auto bg-white">
+        {options.map((o) => (
+          <DropdownMenuCheckboxItem key={o.value} checked={selected.includes(o.value)} onCheckedChange={() => toggle(o.value)} onSelect={(e) => e.preventDefault()}>
+            <span className="flex-1">{o.label || format(o.value)}</span>
+            {o.count != null && <span className="ml-4 text-xs text-neutral-400">{o.count}</span>}
+          </DropdownMenuCheckboxItem>
+        ))}
+        {selected.length > 0 && <DropdownMenuItem onSelect={() => onChange([])} className="text-neutral-500">Clear</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+FilterDropdown.propTypes = {
+  label: PropTypes.string.isRequired, options: PropTypes.array.isRequired, selected: PropTypes.array.isRequired,
+  onChange: PropTypes.func.isRequired, format: PropTypes.func,
+};
+
+// ── Ad card and detail drawer ───────────────────────────────────────────────
+
+export function CompetitorAdCard({ ad, onOpen }) {
+  return (
+    <button type="button" className="cs-comp-card" onClick={() => onOpen(ad)}>
+      <span className="cs-comp-card__media">
+        {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" loading="lazy" /> : "No preview"}
+        {ad.mediaType === "video" && <span className="cs-comp-card__play"><Play className="h-3 w-3 fill-current" /></span>}
+        {ad.isActive === false && <span className="cs-comp-card__flag">Stopped</span>}
+      </span>
+      <span className="cs-comp-card__body">
+        <span className="cs-comp-card__tags">
+          <TierBadge tier={ad.winnerTier} />
+          <span className="cs-comp-tag">{MEDIA_LABEL[ad.mediaType] || ad.mediaType}</span>
+          {ad.collationCount > 1 && <span className="cs-comp-tag" title="Copies of this ad the brand is running">{ad.collationCount} variants</span>}
+        </span>
+        <span className="cs-comp-card__source">{ad.brandName}{ad.daysRunning != null ? ` · ${ad.isActive === false ? "ran" : "running"} ${ad.daysRunning}d` : ""}</span>
+        {adHook(ad) && <span className="cs-comp-card__hook">{adHook(ad)}</span>}
+        {ad.analysisStatus === "analyzed" && (ad.conceptClassification || ad.hookStyle) && (
+          <span className="cs-comp-card__meta">{[ad.conceptClassification, ad.hookStyle && humanize(ad.hookStyle)].filter(Boolean).join(" · ")}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+CompetitorAdCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired };
+
+/** Inline video: a fresh link is fetched when play is pressed (only a poster frame is stored). */
+function AdMedia({ ad, clientId }) {
+  const [state, setState] = useState({ status: "idle" });
+  useEffect(() => { setState({ status: "idle" }); }, [ad.id]);
+  const play = async () => {
+    setState({ status: "loading" });
+    try { const r = await creativeApi.getCompetitorAdVideo(ad.id, clientId); setState({ status: "ready", url: r.url }); }
+    catch (e) { setState({ status: "failed", message: e.message }); }
+  };
+  if (ad.mediaType !== "video") {
+    return <div className="cs-comp-drawer__media">{ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" /> : <div className="cs-ad-drawer__media-empty">No preview</div>}</div>;
+  }
+  if (state.status === "ready") {
+    return (
+      <div className="cs-comp-drawer__media">
+        <video src={state.url} poster={ad.thumbnailUrl || undefined} controls autoPlay playsInline
+          onError={() => setState({ status: "failed", message: "This video could not be played here." })} />
+      </div>
+    );
+  }
+  return (
+    <div className="cs-comp-drawer__media">
+      {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" /> : <div className="cs-ad-drawer__media-empty" />}
+      {state.status === "failed" ? (
+        <div className="cs-comp-drawer__failed">
+          <div>{state.message}<br /><a href={ad.adLibraryUrl} target="_blank" rel="noopener noreferrer">Open in Ad Library</a></div>
+        </div>
+      ) : (
+        <button type="button" className="cs-comp-drawer__play" onClick={play} disabled={state.status === "loading"} aria-label="Play video">
+          <span>{state.status === "loading" ? <Loader2 className="h-6 w-6 animate-spin" /> : <Play className="h-6 w-6 fill-current" />}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+AdMedia.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired };
+
+function Field({ label, children }) {
+  if (!children || (Array.isArray(children) && !children.length)) return null;
+  return <div className="cs-comp-field"><dt>{label}</dt><dd>{children}</dd></div>;
+}
+Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
+
+/**
+ * "Make something like this" at the foot of the drawer, for this brand's
+ * selected product. The ad becomes a reference for the generators the app
+ * already has, and the result lands in Generate:
+ *   video ad → a video brief built on it: concept, three hooks, the script and headlines
+ *   image ad → statics that use it as the concept reference
+ * The writers keep the ad's structure and register and never its wording,
+ * claims or numbers.
+ */
+function GenerateActions({ ad, clientId, productId }) {
+  const { track } = useJobs();
+  const [busy, setBusy] = useState(null);
+  const isVideo = ad.mediaType === "video";
+  const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
+  if (!isVideo && !isImage) return null;
+  const analyzed = ad.analysisStatus === "analyzed";
+  const blocked = !productId ? "Select a product to generate for." : !analyzed ? "Analyze this ad first." : null;
+
+  const run = async (kind, count = 1) => {
+    setBusy(kind);
+    try {
+      const { fileId } = await creativeApi.prepareCompetitorReference(ad.id, clientId);
+      if (kind === "static") {
+        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", conceptReferenceIds: [fileId], variationCount: count });
+        track(jobId, { kind: "generate_ad", brandId: clientId, productId, label: `Static like ${ad.brandName}'s ad` });
+        toast.success(`Making ${count} ${count === 1 ? "static" : "statics"} with this ad as the reference. ${count === 1 ? "It" : "They"}'ll be in Generate → Statics.`);
+      } else {
+        const { jobId } = await creativeApi.generateConceptBrief({ productId, format: "video", count, referenceFileId: fileId });
+        track(jobId, { kind: "generate_brief", brandId: clientId, productId, label: `Video brief from ${ad.brandName}'s ad` });
+        toast.success(`Writing ${count === 1 ? "a video brief" : `${count} video briefs`} from this ad: concept, hooks, script and headlines. In Generate → Briefs when done.`);
+      }
+    } catch (error) {
+      toast.error(error.message || "Couldn't start that");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <footer className="cs-ad-drawer__actions">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild disabled={Boolean(blocked) || busy != null}>
+          <button type="button" className="cs-primary-button">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Generate from this ad <ChevronDown className="h-4 w-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" side="top" className="cs-select-content bg-white">
+          {isVideo && <DropdownMenuItem onSelect={() => run("brief", 1)}>Video brief (hooks, script, headlines)</DropdownMenuItem>}
+          {isVideo && <DropdownMenuItem onSelect={() => run("brief", 3)}>3 video briefs, different takes</DropdownMenuItem>}
+          {isImage && <DropdownMenuItem onSelect={() => run("static", 1)}>Static like this</DropdownMenuItem>}
+          {isImage && <DropdownMenuItem onSelect={() => run("static", 3)}>3 statics like this</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <p className="cs-comp-note">{blocked || "Keeps this ad's structure and style, with your product, personas and voice. Never its wording or claims."}</p>
+    </footer>
+  );
+}
+GenerateActions.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string };
+
+export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, onChanged }) {
+  const [ad, setAd] = useState(null);
+  const [error, setError] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
+
+  const load = async () => {
+    try { const r = await creativeApi.getCompetitorAd(adId, clientId); setAd(r.ad); } catch (e) { setError(e.message); }
+  };
+  useEffect(() => {
+    setAd(null); setError(null);
+    if (adId) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adId, clientId]);
+  // An ad queued for analysis: look again until it is done.
+  const pending = Boolean(ad) && ["queued", "processing"].includes(ad.analysisStatus);
+  useEffect(() => {
+    if (!pending) return undefined;
+    const timer = setInterval(load, 6000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, adId]);
+
+  const analyze = async () => {
+    setAnalyzing(true);
+    try { await creativeApi.analyzeCompetitorAd(adId, clientId); await load(); onChanged?.(); }
+    catch (e) { toast.error(e.message); } finally { setAnalyzing(false); }
+  };
+  const formula = ad?.hookFormula || {};
+  const hook = ad ? ad.firstSpokenSentence || ad.firstOverlayHeadline || ad.title : "";
+
+  return (
+    <DialogPrimitive.Root open={Boolean(adId)} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="cs-ad-drawer-overlay" />
+        <DialogPrimitive.Content className="cs-ad-drawer" aria-describedby={undefined}>
+          <header className="cs-ad-drawer__header">
+            <div className="min-w-0">
+              <DialogPrimitive.Title className="cs-ad-drawer__title">{ad ? `${ad.brandName} · ${MEDIA_LABEL[ad.mediaType] || ad.mediaType} ad` : "Ad"}</DialogPrimitive.Title>
+              {ad && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <TierBadge tier={ad.winnerTier} />
+                  {ad.isActive === false && <span className="cs-comp-tag">Stopped</span>}
+                  {ad.isActive == null && <span className="cs-comp-tag" title="Not seen in the latest refresh; it may still be running.">Status unknown</span>}
+                  <a href={ad.adLibraryUrl} target="_blank" rel="noopener noreferrer" className="cs-ad-drawer__manager-link">Ad Library <ExternalLink className="h-3 w-3" /></a>
+                </div>
+              )}
+            </div>
+            <DialogPrimitive.Close className="cs-ad-drawer__close" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
+          </header>
+          <CsScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+            <div className="cs-ad-drawer__body">
+              {error && <p className="text-sm text-red-600">{error}</p>}
+              {!ad && !error && <div className="grid place-items-center py-16"><Loader2 className="h-5 w-5 animate-spin text-neutral-400" /></div>}
+              {ad && (
+                <>
+                  <div className="cs-comp-drawer__lead">
+                    <AdMedia ad={ad} clientId={clientId} />
+                    <div className="min-w-0">
+                      {hook && <p className="cs-ad-drawer__hook">{hook}</p>}
+                      <dl className="cs-ad-drawer__stats mt-3">
+                        {ad.daysRunning != null && <div><dt>{ad.isActive === false ? "Ran for" : "Running"}</dt><dd>{ad.daysRunning}d</dd></div>}
+                        {ad.bestRank != null && <div><dt>Rank by impressions</dt><dd>#{ad.bestRank}</dd></div>}
+                        <div><dt>Variants live</dt><dd>{ad.collationCount || 1}</dd></div>
+                      </dl>
+                      <p className="cs-comp-note mt-3">Tier, rank and days running are signals. Meta publishes no spend or results for other brands&apos; ads.</p>
+                    </div>
+                  </div>
+
+                  <section className="cs-comp-drawer__section">
+                    <h3 className="cs-intel-subsection-title">Copy</h3>
+                    <dl className="grid gap-2.5">
+                      <Field label="Headline">{ad.title}</Field>
+                      <Field label="Primary text">{ad.bodyText}</Field>
+                      <div className="cs-comp-fields"><Field label="Button">{ad.ctaText}</Field><Field label="Sends people to">{ad.landingDomain}</Field></div>
+                    </dl>
+                  </section>
+
+                  <section className="cs-comp-drawer__section">
+                    <h3 className="cs-intel-subsection-title">Analysis</h3>
+                    {ad.analysisStatus === "analyzed" ? (
+                      <dl className="grid gap-2.5">
+                        <div className="cs-comp-fields">
+                          <Field label="Hook type">{ad.hookStyle && humanize(ad.hookStyle)}</Field>
+                          <Field label="Format">{ad.conceptClassification}</Field>
+                          <Field label="Awareness stage">{ad.awarenessStage && humanize(ad.awarenessStage)}</Field>
+                          <Field label="Emotion">{ad.emotionalTrigger}</Field>
+                        </div>
+                        <Field label="Angle">{ad.primaryAngle}</Field>
+                        <Field label="Offer">{ad.offer}</Field>
+                        <Field label="Who it speaks to">{ad.audienceSignal}</Field>
+                        <Field label="Why the hook works">{[formula.pattern_interrupt, formula.qualifier, formula.gap].filter(Boolean).join(" ")}</Field>
+                        <Field label="Structure">{(ad.buildingBlocks || []).map(humanize).join(" → ")}</Field>
+                        <Field label="What it looks like">{ad.mediaDescription}</Field>
+                        <Field label="Transcript">{ad.transcript}</Field>
+                      </dl>
+                    ) : pending ? (
+                      <p className="flex items-center gap-2 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Analyzing this ad…</p>
+                    ) : ad.mediaType === "catalog" || ad.mediaType === "other" ? (
+                      <p className="cs-comp-note">Catalog ads are product feeds, so they are not analyzed.</p>
+                    ) : (
+                      <div className="grid gap-2 justify-items-start">
+                        <p className="cs-comp-note">{ad.analysisStatus === "failed" ? "The last analysis failed." : "Only a brand's top ads are analyzed automatically."}</p>
+                        <button type="button" className="cs-weekly-static-button" onClick={analyze} disabled={analyzing}>{analyzing ? "Starting…" : "Analyze this ad"}</button>
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+            </div>
+          </CsScrollArea>
+          {ad && <GenerateActions ad={ad} clientId={clientId} productId={productId} />}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+CompetitorAdDrawer.propTypes = { adId: PropTypes.string, clientId: PropTypes.string.isRequired, productId: PropTypes.string, onClose: PropTypes.func.isRequired, onChanged: PropTypes.func };
