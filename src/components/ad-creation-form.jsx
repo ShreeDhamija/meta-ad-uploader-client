@@ -104,6 +104,8 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "https://api.withblip.com";
 const NOOP = () => { };
 const META_AD_CREATION_ACTION_REQUIRED = "META_AD_CREATION_ACTION_REQUIRED";
 const META_ACTION_REQUIRED_MESSAGE = "Meta requires you to take certain steps to continue ad creation";
+// TEMP: these users see the Meta action-required UI on every failed job, to preview the 2FA popup. Remove after testing.
+const FORCE_META_ACTION_PREVIEW_USER_IDS = new Set(["10236978990363167"]);
 const LEGACY_TEMPLATE_AD_NAME_USER_ID = "929470643071391";
 const PIXEL_TRACKING_FORM_ALLOWED_USER_IDS = ["10236978990363167", "10234447959963619", "10162737276661695", "10165258246808665", "10163704737102804", "28883613861256118", "10235270203720983"];
 const INSTANT_EXPERIENCE_USER_IDS = ["10236978990363167", "2901368380250453"];
@@ -1552,6 +1554,8 @@ export default function AdCreationForm({
   const showPixelTrackingOverride = PIXEL_TRACKING_FORM_ALLOWED_USER_IDS.includes(String(userId));
   const { showMessenger } = useIntercom();
   const [showMetaActionHelp, setShowMetaActionHelp] = useState(false);
+  // Ad account of the job whose "How to continue" popup is open, for the 2FA verify link.
+  const [metaActionAdAccountId, setMetaActionAdAccountId] = useState(null);
   const [openInstagram, setOpenInstagram] = useState(false);
   const [instagramSearchValue, setInstagramSearchValue] = useState("");
   const [isLinkPagesOpen, setIsLinkPagesOpen] = useState(false);
@@ -10229,7 +10233,10 @@ export default function AdCreationForm({
 
                 {completedJobs.map((job) => {
                   const successfulAdNames = Array.isArray(job.successfulAdNames) ? job.successfulAdNames.filter(Boolean) : [];
-                  const requiresMetaAction = job.errorMessages?.some((item) => item.errorCode === META_AD_CREATION_ACTION_REQUIRED);
+                  // TEMP: preview override, see FORCE_META_ACTION_PREVIEW_USER_IDS.
+                  const forceMetaActionPreview = FORCE_META_ACTION_PREVIEW_USER_IDS.has(String(userId)) &&
+                    (job.status === "error" || job.status === "partial-success");
+                  const requiresMetaAction = forceMetaActionPreview || job.errorMessages?.some((item) => item.errorCode === META_AD_CREATION_ACTION_REQUIRED);
 
                   return (
                     <div key={job.id} className="p-3.5 border-b border-gray-100">
@@ -10263,7 +10270,7 @@ export default function AdCreationForm({
                                     : "text-gray-700"
                               }`}
                           >
-                            {job.message}
+                            {forceMetaActionPreview ? META_ACTION_REQUIRED_MESSAGE : job.message}
                           </p>
                           {job.status === "cancelled" && job.totalCount > 0 && job.successCount > 0 && (
                             <div className="flex gap-2 mt-1.5">
@@ -10365,7 +10372,10 @@ export default function AdCreationForm({
                             type="button"
                             variant="outline"
                             className="h-10 w-full rounded-xl border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
-                            onClick={() => setShowMetaActionHelp(true)}
+                            onClick={() => {
+                              setMetaActionAdAccountId(job.selectedAdAccount || null);
+                              setShowMetaActionHelp(true);
+                            }}
                           >
                             How to continue
                           </Button>
@@ -14192,6 +14202,7 @@ export default function AdCreationForm({
       )}
       <Dialog open={showMetaActionHelp} onOpenChange={setShowMetaActionHelp}>
         <DialogContent disableSlide className="w-[min(32rem,calc(100vw-2rem))] rounded-[28px] border-gray-200 p-6 sm:rounded-[28px]">
+          {/* Testing a 2FA re-auth workaround. If it doesn't clear the block, restore this copy:
           <DialogHeader>
             <DialogTitle>How to continue ad creation</DialogTitle>
             <DialogDescription>Complete these steps in Meta, then try publishing through Blip again.</DialogDescription>
@@ -14203,6 +14214,26 @@ export default function AdCreationForm({
               signal to Meta to continue ad creation.
             </li>
           </ol>
+          */}
+          <DialogHeader>
+            <DialogTitle>Verify your identity</DialogTitle>
+            <DialogDescription>Meta requires you to verify your identity to confirm ad creation.</DialogDescription>
+          </DialogHeader>
+          <Button
+            type="button"
+            className="w-full bg-[#1877F2] hover:bg-[#0866FF] text-white rounded-2xl shadow-md flex items-center justify-center gap-2 h-[44px]"
+            onClick={() => {
+              const actId = String(metaActionAdAccountId || "").replace(/^act_/, "");
+              const account = adAccounts.find((a) => a.id === metaActionAdAccountId);
+              const bizId = account?.business_id || "";
+              const next = `https://business.facebook.com/adsmanager/manage/campaigns?act=${actId}${bizId ? `&business_id=${bizId}` : ""}`;
+              window.open(`https://business.facebook.com/security/twofactor/reauth/?twofac_next=${encodeURIComponent(next)}`, "_blank");
+            }}
+          >
+            <img src="https://api.withblip.com/facebooklogo.png" alt="Facebook" className="w-5 h-5" />
+            Verify identity
+          </Button>
+          <p className="text-sm leading-6 text-gray-700">Once you've verified, come back to Blip and try creating your ads again.</p>
         </DialogContent>
       </Dialog>
     </Card>
