@@ -15,7 +15,8 @@ import { ViewLoading, EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import { humanize } from "../JsonView";
 import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown } from "./CompetitorAds";
-import { MEDIA_LABEL, STATUS_LABEL, TIER_LABEL, adLibraryPageUrl } from "../competitor-labels";
+import CompetitorBrandPanel from "./CompetitorBrandPanel";
+import { MEDIA_LABEL, STATUS_LABEL, TIER_LABEL } from "../competitor-labels";
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -57,6 +58,8 @@ export default function InspirationView({ ctx }) {
   const [addOpen, setAddOpen] = useState(false);
   const [openAdId, setOpenAdId] = useState(null);
   const adsTicket = useRef(0);
+  // Single-brand view only: the brand's best ads ever, stopped ones included (fetched on demand).
+  const [allTime, setAllTime] = useState(null); // null | { loading } | { items, fetchedAt } | { error }
 
   const load = async (cid) => {
     setLoading(true);
@@ -97,6 +100,7 @@ export default function InspirationView({ ctx }) {
   }, [selectedBrandId, selectedProductId]);
 
   useEffect(() => { loadAds(0); }, [loadAds]);
+  useEffect(() => { setAllTime(null); }, [brandFilter, selectedBrandId]);
   // Typing in the search box: wait until it stops.
   useEffect(() => { const timer = setTimeout(() => setSearch(query.trim()), 350); return () => clearTimeout(timer); }, [query]);
   // A newly tracked brand is fetching its ads: look again until it has them.
@@ -166,7 +170,18 @@ export default function InspirationView({ ctx }) {
   const showUploads = source !== "competitors";
   const hasBrands = tracked.brands.length > 0;
   const selectedBrandRow = tracked.brands.find((b) => b.brandId === brandFilter);
-  const nothing = (!showAds || ads.items.length === 0) && (!showUploads || uploads.length === 0);
+  const toggleAllTime = async () => {
+    if (allTime) { setAllTime(null); return; }
+    setAllTime({ loading: true });
+    try {
+      const r = await creativeApi.getCompetitorAllTime(selectedBrandRow.linkId);
+      setAllTime({ items: r.items, fetchedAt: r.fetchedAt });
+    } catch (e) { setAllTime(null); setErr(e.message); }
+  };
+  // In the all-time view the grid is that one list: no paging, no uploads, no filters.
+  const allTimeOn = Boolean(allTime) && Boolean(selectedBrandRow);
+  const gridAds = allTimeOn ? (allTime.items || []) : ads.items;
+  const nothing = allTimeOn ? !allTime.loading && gridAds.length === 0 : (!showAds || ads.items.length === 0) && (!showUploads || uploads.length === 0);
 
   return (
     <div className="cs-comp">
@@ -178,10 +193,15 @@ export default function InspirationView({ ctx }) {
         onSelect={(id) => { setBrandFilter(id); if (id) setSource("competitors"); }}
         onAdd={() => setAddOpen(true)} onChanged={() => { loadBrands(); loadAds(0); }} />
 
+      {selectedBrandRow && (
+        <CompetitorBrandPanel key={selectedBrandRow.linkId} brand={selectedBrandRow} clientId={selectedBrandId} productId={selectedProductId || null}
+          onClose={() => { setBrandFilter(null); setSource("all"); }} />
+      )}
+
       <section className="cs-intel-panel">
         <header className="cs-intel-panel__header">
           <div className="min-w-0">
-            <h2>Reference ads</h2>
+            <h2>{selectedBrandRow ? `${selectedBrandRow.name}'s ads` : "Reference ads"}</h2>
             <p className="cs-intel-panel__subheader">Tracked brands&apos; ads and the references you upload, in one place. Open one to see its analysis or generate from it.</p>
           </div>
         </header>
@@ -206,7 +226,13 @@ export default function InspirationView({ ctx }) {
               <Search className="h-4 w-4" />
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" />
             </div>
-            {showAds && (
+            {selectedBrandRow && (
+              <button type="button" className={`cs-comp-filter ${allTimeOn ? "is-active" : ""}`} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
+                title="This brand's best ads ever by impressions, including ones it has stopped running. Fetched from the Ad Library when you turn it on.">
+                {allTime?.loading ? "Loading…" : "All-time top ads"}
+              </button>
+            )}
+            {showAds && !allTimeOn && (
               <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort tracked brands' ads" className="cs-comp-sort">
                 {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
@@ -215,19 +241,22 @@ export default function InspirationView({ ctx }) {
 
           <div className="cs-comp-summary">
             <span>
-              {[showAds && hasBrands && `${ads.total} ${ads.total === 1 ? "ad" : "ads"} from ${selectedBrandRow ? selectedBrandRow.name : "tracked brands"}`,
-                showUploads && `${uploads.length} uploaded`].filter(Boolean).join(" · ")}
-              {analyzedOnly && " · analyzed ads only"}
+              {allTimeOn
+                ? (allTime.loading ? "Fetching from the Ad Library…" : `${gridAds.length} all-time top ads by impressions, stopped ones included. Filters and search do not apply here.`)
+                : <>
+                  {[showAds && hasBrands && `${ads.total} ${ads.total === 1 ? "ad" : "ads"} from ${selectedBrandRow ? selectedBrandRow.name : "tracked brands"}`,
+                    showUploads && `${uploads.length} uploaded`].filter(Boolean).join(" · ")}
+                  {analyzedOnly && " · analyzed ads only"}
+                </>}
             </span>
             {activeFilterCount > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}
-            {selectedBrandRow && <a target="_blank" rel="noopener noreferrer" href={adLibraryPageUrl(selectedBrandRow.pageId)}>All of {selectedBrandRow.name}&apos;s ads in the Ad Library</a>}
           </div>
 
-          {showUploads && (
+          {showUploads && !allTimeOn && (
             <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next reference" disabled={busy} />
           )}
 
-          {(loading && items.length === 0) || (adsLoading && ads.items.length === 0 && hasBrands && showAds && uploads.length === 0) ? <ViewLoading label="Loading ads…" /> : nothing ? (
+          {(allTimeOn && allTime.loading) || (loading && items.length === 0) || (adsLoading && ads.items.length === 0 && hasBrands && showAds && uploads.length === 0) ? <ViewLoading label="Loading ads…" /> : nothing ? (
             activeFilterCount > 0
               ? <EmptyState icon={Heart} title="Nothing matches these filters" hint="Clear a filter to see more ads." />
               : source === "uploaded" || hasBrands
@@ -238,8 +267,8 @@ export default function InspirationView({ ctx }) {
           ) : (
             <>
               <div className="cs-comp-grid">
-                {showAds && ads.items.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} />)}
-                {showUploads && uploads.map((it) => (
+                {(showAds || allTimeOn) && gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} />)}
+                {showUploads && !allTimeOn && uploads.map((it) => (
                   <div key={it.id} className="cs-comp-card">
                     <span className="cs-comp-card__media">
                       {it.imageUrl ? <img src={it.imageUrl} alt={it.fileName} loading="lazy" /> : it.fileType === "video" ? "Video (not stored)" : "No preview"}
@@ -272,7 +301,7 @@ export default function InspirationView({ ctx }) {
                   </div>
                 ))}
               </div>
-              {showAds && ads.nextOffset != null && (
+              {showAds && !allTimeOn && ads.nextOffset != null && (
                 <div className="cs-comp-more">
                   <button type="button" className="cs-weekly-static-button" disabled={adsLoading} onClick={() => loadAds(ads.nextOffset)}>
                     {adsLoading ? "Loading…" : `Show more (${ads.total - ads.items.length} left)`}

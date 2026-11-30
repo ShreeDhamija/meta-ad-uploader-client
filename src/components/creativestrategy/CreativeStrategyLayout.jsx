@@ -56,7 +56,7 @@ const RESULT_TABS = {
   ingest_context: "products", analyze_ads: "intelligence", trending_creative: "intelligence",
   research: "research", monthly_review: "monthly", generate_library: "library",
   generate_ad: "generate", generate_scripts: "generate", generate_brief: "generate",
-  inspo_analyze: "inspiration", competitor_sync: "inspiration", competitor_analyze: "inspiration", weekly_strategy: "weekly", weekly_brief: "weekly",
+  inspo_analyze: "inspiration", competitor_sync: "inspiration", competitor_analyze: "inspiration", competitor_research: "inspiration", weekly_strategy: "weekly", weekly_brief: "weekly",
 };
 // The Generate sub-tab a generation job's results open in.
 const GENERATE_MODES = { generate_ad: "statics", generate_scripts: "scripts", generate_brief: "briefs" };

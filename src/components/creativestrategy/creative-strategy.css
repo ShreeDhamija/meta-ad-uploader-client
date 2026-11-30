@@ -6234,3 +6234,15 @@ button.cs-cm-cell:hover { border-color: rgba(108, 52, 3, 0.55); box-shadow: 0 8p
 button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-cm-item__thumb { width: 54px; height: 68px; overflow: hidden; border-radius: 9px; background: #f6f0ea; }
 .cs-cm-item__thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Inspiration: the single-brand view's research summary. */
+.cs-comp-research { border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 16px; background: #fffaf4; }
+.cs-comp-research__toggle { display: flex; width: 100%; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; color: #6c3403; text-align: left; }
+.cs-comp-research__eyebrow { display: block; color: #8a746c; font-size: 10.5px; font-weight: 600; }
+.cs-comp-research__summary { display: block; margin-top: 3px; color: #30150a; font-size: 12.5px; line-height: 1.55; }
+.cs-comp-research__summary.is-clamped { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cs-comp-research__body { display: grid; gap: 12px; padding: 4px 14px 14px; border-top: 1px solid rgba(108, 52, 3, 0.14); }
+.cs-comp-research__body > :first-child { margin-top: 10px; }
+.cs-comp-research__ad { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid rgba(108, 52, 3, 0.16); border-radius: 12px; background: #fff; font-size: 12px; }
+.cs-comp-research__ad strong { color: #30150a; font-weight: 650; }
+.cs-comp-bullets { display: grid; gap: 4px; padding-left: 16px; list-style: disc; }
