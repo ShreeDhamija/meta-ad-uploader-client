@@ -638,7 +638,7 @@ const observed = (value) => {
   return body && !NOT_OBSERVED.test(body) ? body : "";
 };
 
-function CompetitorCard({ competitor, index, full }) {
+export function CompetitorCard({ competitor, index, full }) {
   const angles = strings(competitor.angles);
   const extras = Object.entries(competitor).filter(([key, value]) => !COMPETITOR_HANDLED.has(key) && isFilled(value));
   const copy = competitor.copy_patterns && typeof competitor.copy_patterns === "object"

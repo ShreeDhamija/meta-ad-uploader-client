@@ -1,41 +1,29 @@
-// The brand view on the Inspiration page: shown when the grid is filtered to
-// one tracked brand. A research summary of the brand (expandable), a button to
-// research it for this account, and what its stored ads look like at a glance.
+// The brand view on the Inspiration page: shown when one tracked brand is
+// selected. A two-line research summary that opens the full research in a
+// popup (the same card the Research page uses for a competitor), a button to
+// research the brand for this account, and its stored ads at a glance.
 // The summary comes from this account's own research on the brand when that
 // exists, otherwise from the brand's entry in the product's research scan.
 // Data: GET /competitors/:linkId/overview. Styles: the "Inspiration" block.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, ChevronDown, ExternalLink, Loader2, Sparkles, X } from "lucide-react";
+import { BadgeCheck, ExternalLink, Loader2, Maximize2, Sparkles, X } from "lucide-react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
 import { useJobs } from "../JobsContext";
-import { humanize } from "../JsonView";
+import { CsScrollArea } from "../ui";
 import { TIER_LABEL, adLibraryPageUrl } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
+import { CompetitorCard } from "./ResearchSections";
 
 const list = (value) => (Array.isArray(value) ? value.filter((v) => typeof v === "string" && v.trim()) : []);
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const when = (value) => (value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+// Fields the popup shows itself, or that are bookkeeping, so the research card does not repeat them.
+const OWN_FIELDS = new Set(["summary", "how_to_differentiate", "generated_at", "product_id", "ads_used", "homepage_read"]);
 
-function Bullets({ label, items }) {
-  if (!items.length) return null;
-  return (
-    <div className="cs-comp-field">
-      <dt>{label}</dt>
-      <dd><ul className="cs-comp-bullets">{items.map((item) => <li key={item}>{item}</li>)}</ul></dd>
-    </div>
-  );
-}
-Bullets.propTypes = { label: PropTypes.string.isRequired, items: PropTypes.array.isRequired };
-
-function Line({ label, children }) {
-  if (!children) return null;
-  return <div className="cs-comp-field"><dt>{label}</dt><dd>{children}</dd></div>;
-}
-Line.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
-
-export default function CompetitorBrandPanel({ brand, clientId, productId = null, onClose }) {
+export default function CompetitorBrandPanel({ brand, clientId, productId = null, onClose, onFindAnother = null }) {
   const { track } = useJobs();
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState(null);
@@ -61,7 +49,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
     const timer = setInterval(async () => {
       const r = await load();
       const at = r?.research?.source === "brand_research" && r.research.at ? new Date(r.research.at).getTime() : 0;
-      if (at >= waitingSince) { setWaitingSince(null); setOpen(true); toast.success(`Research on ${brand.name} is ready`); }
+      if (at >= waitingSince) { setWaitingSince(null); toast.success(`Research on ${brand.name} is ready`); }
       else if (Date.now() - waitingSince > 5 * 60_000) setWaitingSince(null);
     }, 8000);
     return () => clearInterval(timer);
@@ -82,95 +70,76 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const tiers = (overview?.mix?.tiers || []).filter((t) => t.value && t.value !== "unranked");
   const formats = (overview?.mix?.formats || []).slice(0, 3);
   const landings = (overview?.mix?.landings || []).slice(0, 2);
-  const topAds = Array.isArray(data.top_ads) ? data.top_ads.slice(0, 5) : [];
-  const copy = data.copy_patterns && typeof data.copy_patterns === "object" ? data.copy_patterns : {};
+  // Synced fine, nothing live: the brand advertises from another page.
+  const noAds = brand.syncState === "ok" && brand.storedAds === 0;
+  const fetching = brand.syncState === "pending";
+  const differ = list(data.how_to_differentiate);
+  const card = Object.fromEntries(Object.entries(data).filter(([key]) => !OWN_FIELDS.has(key)));
+  const source = own ? `Your research on this brand · ${when(blurb?.at)}` : `From your product research · ${when(blurb?.at)}`;
 
   return (
-    <section className="cs-intel-panel">
-      <header className="cs-intel-panel__header">
+    <section className="cs-intel-panel cs-comp-brandpanel">
+      <header className="cs-comp-brandpanel__head">
         <div className="flex min-w-0 items-center gap-3">
           <BrandLogo url={brand.logoUrl} name={brand.name} size={40} />
           <div className="min-w-0">
             <h2 className="flex items-center gap-1.5">{brand.name}{brand.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" />}</h2>
             <p className="cs-intel-panel__subheader">
-              {[brand.domain, brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
+              {[brand.igUsername ? `@${brand.igUsername}` : brand.domain, brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
                 overview?.counts && `${overview.counts.stored} stored, ${overview.counts.analyzed} analyzed`].filter(Boolean).join(" · ")}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="cs-ad-drawer__manager-link">Ad Library <ExternalLink className="h-3 w-3" /></a>
-          <button type="button" className="cs-weekly-static-button" onClick={research} disabled={Boolean(waitingSince)}>
-            {waitingSince ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {waitingSince ? "Researching…" : own ? "Refresh research" : "Research this brand"}
-          </button>
-          <button type="button" className="cs-ad-drawer__close" onClick={onClose} aria-label={`Show every brand, not just ${brand.name}`}><X className="h-4 w-4" /></button>
+          {!noAds && (
+            <button type="button" className="cs-weekly-static-button" onClick={research} disabled={Boolean(waitingSince) || fetching}>
+              {waitingSince ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {waitingSince ? "Researching…" : own ? "Refresh research" : "Research this brand"}
+            </button>
+          )}
+          <button type="button" className="cs-ad-drawer__close" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X className="h-4 w-4" /></button>
         </div>
       </header>
-      <div className="cs-intel-panel__body cs-comp">
+
+      <div className="cs-comp">
         {error && <p className="text-sm text-red-600">{error}</p>}
         {!overview && !error && <p className="flex items-center gap-2 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Loading…</p>}
 
-        {overview && (blurb ? (
+        {overview && noAds && (
           <div className="cs-comp-research">
-            <button type="button" className="cs-comp-research__toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            <div className="cs-comp-research__toggle" style={{ cursor: "default" }}>
               <span className="min-w-0">
-                <span className="cs-comp-research__eyebrow">
-                  {own ? `Your research on this brand · ${when(blurb.at)}` : `From your product research · ${when(blurb.at)}`}
+                <span className="cs-comp-research__eyebrow">This page is not running any ads</span>
+                <span className="cs-comp-research__summary">
+                  We checked Meta&apos;s Ad Library for this page and it has no active ads. Big brands often advertise from a country or product page
+                  instead of their main one. Remove this one and track the page that runs the ads.
                 </span>
-                <span className={`cs-comp-research__summary ${open ? "" : "is-clamped"}`}>{text(data.summary) || text(data.patterns_and_takeaways) || "Research summary"}</span>
               </span>
-              <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+              {onFindAnother && <button type="button" className="cs-weekly-static-button shrink-0" onClick={onFindAnother}>Find another page</button>}
+            </div>
+          </div>
+        )}
+
+        {overview && !noAds && (blurb ? (
+          <div className="cs-comp-research">
+            <button type="button" className="cs-comp-research__toggle" onClick={() => setOpen(true)} title="Open the full research">
+              <span className="min-w-0">
+                <span className="cs-comp-research__eyebrow">{source}</span>
+                <span className="cs-comp-research__summary is-clamped">{text(data.summary) || text(data.patterns_and_takeaways) || "Research summary"}</span>
+              </span>
+              <Maximize2 className="h-4 w-4 shrink-0" />
             </button>
-            {open && (
-              <dl className="cs-comp-research__body">
-                <Bullets label="How to differ from them" items={list(data.how_to_differentiate)} />
-                <Line label="What they do well, and their gaps">{text(data.patterns_and_takeaways)}</Line>
-                <Bullets label="Angles they use" items={list(data.angles)} />
-                <Bullets label="Hooks on screen" items={list(data.text_hooks)} />
-                <Bullets label="How their ads open" items={list(data.visual_hooks)} />
-                <Bullets label="Offers" items={list(data.offers)} />
-                <div className="cs-comp-fields">
-                  <Line label="Creative types">{list(data.creative_types).map(humanize).join(", ")}</Line>
-                  <Line label="Awareness stages">{list(data.awareness_stages_targeted).map(humanize).join(", ")}</Line>
-                  <Line label="Who appears">{text(data.creators)}</Line>
-                  <Line label="Editing">{text(data.editing_style)}</Line>
-                  <Line label="How often they launch">{text(data.creative_velocity) && humanize(text(data.creative_velocity))}</Line>
-                  <Line label="Emotions">{list(data.emotions).join(", ")}</Line>
-                </div>
-                <Line label="Primary text pattern">{text(copy.primary_text)}</Line>
-                <Line label="Headline pattern">{text(copy.headlines)}</Line>
-                {topAds.length > 0 && (
-                  <div className="cs-comp-field">
-                    <dt>Ads the research singled out</dt>
-                    <dd className="grid gap-2">
-                      {topAds.map((ad, index) => (
-                        <div key={index} className="cs-comp-research__ad">
-                          <strong>{[text(ad.format) && humanize(text(ad.format)), ad.running_days != null && `${ad.running_days}d`, text(ad.angle)].filter(Boolean).join(" · ")}</strong>
-                          {text(ad.text_hook) && <span>{text(ad.text_hook)}</span>}
-                          {text(ad.why_it_works) && <span className="cs-comp-note">{text(ad.why_it_works)}</span>}
-                        </div>
-                      ))}
-                    </dd>
-                  </div>
-                )}
-                <p className="cs-comp-note">
-                  {own
-                    ? `Written from ${data.ads_used || 0} of this brand's analyzed ads${data.homepage_read ? " and its website" : ""}. Ad Library data has no spend or results, so "works" here means long-running, high-ranked or much-duplicated.`
-                    : "This is the brand's entry in your product research. Research it here for a read based on its tracked ads."}
-                </p>
-              </dl>
-            )}
           </div>
         ) : (
           <p className="cs-comp-note">
-            No research on {brand.name} yet. {overview.counts?.analyzed > 0
-              ? "Research it to get a summary of how it advertises and how your ads can differ."
-              : "Its ads are still being fetched and analyzed; research works best once that finishes."}
+            {fetching
+              ? `Fetching ${brand.name}'s ads from the Ad Library. This takes a minute or two; research works best once it finishes.`
+              : `No research on ${brand.name} yet. Research it for a summary of how it advertises and how your ads can differ.`}
           </p>
         ))}
 
-        {overview && (tiers.length > 0 || formats.length > 0 || landings.length > 0) && (
+        {overview && !noAds && (tiers.length > 0 || formats.length > 0 || landings.length > 0) && (
           <div className="cs-comp-card__tags">
             {tiers.map((t) => <span key={t.value} className="cs-comp-tag" data-tier={t.value}>{t.count} {TIER_LABEL[t.value] || t.value}</span>)}
             {formats.map((f) => <span key={f.value} className="cs-comp-tag">{f.count} {f.value}</span>)}
@@ -178,7 +147,44 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           </div>
         )}
       </div>
+
+      {/* The full research, laid out as the Research page lays out a competitor. Rendered inside the
+          page root so the Research styles apply. */}
+      <DialogPrimitive.Root open={open && Boolean(blurb)} onOpenChange={setOpen}>
+        <DialogPrimitive.Portal container={typeof document !== "undefined" ? document.querySelector(".creative-strategy") : undefined}>
+          <DialogPrimitive.Overlay className="cs-ad-drawer-overlay" />
+          <DialogPrimitive.Content className="cs-comp-modal" aria-describedby={undefined}>
+            <header className="cs-ad-drawer__header">
+              <div className="min-w-0">
+                <p className="cs-sm-detail__eyebrow">{source}</p>
+                <DialogPrimitive.Title className="cs-ad-drawer__title">{brand.name}</DialogPrimitive.Title>
+              </div>
+              <DialogPrimitive.Close className="cs-ad-drawer__close" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
+            </header>
+            <CsScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+              <div className="cs-comp-modal__body">
+                {text(data.summary) && <p className="cs-comp-modal__summary">{text(data.summary)}</p>}
+                {differ.length > 0 && (
+                  <div className="cs-comp-research cs-comp-modal__differ">
+                    <strong>How your ads can differ</strong>
+                    <ul className="cs-comp-bullets">{differ.map((item) => <li key={item}>{item}</li>)}</ul>
+                  </div>
+                )}
+                <CompetitorCard competitor={{ ...card, name: card.name || brand.name }} index={0} full />
+                <p className="cs-comp-note">
+                  {own
+                    ? `Written from ${data.ads_used || 0} of this brand's analyzed ads${data.homepage_read ? " and its website" : ""}. Ad Library data has no spend or results, so a "top" ad here means long-running, high-ranked or much-duplicated.`
+                    : "This is the brand's entry in your product research. Use Research this brand for a read based on its tracked ads."}
+                </p>
+              </div>
+            </CsScrollArea>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </section>
   );
 }
-CompetitorBrandPanel.propTypes = { brand: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string, onClose: PropTypes.func.isRequired };
+CompetitorBrandPanel.propTypes = {
+  brand: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string,
+  onClose: PropTypes.func.isRequired, onFindAnother: PropTypes.func,
+};

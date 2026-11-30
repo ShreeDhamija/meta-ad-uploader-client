@@ -71,7 +71,7 @@ const DESCRIPTIONS = {
   research: "Run the 7-phase research agent → personas, brand deep dive, language bank.",
   library: "Generate draft hooks, headlines, and primary text from personas and analyzed ads.",
   generate: "Generate static image ads, video scripts, and creative briefs from brand/product context.",
-  inspiration: "Upload reference ads (image/video) and mine their structure for on-brand adaptation.",
+  inspiration: "Track other brands' ads and upload your own references. Tracked brands' ads are read from Meta's Ad Library every week; the top ones are analyzed and feed research and weekly strategy.",
   weekly: "New ad concepts for this account, built from your latest ad results and research. A fresh set lands every Monday. Approve the ones you like to turn them into briefs.",
 };
 

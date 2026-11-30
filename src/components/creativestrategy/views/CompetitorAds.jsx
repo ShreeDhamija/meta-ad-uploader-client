@@ -5,20 +5,17 @@
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, ChevronDown, ExternalLink, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, Sparkles, Trash2, X } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, Video, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CsScrollArea } from "../ui";
 import { humanize } from "../JsonView";
 import { useJobs } from "../JobsContext";
 import { MEDIA_LABEL, TIER_HINT, TIER_LABEL, adHook, adLibraryPageUrl } from "../competitor-labels";
 
-const compact = (n) => (n == null ? "–" : Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n));
+const compact_ = (n) => (n == null ? "–" : Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n));
 
 export function TierBadge({ tier }) {
   if (!tier) return null;
@@ -37,39 +34,47 @@ BrandLogo.propTypes = { url: PropTypes.string, name: PropTypes.string, size: Pro
 
 // ── Tracked brands: one sideways-scrolling row ──────────────────────────────
 
-/** Card per tracked brand. Clicking one filters the grid to it; the menu pauses, refreshes or removes. */
+/**
+ * Card per tracked brand. Clicking one opens that brand's view; the menu pauses,
+ * refreshes or removes. `compact` shrinks each card to logo, name and handle.
+ */
 export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, onAdd, onChanged }) {
+  const [compact, setCompact] = useState(() => { try { return window.localStorage.getItem("cs-comp-brands-compact") === "1"; } catch { return false; } });
+  const toggleCompact = () => setCompact((value) => { try { window.localStorage.setItem("cs-comp-brands-compact", value ? "0" : "1"); } catch { /* private mode */ } return !value; });
   const act = async (fn, done) => {
     try { await fn(); if (done) toast.success(done); onChanged(); } catch (e) { toast.error(e.message); }
   };
   return (
-    <section className="cs-intel-panel">
-      <header className="cs-intel-panel__header">
-        <div className="min-w-0">
-          <h2>Tracked brands</h2>
-          <p className="cs-intel-panel__subheader">Their ads are read from Meta&apos;s Ad Library every week. The top ones are analyzed and feed research and weekly strategy.</p>
+    <section className="cs-comp-tracked">
+      <header className="cs-comp-tracked__head">
+        <h2>Tracked brands</h2>
+        <div className="flex items-center gap-2">
+          <span className="cs-comp-tag">{used} of {limit}</span>
+          <button type="button" className="cs-comp-iconbtn" onClick={toggleCompact} aria-pressed={compact} title={compact ? "Show brand details" : "Show less"} aria-label={compact ? "Show brand details" : "Show less"}>
+            {compact ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
+          </button>
         </div>
-        <span className="cs-comp-tag">{used} of {limit}</span>
       </header>
-      <div className="cs-intel-panel__body">
-        <CsScrollArea axis="x">
-          <div className="cs-comp-brands">
-            {brands.map((b) => {
-              const delta = b.previousActiveAdCount != null && b.activeAdCount != null ? b.activeAdCount - b.previousActiveAdCount : 0;
-              const selected = selectedBrandId === b.brandId;
-              return (
-                <div key={b.linkId} className={`cs-comp-brand ${selected ? "is-selected" : ""} ${b.isActive ? "" : "is-paused"}`}>
-                  <button type="button" className="cs-comp-brand__main" onClick={() => onSelect(selected ? null : b.brandId)} aria-pressed={selected} title={selected ? "Show every brand" : `Show only ${b.name}`}>
-                    <span className="cs-comp-brand__head">
-                      <BrandLogo url={b.logoUrl} name={b.name} />
-                      <span className="min-w-0">
-                        <span className="cs-comp-brand__name"><span>{b.name}</span>{b.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
-                        <span className="cs-comp-brand__domain block">{b.domain || "—"}</span>
-                      </span>
+      <CsScrollArea axis="x">
+        <div className={`cs-comp-brands ${compact ? "is-compact" : ""}`}>
+          {brands.map((b) => {
+            const delta = b.previousActiveAdCount != null && b.activeAdCount != null ? b.activeAdCount - b.previousActiveAdCount : 0;
+            const selected = selectedBrandId === b.brandId;
+            const handle = b.igUsername ? `@${b.igUsername}` : b.domain || "—";
+            return (
+              <div key={b.linkId} className={`cs-comp-brand ${selected ? "is-selected" : ""} ${b.isActive ? "" : "is-paused"}`}>
+                <button type="button" className="cs-comp-brand__main" onClick={() => onSelect(selected ? null : b.brandId)} aria-pressed={selected} title={selected ? "Show every brand" : `Open ${b.name}`}>
+                  <span className="cs-comp-brand__head">
+                    <BrandLogo url={b.logoUrl} name={b.name} size={compact ? 28 : 34} />
+                    <span className="min-w-0">
+                      <span className="cs-comp-brand__name"><span>{b.name}</span>{b.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
+                      <span className="cs-comp-brand__domain block">{handle}</span>
                     </span>
+                  </span>
+                  {!compact && (
                     <span className="cs-comp-brand__stats">
                       <span>
-                        <span className="cs-comp-brand__count block">{compact(b.activeAdCount)}</span>
+                        <span className="cs-comp-brand__count block">{compact_(b.activeAdCount)}</span>
                         <span className="cs-comp-brand__label block">
                           active ads{delta !== 0 && <span className={delta > 0 ? "is-up" : "is-down"}> {delta > 0 ? "+" : ""}{delta}</span>}
                         </span>
@@ -79,36 +84,36 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
                         <SyncState brand={b} />
                       </span>
                     </span>
-                  </button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className="cs-comp-brand__menu" aria-label={`Options for ${b.name}`}><MoreHorizontal className="h-4 w-4" /></button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="cs-select-content bg-white">
-                      <DropdownMenuItem disabled={!b.canRefresh || !b.isActive} onSelect={() => act(() => creativeApi.syncCompetitor(b.linkId), "Refresh started")}>
-                        <RefreshCw className="mr-2 h-4 w-4" />{b.canRefresh ? "Refresh now" : "Refreshed in the last 24h"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => act(() => creativeApi.updateCompetitor(b.linkId, { isActive: !b.isActive }))}>
-                        {b.isActive ? <><Pause className="mr-2 h-4 w-4" />Pause tracking</> : <><Play className="mr-2 h-4 w-4" />Resume tracking</>}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <a href={adLibraryPageUrl(b.pageId)} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Open in Ad Library</a>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="text-red-600" onSelect={() => { if (window.confirm(`Stop tracking ${b.name}?`)) act(() => creativeApi.removeCompetitor(b.linkId), `${b.name} removed`); }}>
-                        <Trash2 className="mr-2 h-4 w-4" />Remove
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              );
-            })}
-            <button type="button" className="cs-comp-add" onClick={onAdd} disabled={used >= limit}>
-              <Plus className="h-5 w-5" />
-              {used >= limit ? `Limit of ${limit} reached` : brands.length ? "Track a brand" : "Track your first competitor"}
-            </button>
-          </div>
-        </CsScrollArea>
-      </div>
+                  )}
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="cs-comp-brand__menu" aria-label={`Options for ${b.name}`}><MoreHorizontal className="h-4 w-4" /></button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="cs-select-content bg-white">
+                    <DropdownMenuItem disabled={!b.canRefresh || !b.isActive} onSelect={() => act(() => creativeApi.syncCompetitor(b.linkId), "Refresh started")}>
+                      <RefreshCw className="mr-2 h-4 w-4" />{b.canRefresh ? "Refresh now" : "Refreshed in the last 24h"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => act(() => creativeApi.updateCompetitor(b.linkId, { isActive: !b.isActive }))}>
+                      {b.isActive ? <><Pause className="mr-2 h-4 w-4" />Pause tracking</> : <><Play className="mr-2 h-4 w-4" />Resume tracking</>}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <a href={adLibraryPageUrl(b.pageId)} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Open in Ad Library</a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="text-red-600" onSelect={() => { if (window.confirm(`Stop tracking ${b.name}?`)) act(() => creativeApi.removeCompetitor(b.linkId), `${b.name} removed`); }}>
+                      <Trash2 className="mr-2 h-4 w-4" />Remove
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            );
+          })}
+          <button type="button" className="cs-comp-add" onClick={() => onAdd()} disabled={used >= limit}>
+            <Plus className={compact ? "h-4 w-4" : "h-5 w-5"} />
+            {used >= limit ? `Limit of ${limit} reached` : brands.length ? "Track a brand" : "Track your first competitor"}
+          </button>
+        </div>
+      </CsScrollArea>
     </section>
   );
 }
@@ -120,6 +125,8 @@ CompetitorRow.propTypes = {
 function SyncState({ brand }) {
   if (!brand.isActive) return <span className="block">Paused</span>;
   if (brand.syncState === "pending") return <span className="flex items-center justify-end gap-1"><Loader2 className="h-3 w-3 animate-spin" />Fetching ads</span>;
+  // Synced fine, and the page simply has nothing live.
+  if (brand.syncState === "ok" && brand.storedAds === 0) return <span className="is-error block" title="This page is not running any ads. The brand may advertise from another page.">No ads running</span>;
   if (brand.syncState === "error") return <span className="is-error block" title={brand.lastError || ""}>Last refresh failed</span>;
   const days = Math.floor((Date.now() - new Date(brand.lastSuccessAt).getTime()) / 86_400_000);
   return <span className="block">{days <= 0 ? "Updated today" : `Updated ${days}d ago`}</span>;
@@ -128,7 +135,7 @@ SyncState.propTypes = { brand: PropTypes.object.isRequired };
 
 // ── Add a brand: search by name, pick from the list ─────────────────────────
 
-export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, onAdded }) {
+export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, onAdded, initialQuery = "" }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
   const [directPageId, setDirectPageId] = useState(null);
@@ -137,7 +144,10 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
   const [error, setError] = useState(null);
   const latest = useRef(0);
 
-  useEffect(() => { if (!open) { setQ(""); setResults(null); setDirectPageId(null); setError(null); } }, [open]);
+  useEffect(() => {
+    if (open) setQ(initialQuery || "");
+    else { setQ(""); setResults(null); setDirectPageId(null); setError(null); }
+  }, [open, initialQuery]);
 
   // Each lookup costs a credit: wait until typing stops, need three characters.
   useEffect(() => {
@@ -169,58 +179,72 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg bg-white">
-        <DialogHeader>
-          <DialogTitle>Track a brand</DialogTitle>
-          <DialogDescription>Search by brand name, or paste a website or a Meta Ad Library link.</DialogDescription>
-        </DialogHeader>
-        <div className="cs-comp-search">
-          <Search className="h-4 w-4" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Glossier" style={{ width: "100%" }} aria-label="Brand name" />
-          {searching && <Loader2 className="h-4 w-4 animate-spin" style={{ left: "auto", right: 11 }} />}
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        {directPageId && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 p-3">
-            <span className="text-sm text-neutral-600">Ad Library page <span className="font-mono">{directPageId}</span></span>
-            <button type="button" className="cs-weekly-static-button" disabled={adding === directPageId} onClick={() => add(directPageId)}>
-              {adding === directPageId ? "Adding…" : "Track this page"}
-            </button>
-          </div>
-        )}
-        {results && !directPageId && (results.length === 0
-          ? <p className="text-sm text-neutral-500">No pages found. Try the exact brand name as it appears on Facebook or Instagram.</p>
-          : (
-            <div className="cs-comp-search-list">
-              {results.map((c) => (
-                <button key={c.pageId} type="button" disabled={c.tracked || adding === c.pageId} onClick={() => add(c.pageId, c.name)}>
-                  <BrandLogo url={c.logoUrl} name={c.name} />
-                  <span className="min-w-0 flex-1">
-                    <span className="cs-comp-brand__name"><span>{c.name}</span>{c.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
-                    <span className="cs-comp-brand__domain block">
-                      {[c.category, c.likes != null && `${compact(c.likes)} likes`, c.igUsername && `@${c.igUsername}`].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <span className="cs-comp-tag shrink-0">{c.tracked ? "Tracked" : adding === c.pageId ? "Adding…" : "Track"}</span>
-                </button>
-              ))}
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="cs-ad-drawer-overlay" />
+        {/* Anchored by its top edge, so results open downward and the search box stays put. */}
+        <DialogPrimitive.Content className="cs-comp-addmodal" aria-describedby={undefined}>
+          <header className="cs-comp-addmodal__head">
+            <div className="min-w-0">
+              <DialogPrimitive.Title className="cs-ad-drawer__title">Track a brand</DialogPrimitive.Title>
+              <p className="cs-comp-note mt-1">Search by brand name, or paste a website or a Meta Ad Library link.</p>
             </div>
-          ))}
-        {results?.length > 1 && <p className="cs-comp-note">Several pages can share a name. The verified one with the most likes is usually the brand.</p>}
-      </DialogContent>
-    </Dialog>
+            <DialogPrimitive.Close className="cs-ad-drawer__close" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
+          </header>
+          <div className="cs-comp-search is-wide">
+            <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Glossier" aria-label="Brand name" />
+            {searching && <span className="cs-comp-search__icon is-end"><Loader2 className="h-4 w-4 animate-spin" /></span>}
+          </div>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          {directPageId && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-3">
+              <span className="text-sm text-neutral-600">Ad Library page <span className="font-mono">{directPageId}</span></span>
+              <button type="button" className="cs-weekly-static-button" disabled={adding === directPageId} onClick={() => add(directPageId)}>
+                {adding === directPageId ? "Adding…" : "Track this page"}
+              </button>
+            </div>
+          )}
+          {results && !directPageId && (results.length === 0
+            ? <p className="cs-comp-note">No pages found. Try the exact brand name as it appears on Facebook or Instagram.</p>
+            : (
+              <div className="cs-comp-search-list">
+                {results.map((c) => (
+                  <button key={c.pageId} type="button" disabled={c.tracked || adding === c.pageId} onClick={() => add(c.pageId, c.name)}>
+                    <BrandLogo url={c.logoUrl} name={c.name} />
+                    <span className="min-w-0 flex-1">
+                      <span className="cs-comp-brand__name"><span>{c.name}</span>{c.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
+                      <span className="cs-comp-brand__domain block">
+                        {[c.category, c.likes != null && `${compact_(c.likes)} likes`, c.igUsername && `@${c.igUsername}`].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    {c.activeAds != null && (
+                      <span className={`cs-comp-tag shrink-0 ${c.activeAds > 0 ? "" : "is-warn"}`} title="Ads this page is running right now, per Meta's Ad Library">
+                        {c.activeAds > 0 ? `${c.activeAds.toLocaleString()} ${c.activeAds === 1 ? "ad" : "ads"} running` : "No ads running"}
+                      </span>
+                    )}
+                    <span className="cs-comp-tag shrink-0">{c.tracked ? "Tracked" : adding === c.pageId ? "Adding…" : "Track"}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          {results?.length > 1 && <p className="cs-comp-note">Several pages can share a name, and big brands often advertise from a country or product page. Pick the page that is running ads. The count is shown for the closest matches only.</p>}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 AddCompetitorDialog.propTypes = {
   open: PropTypes.bool.isRequired, onOpenChange: PropTypes.func.isRequired, clientId: PropTypes.string.isRequired,
-  productId: PropTypes.string, onAdded: PropTypes.func.isRequired,
+  productId: PropTypes.string, onAdded: PropTypes.func.isRequired, initialQuery: PropTypes.string,
 };
 
 // ── Filters ─────────────────────────────────────────────────────────────────
 
-/** Multi-select dropdown; each option shows how many ads it would leave. */
-export function FilterDropdown({ label, options, selected, onChange, format = humanize }) {
+export const MEDIA_ICON = { video: Video, image: ImageIcon, carousel: GalleryHorizontal, catalog: ShoppingBag };
+
+/** Multi-select dropdown; each option shows how many ads it would leave. `icons` maps a value to an icon. */
+export function FilterDropdown({ label, options, selected, onChange, format = humanize, icons = null }) {
   const toggle = (value) => onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
   const empty = options.length === 0 && selected.length === 0;
   return (
@@ -230,21 +254,27 @@ export function FilterDropdown({ label, options, selected, onChange, format = hu
           {label}{selected.length > 0 && <b>{selected.length}</b>}<ChevronDown className="h-3.5 w-3.5" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="cs-select-content max-h-80 overflow-y-auto bg-white">
-        {options.map((o) => (
-          <DropdownMenuCheckboxItem key={o.value} checked={selected.includes(o.value)} onCheckedChange={() => toggle(o.value)} onSelect={(e) => e.preventDefault()}>
-            <span className="flex-1">{o.label || format(o.value)}</span>
-            {o.count != null && <span className="ml-4 text-xs text-neutral-400">{o.count}</span>}
-          </DropdownMenuCheckboxItem>
-        ))}
-        {selected.length > 0 && <DropdownMenuItem onSelect={() => onChange([])} className="text-neutral-500">Clear</DropdownMenuItem>}
+      <DropdownMenuContent align="start" className="cs-select-content cs-comp-options max-h-80 overflow-y-auto bg-white">
+        {options.map((o) => {
+          const Icon = icons?.[o.value];
+          const on = selected.includes(o.value);
+          return (
+            <DropdownMenuItem key={o.value} className="cs-comp-option" role="menuitemcheckbox" aria-checked={on} onSelect={(e) => { e.preventDefault(); toggle(o.value); }}>
+              {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+              <span className="flex-1">{o.label || format(o.value)}</span>
+              {o.count != null && <span className="cs-comp-option__count">{o.count}</span>}
+              <Check className={`h-3.5 w-3.5 shrink-0 ${on ? "" : "invisible"}`} />
+            </DropdownMenuItem>
+          );
+        })}
+        {selected.length > 0 && <DropdownMenuItem className="cs-comp-option is-clear" onSelect={() => onChange([])}>Clear</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 FilterDropdown.propTypes = {
   label: PropTypes.string.isRequired, options: PropTypes.array.isRequired, selected: PropTypes.array.isRequired,
-  onChange: PropTypes.func.isRequired, format: PropTypes.func,
+  onChange: PropTypes.func.isRequired, format: PropTypes.func, icons: PropTypes.object,
 };
 
 // ── Ad card and detail drawer ───────────────────────────────────────────────
@@ -355,22 +385,20 @@ function GenerateActions({ ad, clientId, productId }) {
     }
   };
 
+  const one = isVideo ? "Generate video brief" : "Generate static like this";
+  const three = isVideo ? "3 briefs" : "3 statics";
+  const kind = isVideo ? "brief" : "static";
   return (
     <footer className="cs-ad-drawer__actions">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild disabled={Boolean(blocked) || busy != null}>
-          <button type="button" className="cs-primary-button">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Generate from this ad <ChevronDown className="h-4 w-4" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side="top" className="cs-select-content bg-white">
-          {isVideo && <DropdownMenuItem onSelect={() => run("brief", 1)}>Video brief (hooks, script, headlines)</DropdownMenuItem>}
-          {isVideo && <DropdownMenuItem onSelect={() => run("brief", 3)}>3 video briefs, different takes</DropdownMenuItem>}
-          {isImage && <DropdownMenuItem onSelect={() => run("static", 1)}>Static like this</DropdownMenuItem>}
-          {isImage && <DropdownMenuItem onSelect={() => run("static", 3)}>3 statics like this</DropdownMenuItem>}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <p className="cs-comp-note">{blocked || "Keeps this ad's structure and style, with your product, personas and voice. Never its wording or claims."}</p>
+      <button type="button" className="cs-primary-button" disabled={Boolean(blocked) || busy != null} onClick={() => run(kind, 1)}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {one}
+      </button>
+      <button type="button" className="cs-weekly-static-button" disabled={Boolean(blocked) || busy != null} onClick={() => run(kind, 3)}>{three}</button>
+      <p className="cs-comp-note">
+        {blocked || (isVideo
+          ? "A concept, three hooks, the script and headlines, built on this ad's structure with your product and voice. Never its wording or claims."
+          : "Uses this ad as the layout and concept reference, with your product and brand. Never its wording or claims.")}
+      </p>
     </footer>
   );
 }
@@ -446,7 +474,7 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
 
                   <section className="cs-comp-drawer__section">
                     <h3 className="cs-intel-subsection-title">Copy</h3>
-                    <dl className="grid gap-2.5">
+                    <dl className="cs-comp-fieldlist">
                       <Field label="Headline">{ad.title}</Field>
                       <Field label="Primary text">{ad.bodyText}</Field>
                       <div className="cs-comp-fields"><Field label="Button">{ad.ctaText}</Field><Field label="Sends people to">{ad.landingDomain}</Field></div>
@@ -456,7 +484,7 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
                   <section className="cs-comp-drawer__section">
                     <h3 className="cs-intel-subsection-title">Analysis</h3>
                     {ad.analysisStatus === "analyzed" ? (
-                      <dl className="grid gap-2.5">
+                      <dl className="cs-comp-fieldlist">
                         <div className="cs-comp-fields">
                           <Field label="Hook type">{ad.hookStyle && humanize(ad.hookStyle)}</Field>
                           <Field label="Format">{ad.conceptClassification}</Field>

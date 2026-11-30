@@ -6246,3 +6246,45 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-comp-research__ad { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid rgba(108, 52, 3, 0.16); border-radius: 12px; background: #fff; font-size: 12px; }
 .cs-comp-research__ad strong { color: #30150a; font-weight: 650; }
 .cs-comp-bullets { display: grid; gap: 4px; padding-left: 16px; list-style: disc; }
+
+/* Inspiration, second pass: brand row without a panel, compact cards, tighter dropdowns, separated drawer data. */
+.cs-comp-tracked { display: grid; gap: 10px; }
+.cs-comp-tracked__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cs-comp-tracked__head h2 { color: #3b170b; font-size: 14px; font-weight: 650; }
+.cs-comp-iconbtn { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: 1px solid rgba(108, 52, 3, 0.22); border-radius: 999px; color: #6c4a39; background: #fff; }
+.cs-comp-iconbtn:hover { border-color: rgba(108, 52, 3, 0.62); }
+.cs-comp-brands.is-compact .cs-comp-brand { width: 196px; }
+.cs-comp-brands.is-compact .cs-comp-brand__main { padding: 8px 10px; }
+.cs-comp-brands.is-compact .cs-comp-brand__menu { top: 50%; transform: translateY(-50%); }
+.cs-comp-brands.is-compact .cs-comp-add { min-height: 0; flex-direction: row; gap: 6px; padding: 0 14px; }
+.cs-comp-brandpanel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.cs-comp-brandpanel__head h2 { color: #3b170b; font-size: 14px; font-weight: 650; }
+.cs-comp-toolbar__end { margin-left: auto; }
+.cs-comp-filter span[aria-hidden] { font-size: 13px; line-height: 1; }
+.cs-comp-options { min-width: 190px; padding: 4px; }
+.cs-comp-options .cs-comp-option { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 9px; color: #30150a; font-size: 12px; cursor: pointer; }
+.cs-comp-option__count { color: #8a746c; font-size: 11px; font-variant-numeric: tabular-nums; }
+.cs-comp-options .cs-comp-option.is-clear { margin-top: 2px; border-top: 1px solid rgba(108, 52, 3, 0.12); border-radius: 0 0 9px 9px; color: #8a746c; }
+.cs-comp-drawer__section { padding: 14px 16px 16px; border: 1px solid rgba(108, 52, 3, 0.16); border-radius: 18px; background: #fff; }
+.cs-comp-drawer__section > .cs-intel-subsection-title { margin: 0; }
+.cs-comp-fieldlist { display: grid; }
+.cs-comp-fieldlist > * { padding: 10px 0; border-top: 1px solid rgba(108, 52, 3, 0.1); }
+.cs-comp-fieldlist > :first-child { padding-top: 2px; border-top: 0; }
+.cs-comp-fieldlist > :last-child { padding-bottom: 0; }
+.cs-comp-fieldlist .cs-comp-fields { gap: 12px 20px; }
+.cs-comp-field dt { margin-bottom: 3px; font-weight: 600; letter-spacing: 0.01em; text-transform: uppercase; }
+.cs-comp-modal { position: fixed; z-index: 51; top: 50%; left: 50%; display: flex; width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 48px); flex-direction: column; overflow: hidden; border: 1.5px solid rgba(59, 23, 11, 0.62); border-radius: 28px; background: #fffaf4; box-shadow: 0 24px 60px rgba(29, 20, 15, 0.28); outline: none; transform: translate(-50%, -50%); }
+.cs-comp-modal__body { display: grid; gap: 14px; padding: 6px 22px 24px; }
+.cs-comp-modal__summary { color: #30150a; font-size: 13.5px; line-height: 1.6; }
+.cs-comp-modal__differ { display: grid; gap: 6px; padding: 12px 14px; color: #30150a; font-size: 12.5px; line-height: 1.55; }
+.cs-comp-modal__differ strong { color: #6c3403; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+
+/* Search boxes: icons sit in their own box, so a spinning loader keeps its place. */
+.cs-comp-search svg { position: static; transform: none; }
+.cs-comp-search__icon { position: absolute; top: 0; bottom: 0; left: 11px; display: flex; align-items: center; color: #8a746c; pointer-events: none; }
+.cs-comp-search__icon.is-end { right: 11px; left: auto; }
+.cs-comp-search.is-wide input { width: 100%; height: 40px; padding-right: 36px; font-size: 13px; }
+/* Track a brand: fixed top edge, grows downward. */
+.cs-comp-addmodal { position: fixed; z-index: 51; top: 12vh; left: 50%; display: grid; width: min(560px, calc(100vw - 32px)); max-height: 76vh; gap: 12px; overflow: hidden; padding: 18px 20px 20px; border: 1.5px solid rgba(59, 23, 11, 0.62); border-radius: 24px; background: #fffaf4; box-shadow: 0 24px 60px rgba(29, 20, 15, 0.28); outline: none; transform: translateX(-50%); }
+.cs-comp-addmodal__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cs-comp-addmodal .cs-comp-search-list { max-height: 44vh; }

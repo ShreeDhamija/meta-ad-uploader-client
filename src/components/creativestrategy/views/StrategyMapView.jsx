@@ -21,7 +21,6 @@ import CompetitorMatrix from "./CompetitorMatrix";
 import { COLUMN_AXES, DEFAULT_AXIS, MAP_LAYOUTS, STAGE_LABELS, SUGGESTED, VERDICTS, briefNotes, buildBoard, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
-const ADS_SHOWN = 4;
 const SOURCE_LABEL = { research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const tierLabel = (idea) => [idea.tier?.replace(/_/g, " "), idea.format].filter(Boolean).join(" · ");
@@ -570,8 +569,7 @@ function IdeaCard({ idea, actions }) {
 IdeaCard.propTypes = { idea: PropTypes.object.isRequired, actions: actionsShape.isRequired };
 
 function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, onClose }) {
-  const [showAll, setShowAll] = useState(false);
-  const creatives = showAll ? detail.creatives : detail.creatives.slice(0, ADS_SHOWN);
+  const creatives = detail.creatives;
   const filled = [detail.create?.persona && "persona", detail.create?.stage && "awareness stage", detail.create?.angle && "angle", detail.create?.format && "format", detail.create?.hookStyle && "hook style", detail.create?.direction && "the audit's direction"].filter(Boolean);
   // On the Research column the ideas are listed under their angle; the rest follow below.
   const listed = new Set((detail.suggested || []).flatMap((s) => s.ideas.map((i) => i.id)));
@@ -618,9 +616,6 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
             <section className="cs-sm-section">
               <h3 className="cs-intel-subsection-title">Ads here</h3>
               {creatives.map((c) => <CreativeCard key={c.id} creative={c} baseline={baseline} media={media} onOpenAd={onOpenAd} opening={openingAd === c.adId} />)}
-              {detail.creatives.length > ADS_SHOWN && (
-                <button type="button" className="cs-sm-more" onClick={() => setShowAll((s) => !s)}>{showAll ? "Show fewer" : `Show ${detail.creatives.length - ADS_SHOWN} more`}</button>
-              )}
             </section>
           )}
 
