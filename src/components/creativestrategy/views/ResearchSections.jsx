@@ -411,6 +411,63 @@ function redditBlocks(data) {
   ];
 }
 
+const COMMENT_PLATFORM = { instagram: "Instagram", facebook: "Facebook" };
+const COMMENT_STATUS = {
+  ok: "Read", permission_missing: "Permission missing", no_page_access: "No Page access", no_post: "No post",
+  error: "Could not be read", no_comments: "Nothing returned",
+};
+
+/** Themes from the comments under the brand's own ads. Research only: no prompt reads this. */
+function adCommentBlocks(data) {
+  const platforms = data.coverage?.by_platform || {};
+  const themeCards = (items) => list(items).map((item, index) => (
+    <ItemCard
+      key={item.id || index}
+      title={text(item.theme) || `Theme ${index + 1}`}
+      tags={<>
+        {item.supporting_comments != null && <Tag>{plural(item.supporting_comments, "comment")}</Tag>}
+        {item.supporting_ads != null && <Tag>{plural(item.supporting_ads, "ad")}</Tag>}
+        {list(item.platforms).map((platform) => <Tag key={platform}>{COMMENT_PLATFORM[platform] || words(platform)}</Tag>)}
+        {item.supporting_comments === 1 && <Tag tone="warn" title="Only one comment supports this">Seen once</Tag>}
+        {item.supporting_comments > 1 && item.supporting_ads === 1 && <Tag tone="warn" title="Every supporting comment is under the same ad">Single ad</Tag>}
+      </>}
+    >
+      {list(item.evidence).map((entry, quoteIndex) => (
+        <QuoteCard key={quoteIndex} quote={entry.quote} href={entry.url || undefined}
+          source={`${COMMENT_PLATFORM[entry.platform] || "Ad"} comment`} />
+      ))}
+      {text(item.marketing_angle) && <Callout label="Possible answer (a hypothesis)">{text(item.marketing_angle)}</Callout>}
+    </ItemCard>
+  ));
+  const themeBlock = (id, label, icon, tone, items, options = {}) => (list(items).length > 0
+    ? block(id, <Block icon={icon} label={label} tone={tone}><Items columns={1}>{themeCards(items)}</Items></Block>, options) : null);
+  const platformStat = (key) => (platforms[key] ? {
+    label: COMMENT_PLATFORM[key],
+    value: platforms[key].status === "ok" ? `${platforms[key].read.toLocaleString()} read` : COMMENT_STATUS[platforms[key].status] || words(platforms[key].status),
+    hint: `${(platforms[key].reported ?? 0).toLocaleString()} reported by Meta`,
+  } : null);
+
+  return [
+    leadBlock(data.summary),
+    statsBlock([
+      { label: "Ads read", value: data.coverage?.ads_read },
+      { label: "Comments read", value: data.coverage?.comments_read?.toLocaleString() },
+      platformStat("instagram"),
+      platformStat("facebook"),
+    ]),
+    themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections, { key: true }),
+    themeBlock("questions", "Questions people ask", HelpCircle, null, data.questions, { key: true }),
+    themeBlock("praise", "What people like", ThumbsUp, "good", data.praise, { key: true }),
+    themeBlock("complaints", "Complaints from customers", ThumbsDown, "bad", data.complaints, { key: true }),
+    themeBlock("requests", "What people say is missing", Wrench, null, data.feature_requests, { key: true }),
+    themeBlock("alternatives", "Alternatives mentioned", Swords, null, data.alternatives_mentioned, { key: true }),
+    themeBlock("reactions", "Reactions to the ads", Clapperboard, null, data.creative_reactions, { key: true }),
+    list(data.warnings).length > 0 ? block("warnings", (
+      <Block icon={Info} label="How to read this">{strings(data.warnings).map((warning, index) => <Note key={index}>{warning}</Note>)}</Block>
+    ), { key: true, wide: true }) : null,
+  ];
+}
+
 function pricingContent(pricing) {
   if (!pricing || typeof pricing !== "object") return null;
   const tiers = list(pricing.tiers);
@@ -1107,6 +1164,7 @@ function avatarsBlocks(data, { full, renderPersona }) {
 
 const SECTION_BLOCKS = {
   reddit_sentiment: redditBlocks,
+  ad_comment_sentiment: adCommentBlocks,
   brand_deep_dive: brandDeepDiveBlocks,
   review_mining: reviewMiningBlocks,
   language_bank: languageBankBlocks,

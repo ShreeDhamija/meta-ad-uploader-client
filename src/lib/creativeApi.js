@@ -95,6 +95,10 @@ export const creativeApi = {
   runResearch: (productId, aiSelections) => request("/research/run", { method: "POST", body: { productId, aiSelections } }),
   getResearch: (productId) => request(`/research?productId=${encodeURIComponent(productId)}`),
   expandPersona: (body) => request("/research/persona/expand", { method: "POST", body }),
+  // Comments under the brand's own ads (Research → Ad comments).
+  getAdComments: (productId) => request(`/ad-comments?productId=${encodeURIComponent(productId)}`),
+  getAdCommentThread: (productId, adId) => request(`/ad-comments/ads/${encodeURIComponent(adId)}?productId=${encodeURIComponent(productId)}`),
+  runAdComments: (productId) => request("/ad-comments/run", { method: "POST", body: { productId } }),
   // itemTypes: optional subset of ["hook", "headline", "primary_text"]; omitted = full library.
   runLibrary: (productId, aiSelections, itemTypes) => request("/library/run", { method: "POST", body: { productId, aiSelections, ...(itemTypes ? { itemTypes } : {}) } }),
   getLibrary: (productId) => request(`/library?productId=${encodeURIComponent(productId)}`),

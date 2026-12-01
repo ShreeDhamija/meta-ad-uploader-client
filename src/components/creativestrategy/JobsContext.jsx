@@ -281,11 +281,13 @@ const PHASE_LABELS = {
   // monthly review / cross-account
   reading_analysis: "Reading saved analysis", learning_naming: "Learning your ad naming", writing_summaries: "Writing monthly summaries",
   synthesizing_knowledge: "Finding patterns across accounts",
+  // ad comments
+  selecting_ads: "Choosing ads to read", reading_comments: "Reading comments from Meta", analyzing_comments: "Finding themes in the comments",
 };
 const KIND_LABEL = {
   research: "Product research", analyze_ads: "Ad analysis",
   generate_ad: "Static ad generation", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
-  ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", competitor_research: "Competitor research", trending_creative: "Trending creatives",
+  ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", competitor_research: "Competitor research", trending_creative: "Trending creatives", ad_comments: "Ad comments",
   monthly_review: "Monthly review", cross_account_knowledge: "Cross-account learnings",
   generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Concept brief",
 };

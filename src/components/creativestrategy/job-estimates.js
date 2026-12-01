@@ -22,6 +22,7 @@ export const JOB_ESTIMATE_MINUTES = {
   competitor_analyze: { first: 2, repeat: 2 },
   competitor_research: { first: 1, repeat: 1 },
   trending_creative: { first: 2, repeat: 2 },
+  ad_comments: { first: 3, repeat: 3 },
   cross_account_knowledge: { first: 3, repeat: 3 },
   generate_brief: { first: 2, repeat: 2, perPair: true },
   weekly_brief: { first: 2, repeat: 2 },

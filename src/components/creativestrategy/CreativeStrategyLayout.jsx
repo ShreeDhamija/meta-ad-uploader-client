@@ -54,7 +54,7 @@ const NAV = [
 // Where each finished job's results live (job tracker → "View results").
 const RESULT_TABS = {
   ingest_context: "products", analyze_ads: "intelligence", trending_creative: "intelligence",
-  research: "research", monthly_review: "monthly", generate_library: "library",
+  research: "research", ad_comments: "research", monthly_review: "monthly", generate_library: "library",
   generate_ad: "generate", generate_scripts: "generate", generate_brief: "generate",
   inspo_analyze: "inspiration", competitor_sync: "inspiration", competitor_analyze: "inspiration", competitor_research: "inspiration", weekly_strategy: "weekly", weekly_brief: "weekly",
 };

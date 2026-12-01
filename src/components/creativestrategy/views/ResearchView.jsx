@@ -17,6 +17,7 @@ import { ResearchSectionBody, researchSectionMeta } from "./ResearchSections";
 import { useJobRunner } from "../JobsContext";
 import redditIcon from "@/assets/icons/signup/reddit.svg";
 import RunBy from "../run-by";
+import AdCommentsSection from "./AdCommentsSection";
 
 const ORDER = [
   "reddit_sentiment", "competitor_scan", "brand_deep_dive", "consumer_research_report", "review_mining", "language_bank",
@@ -28,7 +29,8 @@ const ORDER = [
 // creative on Inspiration, and the ad audit on Insights.
 // customer_avatars (the website ingest's persona list) repeats the personas
 // shown at the top of the page, so it isn't listed again.
-const NON_RESEARCH_TYPES = new Set(["personas", "trending_creative", "creative_strategy_audit", "customer_avatars"]);
+// ad_comment_sentiment has its own section (AdCommentsSection) with the ads and comments behind it.
+const NON_RESEARCH_TYPES = new Set(["personas", "trending_creative", "creative_strategy_audit", "customer_avatars", "ad_comment_sentiment"]);
 
 const PROGRESSIVE_RESEARCH_SECTIONS = [
   { type: "reddit_sentiment", title: "Reddit sentiment", phase: "mining_reddit", icon: redditIcon },
@@ -307,6 +309,7 @@ export default function ResearchView({ ctx }) {
                       <ProgressiveSection title={section.title} active={stageActive(section.phase)} lines={2} className={`rounded-[20px] ${section.icon ? "[&_h3]:pl-7" : ""}`} />
                     </div>
                   ))}
+                <AdCommentsSection key={selectedProductId} productId={selectedProductId} />
                 {extraSectionTypes.map((type) => <ResearchIntelRow key={type} type={type} title={humanize(type)} data={intel[type]} guidelines={guidelines} runBy={lastRunBy} />)}
               </div>
               {!intel.persona_cross_map && <p className="mt-3 text-xs text-neutral-500">Persona cross-map compares research personas with audiences found in your ads. Run ad analysis, then Research, to build it. The persona summary table above works from research alone.</p>}
