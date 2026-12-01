@@ -301,15 +301,17 @@ export default function ResearchView({ ctx }) {
                 </div>
               </div>
               <div className="cs-research-intel-list">
-                {PROGRESSIVE_RESEARCH_SECTIONS.map((section) => researchIntel[section.type]
+                {PROGRESSIVE_RESEARCH_SECTIONS.flatMap((section) => [researchIntel[section.type]
                   ? <ResearchIntelRow key={section.type} type={section.type} title={section.title} icon={section.icon} starred={section.starred} data={researchIntel[section.type]} runBy={lastRunBy} />
                   : (
                     <div key={section.type} className="relative">
                       {section.icon && <img src={section.icon} alt="" aria-hidden="true" className="absolute left-4 top-4 z-10 h-5 w-5" />}
                       <ProgressiveSection title={section.title} active={stageActive(section.phase)} lines={2} className={`rounded-[20px] ${section.icon ? "[&_h3]:pl-7" : ""}`} />
                     </div>
-                  ))}
-                <AdCommentsSection key={selectedProductId} productId={selectedProductId} />
+                  ),
+                  // Ad comments sit right below review mining: both are what customers say.
+                  section.type === "review_mining" ? <AdCommentsSection key={`ad_comments:${selectedProductId}`} productId={selectedProductId} /> : null,
+                ])}
                 {extraSectionTypes.map((type) => <ResearchIntelRow key={type} type={type} title={humanize(type)} data={intel[type]} guidelines={guidelines} runBy={lastRunBy} />)}
               </div>
               {!intel.persona_cross_map && <p className="mt-3 text-xs text-neutral-500">Persona cross-map compares research personas with audiences found in your ads. Run ad analysis, then Research, to build it. The persona summary table above works from research alone.</p>}

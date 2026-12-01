@@ -412,14 +412,9 @@ function redditBlocks(data) {
 }
 
 const COMMENT_PLATFORM = { instagram: "Instagram", facebook: "Facebook" };
-const COMMENT_STATUS = {
-  ok: "Read", permission_missing: "Permission missing", no_page_access: "No Page access", no_post: "No post",
-  error: "Could not be read", no_comments: "Nothing returned",
-};
 
 /** Themes from the comments under the brand's own ads. Research only: no prompt reads this. */
 function adCommentBlocks(data) {
-  const platforms = data.coverage?.by_platform || {};
   const themeCards = (items) => list(items).map((item, index) => (
     <ItemCard
       key={item.id || index}
@@ -453,8 +448,6 @@ function adCommentBlocks(data) {
   ), { key: true, wide: true });
   const themeBlock = (id, label, icon, tone, items) => (list(items).length > 0
     ? fold(id, label, icon, tone, list(items).length, <Items columns={1}>{themeCards(items)}</Items>) : null);
-  const notRead = Object.keys(COMMENT_PLATFORM).filter((key) => platforms[key] && !["ok", "no_comments"].includes(platforms[key].status))
-    .map((key) => `${COMMENT_PLATFORM[key]}: ${(COMMENT_STATUS[platforms[key].status] || words(platforms[key].status)).toLowerCase()}`);
 
   return [
     themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections),
@@ -464,8 +457,6 @@ function adCommentBlocks(data) {
     themeBlock("requests", "What people say is missing", Wrench, null, data.feature_requests),
     themeBlock("alternatives", "Alternatives mentioned", Swords, null, data.alternatives_mentioned),
     themeBlock("reactions", "Reactions to the ads", Clapperboard, null, data.creative_reactions),
-    list(data.warnings).length > 0 ? fold("warnings", "How to read this", Info, null, notRead.join(" · ") || null,
-      strings(data.warnings).map((warning, index) => <Note key={index}>{warning}</Note>)) : null,
   ];
 }
 
