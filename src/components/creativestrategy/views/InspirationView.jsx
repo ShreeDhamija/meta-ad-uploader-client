@@ -6,7 +6,7 @@
 // analyze inline and are never stored.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Heart, Search, Star, Upload } from "lucide-react";
+import { Box, Heart, Search, Star, Upload } from "lucide-react";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -94,7 +94,7 @@ export default function InspirationView({ ctx }) {
   }), [filters, brandFilter, search, sort, swipe, starredOnly]);
 
   const loadAds = useCallback(async (offset = 0) => {
-    if (!selectedBrandId) return;
+    if (!selectedBrandId || !selectedProductId) return;
     const ticket = ++adsTicket.current;
     setAdsLoading(true);
     try {
@@ -107,17 +107,31 @@ export default function InspirationView({ ctx }) {
       if (counts) setFacets(counts);
     } catch (e) { if (ticket === adsTicket.current) setErr(e.message); }
     finally { if (ticket === adsTicket.current) setAdsLoading(false); }
-  }, [selectedBrandId, adQuery]);
+  }, [selectedBrandId, selectedProductId, adQuery]);
 
   useEffect(() => {
     setBrandFilter(null); setFilters(EMPTY_FILTERS); setQuery(""); setSearch(""); setOpenAdId(null); setUploadQuery("");
     setTracked({ brands: [], used: 0, limit: 10 }); setAds({ items: [], total: 0, nextOffset: null }); setFacets(null);
-    setBrandsLoaded(false); setUploadsLoaded(false);
-    if (selectedBrandId) { load(selectedBrandId); loadBrands(); } else setItems([]);
+    setBrandsLoaded(false); setUploadsLoaded(false); setErr(null);
+    // Nothing is fetched until a product is chosen: references belong to a product, and what you
+    // generate or research from here is written for it.
+    if (selectedBrandId && selectedProductId) { load(selectedBrandId); loadBrands(); } else setItems([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBrandId, selectedProductId]);
 
   useEffect(() => { loadAds(0); }, [loadAds]);
+  // Switching view or brand changes which ads the grid holds: empty it in the same
+  // render so the placeholders show at once, not the previous list for a moment.
+  const emptyGrid = () => { setAds({ items: [], total: 0, nextOffset: null }); setAdsLoading(true); };
+  const switchView = (next) => {
+    if (next === view) return;
+    if ((next === "swipe") !== swipe) emptyGrid();
+    setView(next);
+  };
+  const selectBrand = (id) => {
+    if ((id || null) !== brandFilter && !swipe) emptyGrid();
+    setBrandFilter(id || null);
+  };
   useEffect(() => { setAllTime(null); }, [brandFilter, selectedBrandId]);
   // Typing in the search box: wait until it stops.
   useEffect(() => { const timer = setTimeout(() => setSearch(query.trim()), 350); return () => clearTimeout(timer); }, [query]);
@@ -138,7 +152,7 @@ export default function InspirationView({ ctx }) {
     <div className="flex items-center gap-3">
       <div className="cs-weekly-switcher" role="tablist" aria-label="Inspiration view">
         {VIEWS.map((v) => (
-          <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => setView(v.value)}
+          <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => switchView(v.value)}
             className={`cs-weekly-switcher__item ${view === v.value ? "is-active" : ""}`}>
             {v.label}
           </button>
@@ -198,6 +212,10 @@ export default function InspirationView({ ctx }) {
       setErr(e.message);
     }
   };
+
+  if (!selectedProductId) {
+    return <EmptyState icon={Box} title="No product selected" hint="Select a product above to see the brands you track, your swipe file and your references. What you generate from them is written for that product." className="min-h-[420px]" />;
+  }
 
   // ── Uploaded references view ──
   if (view === "uploaded") {
@@ -314,12 +332,12 @@ export default function InspirationView({ ctx }) {
 
       {!swipe && (
         <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter}
-          onSelect={setBrandFilter} onAdd={() => openAdd()} onChanged={() => { loadBrands(); loadAds(0); }} />
+          onSelect={selectBrand} onAdd={() => openAdd()} onChanged={() => { loadBrands(); loadAds(0); }} />
       )}
 
       {selectedBrandRow && (
         <CompetitorBrandPanel key={selectedBrandRow.linkId} brand={selectedBrandRow} clientId={selectedBrandId} productId={selectedProductId || null}
-          onClose={() => setBrandFilter(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} />
+          onClose={() => selectBrand(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} />
       )}
 
       {(swipe || (hasBrands && !noAdsOnPage)) && (
@@ -366,6 +384,7 @@ export default function InspirationView({ ctx }) {
               <span>
                 {allTimeOn
                   ? (allTime.loading ? "Fetching from the Ad Library…" : `${gridAds.length} all-time top ads by impressions, stopped ones included. Filters and search do not apply here.`)
+                  : gridLoading ? "Loading ads…"
                   : swipe
                     ? <>{ads.total} {ads.total === 1 ? "ad" : "ads"} in your swipe file{analyzedOnly && " · analyzed ads only"}. Starred ads count 30% more when the app ranks competitor ads for research and weekly strategy.</>
                     : <>{ads.total} {ads.total === 1 ? "ad" : "ads"} from {selectedBrandRow ? selectedBrandRow.name : "tracked brands"}{starredOnly && " · starred only"}{analyzedOnly && " · analyzed ads only"}</>}

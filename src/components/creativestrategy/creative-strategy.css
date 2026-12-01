@@ -6278,6 +6278,14 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-comp-modal__body { display: grid; gap: 14px; padding: 6px 22px 24px; }
 .cs-comp-modal__summary { color: #30150a; font-size: 13.5px; line-height: 1.6; }
 .cs-comp-modal__differ { display: grid; gap: 6px; padding: 12px 14px; color: #30150a; font-size: 12.5px; line-height: 1.55; }
+.cs-comp-reviews { display: grid; gap: 14px; padding: 14px 16px; border: 1px solid rgba(108, 52, 3, 0.16); border-radius: 14px; background: #fffaf4; color: #30150a; font-size: 12.5px; line-height: 1.55; }
+.cs-comp-complaints > strong { color: #6c3403; font-size: 12px; font-weight: 700; }
+.cs-comp-complaints { display: grid; gap: 12px; }
+.cs-comp-complaint { display: grid; gap: 4px; }
+.cs-comp-complaint + .cs-comp-complaint { padding-top: 12px; border-top: 1px solid rgba(108, 52, 3, 0.12); }
+.cs-comp-complaint blockquote { padding-left: 10px; border-left: 2px solid rgba(108, 52, 3, 0.3); color: #5a4a42; font-style: italic; }
+.cs-comp-complaint blockquote a { color: #6c3403; font-style: normal; font-weight: 600; white-space: nowrap; }
+.cs-comp-complaint__angle { color: #6c3403; font-weight: 600; }
 .cs-comp-modal__differ strong { color: #6c3403; font-size: 11px; font-weight: 700; text-transform: uppercase; }
 
 /* Search boxes: icons sit in their own box, so a spinning loader keeps its place. */
@@ -6322,6 +6330,8 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-comp-star:hover { transform: scale(1.06); }
 .cs-comp-cardwrap.is-starred .cs-comp-star { border-color: #e8a13a; color: #d98a12; }
 @media (hover: none) { .cs-comp-star { opacity: 1; } }
+/* The swipe file button in the expanded ad: the star turns the card's yellow on hover and when starred. */
+.cs-comp-swipe:hover svg, .cs-comp-swipe.is-starred svg { color: #d98a12; }
 .cs-ad-drawer__stats.cs-comp-stats { display: flex; flex-wrap: wrap; }
 .cs-ad-drawer__stats.cs-comp-stats > div { flex: 0 0 auto; min-width: 84px; white-space: nowrap; }
 .cs-comp-stats__link { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: underline; text-underline-offset: 2px; }

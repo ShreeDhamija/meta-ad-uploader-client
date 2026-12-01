@@ -1,7 +1,7 @@
 // The brand view on the Inspiration page: shown when one tracked brand is
 // selected. A two-line research summary that opens the full research in a
 // popup (the same card the Research page uses for a competitor), a button to
-// research the brand for this account, and its stored ads at a glance.
+// research the brand for this account (until it has been), and its stored ads at a glance.
 // The summary comes from this account's own research on the brand when that
 // exists, otherwise from the brand's entry in the product's research scan.
 // Data: GET /competitors/:linkId/overview. Styles: the "Inspiration" block.
@@ -20,7 +20,7 @@ const list = (value) => (Array.isArray(value) ? value.filter((v) => typeof v ===
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const when = (value) => (value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 // Fields the popup shows itself, or that are bookkeeping, so the research card does not repeat them.
-const OWN_FIELDS = new Set(["summary", "how_to_differentiate", "generated_at", "product_id", "ads_used", "homepage_read"]);
+const OWN_FIELDS = new Set(["summary", "how_to_differentiate", "generated_at", "product_id", "ads_used", "homepage_read", "complaints"]);
 
 export default function CompetitorBrandPanel({ brand, clientId, productId = null, onClose, onFindAnother = null }) {
   const { track } = useJobs();
@@ -73,6 +73,8 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const noAds = brand.syncState === "ok" && brand.storedAds === 0;
   const fetching = brand.syncState === "pending";
   const differ = list(data.how_to_differentiate);
+  // Research written before complaints were read has no `complaints` key at all.
+  const complaintsMissing = own && data.complaints === undefined;
   const card = Object.fromEntries(Object.entries(data).filter(([key]) => !OWN_FIELDS.has(key)));
   const source = own ? `Your research on this brand · ${when(blurb?.at)}` : `From your product research · ${when(blurb?.at)}`;
 
@@ -90,11 +92,11 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="cs-ad-drawer__manager-link">Ad Library <ExternalLink className="h-3 w-3" /></a>
-          {!noAds && (
+          <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="cs-weekly-static-button">Ad Library <ExternalLink className="h-4 w-4" /></a>
+          {!noAds && (!own || complaintsMissing) && (
             <button type="button" className="cs-weekly-static-button" onClick={research} disabled={Boolean(waitingSince) || fetching}>
               {waitingSince ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {waitingSince ? "Researching…" : own ? "Refresh research" : "Research this brand"}
+              {waitingSince ? "Researching…" : complaintsMissing ? "Add customer complaints" : "Research this brand"}
             </button>
           )}
           <button type="button" className="cs-ad-drawer__close" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X className="h-4 w-4" /></button>
@@ -176,7 +178,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
                     <ul className="cs-comp-bullets">{differ.map((item) => <li key={item}>{item}</li>)}</ul>
                   </div>
                 )}
-                <CompetitorCard competitor={{ ...card, name: card.name || brand.name }} index={0} full />
+                <CompetitorCard competitor={{ ...card, name: card.name || brand.name, customer_reviews: own ? data.complaints : undefined }} index={0} full />
                 <p className="cs-comp-note">
                   {own
                     ? `Written from ${data.ads_used || 0} of this brand's analyzed ads${data.homepage_read ? " and its website" : ""}. Ad Library data has no spend or results, so a "top" ad here means long-running, high-ranked or much-duplicated.`

@@ -110,7 +110,7 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
           })}
           <button type="button" className="cs-comp-add" onClick={() => onAdd()} disabled={used >= limit}>
             <Plus className={compact ? "h-4 w-4" : "h-5 w-5"} />
-            {used >= limit ? `Limit of ${limit} reached` : brands.length ? "Track a brand" : "Track your first competitor"}
+            {used >= limit ? `Limit of ${limit} reached` : brands.length ? "Track a brand" : "Add competitor"}
           </button>
         </div>
       </CsScrollArea>
@@ -375,8 +375,8 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
   const isVideo = ad.mediaType === "video";
   const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
   const swipeButton = onToggleStar && (
-    <button type="button" className="cs-weekly-static-button" onClick={onToggleStar} aria-pressed={Boolean(ad.starred)}>
-      <Star className="h-4 w-4" fill={ad.starred ? "currentColor" : "none"} />{ad.starred ? "In swipe file" : "Add to swipe file"}
+    <button type="button" className={`cs-weekly-static-button cs-comp-swipe ${ad.starred ? "is-starred" : ""}`} onClick={onToggleStar} aria-pressed={Boolean(ad.starred)}>
+      <Star className="h-4 w-4" fill={ad.starred ? "currentColor" : "none"} />{ad.starred ? "Remove from swipe file" : "Add to swipe file"}
     </button>
   );
   // Restricted and catalog ads cannot be generated from, but can still be kept.

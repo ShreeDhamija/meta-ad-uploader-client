@@ -19,8 +19,8 @@ import redditIcon from "@/assets/icons/signup/reddit.svg";
 import RunBy from "../run-by";
 
 const ORDER = [
-  "reddit_sentiment", "brand_deep_dive", "consumer_research_report", "review_mining", "language_bank",
-  "sentiment_alignment", "competitor_scan", "persona_cross_map", "secondary_audience_signals",
+  "reddit_sentiment", "competitor_scan", "brand_deep_dive", "consumer_research_report", "review_mining", "language_bank",
+  "sentiment_alignment", "persona_cross_map", "secondary_audience_signals",
   "persona_summary_table", "market_analysis", "features", "benefits", "pricing",
   "branding", "pain_points", "objections", "testimonials",
 ];
@@ -32,10 +32,11 @@ const NON_RESEARCH_TYPES = new Set(["personas", "trending_creative", "creative_s
 
 const PROGRESSIVE_RESEARCH_SECTIONS = [
   { type: "reddit_sentiment", title: "Reddit sentiment", phase: "mining_reddit", icon: redditIcon },
-  { type: "brand_deep_dive", title: "Brand deep dive", phase: 1 },
+  // Starred: the two sections most worth opening.
+  { type: "competitor_scan", title: "Competitor and market scan", phase: 3, starred: true },
+  { type: "brand_deep_dive", title: "Brand deep dive", phase: 1, starred: true },
   { type: "review_mining", title: "Review mining", phase: 2 },
   { type: "language_bank", title: "Language bank", phase: 2 },
-  { type: "competitor_scan", title: "Competitor and market scan", phase: 3 },
   { type: "sentiment_alignment", title: "Sentiment alignment", phase: 4 },
   { type: "consumer_research_report", title: "Consumer research report", phase: 5 },
   { type: "persona_summary_table", title: "Persona summary table", phase: 6 },
@@ -105,7 +106,7 @@ export default function ResearchView({ ctx }) {
   }, []);
 
   useEffect(() => {
-    setOpenPersona(null);
+    setOpenPersona(null); setErr(null);
     if (selectedProductId) load(selectedProductId);
     else { setIntel({}); setTypes([]); }
   }, [load, selectedProductId]);
@@ -299,7 +300,7 @@ export default function ResearchView({ ctx }) {
               </div>
               <div className="cs-research-intel-list">
                 {PROGRESSIVE_RESEARCH_SECTIONS.map((section) => researchIntel[section.type]
-                  ? <ResearchIntelRow key={section.type} type={section.type} title={section.title} icon={section.icon} data={researchIntel[section.type]} runBy={lastRunBy} />
+                  ? <ResearchIntelRow key={section.type} type={section.type} title={section.title} icon={section.icon} starred={section.starred} data={researchIntel[section.type]} runBy={lastRunBy} />
                   : (
                     <div key={section.type} className="relative">
                       {section.icon && <img src={section.icon} alt="" aria-hidden="true" className="absolute left-4 top-4 z-10 h-5 w-5" />}
@@ -540,9 +541,9 @@ function PersonaListSection({ icon, label, items }) {
   );
 }
 
-function ResearchIntelRow({ type, title, data, icon, guidelines, runBy }) {
-  // Sections open on load (key details only; "View Full Details" shows the rest).
-  const [open, setOpen] = useState(true);
+function ResearchIntelRow({ type, title, data, icon, starred = false, guidelines, runBy }) {
+  // Sections start closed, so the page reads as a list; a star marks the ones most worth opening.
+  const [open, setOpen] = useState(false);
   const [headerStuck, setHeaderStuck] = useState(false);
   const stickySentinelRef = useRef(null);
   const descriptors = researchSectionMeta(type, data);
@@ -584,7 +585,7 @@ function ResearchIntelRow({ type, title, data, icon, guidelines, runBy }) {
       <span ref={stickySentinelRef} className="cs-research-sticky-sentinel" aria-hidden="true" />
       <button type="button" onClick={toggle} className="cs-research-intel__header" aria-expanded={open}>
         <div>
-          <h3 className="flex items-center gap-2">{icon && <img src={icon} alt="" aria-hidden="true" className="h-5 w-5 shrink-0" />}{title}</h3>
+          <h3 className="flex items-center gap-2">{icon && <img src={icon} alt="" aria-hidden="true" className="h-5 w-5 shrink-0" />}{title}{starred && <Star className="h-4 w-4 shrink-0" style={{ color: "#d98a12" }} fill="currentColor" aria-label="Recommended" />}</h3>
           <p>
             {descriptors.length > 0 && <span>{descriptors.join(" · ")}</span>}
             {lastRun && <span>Last Run: {formatDate(lastRun)}{runBy && <>{" "}<RunBy uid={runBy.uid} auto={runBy.auto} /></>}</span>}
@@ -704,6 +705,6 @@ PersonaDialog.propTypes = {
 PersonaProfile.propTypes = { persona: PropTypes.object.isRequired };
 PersonaBlock.propTypes = { icon: PropTypes.elementType.isRequired, label: PropTypes.string.isRequired, children: PropTypes.node };
 PersonaListSection.propTypes = { icon: PropTypes.elementType.isRequired, label: PropTypes.string.isRequired, items: PropTypes.any };
-ResearchIntelRow.propTypes = { type: PropTypes.string.isRequired, title: PropTypes.string.isRequired, data: PropTypes.any, icon: PropTypes.string, guidelines: PropTypes.object, runBy: PropTypes.object };
+ResearchIntelRow.propTypes = { type: PropTypes.string.isRequired, title: PropTypes.string.isRequired, data: PropTypes.any, icon: PropTypes.string, starred: PropTypes.bool, guidelines: PropTypes.object, runBy: PropTypes.object };
 ResearchDetails.propTypes = { data: PropTypes.any, exclude: PropTypes.instanceOf(Set) };
 ResearchValue.propTypes = { data: PropTypes.any };

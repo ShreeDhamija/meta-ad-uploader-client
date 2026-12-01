@@ -630,8 +630,44 @@ function languageBankBlocks(data) {
 const COMPETITOR_HANDLED = new Set([
   "name", "domain", "category", "positioning", "music", "angles", "top_ads", "creators", "emotions", "text_hooks",
   "visual_hooks", "copy_patterns", "editing_style", "creative_types", "creative_velocity", "patterns_and_takeaways",
-  "active_ads_count_estimate", "awareness_stages_targeted", "offers", "strengths", "weaknesses",
+  "active_ads_count_estimate", "awareness_stages_targeted", "offers", "strengths", "weaknesses", "customer_reviews",
 ]);
+const HOW_COMMON = { repeated: "Came up repeatedly", a_few: "Came up a few times", once: "Came up once" };
+const SOURCE_KIND = { trustpilot: "Trustpilot", reddit: "Reddit", web: "Review site" };
+
+/** What a competitor's customers complain about and praise, from public reviews. Quotes link to the page
+ *  they were found on and are checked word for word on the server. */
+function CustomerReviews({ reviews }) {
+  const usable = (rows) => list(rows).filter((row) => row?.theme && Array.isArray(row.quotes));
+  const complaints = usable(reviews?.items);
+  const praise = usable(reviews?.praise);
+  const group = (label, rows) => rows.length > 0 && (
+    <div className="cs-comp-complaints">
+      <strong>{label}</strong>
+      {rows.map((row) => (
+        <div key={row.theme} className="cs-comp-complaint">
+          <p><b>{row.theme}</b> <span className="cs-comp-tag">{HOW_COMMON[row.how_common] || HOW_COMMON.once}</span></p>
+          {text(row.detail) && <p>{row.detail}</p>}
+          {row.quotes.map((q) => (
+            <blockquote key={q.quote}>
+              “{q.quote}” <a href={q.url} target="_blank" rel="noopener noreferrer">{SOURCE_KIND[q.kind] || "Source"} <ExternalLink className="inline h-3 w-3" aria-hidden="true" /></a>
+            </blockquote>
+          ))}
+          {text(row.our_angle) && <p className="cs-comp-complaint__angle">Possible opening for your ads: {row.our_angle}</p>}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div className="cs-comp-reviews is-wide">
+      {complaints.length === 0 && praise.length === 0
+        ? <p>No customer reviews of this brand were found in the public review pages and Reddit threads we could read.</p>
+        : <>{group("What their customers complain about", complaints)}{group("What their customers praise", praise)}</>}
+      <p className="cs-comp-note">A sample of public posts, not a survey.</p>
+    </div>
+  );
+}
+CustomerReviews.propTypes = { reviews: PropTypes.object };
 const NOT_OBSERVED = /^(not applicable|unknown|not observable|n\/a|none|no data)/i;
 const observed = (value) => {
   const body = text(value);
@@ -675,6 +711,7 @@ export function CompetitorCard({ competitor, index, full }) {
         {text(competitor.patterns_and_takeaways) && (
           <div className="is-wide"><Callout icon={Lightbulb} label="Takeaways">{text(competitor.patterns_and_takeaways)}</Callout></div>
         )}
+        {competitor.customer_reviews && typeof competitor.customer_reviews === "object" && <CustomerReviews reviews={competitor.customer_reviews} />}
         {strings(competitor.offers).length > 0 && <Field label="Offers"><SmartList items={competitor.offers} /></Field>}
         {angles.length > 0 && <Field label="Angles"><Bullets items={angles} limit={full ? undefined : 3} /></Field>}
         {strings(competitor.strengths).length > 0 && <Field label="Strengths"><SmartList items={competitor.strengths} tone="good" /></Field>}
