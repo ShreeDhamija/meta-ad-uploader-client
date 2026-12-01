@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip"
-import { Building2, CirclePlus, Crown, Mail, Megaphone, Newspaper, Store, UserRound, UserRoundPlus } from "lucide-react"
+import { Building2, BriefcaseBusiness, CirclePlus, Mail, Newspaper, Store, UserRound, UserRoundPlus } from "lucide-react"
 import { useIntercom } from "@/lib/useIntercom"
 import Doodle from "../assets/onboarding/doodle.webp?url"
 import MrAvatar from "../assets/onboarding/mr.webp?url"
 import Rocket from "../assets/rocket2.webp?url"
 import Check from "../assets/icons/check.svg"
 import ChatGptIcon from "../assets/icons/signup/chatgpt-6.svg"
+import FacebookIcon from "../assets/icons/signup/facebook.svg"
 import GoogleIcon from "../assets/icons/signup/google.svg"
 import InstagramIcon from "../assets/icons/signup/instagram.svg"
 import RedditIcon from "../assets/icons/signup/reddit.svg"
@@ -91,7 +92,6 @@ const ROLE_OPTIONS = [
     { value: "Freelancer Marketing Specialist", icon: UserRound },
     { value: "Paid Ads Agency", icon: Building2 },
     { value: "Marketing at a Brand", icon: Store },
-    { value: "Founder/CEO", icon: Crown },
     { value: "Other" },
 ]
 
@@ -99,9 +99,8 @@ const SOURCE_OPTIONS = [
     { value: "Google", iconSrc: GoogleIcon },
     { value: "ChatGPT / LLM", iconSrc: ChatGptIcon },
     { value: "Twitter / X", iconSrc: TwitterIcon },
-    { value: "Instagram", iconSrc: InstagramIcon },
+    { value: "Facebook/Instagram", iconSrc: [FacebookIcon, InstagramIcon] },
     { value: "Newsletter", icon: Newspaper },
-    { value: "Advertisement", icon: Megaphone },
     { value: "Reddit", iconSrc: RedditIcon },
     { value: "Referral", icon: CirclePlus },
     { value: "Joining a Team", icon: UserRoundPlus },
@@ -113,7 +112,13 @@ function renderSignupOptionLabel(option) {
 
     return (
         <span className="flex min-w-0 items-center gap-2.5">
-            {option?.iconSrc && <img src={option.iconSrc} alt="" className="size-[18px] shrink-0 object-contain" />}
+            {option?.iconSrc && (
+                <span className="flex shrink-0 items-center gap-1">
+                    {[].concat(option.iconSrc).map((src) => (
+                        <img key={src} src={src} alt="" className="size-[18px] shrink-0 object-contain" />
+                    ))}
+                </span>
+            )}
             {Icon && <Icon aria-hidden="true" className="size-[18px] shrink-0 text-zinc-600" strokeWidth={1.8} />}
             <span className="truncate">{option?.value}</span>
         </span>
@@ -172,7 +177,10 @@ export default function Login() {
 
     // Signup form and Facebook guidance popup state
     const [popupStep, setPopupStep] = useState(null) // null | 'fb'
+    const [firstName, setFirstName] = useState("")
+    const [lastName, setLastName] = useState("")
     const [jobRole, setJobRole] = useState("")
+    const [businessName, setBusinessName] = useState("")
     const [signupSource, setSignupSource] = useState("")
     const [teamCode, setTeamCode] = useState("")
     const [isInitializing, setIsInitializing] = useState(false)
@@ -239,13 +247,17 @@ export default function Login() {
         }
     }, [emailDomain, emailRetry, isSignupPage, canShowEmailFeedback])
 
+    const isSignupFormComplete = Boolean(
+        firstName.trim() && lastName.trim() && isValidEmail && jobRole && businessName.trim() && signupSource
+    )
+
     const startSignupFlow = () => {
-        if (!isValidEmail || !jobRole || !signupSource) return
+        if (!isSignupFormComplete) return
         setPopupStep('fb')
     }
 
     const handleSignupFacebookLogin = async () => {
-        if (!isValidEmail || !jobRole || !signupSource || isInitializing) return
+        if (!isSignupFormComplete || isInitializing) return
         setInitError("")
         setIsInitializing(true)
         try {
@@ -255,8 +267,11 @@ export default function Login() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     email: emailValidation.email,
+                    firstName: firstName.trim(),
+                    lastName: lastName.trim(),
                     signupSource,
                     jobRole,
+                    businessName: businessName.trim(),
                     teamCode: signupSource === 'Joining a Team' ? teamCode.trim() : '',
                 }),
             })
@@ -305,7 +320,6 @@ export default function Login() {
         setPopupStep(null)
     }
 
-    const isSignupFormComplete = isValidEmail && jobRole && signupSource
 
     return (
         <div className="flex h-screen w-full flex-col overflow-hidden">
@@ -336,6 +350,35 @@ export default function Login() {
                                     if (isSignupFormComplete) startSignupFlow()
                                 }}
                             >
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="space-y-2">
+                                        <label htmlFor="signup-first-name" className="text-sm font-semibold text-zinc-800">First name</label>
+                                        <Input
+                                            id="signup-first-name"
+                                            type="text"
+                                            autoComplete="given-name"
+                                            placeholder="First name"
+                                            value={firstName}
+                                            onChange={(e) => setFirstName(e.target.value)}
+                                            maxLength={100}
+                                            className="h-[46px] rounded-[18px] px-3.5"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label htmlFor="signup-last-name" className="text-sm font-semibold text-zinc-800">Last name</label>
+                                        <Input
+                                            id="signup-last-name"
+                                            type="text"
+                                            autoComplete="family-name"
+                                            placeholder="Last name"
+                                            value={lastName}
+                                            onChange={(e) => setLastName(e.target.value)}
+                                            maxLength={100}
+                                            className="h-[46px] rounded-[18px] px-3.5"
+                                        />
+                                    </div>
+                                </div>
+
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between">
                                         <label htmlFor="signup-email" className="text-sm font-semibold text-zinc-800">Work email</label>
@@ -377,10 +420,10 @@ export default function Login() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-sm font-semibold text-zinc-800">Job role</label>
+                                    <label className="text-sm font-semibold text-zinc-800">What best describes your business?</label>
                                     <Select value={jobRole} onValueChange={setJobRole}>
                                         <SelectTrigger className="h-[46px] w-full rounded-[18px] bg-white px-3.5 py-0">
-                                            <SelectValue placeholder="Select your job role">
+                                            <SelectValue placeholder="Select one">
                                                 {jobRole && renderSignupOptionLabel(ROLE_OPTIONS.find((option) => option.value === jobRole))}
                                             </SelectValue>
                                         </SelectTrigger>
@@ -396,6 +439,27 @@ export default function Login() {
                                             ))}
                                         </SelectContent>
                                     </Select>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label htmlFor="signup-business-name" className="text-sm font-semibold text-zinc-800">Business name</label>
+                                    <div className="relative">
+                                        <BriefcaseBusiness
+                                            aria-hidden="true"
+                                            className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-zinc-500"
+                                            strokeWidth={1.8}
+                                        />
+                                        <Input
+                                            id="signup-business-name"
+                                            type="text"
+                                            autoComplete="organization"
+                                            placeholder="Enter your business name"
+                                            value={businessName}
+                                            onChange={(e) => setBusinessName(e.target.value)}
+                                            maxLength={200}
+                                            className="h-[46px] rounded-[18px] pl-10 pr-3.5"
+                                        />
+                                    </div>
                                 </div>
 
                                 <div className="space-y-2">
