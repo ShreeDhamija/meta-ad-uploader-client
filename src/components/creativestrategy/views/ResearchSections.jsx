@@ -439,32 +439,33 @@ function adCommentBlocks(data) {
       {text(item.marketing_angle) && <Callout label="Possible answer (a hypothesis)">{text(item.marketing_angle)}</Callout>}
     </ItemCard>
   ));
-  const themeBlock = (id, label, icon, tone, items, options = {}) => (list(items).length > 0
-    ? block(id, <Block icon={icon} label={label} tone={tone}><Items columns={1}>{themeCards(items)}</Items></Block>, options) : null);
-  const platformStat = (key) => (platforms[key] ? {
-    label: COMMENT_PLATFORM[key],
-    value: platforms[key].status === "ok" ? `${platforms[key].read.toLocaleString()} read` : COMMENT_STATUS[platforms[key].status] || words(platforms[key].status),
-    hint: `${(platforms[key].reported ?? 0).toLocaleString()} reported by Meta`,
-  } : null);
+  // One column of cards, closed until opened. The counts sit above them (AdCommentsSection).
+  const fold = (id, label, Icon, tone, count, children) => block(id, (
+    <details className={`cs-adc-fold ${tone ? `is-${tone}` : ""}`}>
+      <summary>
+        <Icon className="h-4 w-4" aria-hidden="true" />
+        <span>{label}</span>
+        {count != null && <small>{count}</small>}
+        <ChevronDown className="cs-adc-fold__chevron h-4 w-4" aria-hidden="true" />
+      </summary>
+      <div className="cs-adc-fold__body">{children}</div>
+    </details>
+  ), { key: true, wide: true });
+  const themeBlock = (id, label, icon, tone, items) => (list(items).length > 0
+    ? fold(id, label, icon, tone, list(items).length, <Items columns={1}>{themeCards(items)}</Items>) : null);
+  const notRead = Object.keys(COMMENT_PLATFORM).filter((key) => platforms[key] && !["ok", "no_comments"].includes(platforms[key].status))
+    .map((key) => `${COMMENT_PLATFORM[key]}: ${(COMMENT_STATUS[platforms[key].status] || words(platforms[key].status)).toLowerCase()}`);
 
   return [
-    leadBlock(data.summary),
-    statsBlock([
-      { label: "Ads read", value: data.coverage?.ads_read },
-      { label: "Comments read", value: data.coverage?.comments_read?.toLocaleString() },
-      platformStat("instagram"),
-      platformStat("facebook"),
-    ]),
-    themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections, { key: true }),
-    themeBlock("questions", "Questions people ask", HelpCircle, null, data.questions, { key: true }),
-    themeBlock("praise", "What people like", ThumbsUp, "good", data.praise, { key: true }),
-    themeBlock("complaints", "Complaints from customers", ThumbsDown, "bad", data.complaints, { key: true }),
-    themeBlock("requests", "What people say is missing", Wrench, null, data.feature_requests, { key: true }),
-    themeBlock("alternatives", "Alternatives mentioned", Swords, null, data.alternatives_mentioned, { key: true }),
-    themeBlock("reactions", "Reactions to the ads", Clapperboard, null, data.creative_reactions, { key: true }),
-    list(data.warnings).length > 0 ? block("warnings", (
-      <Block icon={Info} label="How to read this">{strings(data.warnings).map((warning, index) => <Note key={index}>{warning}</Note>)}</Block>
-    ), { key: true, wide: true }) : null,
+    themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections),
+    themeBlock("questions", "Questions people ask", HelpCircle, null, data.questions),
+    themeBlock("praise", "What people like", ThumbsUp, "good", data.praise),
+    themeBlock("complaints", "Complaints from customers", ThumbsDown, "bad", data.complaints),
+    themeBlock("requests", "What people say is missing", Wrench, null, data.feature_requests),
+    themeBlock("alternatives", "Alternatives mentioned", Swords, null, data.alternatives_mentioned),
+    themeBlock("reactions", "Reactions to the ads", Clapperboard, null, data.creative_reactions),
+    list(data.warnings).length > 0 ? fold("warnings", "How to read this", Info, null, notRead.join(" · ") || null,
+      strings(data.warnings).map((warning, index) => <Note key={index}>{warning}</Note>)) : null,
   ];
 }
 

@@ -56,9 +56,7 @@ export default function AdCommentsSection({ productId }) {
   const intel = data?.intel;
   const ads = data?.ads || [];
   const read = ads.reduce((sum, ad) => sum + ad.fetched, 0);
-  const descriptors = data == null ? ["Loading…"]
-    : ads.length ? [plural(ads.length, "ad"), `${plural(read, "comment")} read`]
-    : ["What people write under your ads on Instagram and Facebook"];
+  const readOn = (platform) => ads.reduce((sum, ad) => sum + (ad.platforms?.[platform]?.fetched || 0), 0);
 
   return (
     <article className={`cs-research-intel ${open ? "is-open" : ""}`}>
@@ -66,7 +64,7 @@ export default function AdCommentsSection({ productId }) {
         <div>
           <h3 className="flex items-center gap-2"><MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />Ad comments</h3>
           <p>
-            <span>{descriptors.join(" · ")}</span>
+            <span>Reads the comments under your top-spending and most-discussed ads. For research only: it does not change hooks, copy or weekly strategy.</span>
             {data?.updatedAt && <span>Last Run: {formatDate(data.updatedAt)}</span>}
           </p>
         </div>
@@ -75,7 +73,13 @@ export default function AdCommentsSection({ productId }) {
       {open && (
         <div className="cs-research-intel__body">
           <div className="cs-adc-toolbar">
-            <p>Reads the comments under your top-spending and most-discussed ads. For research only: it does not change hooks, copy or weekly strategy.</p>
+            <dl className="cs-adc-stats">
+              <div><dd>{ads.length.toLocaleString()}</dd><dt>Ads read</dt></div>
+              <div>
+                <dd>{read.toLocaleString()}</dd>
+                <dt>Comments <small>({PLATFORMS.map((platform) => `${PLATFORM_LABEL[platform]} ${readOn(platform).toLocaleString()}`).join(", ")})</small></dt>
+              </div>
+            </dl>
             <button type="button" onClick={refresh} disabled={running} className="cs-research-add-button">
               {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
               {running ? "Reading comments…" : ads.length ? "Refresh comments" : "Read ad comments"}

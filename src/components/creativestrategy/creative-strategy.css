@@ -6476,3 +6476,34 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
   font-weight: 650;
   object-fit: cover;
 }
+
+.cs-adc-stats { display: flex; align-items: stretch; margin: 0; }
+.cs-adc-stats > div { display: flex; align-items: baseline; gap: 7px; padding: 0 18px; }
+.cs-adc-stats > div:first-child { padding-left: 0; }
+.cs-adc-stats > div + div { border-left: 1px solid rgba(108, 52, 3, 0.2); }
+.cs-adc-stats dd { margin: 0; color: #211815; font-size: 22px; font-weight: 650; line-height: 1.1; }
+.cs-adc-stats dt { color: #6f5d55; font-size: 12px; }
+.cs-adc-stats small { color: #8a746c; font-size: 11px; }
+.cs-adc-fold {
+  border: 1px solid rgba(108, 52, 3, 0.14);
+  border-radius: 16px;
+  background: #fff;
+}
+.cs-adc-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 16px;
+  color: #211815;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.cs-adc-fold > summary::-webkit-details-marker { display: none; }
+.cs-adc-fold > summary small { color: #8a746c; font-size: 11.5px; font-weight: 400; }
+.cs-adc-fold.is-bad > summary > svg:first-child { color: #93301a; }
+.cs-adc-fold.is-good > summary > svg:first-child { color: #23613a; }
+.cs-adc-fold__chevron { margin-left: auto; color: #8a746c; transition: transform 0.15s ease; }
+.cs-adc-fold[open] .cs-adc-fold__chevron { transform: rotate(180deg); }
+.cs-adc-fold__body { padding: 0 16px 16px; }
