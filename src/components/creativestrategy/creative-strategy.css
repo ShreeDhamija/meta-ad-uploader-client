@@ -6130,6 +6130,8 @@ html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: un
 /* ── Inspiration: tracked brands, reference grid, competitor matrix ──────────
    Same palette as the Monthly Review map: cream surface, brown ink and lines. */
 .cs-comp { display: grid; gap: 16px; }
+/* The ads list sits straight on the page: no panel behind it. */
+.creative-strategy .cs-intel-panel.cs-comp-flat { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .cs-comp-brands { display: flex; gap: 10px; padding: 3px 3px 12px; }
 .cs-comp-brand { position: relative; width: 224px; flex-shrink: 0; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 16px; background: #fff; transition: border-color 150ms ease, box-shadow 150ms ease; }
 .cs-comp-brand:hover { border-color: rgba(108, 52, 3, 0.5); }

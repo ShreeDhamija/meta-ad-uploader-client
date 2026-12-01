@@ -315,7 +315,7 @@ export default function InspirationView({ ctx }) {
           <header className="cs-comp-tracked__head"><h2>Tracked brands</h2></header>
           <div className="cs-comp-brands" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="cs-comp-skel is-brand" />)}</div>
         </section>
-        <section className="cs-intel-panel">
+        <section className="cs-intel-panel cs-comp-flat">
           <div className="cs-comp">
             <div className="cs-comp-skel is-line" style={{ maxWidth: 620 }} aria-hidden="true" />
             <GridSkeleton count={8} />
@@ -341,7 +341,7 @@ export default function InspirationView({ ctx }) {
       )}
 
       {(swipe || (hasBrands && !noAdsOnPage)) && (
-        <section className="cs-intel-panel">
+        <section className="cs-intel-panel cs-comp-flat">
           <div className="cs-comp">
             <div className="cs-comp-toolbar">
               {selectedBrandRow && (
