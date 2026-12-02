@@ -211,7 +211,7 @@ CsScrollArea.propTypes = { axis: PropTypes.oneOf(["x", "y"]), className: PropTyp
  */
 export function ModalScroll({ children }) {
   return (
-    <ScrollArea className="cs-modal-scroll" viewportClassName="max-h-[calc(100dvh-34px)]">
+    <ScrollArea className="cs-modal-scroll" viewportClassName="max-h-[90dvh]">
       <div className="cs-modal-scroll__body">{children}</div>
     </ScrollArea>
   );
