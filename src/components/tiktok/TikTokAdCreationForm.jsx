@@ -1109,15 +1109,21 @@ export default function TikTokAdCreationForm({
     [selectedCampaign, campaigns, selectedAdGroup, showDuplicateAdGroupBlock, duplicateAdGroup, adGroups],
   );
 
-  const isSingleAdTextCampaign = useMemo(
-    () =>
-      isSmartCampaign &&
-      Array.isArray(selectedCampaign) &&
-      selectedCampaign.some((campId) => isSingleAdTextObjective(campaigns.find((x) => x.campaign_id === campId))),
-    [isSmartCampaign, selectedCampaign, campaigns],
-  );
-  // Smart+ takes up to 5 ad text options, except objectives that only allow one (Reach).
-  const allowMultipleAdTexts = isSmartCampaign && !isSingleAdTextCampaign;
+  // How many of the selected Smart+ campaigns take only 1 ad text (Reach). The server caps the
+  // texts per campaign, so a mixed selection keeps all texts for the others and sends only the
+  // first to the Reach ones.
+  const { hasSingleAdTextCampaign, allSingleAdTextCampaigns } = useMemo(() => {
+    if (!isSmartCampaign || !Array.isArray(selectedCampaign) || selectedCampaign.length === 0) {
+      return { hasSingleAdTextCampaign: false, allSingleAdTextCampaigns: false };
+    }
+    const singleFlags = selectedCampaign.map((campId) => isSingleAdTextObjective(campaigns.find((x) => x.campaign_id === campId)));
+    return {
+      hasSingleAdTextCampaign: singleFlags.some(Boolean),
+      allSingleAdTextCampaigns: singleFlags.every(Boolean),
+    };
+  }, [isSmartCampaign, selectedCampaign, campaigns]);
+  // Smart+ takes up to 5 ad text options, unless every selected campaign only allows one (Reach).
+  const allowMultipleAdTexts = isSmartCampaign && !allSingleAdTextCampaigns;
 
   // "Update existing ads" is offered only for Smart+ campaigns, and only when
   // launching into an existing campaign + ad group (not a new/duplicated one)
@@ -7075,11 +7081,13 @@ export default function TikTokAdCreationForm({
                         </div>
                       ))}
 
-                      {isSingleAdTextCampaign && (
+                      {hasSingleAdTextCampaign && (
                         <p className="text-[10px] text-zinc-400 mt-1">
-                          {adTexts.filter((t) => (t || "").trim() !== "").length > 1
-                            ? "Reach Smart+ campaigns allow only 1 ad text, so only the first one will be used"
-                            : "Reach Smart+ campaigns allow only 1 ad text"}
+                          {!allSingleAdTextCampaigns
+                            ? "Reach campaigns allow only 1 ad text, so they will use only the first one. Other campaigns get all texts."
+                            : adTexts.filter((t) => (t || "").trim() !== "").length > 1
+                              ? "Reach Smart+ campaigns allow only 1 ad text, so only the first one will be used"
+                              : "Reach Smart+ campaigns allow only 1 ad text"}
                         </p>
                       )}
 
