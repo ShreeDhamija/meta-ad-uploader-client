@@ -11,6 +11,7 @@ import { creativeApi } from "@/lib/creativeApi";
 import { humanize } from "../JsonView";
 import { CsScrollArea } from "../ui";
 import { useJobs } from "../JobsContext";
+import { useKpi } from "../kpi";
 import { AdMediaPlayer, AdThumbImg } from "../meta-media";
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
@@ -32,6 +33,8 @@ const isAnalyzedAd = (ad) => Boolean(ad?.primaryAngle && ad?.mediaDescription);
  * large preview and a stat grid; "inline" is the original Top hooks layout.
  */
 export function HookDetails({ hook, variant = "inline", averages = null }) {
+  // The account's main metric: a ROAS account gets a ROAS scorecard in place of CPA.
+  const kpi = useKpi();
   const formula = hook.hookFormula || {};
   const primaryCopy = hook.adsManagerCopy || {};
   const transcript = parseTranscript(hook.transcript, hook.firstSpokenSentence);
@@ -59,7 +62,9 @@ export function HookDetails({ hook, variant = "inline", averages = null }) {
   const averageFor = (key) => graded[key]?.average ?? averages?.[key] ?? null;
   const drawerStats = [
     ["Spend", money(hook.spend)],
-    ["CPA", hook.costPerPurchase ? money(hook.costPerPurchase) : "—", compareToAverage("cpa", hook.costPerPurchase, averageFor("cpa"))],
+    kpi === "roas"
+      ? ["ROAS", hook.roas > 0 ? `${Number(hook.roas).toFixed(2)}x` : "—", compareToAverage("roas", hook.roas, averageFor("roas"))]
+      : ["CPA", hook.costPerPurchase ? money(hook.costPerPurchase) : "—", compareToAverage("cpa", hook.costPerPurchase, averageFor("cpa"))],
     ["Conversions", hook.purchases > 0 ? String(hook.purchases) : "—"],
     ["CTR", hook.ctr != null ? `${Number(hook.ctr).toFixed(2)}%` : "—", compareToAverage("ctr", hook.ctr, averageFor("ctr"))],
     ["CPM", hook.cpm != null ? money(hook.cpm) : "—", compareToAverage("cpm", hook.cpm, averageFor("cpm"))],
@@ -177,7 +182,7 @@ HookDetails.propTypes = { hook: PropTypes.object.isRequired, variant: PropTypes.
 /** The grade rationale "CPA 23.41 vs 30.12; CTR 1.20 vs 0.95" → { cpa: { actual, average }, ctr: … }. */
 function parseGradeComparisons(text) {
   const out = {};
-  for (const match of String(text || "").matchAll(/\b(CPA|CTR|CPM|HOOK|HOLD)\s+(-?\d+(?:\.\d+)?)\s+vs\s+(-?\d+(?:\.\d+)?)/g)) {
+  for (const match of String(text || "").matchAll(/\b(CPA|ROAS|CTR|CPM|HOOK|HOLD)\s+(-?\d+(?:\.\d+)?)\s+vs\s+(-?\d+(?:\.\d+)?)/g)) {
     const average = Number(match[3]);
     if (Number.isFinite(average) && average > 0) out[match[1].toLowerCase()] = { actual: Number(match[2]), average };
   }
@@ -186,6 +191,7 @@ function parseGradeComparisons(text) {
 
 const LOWER_IS_BETTER = new Set(["cpa", "cpm"]);
 const formatAverage = (key, value) => (key === "cpa" || key === "cpm" ? money(value)
+  : key === "roas" ? `${Number(value).toFixed(2)}x`
   : key === "ctr" ? `${Number(value).toFixed(2)}%` : `${(value * 100).toFixed(1)}%`);
 
 /** "22% below $30 avg" with a good/bad tone, or null when there's nothing to compare. */
@@ -201,11 +207,13 @@ function compareToAverage(key, actual, average) {
 
 /** Account averages for scorecards when an ad has no saved grade (impression-weighted). */
 export function computeAccountAverages(ads) {
+  let revenue = 0;
   let spend = 0, purchases = 0, impressions = 0, ctrWeighted = 0, videoImpressions = 0, hookWeighted = 0, holdImpressions = 0, holdWeighted = 0;
   for (const ad of ads) {
     const imps = Number(ad.impressions) || 0;
     spend += Number(ad.spend) || 0;
     purchases += Number(ad.purchases) || 0;
+    revenue += Number(ad.purchaseValue) || 0;
     impressions += imps;
     if (ad.ctr != null) ctrWeighted += Number(ad.ctr) * imps;
     if (ad.hookRate > 0) { videoImpressions += imps; hookWeighted += ad.hookRate * imps; }
@@ -213,6 +221,7 @@ export function computeAccountAverages(ads) {
   }
   return {
     cpa: purchases > 0 ? spend / purchases : null,
+    roas: spend > 0 && revenue > 0 ? revenue / spend : null,
     cpm: impressions > 0 ? (spend / impressions) * 1000 : null,
     ctr: impressions > 0 ? ctrWeighted / impressions : null,
     hook: videoImpressions > 0 ? hookWeighted / videoImpressions : null,

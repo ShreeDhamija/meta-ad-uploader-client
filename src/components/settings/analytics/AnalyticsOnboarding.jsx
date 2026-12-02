@@ -12,8 +12,8 @@ import { Loader2, ChevronDown, ChevronUp, Check, Target } from "lucide-react"
 import { toast } from "sonner"
 import { saveSettings } from "@/lib/saveSettings"
 import { cn } from "@/lib/utils"
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.withblip.com';
+// Shared with Creative Strategy's account setup, which edits the same settings.
+import { fetchConversionEvents as loadConversionEvents, goalToAdAccountSettings } from "@/lib/optimizationGoal"
 
 /**
  * AnalyticsOnboarding
@@ -66,36 +66,24 @@ export default function AnalyticsOnboarding({ open, onComplete, adAccounts }) {
         }))
 
         try {
-            const res = await fetch(
-                `${API_BASE_URL}/api/analytics/conversion-events?adAccountId=${accountId}`,
-                { credentials: 'include' }
-            )
-            const data = await res.json()
+            const data = await loadConversionEvents(accountId)
+            setEventsCache(prev => ({
+                ...prev,
+                [accountId]: { loading: false, events: data.events, error: null },
+            }))
 
-            if (res.ok) {
-                setEventsCache(prev => ({
-                    ...prev,
-                    [accountId]: { loading: false, events: data.events || [], error: null },
-                }))
-
-                // Auto-select the top event if user is in CPA mode and hasn't picked one yet
-                if (data.events?.length > 0) {
-                    setAccountConfigs(prev => {
-                        const current = prev[accountId]
-                        if (current && current.mode === 'cpa' && !current.conversionEvent) {
-                            return {
-                                ...prev,
-                                [accountId]: { ...current, conversionEvent: data.events[0].event },
-                            }
+            // Auto-select the top event if user is in CPA mode and hasn't picked one yet
+            if (data.events.length > 0) {
+                setAccountConfigs(prev => {
+                    const current = prev[accountId]
+                    if (current && current.mode === 'cpa' && !current.conversionEvent) {
+                        return {
+                            ...prev,
+                            [accountId]: { ...current, conversionEvent: data.events[0].event },
                         }
-                        return prev
-                    })
-                }
-            } else {
-                setEventsCache(prev => ({
-                    ...prev,
-                    [accountId]: { loading: false, events: [], error: data.error },
-                }))
+                    }
+                    return prev
+                })
             }
         } catch (err) {
             console.error('Failed to fetch conversion events:', err)
@@ -159,15 +147,7 @@ export default function AnalyticsOnboarding({ open, onComplete, adAccounts }) {
         onComplete()
     }, [onComplete])
 
-    const getSettingsForAccount = (config) => {
-        const isCpa = config.mode === 'cpa'
-        return {
-            analyticsMode: config.mode,
-            conversionEvent: isCpa ? config.conversionEvent : null,
-            targetCPA: isCpa && config.targetCPA ? parseFloat(config.targetCPA) : null,
-            targetROAS: !isCpa && config.targetROAS ? parseFloat(config.targetROAS) : null,
-        }
-    }
+    const getSettingsForAccount = goalToAdAccountSettings
 
     const handleSave = async () => {
         setSaving(true)

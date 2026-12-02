@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EmptyState, ErrorBanner, ProgressiveSection } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import RunBy from "../run-by";
+import { KPI_LABEL, formatKpi, kpiFromTotals, kpiTone, useKpi } from "../kpi";
 import StrategyMapView from "./StrategyMapView";
 
 // The map is the default; the original review (leaderboard + concepts per
@@ -247,17 +248,20 @@ function ReviewMeta({ review, snapshot, nameFilter }) {
 ReviewMeta.propTypes = { review: PropTypes.object.isRequired, snapshot: PropTypes.object.isRequired, nameFilter: PropTypes.string };
 
 function MonthKpis({ month }) {
+  const kpi = useKpi();
   const variants = month.concepts.reduce((s, c) => s + c.variants.length, 0);
   const spend = month.concepts.reduce((s, c) => s + c.spend, 0);
   const conversions = month.concepts.reduce((s, c) => s + c.variants.reduce((t, v) => t + (v.conversions || 0), 0), 0);
   const winners = month.concepts.map((c) => c.variants.find((v) => v.is_winner)).filter(Boolean);
+  const revenue = month.concepts.reduce((s, c) => s + c.variants.reduce((t, v) => t + (v.value || 0), 0), 0);
+  const blended = kpiFromTotals(kpi, { spend, conversions, value: revenue });
   const kpis = [
     ["Concepts launched", month.concepts.length],
     ["Variants tested", variants],
     ["Avg. variants per concept", month.concepts.length ? (variants / month.concepts.length).toFixed(1) : "—"],
     ["Spend", money(spend)],
     ["Conversions", conversions || "—"],
-    ["Blended CPA", conversions > 0 ? money(spend / conversions) : "—"],
+    [`Blended ${KPI_LABEL[kpi]}`, blended != null ? formatKpi(kpi, blended) : "—"],
   ];
   return (
     <section className="cs-intel-panel cs-monthly-scorecards" aria-label={`${month.label} totals`}>
@@ -302,27 +306,36 @@ MonthSummary.propTypes = { summary: PropTypes.object.isRequired, label: PropType
 // Concepts with less spend than this are small tests: counted, but folded away
 // by default so the month reads as its real bets.
 const SMALL_TEST_SPEND = 100;
-const CONCEPT_SORTS = {
+// `cpa` on a concept or variant here is the account's main metric: CPA, or
+// ROAS for a ROAS account (see conceptStats / variantKpi).
+const conceptSorts = (kpi) => ({
   spend: { label: "Spend", by: (a, b) => b.spend - a.spend },
-  cpa: { label: "Lowest CPA", by: (a, b) => (a.cpa ?? Infinity) - (b.cpa ?? Infinity) || b.spend - a.spend },
+  cpa: kpi === "roas"
+    ? { label: "Highest ROAS", by: (a, b) => (b.cpa ?? -Infinity) - (a.cpa ?? -Infinity) || b.spend - a.spend }
+    : { label: "Lowest CPA", by: (a, b) => (a.cpa ?? Infinity) - (b.cpa ?? Infinity) || b.spend - a.spend },
   variants: { label: "Most variants", by: (a, b) => b.variants.length - a.variants.length || b.spend - a.spend },
-};
+});
 
-const conceptStats = (concept) => {
+const conceptStats = (concept, kpi) => {
   const conversions = concept.variants.reduce((s, v) => s + (v.conversions || 0), 0);
-  return { ...concept, conversions, cpa: conversions > 0 ? concept.spend / conversions : null };
+  const value = concept.variants.reduce((s, v) => s + (v.value || 0), 0);
+  return { ...concept, conversions, cpa: kpiFromTotals(kpi, { spend: concept.spend, conversions, value }) };
 };
+const variantKpi = (variant, kpi) => (kpi === "roas" ? (variant.roas ?? null) : (variant.cpa ?? null));
 
 function ConceptsLaunched({ month, media, token, onPreview }) {
   const [sortKey, setSortKey] = useState("spend");
   const [showSmall, setShowSmall] = useState(false);
-  const concepts = useMemo(() => month.concepts.map(conceptStats), [month]);
+  const kpi = useKpi();
+  const CONCEPT_SORTS = useMemo(() => conceptSorts(kpi), [kpi]);
+  const concepts = useMemo(() => month.concepts.map((c) => conceptStats(c, kpi)), [month, kpi]);
   const totals = useMemo(() => {
     const spend = concepts.reduce((s, c) => s + c.spend, 0);
     const conversions = concepts.reduce((s, c) => s + c.conversions, 0);
-    return { spend, avgCpa: conversions > 0 ? spend / conversions : null };
-  }, [concepts]);
-  const sorted = useMemo(() => [...concepts].sort(CONCEPT_SORTS[sortKey].by), [concepts, sortKey]);
+    const value = concepts.reduce((s, c) => s + c.variants.reduce((t, v) => t + (v.value || 0), 0), 0);
+    return { spend, avgCpa: kpiFromTotals(kpi, { spend, conversions, value }) };
+  }, [concepts, kpi]);
+  const sorted = useMemo(() => [...concepts].sort(CONCEPT_SORTS[sortKey].by), [concepts, sortKey, CONCEPT_SORTS]);
   const main = sorted.filter((c) => c.spend >= SMALL_TEST_SPEND);
   const small = sorted.filter((c) => c.spend < SMALL_TEST_SPEND);
   // A month of nothing but small tests still shows them.
@@ -369,11 +382,12 @@ function ConceptsLaunched({ month, media, token, onPreview }) {
 }
 ConceptsLaunched.propTypes = { month: PropTypes.object.isRequired, media: PropTypes.object.isRequired, token: PropTypes.string, onPreview: PropTypes.func.isRequired };
 
-/** CPA against the month's blended CPA: within ±10% is neutral. */
-const cpaTone = (cpa, avg) => (cpa == null || !avg ? "" : cpa <= avg * 0.9 ? "is-good" : cpa >= avg * 1.1 ? "is-bad" : "");
 const isVideoVariant = (variant, concept) => String(variant?.media_type || concept.format || "").toLowerCase().includes("video");
 
 function ConceptCard({ concept, monthSpend, avgCpa, media, token, onPreview }) {
+  // The account's main metric; `avgCpa` is the month's blended value of it.
+  const kpi = useKpi();
+  const cpaTone = (value, average) => kpiTone(kpi, value, average);
   const [open, setOpen] = useState(false);
   const winner = concept.variants.find((v) => v.is_winner);
   const thumb = winner?.storage_path ? media[winner.storage_path] : null;
@@ -456,7 +470,7 @@ function ConceptCard({ concept, monthSpend, avgCpa, media, token, onPreview }) {
         <dl className="cs-mc__stats">
           <div><dt>Batch spend</dt><dd>{money(concept.spend)}</dd></div>
           <div><dt>Conv.</dt><dd>{concept.conversions || "—"}</dd></div>
-          <div><dt>CPA</dt><dd className={cpaTone(concept.cpa, avgCpa)}>{concept.cpa != null ? money(concept.cpa) : "—"}</dd></div>
+          <div><dt>{KPI_LABEL[kpi]}</dt><dd className={cpaTone(concept.cpa, avgCpa)}>{concept.cpa != null ? formatKpi(kpi, concept.cpa) : "—"}</dd></div>
         </dl>
       </div>
 
@@ -482,7 +496,7 @@ function ConceptCard({ concept, monthSpend, avgCpa, media, token, onPreview }) {
               </div>
               <span className="cs-mc__num">{money(v.spend)}</span>
               <span className="cs-mc__num">{v.conversions || "—"}</span>
-              <span className={`cs-mc__num ${cpaTone(v.cpa, avgCpa)}`}>{v.cpa != null ? money(v.cpa) : "—"}</span>
+              <span className={`cs-mc__num ${cpaTone(variantKpi(v, kpi), avgCpa)}`}>{variantKpi(v, kpi) != null ? formatKpi(kpi, variantKpi(v, kpi)) : "—"}</span>
             </li>
           ))}
         </ol>
@@ -514,6 +528,7 @@ function MonthTooltip({ active, payload, label, series }) {
 MonthTooltip.propTypes = { active: PropTypes.bool, payload: PropTypes.array, label: PropTypes.string, series: PropTypes.array.isRequired };
 
 function Leaderboard({ review, dimension, setDimension, token, winnersActive }) {
+  const kpi = useKpi();
   const [open, setOpen] = useState(null);
   const dim = DIMENSIONS.find((d) => d.key === dimension) || DIMENSIONS[0];
   const monthsOldestFirst = useMemo(() => [...review.months].reverse(), [review]);
@@ -578,7 +593,7 @@ function Leaderboard({ review, dimension, setDimension, token, winnersActive }) 
         <div className="min-w-0">
           <h2>What the winners had in common · last six months</h2>
           <p className="cs-intel-panel__subheader">
-            Every concept you launch is a batch of variants, and the variant that spends the most is its winner. Each column is a launch month, split by the {dim.plural} of that month&apos;s winners, so you can see what keeps winning and whether it&apos;s shifting. The ranked list below adds up the wins over all six months.
+            Every concept you launch is a batch of variants, and {review.kpi === "roas" ? "the variant with the best ROAS among those that got real spend is its winner" : "the variant that spends the most is its winner"}.{kpi === "roas" && review.kpi !== "roas" ? " This account now optimizes for ROAS: refresh the review to pick winners by ROAS." : ""} Each column is a launch month, split by the {dim.plural} of that month&apos;s winners, so you can see what keeps winning and whether it&apos;s shifting. The ranked list below adds up the wins over all six months.
           </p>
         </div>
         <Select value={dimension} onValueChange={(value) => { setDimension(value); setOpen(null); }}>

@@ -30,6 +30,7 @@ function fmtSpend(v) {
   return v > 0 && v < 1 ? `$${v.toFixed(2)}` : fmt$(v);
 }
 const cpaOf = (ad) => num(ad.costPerPurchase) || (num(ad.purchases) > 0 ? num(ad.spend) / num(ad.purchases) : null);
+const roasOf = (ad) => num(ad.roas) || (num(ad.purchaseValue) > 0 && num(ad.spend) > 0 ? num(ad.purchaseValue) / num(ad.spend) : null);
 
 /** Spend-weighted CPA across ads (total spend ÷ total conversions). */
 function blendedCpa(ads) {
@@ -38,13 +39,27 @@ function blendedCpa(ads) {
   return conversions > 0 ? spend / conversions : null;
 }
 
-/** Fatigued = frequency above 3, or above 2 with CPA 20%+ over the account average. */
-function isFatigued(ad, avgCpa) {
-  const freq = num(ad.frequency);
-  if (freq > 3) return true;
-  const cpa = num(ad.costPerPurchase);
-  return freq > 2 && cpa > 0 && avgCpa != null && cpa > avgCpa * 1.2;
+/** Spend-weighted ROAS across ads (total revenue ÷ total spend). */
+function blendedRoas(ads) {
+  let spend = 0; let revenue = 0;
+  for (const ad of ads) {
+    const value = num(ad.purchaseValue) || num(ad.roas) * num(ad.spend);
+    if (value > 0) { spend += num(ad.spend); revenue += value; }
+  }
+  return spend > 0 && revenue > 0 ? revenue / spend : null;
 }
+
+/**
+ * The account's main metric (account setup → optimization goal): cost per
+ * conversion, or return on ad spend. Everything that scores an ad here (the
+ * headline number, its tone against the account average, the "best" sort and
+ * the chart's vertical axis) reads this, so CPA and ROAS accounts share one view.
+ */
+const KPIS = {
+  cpa: { key: "cpa", label: "CPA", of: cpaOf, blended: blendedCpa, format: (v) => fmt$(v), lowerIsBetter: true, bestSort: "Lowest CPA" },
+  roas: { key: "roas", label: "ROAS", of: roasOf, blended: blendedRoas, format: (v) => `${v.toFixed(2)}x`, lowerIsBetter: false, bestSort: "Highest ROAS" },
+};
+const kpiFor = (kpi) => KPIS[kpi] || KPIS.cpa;
 
 function Section({ title, actions, children, noDivider = false }) {
   return (
@@ -69,7 +84,7 @@ function ScatterTooltip({ active, payload }) {
         {/* Full name, wrapped — ad names are long and often differ only at the end. */}
         <p className="break-words font-medium text-neutral-800">{d.name}</p>
         <p className="mt-1 text-neutral-500">Spend: {fmt$(d.spend)}</p>
-        <p className="text-neutral-500">CPA: {fmt$(d.cpa)}</p>
+        <p className="text-neutral-500">{d.kpiLabel}: {d.kpiText}</p>
         <p className="text-neutral-500">Conversions: {d.conversions}</p>
       </div>
     </div>
@@ -79,21 +94,22 @@ ScatterTooltip.propTypes = { active: PropTypes.bool, payload: PropTypes.array };
 
 const AXIS_LABEL = { fontSize: 11, fill: "#57534e", fontWeight: 600 };
 
-export function SpendCpaChart({ ads }) {
+export function SpendCpaChart({ ads, kpi = "cpa" }) {
+  const metric = kpiFor(kpi);
   const data = useMemo(() => ads
     .filter((ad) => num(ad.spend) > 0)
     .map((ad) => {
-      const cpa = cpaOf(ad);
-      if (cpa == null) return null;
-      return { adId: ad.adId, name: ad.adName || "Unnamed", spend: num(ad.spend), cpa, conversions: num(ad.purchases),
-        thumb: thumbOf(ad), fill: isVideoAd(ad) ? VIDEO_COLOR : STATIC_COLOR };
+      const value = metric.of(ad);
+      if (value == null) return null;
+      return { adId: ad.adId, name: ad.adName || "Unnamed", spend: num(ad.spend), cpa: value, kpiLabel: metric.label, kpiText: metric.format(value),
+        conversions: num(ad.purchases), thumb: thumbOf(ad), fill: isVideoAd(ad) ? VIDEO_COLOR : STATIC_COLOR };
     })
-    .filter(Boolean), [ads]);
+    .filter(Boolean), [ads, metric]);
 
   if (data.length < 2) return null;
 
   return (
-    <Section title="Spend vs CPA" actions={<span className="text-xs text-neutral-400">bubble size = conversions</span>}>
+    <Section title={`Spend vs ${metric.label}`} actions={<span className="text-xs text-neutral-400">bubble size = conversions</span>}>
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-neutral-500">
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: VIDEO_COLOR }} /> Video</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: STATIC_COLOR }} /> Static</span>
@@ -104,8 +120,8 @@ export function SpendCpaChart({ ads }) {
           <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
           <XAxis type="number" dataKey="spend" name="Spend" tickFormatter={fmt$} tick={{ fontSize: 11, fill: "#78716c" }}
             label={{ ...AXIS_LABEL, value: "Spend (30d)", position: "insideBottom", offset: -14 }} />
-          <YAxis type="number" dataKey="cpa" name="CPA" tickFormatter={fmt$} tick={{ fontSize: 11, fill: "#78716c" }}
-            label={{ ...AXIS_LABEL, value: "CPA", angle: -90, position: "insideLeft", offset: -4, style: { textAnchor: "middle" } }} />
+          <YAxis type="number" dataKey="cpa" name={metric.label} tickFormatter={metric.format} tick={{ fontSize: 11, fill: "#78716c" }}
+            label={{ ...AXIS_LABEL, value: metric.label, angle: -90, position: "insideLeft", offset: -4, style: { textAnchor: "middle" } }} />
           <ZAxis type="number" dataKey="conversions" range={[40, 400]} name="Conversions" />
           <Tooltip content={<ScatterTooltip />} cursor={{ strokeDasharray: "3 3" }} />
           <Scatter data={data} fillOpacity={0.75}>
@@ -116,7 +132,7 @@ export function SpendCpaChart({ ads }) {
     </Section>
   );
 }
-SpendCpaChart.propTypes = { ads: PropTypes.array.isRequired };
+SpendCpaChart.propTypes = { ads: PropTypes.array.isRequired, kpi: PropTypes.oneOf(["cpa", "roas"]) };
 
 // ── Top performers ───────────────────────────────────────────────────────────
 
@@ -128,6 +144,7 @@ const launchedAt = (ad) => (ad.createdTime ? new Date(ad.createdTime).getTime() 
 const isRecentLaunch = (ad, now = Date.now()) => launchedAt(ad) >= now - RECENT_DAYS * 86400000;
 const SORTS = {
   spend: { label: "Spend", value: (ad) => num(ad.spend) || null },
+  // The account's main metric: "Lowest CPA" or "Highest ROAS" (see sortsFor).
   cpa: { label: "Lowest CPA", value: (ad) => cpaOf(ad), asc: true, minSpend: true, minConversions: true },
   conversions: { label: "Conversions", value: (ad) => num(ad.purchases) || null },
   // Rate sorts (and Lowest CPA above) only rank ads past the spend and
@@ -141,7 +158,12 @@ const SORTS = {
   newest: { label: "Newest", value: (ad) => (Number.isFinite(launchedAt(ad)) ? launchedAt(ad) : null) },
 };
 
-/** Minimum spend and conversions for an ad to be ranked by the CTR, hook rate and Lowest CPA sorts. */
+/** The sort list for an account: the "best" sort follows its main metric. */
+function sortsFor(metric) {
+  return { ...SORTS, cpa: { ...SORTS.cpa, label: metric.bestSort, value: (ad) => metric.of(ad), asc: metric.lowerIsBetter } };
+}
+
+/** Minimum spend and conversions for an ad to be ranked by the CTR, hook rate and best-CPA / best-ROAS sorts. */
 const MIN_SORT_SPEND = 100;
 const MIN_CONVERSIONS = 5;
 
@@ -151,12 +173,12 @@ const FORMATS = [{ key: "all", label: "All" }, { key: "video", label: "Video" },
 
 const pct = (v, digits = 1) => `${v.toFixed(digits)}%`;
 
-/** CPA against the account's blended CPA: within ±10% is "at average". */
-function cpaTone(cpa, avgCpa) {
-  if (!cpa || !avgCpa) return { tone: "", note: null };
-  const ratio = cpa / avgCpa;
-  if (ratio <= 0.9) return { tone: "is-good", note: `${Math.round((1 - ratio) * 100)}% below avg` };
-  if (ratio >= 1.1) return { tone: "is-bad", note: `${Math.round((ratio - 1) * 100)}% above avg` };
+/** The ad's main metric against the account's blended value: within ±10% is "at average". Lower is better for CPA, higher for ROAS. */
+function kpiTone(value, average, lowerIsBetter = true) {
+  if (!value || !average) return { tone: "", note: null };
+  const ratio = value / average;
+  if (ratio <= 0.9) return { tone: lowerIsBetter ? "is-good" : "is-bad", note: `${Math.round((1 - ratio) * 100)}% below avg` };
+  if (ratio >= 1.1) return { tone: lowerIsBetter ? "is-bad" : "is-good", note: `${Math.round((ratio - 1) * 100)}% above avg` };
   return { tone: "", note: "at avg" };
 }
 
@@ -258,18 +280,21 @@ AgeBars.propTypes = { rows: PropTypes.array, height: PropTypes.number };
  * `compact` keeps only spend and CPA (no stat grid, charts or badges) and
  * shows `children` at the foot of the same card, e.g. why the ad works.
  */
-export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = false, compact = false, children = null }) {
+export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, root, onOpen, openDetails = false, compact = false, children = null }) {
+  // `avgCpa` is the account average of the main metric (CPA or ROAS).
+  const metric = kpiFor(kpi);
   const video = isVideoAd(ad);
   const thumb = thumbOf(ad);
-  const spend = num(ad.spend); const cpa = cpaOf(ad); const conv = num(ad.purchases);
+  const spend = num(ad.spend); const cpa = metric.of(ad); const conv = num(ad.purchases);
   const ctr = num(ad.ctr); const cpm = num(ad.cpm); const freq = num(ad.frequency);
   const clicks = num(ad.clicks); const cpc = clicks > 0 ? spend / clicks : null;
   const hook = num(ad.hookRate); const watch = num(ad.avgWatchTime);
   // Hold = ThruPlays ÷ 3s views ("3s → ThruPlay"), as in Analytics → Top ads.
   const views3s = num(ad.video3sViews); const thruplays = num(ad.videoThruPlays);
   const hold = views3s > 0 ? (thruplays / views3s) * 100 : null;
-  const { tone, note } = cpaTone(cpa, avgCpa);
-  const fatigued = isFatigued(ad, avgCpa);
+  const { tone, note } = kpiTone(cpa, avgCpa, metric.lowerIsBetter);
+  // Meta's own creative-fatigue flag for this ad (null when not flagged).
+  const fatigued = Boolean(fatigue);
 
   // With details, a click anywhere on the card opens the drawer; the buttons
   // inside stay for keyboard users and stop the click reaching the card twice.
@@ -294,8 +319,8 @@ export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = fa
             <strong>{fmtSpend(spend)}</strong>
           </div>
           <div className={tone}>
-            <span>CPA</span>
-            <strong>{cpa ? fmt$(cpa) : "—"}</strong>
+            <span>{metric.label}</span>
+            <strong>{cpa ? metric.format(cpa) : "—"}</strong>
           </div>
         </div>
         {compact ? children : <>
@@ -334,8 +359,8 @@ export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = fa
               </span>
             )}
             {fatigued && (
-              <span className="cs-top-card__fatigue" title={`Frequency ${freq.toFixed(1)}×${cpa ? " with CPA above average" : ""}`}>
-                <AlertTriangle className="h-3 w-3" />Fatigue risk
+              <span className="cs-top-card__fatigue" title={fatigue?.message || "Meta flagged this ad for creative fatigue"}>
+                <AlertTriangle className="h-3 w-3" />Fatigued (Meta)
               </span>
             )}
           </div>
@@ -345,9 +370,13 @@ export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = fa
     </article>
   );
 }
-PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node };
+PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.object, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node };
 
-export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd }) {
+export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd, kpi = "cpa", fatigue = null, fatigueAvailable = true }) {
+  const metric = kpiFor(kpi);
+  const sorts = useMemo(() => sortsFor(metric), [metric]);
+  // Ads Meta flags for creative fatigue, by ad id (Map; empty when none or unavailable).
+  const fatigueOf = useCallback((ad) => fatigue?.get?.(ad.adId) || null, [fatigue]);
   const scrollRef = useRef(null);
   const [scrollRoot, setScrollRoot] = useState(null);
   const setStripRef = useCallback((el) => { scrollRef.current = el; setScrollRoot(el); }, []);
@@ -364,7 +393,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
   const [shown, setShown] = useState(PAGE_SIZE);
   const matchCountRef = useRef(0);
 
-  const avgCpa = useMemo(() => blendedCpa(ads), [ads]);
+  const avgCpa = useMemo(() => metric.blended(ads), [ads, metric]);
   // Trending creatives (spend rising week over week, or new this week) are
   // tagged onto the matching saved ad; ones not saved yet join from the
   // trending data alone, so the Trending filter shows every one of them.
@@ -405,13 +434,13 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
   const formatCounts = useMemo(() => ({
     all: basePool.length, video: basePool.filter(isVideoAd).length, static: basePool.filter((ad) => !isVideoAd(ad)).length,
   }), [basePool]);
-  const fatiguedCount = useMemo(() => basePool.filter((ad) => isFatigued(ad, avgCpa)).length, [basePool, avgCpa]);
+  const fatiguedCount = useMemo(() => basePool.filter((ad) => fatigueOf(ad)).length, [basePool, fatigueOf]);
 
   // Filters and sorting run over every ad; cards then render PAGE_SIZE at a
   // time, with more added as the strip is scrolled toward its end.
   const sortedAds = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const { value: rawValue, asc, minSpend, minConversions } = SORTS[sortKey];
+    const { value: rawValue, asc, minSpend, minConversions } = sorts[sortKey];
     const value = (ad) => {
       if (minSpend && num(ad.spend) < MIN_SORT_SPEND) return null;
       if (minConversions && num(ad.purchases) < MIN_CONVERSIONS) return null;
@@ -422,7 +451,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       if (q && !String(ad.adName || "").toLowerCase().includes(q)) return false;
       if (format === "video" && !isVideoAd(ad)) return false;
       if (format === "static" && isVideoAd(ad)) return false;
-      if (fatiguedOnly && !isFatigued(ad, avgCpa)) return false;
+      if (fatiguedOnly && !fatigueOf(ad)) return false;
       if (trendingOnly && !ad.trend) return false;
       if (recentOnly && !isRecentLaunch(ad, now)) return false;
       return true;
@@ -435,7 +464,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       if (vb == null) return -1;
       return asc ? va - vb : vb - va;
     });
-  }, [basePool, query, format, fatiguedOnly, trendingOnly, recentOnly, sortKey, avgCpa]);
+  }, [basePool, query, format, fatiguedOnly, trendingOnly, recentOnly, sortKey, sorts, fatigueOf]);
   const matchCount = sortedAds.length;
   matchCountRef.current = matchCount;
   const displayAds = useMemo(() => sortedAds.slice(0, shown), [sortedAds, shown]);
@@ -474,10 +503,10 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
     const step = Math.max(el.clientWidth - 220, 220);
     el.scrollBy({ left: dir === "left" ? -step : step, behavior: "smooth" });
   };
-  const floorNote = [SORTS[sortKey].minSpend && `${fmt$(MIN_SORT_SPEND)}+ spend`, SORTS[sortKey].minConversions && `${MIN_CONVERSIONS}+ conversions`].filter(Boolean).join(", ");
+  const floorNote = [sorts[sortKey].minSpend && `${fmt$(MIN_SORT_SPEND)}+ spend`, sorts[sortKey].minConversions && `${MIN_CONVERSIONS}+ conversions`].filter(Boolean).join(", ");
   const summary = filtersActive
-    ? `${matchCount} match${matchCount === 1 ? "" : "es"} · by ${SORTS[sortKey].label.toLowerCase()}`
-    : `${matchCount} ad${matchCount === 1 ? "" : "s"} · by ${SORTS[sortKey].label.toLowerCase()}`;
+    ? `${matchCount} match${matchCount === 1 ? "" : "es"} · by ${sorts[sortKey].label.toLowerCase()}`
+    : `${matchCount} ad${matchCount === 1 ? "" : "s"} · by ${sorts[sortKey].label.toLowerCase()}`;
 
   return (
     <Section
@@ -486,7 +515,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       actions={(
         <div className="flex items-center gap-2">
           <span className="cs-top-summary" title={floorNote ? `Ads under ${floorNote} are listed last for this sort` : undefined}>
-            {summary}{floorNote ? ` (${floorNote})` : ""}{avgCpa ? ` · avg CPA ${fmt$(avgCpa)}` : ""}
+            {summary}{floorNote ? ` (${floorNote})` : ""}{avgCpa ? ` · avg ${metric.label} ${metric.format(avgCpa)}` : ""}
           </span>
           <button type="button" onClick={() => scroll("left")} disabled={!canScrollLeft} aria-label="Scroll left" className="cs-top-arrow"><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" onClick={() => scroll("right")} disabled={!canScrollRight} aria-label="Scroll right" className="cs-top-arrow"><ChevronRight className="h-4 w-4" /></button>
@@ -509,6 +538,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
         </div>
         <div className="cs-weekly-switcher is-compact">
           <button type="button" onClick={() => setFatiguedOnly((v) => !v)} aria-pressed={fatiguedOnly}
+            title={fatigueAvailable ? "Ads Meta itself flags for creative fatigue (the same signal as Analytics)" : "Meta's fatigue flags could not be read for this account right now"}
             className={`cs-weekly-switcher__item ${fatiguedOnly ? "is-active" : ""}`}>
             <AlertTriangle className="h-3 w-3" />Fatigued <span>{fatiguedCount}</span>
           </button>
@@ -526,7 +556,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
         <Select value={sortKey} onValueChange={setSortKey}>
           <SelectTrigger className="cs-weekly-filter-select cs-top-sort px-3"><SelectValue /></SelectTrigger>
           <SelectContent className="cs-select-content bg-white">
-            {Object.keys(SORTS).filter((key) => !SORTS[key].trendingOnly || trendingOnly).map((key) => <SelectItem key={key} value={key}>Sort: {SORTS[key].label}</SelectItem>)}
+            {Object.keys(sorts).filter((key) => !sorts[key].trendingOnly || trendingOnly).map((key) => <SelectItem key={key} value={key}>Sort: {sorts[key].label}</SelectItem>)}
           </SelectContent>
         </Select>
         {filtersActive && <button type="button" onClick={() => { setQuery(""); setFormat("all"); setFatiguedOnly(false); setTrendingOnly(false); setRecentOnly(false); if (sortKey === "growth" || sortKey === "newest") setSortKey("spend"); }} className="cs-weekly-clear">Clear filters</button>}
@@ -552,7 +582,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       >
         <div className="cs-top-strip">
           {displayAds.map((ad, idx) => (
-            <PerformerCard key={ad.adId || idx} ad={ad} rank={idx + 1} avgCpa={avgCpa} root={scrollRoot} onOpen={onOpenAd || setExpanded} openDetails={Boolean(onOpenAd)} />
+            <PerformerCard key={ad.adId || idx} ad={ad} rank={idx + 1} avgCpa={avgCpa} kpi={kpi} fatigue={fatigueOf(ad)} root={scrollRoot} onOpen={onOpenAd || setExpanded} openDetails={Boolean(onOpenAd)} />
           ))}
         </div>
       </CsScrollArea>
@@ -570,4 +600,5 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
     </Section>
   );
 }
-TopPerformers.propTypes = { ads: PropTypes.array.isRequired, trending: PropTypes.array, trendingRefreshing: PropTypes.bool, onOpenAd: PropTypes.func };
+TopPerformers.propTypes = { ads: PropTypes.array.isRequired, trending: PropTypes.array, trendingRefreshing: PropTypes.bool, onOpenAd: PropTypes.func,
+  kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.instanceOf(Map), fatigueAvailable: PropTypes.bool };

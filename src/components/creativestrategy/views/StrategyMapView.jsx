@@ -18,6 +18,8 @@ import { AdMediaProvider, AdThumbImg } from "../meta-media";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import AdDetailDrawer from "./AdDetailDrawer";
 import CompetitorMatrix from "./CompetitorMatrix";
+import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
+import { verdictHint } from "../strategy-map";
 import { COLUMN_AXES, DEFAULT_AXIS, MAP_LAYOUTS, STAGE_LABELS, SUGGESTED, VERDICTS, briefNotes, buildBoard, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
@@ -26,9 +28,11 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const tierLabel = (idea) => [idea.tier?.replace(/_/g, " "), idea.format].filter(Boolean).join(" · ");
 const isVideo = (mediaType) => String(mediaType || "").toLowerCase().includes("video");
 
+/** Stats carry the account's main metric (`stats.kpi`, `stats.metric`): CPA, or ROAS. */
 function statLine(stats, baseline) {
-  const delta = cpaDelta(stats.cpa, baseline);
-  return [plural(stats.count, "ad"), stats.cpa != null ? `CPA ${money(stats.cpa)}` : stats.count ? "no conversions" : null, delta].filter(Boolean).join(" · ");
+  const kpi = stats.kpi || "cpa";
+  const delta = cpaDelta(stats.metric, baseline);
+  return [plural(stats.count, "ad"), stats.metric != null ? `${KPI_LABEL[kpi]} ${formatKpi(kpi, stats.metric)}` : stats.count ? (kpi === "roas" ? "no revenue" : "no conversions") : null, delta].filter(Boolean).join(" · ");
 }
 
 export default function StrategyMapView({ ctx, view = "grid", onViewChange = () => {}, refreshKey = null, onOpenMonth = null }) {
@@ -72,8 +76,10 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
   const map = data?.map || null;
   const media = data?.media || {};
   const months = useMemo(() => (map ? monthOptions(map) : []), [map]);
-  const grid = useMemo(() => (map ? buildGrid(map, { axis, month }) : null), [map, axis, month]);
-  const board = useMemo(() => (map ? buildBoard(map, { month }) : null), [map, month]);
+  // The account's main metric decides what a verdict compares: CPA, or ROAS.
+  const kpi = useKpi();
+  const grid = useMemo(() => (map ? buildGrid(map, { axis, month, kpi }) : null), [map, axis, month, kpi]);
+  const board = useMemo(() => (map ? buildBoard(map, { month, kpi }) : null), [map, month, kpi]);
   const baseline = grid?.rules.baseline ?? null;
 
   // Everything clickable on the map, by id → what the detail panel shows for it.
@@ -187,7 +193,7 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
       <EmptyState
         icon={Zap}
         title="No analyzed ads to map yet"
-        hint={data.adNameFilter ? `No analyzed ad has "${data.adNameFilter}" in its name. Run Insights for this product, or change its ad-name filter.` : "The map is built from ads Insights has analyzed. Run Insights for this product first."}
+        hint={data.adNameFilter ? `No analyzed ad matches this product's ad filter (${data.adNameFilter}). Run Insights for this product, or change the filter.` : "The map is built from ads Insights has analyzed. Run Insights for this product first."}
         action={<button type="button" className="cs-primary-button mt-2" onClick={() => goTo("intelligence")}>Go to Insights</button>}
         className="min-h-[420px]"
       />
@@ -200,8 +206,8 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
   const recentOnly = map.creatives.filter((c) => c.window !== "6mo").length;
   // What the map covers and leaves out: behind the alert icon, not on the page.
   const notes = [
-    `${plural(map.totals.creatives, "creative")} from ${plural(map.totals.ads, "analyzed ad")}${data.adNameFilter ? ` with "${data.adNameFilter}" in the name` : ""}. Spend and CPA are for the last six months${recentOnly > 0 ? `; ${plural(recentOnly, "ad")} the review doesn't hold ${recentOnly === 1 ? "uses its" : "use their"} last 30 days instead` : ""}.`,
-    baseline ? `Verdicts compare CPA with the map's ${money(baseline)} average and need at least ${money(grid.rules.floor)} of spend.` : "No conversions are tracked here, so nothing gets a verdict.",
+    `${plural(map.totals.creatives, "creative")} from ${plural(map.totals.ads, "analyzed ad")}${data.adNameFilter ? ` matching this product's ad filter (${data.adNameFilter})` : ""}. Spend and ${KPI_LABEL[kpi]} are for the last six months${recentOnly > 0 ? `; ${plural(recentOnly, "ad")} the review doesn't hold ${recentOnly === 1 ? "uses its" : "use their"} last 30 days instead` : ""}.`,
+    baseline ? `Verdicts compare ${KPI_LABEL[kpi]} with the map's ${formatKpi(kpi, baseline)} average and need at least ${money(grid.rules.floor)} of spend.` : kpi === "roas" ? "No revenue is tracked here, so nothing gets a verdict." : "No conversions are tracked here, so nothing gets a verdict.",
     map.untaggedWinners > 0 && `${plural(map.untaggedWinners, "winning variant")} from the last six months ${map.untaggedWinners === 1 ? "hasn't" : "haven't"} been analyzed, so ${map.untaggedWinners === 1 ? "it isn't" : "they aren't"} on the map. Refresh Review analyzes them.`,
     map.stalePersonas.length > 0 && `Left out: ${map.stalePersonas.join(", ")}. ${map.stalePersonas.length === 1 ? "This persona was" : "These personas were"} found in ads that are no longer in this product's scope${map.ideasOutsideProduct > 0 ? `, and ${plural(map.ideasOutsideProduct, "queued idea")} written for them ${map.ideasOutsideProduct === 1 ? "is" : "are"} hidden too` : ""}.`,
   ].filter(Boolean);
@@ -258,7 +264,7 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
                 <div><dt>Concepts launched</dt><dd>{activeMonth.concepts}</dd></div>
                 <div><dt>Variants tested</dt><dd>{activeMonth.variants}</dd></div>
                 <div><dt>Spend</dt><dd>{money(activeMonth.spend)}</dd></div>
-                <div><dt>CPA</dt><dd>{activeMonth.cpa != null ? money(activeMonth.cpa) : "—"}</dd></div>
+                <div><dt>{KPI_LABEL[kpi]}</dt><dd>{kpiOfItem(kpi, activeMonth) != null ? formatKpi(kpi, kpiOfItem(kpi, activeMonth)) : "—"}</dd></div>
                 <div><dt>Winners on the map</dt><dd>{activeMonth.mapped} of {activeMonth.winners}</dd></div>
               </dl>
             </div>
@@ -267,7 +273,7 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
         )}
 
         <div className="cs-sm-legend" aria-label="Legend">
-          {LEGEND.map((v) => <span key={v} data-verdict={v} title={VERDICTS[v].hint}><i />{VERDICTS[v].label}</span>)}
+          {LEGEND.map((v) => <span key={v} data-verdict={v} title={verdictHint(v, kpi)}><i />{VERDICTS[v].label}</span>)}
         </div>
 
         <div className="cs-sm-layout">
@@ -344,6 +350,7 @@ const IdeaChip = ({ count }) => (count > 0 ? <span className="cs-sm-chip">{plura
 IdeaChip.propTypes = { count: PropTypes.number.isRequired };
 
 function Grid({ grid, axis, media, activeId, onSelect }) {
+  const kpi = useKpi();
   // Scrolled sideways: the pinned persona column casts a shadow on what passes under it.
   const [scrolled, setScrolled] = useState(false);
   const split = grid.columns.findIndex((col) => col.startsUnused);
@@ -402,7 +409,7 @@ function Grid({ grid, axis, media, activeId, onSelect }) {
                       {cell.stats.count > 0 ? (
                         <>
                           <span className="cs-sm-cell__spend">{money(cell.stats.spend)}</span>
-                          <span className="cs-sm-cell__stat">{plural(cell.stats.count, "ad")}{cell.stats.cpa != null ? ` · CPA ${money(cell.stats.cpa)}` : ""}</span>
+                          <span className="cs-sm-cell__stat">{plural(cell.stats.count, "ad")}{cell.stats.metric != null ? ` · ${KPI_LABEL[kpi]} ${formatKpi(kpi, cell.stats.metric)}` : ""}</span>
                         </>
                       ) : (
                         <span className="cs-sm-cell__hint">{cell.gap ? "The audit flags this as a priority gap" : cell.ideas.length ? "No ads yet" : ""}</span>
@@ -425,13 +432,14 @@ function Grid({ grid, axis, media, activeId, onSelect }) {
 Grid.propTypes = { grid: PropTypes.object.isRequired, axis: PropTypes.string.isRequired, media: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired };
 
 const BOARD_COLUMNS = [
-  { key: "scale", verdict: "work", title: "Scale", rule: "CPA at or below the map's average" },
-  { key: "fix", verdict: "mixed", title: "Fix", rule: "Up to 25% above the average" },
-  { key: "stop", verdict: "bad", title: "Stop or rethink", rule: "More than 25% above, or spend with no conversions" },
+  { key: "scale", verdict: "work", title: "Scale", rule: "CPA at or below the map's average", roasRule: "ROAS at or above the map's average" },
+  { key: "fix", verdict: "mixed", title: "Fix", rule: "Up to 25% above the average", roasRule: "Up to 20% below the average" },
+  { key: "stop", verdict: "bad", title: "Stop or rethink", rule: "More than 25% above, or spend with no conversions", roasRule: "More than 20% below, or spend with no revenue" },
 ];
 const SPLIT_LABEL = { work: "Working", mixed: "Mixed", bad: "Not working", thin: "Too early to call" };
 
 function Board({ board, activeId, onSelect, actions, onSeeAngles }) {
+  const kpi = useKpi();
   return (
     <div className="grid gap-3">
       <div className="cs-sm-split">
@@ -450,7 +458,7 @@ function Board({ board, activeId, onSelect, actions, onSeeAngles }) {
             <div key={col.key} className="cs-sm-board__col">
               <header data-verdict={col.verdict}>
                 <h3><i />{col.title}<span>{plural(board[col.key].length, "card")} · {money(board[col.key].reduce((s, c) => s + c.stats.spend, 0))}</span></h3>
-                <p>{col.rule}</p>
+                <p>{kpi === "roas" ? col.roasRule : col.rule}</p>
               </header>
               {board[col.key].length === 0 && <p className="cs-sm-board__empty">Nothing here.</p>}
               {board[col.key].map((card) => {
@@ -569,6 +577,7 @@ function IdeaCard({ idea, actions }) {
 IdeaCard.propTypes = { idea: PropTypes.object.isRequired, actions: actionsShape.isRequired };
 
 function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, onClose }) {
+  const kpi = useKpi();
   const creatives = detail.creatives;
   const filled = [detail.create?.persona && "persona", detail.create?.stage && "awareness stage", detail.create?.angle && "angle", detail.create?.format && "format", detail.create?.hookStyle && "hook style", detail.create?.direction && "the audit's direction"].filter(Boolean);
   // On the Research column the ideas are listed under their angle; the rest follow below.
@@ -583,7 +592,7 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
               <p className="cs-sm-detail__eyebrow">{detail.eyebrow}</p>
               <h2 className="cs-sm-detail__title">{detail.title}</h2>
               <div className="cs-sm-detail__meta">
-                <span className="cs-sm-pill" data-verdict={detail.verdict} title={VERDICTS[detail.verdict].hint}>{VERDICTS[detail.verdict].label}</span>
+                <span className="cs-sm-pill" data-verdict={detail.verdict} title={verdictHint(detail.verdict, kpi)}>{VERDICTS[detail.verdict].label}</span>
                 {detail.stats?.count > 0 && <span>{money(detail.stats.spend)} · {statLine(detail.stats, baseline)}</span>}
               </div>
             </div>
@@ -642,12 +651,14 @@ DetailPanel.propTypes = { detail: PropTypes.object.isRequired, baseline: PropTyp
 
 /** One creative: thumbnail and name open the Insights drawer; a winner opens into the batch it beat. */
 function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
+  const kpi = useKpi();
   const [open, setOpen] = useState(false);
   const batch = creative.batch;
   const own = batch?.variants.find((v) => v.isSelf);
   const name = batch ? [batch.concept, own?.label].filter(Boolean).join(" · ") : creative.adName;
   const others = batch ? batch.variantCount - 1 : 0;
-  const tone = creative.cpa == null || !baseline ? "" : creative.cpa <= baseline * 0.9 ? "is-good" : creative.cpa >= baseline * 1.1 ? "is-bad" : "";
+  const metric = kpiOfItem(kpi, creative);
+  const tone = kpiTone(kpi, metric, baseline);
   return (
     <article className="cs-sm-ad">
       <div className="cs-sm-ad__main">
@@ -661,7 +672,7 @@ function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
           <div className="cs-sm-ad__stats">
             <span>{money(creative.spend)}</span>
             <span>{creative.conversions || "No"} conv.</span>
-            <span className={tone}>{creative.cpa != null ? `CPA ${money(creative.cpa)}` : "CPA —"}</span>
+            <span className={tone}>{metric != null ? `${KPI_LABEL[kpi]} ${formatKpi(kpi, metric)}` : `${KPI_LABEL[kpi]} —`}</span>
             {creative.window === "30d" && <span title="This ad isn't in the six-month review, so these are its last 30 days">last 30 days</span>}
           </div>
           <div className="cs-sm-ad__tags">
@@ -692,7 +703,7 @@ function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
                   <p title={v.adName}>{v.label || v.adName}</p>
                   <small>{v.isWinner ? "Winner · " : ""}{Math.round((v.spendShare || 0) * 100)}% of the batch&apos;s spend{v.adIds.length > 1 ? ` · ${v.adIds.length} ads merged` : ""}</small>
                 </div>
-                <span className="cs-sm-variants__num">{money(v.spend)}<small>{v.cpa != null ? `CPA ${money(v.cpa)}` : `${v.conversions || 0} conv.`}</small></span>
+                <span className="cs-sm-variants__num">{money(v.spend)}<small>{kpiOfItem(kpi, v) != null ? `${KPI_LABEL[kpi]} ${formatKpi(kpi, kpiOfItem(kpi, v))}` : `${v.conversions || 0} conv.`}</small></span>
               </li>
             );
           })}

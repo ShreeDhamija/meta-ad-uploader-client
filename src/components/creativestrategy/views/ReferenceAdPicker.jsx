@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
+import { kpiPill, useKpi } from "../kpi";
 import { Check, Film, Loader2, Upload, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -141,8 +142,9 @@ function ReferenceAdDialog({ open, onClose, productId, clientId, selectedId, onS
 }
 
 function ReferenceCard({ item, selected, onSelect }) {
+  const kpi = useKpi();
   const stats = item.kind === "ad"
-    ? [money(item.spend) && `${money(item.spend)} spend`, item.costPerPurchase ? `${money(item.costPerPurchase)} CPA` : null, item.hookRate ? `${Math.round(item.hookRate)}% hook rate` : null].filter(Boolean)
+    ? [money(item.spend) && `${money(item.spend)} spend`, kpiPill(kpi, item), item.hookRate ? `${Math.round(item.hookRate)}% hook rate` : null].filter(Boolean)
     : [item.createdAt ? `Uploaded ${new Date(item.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" })}` : "Uploaded"];
   return (
     <button type="button" onClick={onSelect} className={`cs-reference-card ${selected ? "is-selected" : ""}`}>

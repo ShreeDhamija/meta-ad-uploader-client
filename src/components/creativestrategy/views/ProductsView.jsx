@@ -13,7 +13,7 @@ import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { ArrowLeft, Box, Brain, Check, ChevronDown, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, Box, Brain, Check, ChevronDown, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2 } from "lucide-react";
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
@@ -21,6 +21,9 @@ import ProductUrlField, { isValidProductUrl, normalizeProductUrl } from "../Prod
 import { EmptyState, ErrorBanner, ViewLoading } from "../ui";
 import BrandingEditor from "./BrandingEditor";
 import RunBy from "../run-by";
+import { AccountSetupDialog, AccountSetupFields, goalSummary, useAccountSetupForm } from "../AccountSetup";
+import { AdScopeControl, AdScopeFields, EMPTY_AD_SCOPE, adScopePayload } from "../AdScopeFields";
+import { toast } from "sonner";
 
 const TYPES = ["physical", "saas", "info", "service"];
 const CONTEXT_LABELS = {
@@ -60,6 +63,9 @@ export default function ProductsView({ ctx }) {
     if (openEditor.current && selectedProductId) { openEditor.current = false; setTab("context"); }
   }, [selectedProductId]);
   const [form, setForm] = useState({ name: "", url: "", productType: "physical" });
+  // Which of the account's ads belong to the new product (name phrases, minimum spend).
+  const [adScope, setAdScope] = useState(EMPTY_AD_SCOPE);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [err, setErr] = useState(null);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -69,6 +75,11 @@ export default function ProductsView({ ctx }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { track, refreshHistory } = useJobs();
   const urlValid = isValidProductUrl(form.url);
+  // Account setup (optimization goal, HIPAA, brand notes) is asked once, with
+  // the account's very first product. Every later product skips it; it is then
+  // changed from "Edit account setup".
+  const needsAccountSetup = Boolean(createBrand) && !createBrand.setupCompletedAt && !(Number(createBrand.productCount) > 0);
+  const setupForm = useAccountSetupForm(createBrand, adding && needsAccountSetup);
 
   const add = async (e) => {
     e.preventDefault();
@@ -79,8 +90,18 @@ export default function ProductsView({ ctx }) {
     // (flag in global settings, see useGlobalSettings).
     const firstProduct = ctx.showSetupPopup && !ctx.brands.some((brand) => Number(brand.productCount) > 0);
     try {
+      // Saved before the product exists, so its first analysis already uses the
+      // chosen goal. A failure here must not block the product: the setup can
+      // be completed afterwards from "Edit account setup".
+      if (needsAccountSetup) {
+        await setupForm.save().catch((setupError) => {
+          toast.error(`Account setup wasn't saved (${setupError.message}). Set it from "Edit account setup" on the Products page.`);
+        });
+      }
+      const scope = adScopePayload(adScope);
       const response = await creativeApi.createProduct({
         ...form, name: form.name.trim(), url: normalizeProductUrl(form.url),
+        adNameInclude: scope.include, adNameExclude: scope.exclude, minAdSpend: scope.minSpend,
         clientId: createBrandId, aiSelections: models.forRun(RUN_OPERATIONS.setup),
       });
       models.reset(RUN_OPERATIONS.setup);
@@ -105,6 +126,7 @@ export default function ProductsView({ ctx }) {
       // Point at the job tracker in the top bar, where setup now runs.
       window.dispatchEvent(new CustomEvent("cs-jobs-attention"));
       setForm({ name: "", url: "", productType: "physical" });
+      setAdScope(EMPTY_AD_SCOPE);
       await reloadBrands();
       if (selectedBrandId === createBrandId) await reloadProducts();
       else ctx.setSelectedBrandId(createBrandId);
@@ -136,6 +158,10 @@ export default function ProductsView({ ctx }) {
     }
   };
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const saveProductScope = async (scope) => {
+    await creativeApi.saveAdScope(selectedProductId, scope);
+    await reloadProducts();
+  };
   const selectAndGo = (productId, destination) => {
     setSelectedProductId(productId);
     goTo(destination);
@@ -150,7 +176,15 @@ export default function ProductsView({ ctx }) {
     <Tabs value={tab} onValueChange={setTab} className="space-y-7">
       {tab === "products" && (
         renderHeaderActions(
-          <Dialog open={adding} onOpenChange={(open) => { setAdding(open); setFormBrandId(null); setAccountQuery(""); setAccountOpen(false); setErr(null); if (!open) setCreated(null); }}>
+          <div className="flex items-center gap-3">
+          {ctx.selectedBrand && (
+            <button type="button" onClick={() => setSetupOpen(true)} className="cs-onboarding__back gap-2"
+              title={goalSummary(ctx.selectedBrand) ? `Optimizing for ${goalSummary(ctx.selectedBrand)}` : "Optimization goal, HIPAA and brand notes for every product in this account"}>
+              <Settings2 className="h-4 w-4" /> Edit account setup
+            </button>
+          )}
+          <AccountSetupDialog brand={ctx.selectedBrand} open={setupOpen} onOpenChange={setSetupOpen} onSaved={() => reloadBrands()} />
+          <Dialog open={adding} onOpenChange={(open) => { setAdding(open); setFormBrandId(null); setAccountQuery(""); setAccountOpen(false); setErr(null); if (!open) { setCreated(null); setAdScope(EMPTY_AD_SCOPE); } }}>
             <DialogTrigger asChild>
               <button className="cs-primary-button">
                 <Plus className="h-5 w-5" /> Add New Product
@@ -159,7 +193,7 @@ export default function ProductsView({ ctx }) {
             <DialogContent
               disableSlide
               overlayClassName="bg-black/45 backdrop-blur-[1px]"
-              className="cs-modal data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]"
+              className="cs-modal max-h-[calc(100dvh-32px)] overflow-y-auto data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]"
             >
               {created ? (
                 <>
@@ -237,6 +271,26 @@ export default function ProductsView({ ctx }) {
                     ))}
                   </SelectContent>
                 </Select>
+                <details className="rounded-2xl border border-neutral-200 px-4 py-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-neutral-800">
+                    Which ads belong to this product? <span className="font-normal text-neutral-400">(optional)</span>
+                  </summary>
+                  <p className="mb-3 mt-1.5 text-xs leading-relaxed text-neutral-500">
+                    Use this when the ad account runs more than one product, or to ignore small tests. It is applied to every run, so other products&apos; ads are never mixed in. Leave it empty to use every ad.
+                  </p>
+                  <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
+                </details>
+                {needsAccountSetup && (
+                  <section className="space-y-3 rounded-2xl border border-[rgba(108,52,3,0.18)] bg-[var(--cs-cream)] px-4 py-4">
+                    <div>
+                      <p className="text-sm font-bold text-neutral-900">One-time account setup</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-neutral-600">
+                        We ask this once. It applies to every product in this account and you won&apos;t see it again when adding more products. Change it any time with <strong>Edit account setup</strong> on the Products page.
+                      </p>
+                    </div>
+                    <AccountSetupFields form={setupForm} disabled={creating} />
+                  </section>
+                )}
                 <RunModelControls models={models} operations={RUN_OPERATIONS.setup} title="Models for this product setup" disabled={creating} />
                 <ErrorBanner message={err} />
                 <DialogFooter>
@@ -249,6 +303,7 @@ export default function ProductsView({ ctx }) {
               </>}
             </DialogContent>
           </Dialog>
+          </div>
         )
       )}
 
@@ -325,6 +380,11 @@ export default function ProductsView({ ctx }) {
 
       <TabsContent value="context" className="mt-0">
         <ProductEditorNav onBack={() => { if (!ctx.confirmLeave || ctx.confirmLeave()) setTab("products"); }} />
+        {selectedProduct && (
+          <div className="mb-5">
+            <AdScopeControl scope={selectedProduct} onSave={saveProductScope} note="Applied to every run. Run Analysis in Insights to rebuild with a new scope." />
+          </div>
+        )}
         {!adding && <div className="mb-4 empty:hidden"><ErrorBanner message={err} /></div>}
         <ContextEditor
           productId={selectedProductId}

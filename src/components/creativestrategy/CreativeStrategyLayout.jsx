@@ -34,6 +34,7 @@ import ResearchView from "./views/ResearchView";
 import WeeklyView from "./views/WeeklyView";
 import ModelsView from "./views/ModelsView";
 import MonthlyReviewView from "./views/MonthlyReviewView";
+import { KpiContext, kpiOfBrand } from "./kpi";
 
 // Internal cost tracker: shown only to these Facebook user ids (the API enforces the same list).
 const COST_TRACKER_UIDS = new Set(["10236978990363167", "10237991305022107"]);
@@ -589,7 +590,7 @@ export default function CreativeStrategyLayout() {
                 )}
               >
                 {(error || productError) && <div className="mb-4 text-sm text-red-600">{error || productError}</div>}
-                {renderView()}
+                <KpiContext.Provider value={kpiOfBrand(selectedBrand)}>{renderView()}</KpiContext.Provider>
               </div>
             </ScrollArea>
             </div>

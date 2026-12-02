@@ -2,8 +2,7 @@
 // creative_strategy_audit aggregates plus per-ad ad_creative_insights evidence.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { AlertTriangle, ChevronDown, ChevronRight, Filter, Loader2, X, Zap } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Zap } from "lucide-react";
 import { matchInsightAds, funnelBuckets } from "../insight-metrics";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
@@ -17,6 +16,8 @@ import { useJobRunner } from "../JobsContext";
 import { PerformerCard, SpendCpaChart, TopPerformers } from "./InsightsPerformance";
 import { AdMediaProvider } from "../meta-media";
 import RunBy from "../run-by";
+import { AdScopeControl } from "../AdScopeFields";
+import { KpiContext, KPI_LABEL, formatKpi, kpiFromTotals, kpiPill, useKpi } from "../kpi";
 import AdDetailDrawer, { CreativeThumbnail, HookDetails, MediaTag, computeAccountAverages } from "./AdDetailDrawer";
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
@@ -38,7 +39,12 @@ export default function IntelligenceView({ ctx }) {
   currentProduct.current = selectedProductId;
   const requestId = useRef(0);
   const [trending, setTrending] = useState(null);
-  const [adNameFilter, setAdNameFilter] = useState(null);
+  // Which of the account's ads are this product's (name phrases, minimum spend).
+  const [adScope, setAdScope] = useState(null);
+  // The account's main metric (account setup): "roas" shows ROAS per ad, else CPA.
+  const [goal, setGoal] = useState(null);
+  // Ads Meta itself flags for creative fatigue, by ad id (the Analytics signal).
+  const [fatigue, setFatigue] = useState({ available: true, byAd: new Map() });
   // The ad whose full analysis is open in the right-hand drawer.
   const [drawerAd, setDrawerAd] = useState(null);
 
@@ -51,7 +57,8 @@ export default function IntelligenceView({ ctx }) {
       if (currentProduct.current !== pid || request !== requestId.current) return;
       setUpdatedAt(r.updatedAt || null);
       setUpdatedBy(r.updatedBy || null);
-      setAdNameFilter(r.adNameFilter ?? null);
+      setAdScope(r.adScope ?? null);
+      setGoal(r.goal ?? null);
       setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null);
     } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally { if (!silent && currentProduct.current === pid) setLoading(false); }
   }, []);
@@ -60,6 +67,18 @@ export default function IntelligenceView({ ctx }) {
     setAds([]); setAudit(null); setAngles([]); setTrending(null); setUpdatedAt(null); setErr(null); setDrawerAd(null);
     if (selectedProductId) load(selectedProductId);
   }, [load, selectedProductId]);
+
+  // Meta's fatigue flags are read live (they are not part of the saved
+  // analysis). If Meta can't be reached the page simply shows none.
+  useEffect(() => {
+    setFatigue({ available: true, byAd: new Map() });
+    if (!selectedProductId) return undefined;
+    let cancelled = false;
+    creativeApi.getFatigue(selectedProductId)
+      .then((r) => { if (!cancelled) setFatigue({ available: r.available !== false, byAd: new Map((r.ads || []).map((ad) => [ad.adId, ad])) }); })
+      .catch(() => { if (!cancelled) setFatigue({ available: false, byAd: new Map() }); });
+    return () => { cancelled = true; };
+  }, [selectedProductId]);
 
   // Tracked jobs (persist across tab switches + reload on completion).
   const { job: analyzeJob, start: startAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", onComplete: () => load(selectedProductId) });
@@ -79,6 +98,10 @@ export default function IntelligenceView({ ctx }) {
     catch (e) { setErr(e.message); }
   };
   const a = audit || {};
+  // From the analysis itself once loaded (it carries the goal it was read
+  // with); the selected account's setting until then.
+  const accountKpi = useKpi();
+  const kpi = goal ? (goal.mode === "roas" ? "roas" : "cpa") : accountKpi;
   // ── Executive KPIs (computed from ads) ──
   const totalSpend = ads.reduce((s, x) => s + (x.spend || 0), 0);
   const analyzedAds = ads.filter(x => x.primaryAngle && x.mediaDescription
@@ -89,7 +112,10 @@ export default function IntelligenceView({ ctx }) {
   const kpis = [
     ["Ads analyzed", analyzedAds.length],
     ["Total spend", money(totalSpend)],
-    ["Avg ROAS", (() => { const v = mean(ads.map((x) => x.roas).filter((x) => x > 0)); return v ? `${v.toFixed(2)}x` : "—"; })()],
+    // An account set to CPA sees its blended CPA here; everyone else sees ROAS.
+    kpi === "cpa" && goal?.mode === "cpa"
+      ? ["Blended CPA", (() => { const conversions = ads.reduce((s, x) => s + (x.purchases || 0), 0); return conversions > 0 ? money(totalSpend / conversions) : "—"; })()]
+      : ["Avg ROAS", (() => { const v = mean(ads.map((x) => x.roas).filter((x) => x > 0)); return v ? `${v.toFixed(2)}x` : "—"; })()],
     ["Avg hook rate", (() => { const v = mean(ads.map((x) => x.hookRate).filter((x) => x > 0)); return v ? `${(v * 100).toFixed(0)}%` : "—"; })()],
     ["A/B winners", ads.filter((x) => x.grade === "A" || x.grade === "B").length],
   ];
@@ -103,7 +129,6 @@ export default function IntelligenceView({ ctx }) {
   const openAd = (ad, openedFrom = "ad") => setDrawerAd({ ...ad, openedFrom, hookText: ad.hookText || hookTextById.get(ad.adId) || ad.firstSpokenSentence || ad.firstOverlayHeadline || ad.headlineText || "" });
   // Scorecard averages for ads without a saved grade (e.g. recent launches).
   const accountAverages = computeAccountAverages(ads);
-  const fatigued = ads.filter((x) => (x.frequency || 0) >= 3 && (x.spend || 0) > 100).sort((x, y) => (y.frequency || 0) - (x.frequency || 0)).slice(0, 5);
   const failedDownloads = analyzedAds.filter((x) => !x.storagePath);
   const patterns = Array.isArray(a.patterns) ? [...a.patterns].sort((x, y) =>
     ((y.spend_pct || 0) * 0.6 + (y.ad_count || 0) * 4) - ((x.spend_pct || 0) * 0.6 + (x.ad_count || 0) * 4)) : [];
@@ -123,6 +148,7 @@ export default function IntelligenceView({ ctx }) {
   }, {});
 
   return (
+    <KpiContext.Provider value={kpi}>
     <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
     <div className="space-y-5">
       {renderHeaderActions(
@@ -138,9 +164,9 @@ export default function IntelligenceView({ ctx }) {
       )}
       {selectedProductId && <>
         <RunModelControls models={models} operations={RUN_OPERATIONS.intelligence} disabled={Boolean(analyzeActive)} />
-        <AdNameScopeControl current={adNameFilter} busy={Boolean(analyzeActive)} onSave={async (value) => {
-          const saved = await creativeApi.saveAdNameFilter(selectedProductId, value);
-          setAdNameFilter(saved.adNameFilter ?? null);
+        <AdScopeControl scope={adScope} busy={Boolean(analyzeActive)} note={adScope ? "Run Analysis to rebuild with this scope." : undefined} onSave={async (scope) => {
+          const saved = await creativeApi.saveAdScope(selectedProductId, scope);
+          setAdScope(saved.adScope ?? null);
           await load(selectedProductId, { silent: true });
         }} />
         <p className="text-xs text-neutral-500">Model choices apply to new analyses and the next audit. Completed ad analyses are reused.</p>
@@ -176,29 +202,16 @@ export default function IntelligenceView({ ctx }) {
         ? <MessagingThemesSection themes={a.messaging_themes} ads={ads} onOpenAd={openAd} />
         : <ProgressiveSection title="Messaging themes" active={auditWorkActive} cards={2} />}
       {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
-      {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} />}
+      {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
       {ads.length > 0 ? <FunnelBalanceSection ads={ads} /> : <ProgressiveSection title="Funnel balance" active={adWorkActive} />}
-      {ads.length > 0 && <SpendCpaChart ads={ads} />}
+      {ads.length > 0 && <SpendCpaChart ads={ads} kpi={kpi} />}
       {Array.isArray(a.persona_ad_mapping) && a.persona_ad_mapping.length > 0
         ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
         : <ProgressiveSection title="Customer persona performance" active={auditWorkActive} cards={2} />}
 
       {/* The audit's untapped angles and gaps are listed under Ad angles → Untapped. */}
 
-      {angles.length > 0 && <AngleGroups groups={angleGroups} ads={ads} onOpenAd={openAd} />}
-
-
-      {fatigued.length > 0 && (
-        <Block title="Fatigue alerts (frequency ≥ 3)">
-          <div className="space-y-4">{fatigued.map((f) => <div key={f.adId} className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="min-w-0 break-words text-base font-medium text-neutral-800">{f.adName || "(unnamed)"}</p>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Pill>Frequency {Number(f.frequency).toFixed(1)}</Pill>
-              <Pill>{money(f.spend)} spend</Pill>
-            </div>
-          </div>)}</div>
-        </Block>
-      )}
+      {angles.length > 0 && <AngleGroups groups={angleGroups} ads={ads} onOpenAd={openAd} kpi={kpi} />}
         </div>
       )}
       <AdDetailDrawer
@@ -212,6 +225,7 @@ export default function IntelligenceView({ ctx }) {
       />
     </div>
     </AdMediaProvider>
+    </KpiContext.Provider>
   );
 }
 
@@ -452,6 +466,7 @@ function readHookView() {
 }
 
 function TopHooksSection({ hooks, onOpenAd }) {
+  const kpi = useKpi();
   const [expanded, setExpanded] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [view, setView] = useState(readHookView);
@@ -478,7 +493,7 @@ function TopHooksSection({ hooks, onOpenAd }) {
           <span className="cs-intel-list-index">{index + 1}</span>
           <p className="cs-intel-hook-title">“{hook.hookText}”</p>
           <MediaTag mediaType={hook.mediaType} />
-          <MetricPills compact items={[`${money(hook.spend)} spend`, hook.costPerPurchase ? `${money(hook.costPerPurchase)} CPA` : null]} />
+          <MetricPills compact items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook)]} />
           {open ? <ChevronDown className="h-3.5 w-3.5 text-neutral-400" /> : <ChevronRight className="h-3.5 w-3.5 text-neutral-400" />}
         </button>
         {open && <HookDetails hook={hook} />}
@@ -498,13 +513,16 @@ function TopHooksSection({ hooks, onOpenAd }) {
 TopHooksSection.propTypes = { hooks: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
 
 function MessagingThemesSection({ themes, ads, onOpenAd }) {
+  const kpi = useKpi();
   if (!Array.isArray(themes) || !themes.length) return null;
   const enriched = themes.map((theme) => {
     const matchedAds = matchInsightAds(theme, ads);
     const spend = matchedAds.reduce((sum, ad) => sum + (ad.spend || 0), 0);
     const purchases = matchedAds.reduce((sum, ad) => sum + (ad.purchases || 0), 0);
     const repAd = matchedAds.find(ad => ad.adId === theme.representative_ad_id) || matchedAds.find(ad => ad.adName === theme.representative_ad_name) || [...matchedAds].sort((x, y) => (y.spend || 0) - (x.spend || 0))[0];
-    return { ...theme, matchedAds, spend, purchases, cpa: purchases > 0 ? spend / purchases : null, repAd };
+    const value = matchedAds.reduce((sum, ad) => sum + (ad.purchaseValue || 0), 0);
+    // `cpa` holds the account's main metric for the theme: blended CPA, or blended ROAS.
+    return { ...theme, matchedAds, spend, purchases, cpa: kpiFromTotals(kpi, { spend, conversions: purchases, value }), repAd };
   }).sort((x, y) => y.spend - x.spend);
   const totalSpend = enriched.reduce((sum, theme) => sum + theme.spend, 0);
   const items = enriched.map((theme) => ({
@@ -512,14 +530,14 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
     description: theme.description,
     thumbAd: theme.repAd ?? null,
     badge: theme.proven && <Badge variant="secondary" className="text-[9px] text-emerald-700">Proven</Badge>,
-    pills: [`${money(theme.spend)} spend`, `${theme.matchedAds.length} ads`, theme.cpa ? `${money(theme.cpa)} CPA` : null, theme.awareness_level && humanize(theme.awareness_level)],
+    pills: [`${money(theme.spend)} spend`, `${theme.matchedAds.length} ads`, theme.cpa ? `${formatKpi(kpi, theme.cpa)} ${KPI_LABEL[kpi]}` : null, theme.awareness_level && humanize(theme.awareness_level)],
     sharePct: totalSpend > 0 ? (theme.spend / totalSpend) * 100 : null,
     ads: [...theme.matchedAds].sort((x, y) => (y.spend || 0) - (x.spend || 0)),
   }));
   return <InsightSection
     title="Messaging themes"
     tone="orange"
-    description={`The core desire or problem each ad leads with, like "saves you time" or "finally sleep through the night". Every ad is placed in exactly one theme, so you can see where your spend is concentrated and which messages pay off. Proven themes have 3+ ads, a real share of spend and a CPA at or below your average. ${enriched.length} theme${enriched.length === 1 ? "" : "s"} detected.`}
+    description={`The core desire or problem each ad leads with, like "saves you time" or "finally sleep through the night". Every ad is placed in exactly one theme, so you can see where your spend is concentrated and which messages pay off. Proven themes have 3+ ads, a real share of spend and ${kpi === "roas" ? "a ROAS at or above your average" : "a CPA at or below your average"}. ${enriched.length} theme${enriched.length === 1 ? "" : "s"} detected.`}
   >
     <ExpandableClusters items={items} onOpenAd={onOpenAd} />
   </InsightSection>;
@@ -527,6 +545,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
 MessagingThemesSection.propTypes = { themes: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
 function FunnelBalanceSection({ ads }) {
+  const kpi = useKpi();
   const buckets = funnelBuckets(ads);
   const stages = Object.keys(buckets);
   const total = stages.reduce((sum, stage) => sum + buckets[stage].spend, 0);
@@ -534,11 +553,11 @@ function FunnelBalanceSection({ ads }) {
   const activeStages = stages.filter((stage) => buckets[stage].spend > 0);
   const colors = { TOF: "is-tof", MOF: "is-mof", BOF: "is-bof", Unclassified: "is-unclassified" };
   return <InsightSection title="Funnel balance">
-    <p className="mb-3 text-xs text-neutral-400">Estimated stages from current CPM and frequency relative to this account. CPA is reported as performance, not used to decide audience stage. This does not measure Meta targeting. Missing or conflicting CPM/frequency signals remain unclassified; percentages include all spending ads.</p>
+    <p className="mb-3 text-xs text-neutral-400">Estimated stages from current CPM and frequency relative to this account. {KPI_LABEL[kpi]} is reported as performance, not used to decide audience stage. This does not measure Meta targeting. Missing or conflicting CPM/frequency signals remain unclassified; percentages include all spending ads.</p>
     <div className="cs-intel-funnel-bar">{activeStages.map((stage) => <div key={stage} className={colors[stage]} style={{ width: `${(buckets[stage].spend / total) * 100}%` }} />)}</div>
     <div className="cs-intel-funnel-breakdown">{activeStages.map((stage) => {
-      const bucket = buckets[stage]; const cpa = bucket.purchases > 0 ? bucket.spend / bucket.purchases : null;
-      return <div key={stage} className={`cs-intel-funnel-segment ${colors[stage]}`} style={{ width: `${(bucket.spend / total) * 100}%` }}><div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{stage}</p><small>{bucket.count} ads{cpa ? ` / ${money(cpa)} CPA` : ""}</small></div></div>;
+      const bucket = buckets[stage]; const cpa = kpiFromTotals(kpi, { spend: bucket.spend, conversions: bucket.purchases, value: bucket.value });
+      return <div key={stage} className={`cs-intel-funnel-segment ${colors[stage]}`} style={{ width: `${(bucket.spend / total) * 100}%` }}><div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{stage}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa)} ${KPI_LABEL[kpi]}` : ""}</small></div></div>;
     })}</div>
   </InsightSection>;
 }
@@ -568,13 +587,15 @@ function mergePersonaCohorts(mappings) {
 }
 
 function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
+  const kpi = useKpi();
   const [expanded, setExpanded] = useState(null);
   if (!Array.isArray(mappings) || !mappings.length) return null;
   const enriched = mergePersonaCohorts(mappings).map((mapping) => {
     const matchedAds = matchInsightAds(mapping, ads);
     const spend = matchedAds.reduce((sum, ad) => sum + (ad.spend || 0), 0);
     const purchases = matchedAds.reduce((sum, ad) => sum + (ad.purchases || 0), 0);
-    return { ...mapping, matchedAds, spend, cpa: purchases > 0 ? spend / purchases : null };
+    const value = matchedAds.reduce((sum, ad) => sum + (ad.purchaseValue || 0), 0);
+    return { ...mapping, matchedAds, spend, cpa: kpiFromTotals(kpi, { spend, conversions: purchases, value }) };
   }).sort((x, y) => y.spend - x.spend);
   const coveredAds = new Map(enriched.flatMap(item => item.matchedAds.map(ad => [ad.adId, ad])));
   const total = [...coveredAds.values()].reduce((sum, ad) => sum + (ad.spend || 0), 0);
@@ -588,7 +609,7 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
       .filter((angle) => !inUseKeys.has(String(angle).trim().toLowerCase()));
     return <div key={`${persona.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white"><button type="button" onClick={() => setExpanded(open ? null : index)} className="flex w-full gap-3 p-3 text-left">
       <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-[15px] text-neutral-800">{persona.title}</strong>{persona.fromResearch && <Badge variant="secondary" className="text-[9px] text-emerald-700">Research persona</Badge>}</div>{description && <p className="mt-1 text-[13px] leading-relaxed text-neutral-600">{description}</p>}
-        <MetricPills className="mt-2" items={[`${persona.matchedAds.length} ads`, `${money(persona.spend)} spend`, `${Math.round(share)}% share`, persona.cpa ? `${money(persona.cpa)} CPA` : null]} /><div className="cs-intel-spend-bar mt-3"><div style={{ width: `${Math.max(share, 2)}%` }} /></div>
+        <MetricPills className="mt-2" items={[`${persona.matchedAds.length} ads`, `${money(persona.spend)} spend`, `${Math.round(share)}% share`, persona.cpa ? `${formatKpi(kpi, persona.cpa)} ${KPI_LABEL[kpi]}` : null]} /><div className="cs-intel-spend-bar mt-3"><div style={{ width: `${Math.max(share, 2)}%` }} /></div>
       </div>{open ? <ChevronDown className="h-4 w-4 text-neutral-400" /> : <ChevronRight className="h-4 w-4 text-neutral-400" />}</button>
       {open && <div className="cs-intel-expanded-stack">
         {(anglesInUse.length > 0 || anglesNotTested.length > 0) && <section>
@@ -632,7 +653,8 @@ function VisualOpenersSection({ openers, ads, onOpenAd }) {
 VisualOpenersSection.propTypes = { openers: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
 function AdEvidenceCard({ ad, onOpen }) {
-  const content = <><CreativeThumbnail ad={ad} /><div className="min-w-0 flex-1"><strong className="block truncate text-[13px] text-neutral-800">{ad.adName || "Unnamed"}</strong><MetricPills className="mt-1.5" compact items={[`${money(ad.spend)} spend`, ad.costPerPurchase ? `${money(ad.costPerPurchase)} CPA` : null, ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% HR` : null]} /></div><MediaTag mediaType={ad.mediaType} />{onOpen && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />}</>;
+  const kpi = useKpi();
+  const content = <><CreativeThumbnail ad={ad} /><div className="min-w-0 flex-1"><strong className="block truncate text-[13px] text-neutral-800">{ad.adName || "Unnamed"}</strong><MetricPills className="mt-1.5" compact items={[`${money(ad.spend)} spend`, kpiPill(kpi, ad), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% HR` : null]} /></div><MediaTag mediaType={ad.mediaType} />{onOpen && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />}</>;
   if (!onOpen) return <div className="cs-intel-evidence-card">{content}</div>;
   return <button type="button" onClick={() => onOpen(ad)} className="cs-intel-evidence-card is-button" aria-label={`Open details for ${ad.adName || "ad"}`}>{content}</button>;
 }
@@ -667,11 +689,6 @@ function InsightSection({ title, description, children, actions, tone, noDivider
 }
 InsightSection.propTypes = { title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, actions: PropTypes.node, tone: PropTypes.oneOf(["dark", "orange"]), noDivider: PropTypes.bool };
 
-function Pill({ children }) {
-  return <span className="cs-intel-pill">{children}</span>;
-}
-Pill.propTypes = { children: PropTypes.node };
-
 function MetricPills({ items, className = "", compact = false }) {
   const visible = items.filter(Boolean);
   if (!visible.length) return null;
@@ -686,12 +703,17 @@ const ANGLE_STATUS_HELP = {
   untapped: "Flagged as a gap by the ad analysis (an angle a persona responds to, or an awareness stage, that no current ad covers), and not in your Research persona lists. Open an angle to see the reasoning and ideas to test it.",
 };
 
-function AngleGroups({ groups, ads, onOpenAd }) {
+function AngleGroups({ groups, ads, onOpenAd, kpi = "cpa" }) {
   const [selectedAngle, setSelectedAngle] = useState(null);
   const [detailAngle, setDetailAngle] = useState(null);
   const matchingAds = selectedAngle ? ads.filter((ad) => selectedAngle.adIds?.includes(ad.adId)).sort((x, y) => (y.spend || 0) - (x.spend || 0)) : [];
+  // Account average of the main metric: blended CPA, or blended ROAS.
   const avgCpa = (() => {
     const spend = ads.reduce((sum, ad) => sum + (ad.spend || 0), 0);
+    if (kpi === "roas") {
+      const revenue = ads.reduce((sum, ad) => sum + (ad.purchaseValue || 0), 0);
+      return spend > 0 && revenue > 0 ? revenue / spend : null;
+    }
     const purchases = ads.reduce((sum, ad) => sum + (ad.purchases || 0), 0);
     return purchases > 0 ? spend / purchases : null;
   })();
@@ -742,7 +764,7 @@ function AngleGroups({ groups, ads, onOpenAd }) {
               const hookLine = ad.firstSpokenSentence || ad.firstOverlayHeadline || ad.headlineText;
               // Spend and CPA, then the hook and why it works, all in one card.
               return <article key={ad.adId} className="cs-angle-ad">
-                <PerformerCard ad={ad} rank={index + 1} avgCpa={avgCpa} onOpen={(item) => onOpenAd(item)} openDetails compact>
+                <PerformerCard ad={ad} rank={index + 1} avgCpa={avgCpa} kpi={kpi} onOpen={(item) => onOpenAd(item)} openDetails compact>
                   {(ad.whyItWorks || hookLine) && <div className="cs-angle-ad__why">
                     {hookLine && <p className="mb-1.5 text-stone-700">“{hookLine}”</p>}
                     {ad.whyItWorks && <><strong>Why it works</strong>{ad.whyItWorks}</>}
@@ -757,7 +779,7 @@ function AngleGroups({ groups, ads, onOpenAd }) {
     </InsightSection>
   );
 }
-AngleGroups.propTypes = { groups: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
+AngleGroups.propTypes = { groups: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired, kpi: PropTypes.oneOf(["cpa", "roas"]) };
 
 /**
  * Why an angle is In research / Untapped, from saved research and the ad
@@ -827,55 +849,3 @@ function isActiveJob(job) {
 }
 
 IntelligenceView.propTypes = { ctx: PropTypes.object.isRequired };
-
-/**
- * Per-product "ad name contains" scope for accounts that run several products
- * (as in the source app). Insights, the audit, trending, Monthly Review and
- * brand examples then cover only this product's ads. Takes effect on the next
- * Run Analysis.
- */
-function AdNameScopeControl({ current, busy, onSave }) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-  const trimmed = draft.trim();
-  const save = async (value) => {
-    setSaving(true); setError(null);
-    try { await onSave(value); setOpen(false); } catch (e) { setError(e.message); } finally { setSaving(false); }
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) { setDraft(current ?? ""); setError(null); } }}>
-        <PopoverTrigger asChild>
-          <button type="button" disabled={busy} className="cs-monthly-filter-button">
-            <Filter className="h-3.5 w-3.5" />
-            {current ? <>Ads named &ldquo;<strong>{current}</strong>&rdquo;</> : "All ads in account"}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 space-y-3 bg-white">
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-neutral-800">This product&apos;s ads</p>
-            <p className="text-xs leading-relaxed text-neutral-500">
-              If this ad account runs more than one product, enter text every ad for this product has in its name. Insights, the audit, trending, Monthly Review and brand examples will then only use those ads. Run Analysis afterwards to rebuild.
-            </p>
-          </div>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (trimmed && trimmed !== current) save(trimmed); }}>
-            <input autoFocus value={draft} maxLength={100} placeholder="e.g. FC2" onChange={(e) => setDraft(e.target.value)} className="cs-generate-control h-9 min-w-0 flex-1 px-3 text-sm" />
-            <button type="submit" disabled={!trimmed || trimmed === current || saving} className="cs-primary-button !h-9 !px-4">
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
-            </button>
-          </form>
-          {current && (
-            <button type="button" disabled={saving} onClick={() => save(null)} className="flex w-full items-center justify-center gap-1.5 text-xs text-neutral-600 hover:text-neutral-900">
-              <X className="h-3.5 w-3.5" />Use all ads in the account
-            </button>
-          )}
-          {error && <p className="text-xs text-red-600">{error}</p>}
-        </PopoverContent>
-      </Popover>
-      {current && <span className="text-[11px] text-neutral-500">Run Analysis to rebuild with this scope.</span>}
-    </div>
-  );
-}
-AdNameScopeControl.propTypes = { current: PropTypes.string, busy: PropTypes.bool, onSave: PropTypes.func.isRequired };

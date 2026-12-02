@@ -19,6 +19,7 @@ import { ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import { toast } from "sonner";
 import RunBy from "../run-by";
+import { kpiPill, useKpi } from "../kpi";
 
 const CREATIVITY = [
   { key: "inspired", label: "Inspired (new ad, same look)" },
@@ -937,11 +938,12 @@ ReferenceLine.propTypes = { reference: PropTypes.object };
 
 /** The reference ad block in the full brief popup. */
 function ReferenceBlock({ reference }) {
+  const kpi = useKpi();
   if (!reference) return null;
   const money = (value) => `$${Math.round(value).toLocaleString()}`;
   const stats = reference.kind === "upload"
     ? "Uploaded video, remade for this brand. The video isn't stored, so there's no link to it."
-    : [reference.spend != null && `${money(reference.spend)} spend`, reference.costPerPurchase != null && `${money(reference.costPerPurchase)} CPA`, "this brief is a new version of it"].filter(Boolean).join(" · ");
+    : [reference.spend != null && `${money(reference.spend)} spend`, kpiPill(kpi, reference), "this brief is a new version of it"].filter(Boolean).join(" · ");
   return (
     <ResultSection title="Reference ad">
       <div className="flex items-center gap-3">

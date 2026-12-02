@@ -8,6 +8,7 @@
 // mono numerals. LLM spend lives in the top-bar CostTracker, not repeated here.
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
+import { useKpi } from "../kpi";
 import {
   Layers, Box, Flame, Zap, MousePointerClick, SearchCheck, BookOpen,
   TrendingUp, DollarSign, ArrowRight, ArrowUpRight, Percent, Radio, Sun, Plus,
@@ -50,6 +51,8 @@ const TIER_LABELS = {
 
 export default function OverviewView({ ctx }) {
   const { selectedBrand, selectedBrandId, selectedProduct, selectedProductId, goTo } = ctx;
+  // The account's main metric (read here, before any early return).
+  const kpi = useKpi();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState({ ads: [], trending: null, weekly: null, ideas: [], personas: 0, library: 0, generated: [] });
 
@@ -94,6 +97,8 @@ export default function OverviewView({ ctx }) {
   const totalSpend = ads.reduce((s, x) => s + (x.spend || 0), 0);
   const avgRoas = mean(ads.map((x) => x.roas).filter((x) => x > 0));
   const avgCpa = mean(ads.map((x) => x.costPerPurchase).filter((x) => x > 0));
+  // A ROAS account sees revenue where a CPA account sees CPA (ROAS has its own card).
+  const revenue = ads.reduce((s, x) => s + (x.purchaseValue || 0), 0);
   const winners = [...ads].sort((x, y) => (gradeRank(y.grade) - gradeRank(x.grade)) || (y.spend - x.spend)).slice(0, 3);
   const abWinners = ads.filter((x) => x.grade === "A" || x.grade === "B").length;
   const pending = ideas.filter((i) => (i.status ?? "pending") === "pending");
@@ -108,7 +113,9 @@ export default function OverviewView({ ctx }) {
         <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-md:grid-cols-1">
           <KpiCard circle="blue" icon={DollarSign} label="Ad spend" value={money(totalSpend)} />
           <KpiCard circle="emerald" icon={Percent} label="ROAS" value={avgRoas ? avgRoas.toFixed(1) : "—"} />
-          <KpiCard circle="orange" icon={Radio} label="CPA" value={avgCpa ? money(avgCpa) : "—"} />
+          {kpi === "roas"
+            ? <KpiCard circle="orange" icon={Radio} label="Revenue" value={revenue > 0 ? money(revenue) : "—"} />
+            : <KpiCard circle="orange" icon={Radio} label="CPA" value={avgCpa ? money(avgCpa) : "—"} />}
           <KpiCard circle="amber" icon={Sun} label="Winners" value={abWinners} />
         </div>
       ) : (

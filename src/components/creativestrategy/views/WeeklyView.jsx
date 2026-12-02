@@ -6,6 +6,7 @@ import {
   ChevronRight, CircleCheck, CircleX, ClipboardList, ExternalLink, ImagePlus, Loader2, MousePointerClick, Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { kpiPill, useKpi } from "../kpi";
 import { creativeApi } from "@/lib/creativeApi";
 import { AdMediaProvider, AdThumbImg } from "../meta-media";
 import AdDetailDrawer, { adsManagerAdUrl } from "./AdDetailDrawer";
@@ -486,6 +487,8 @@ const anchorMoney = (n) => `$${Math.round(Number(n) || 0).toLocaleString()}`;
  * keeps its saved name and links to Ads Manager instead.
  */
 function AnchorAdRow({ idea, onOpen = null, opening = false, adAccountId = null }) {
+  // The account's main metric: ROAS for a ROAS account, else CPA.
+  const kpi = useKpi();
   if (!idea.anchorAdId) return null;
   const ad = idea.anchorAd;
   const name = ad?.adName || idea.anchorAdName || "Unnamed ad";
@@ -493,7 +496,7 @@ function AnchorAdRow({ idea, onOpen = null, opening = false, adAccountId = null 
   const managerUrl = adsManagerAdUrl(adAccountId, idea.anchorAdId);
   const stats = ad ? [
     Number(ad.spend) > 0 && `${anchorMoney(ad.spend)} spend`,
-    Number(ad.costPerPurchase) > 0 && `${anchorMoney(ad.costPerPurchase)} CPA`,
+    kpiPill(kpi, ad),
   ].filter(Boolean) : [];
   const thumb = <AdThumbImg ad={ad} className="cs-weekly-anchor__thumb" fallback={<span className="cs-weekly-anchor__thumb is-empty"><Zap className="h-4 w-4" /></span>} />;
   const text = <span className="min-w-0 flex-1">

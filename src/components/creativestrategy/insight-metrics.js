@@ -11,7 +11,7 @@ export function matchInsightAds(cluster, ads) {
 /** Same as the source app's Funnel Balance: only ads with a TOF/MOF/BOF stage
  * (set by their analysis) count; ads without one are left out, not "Unclassified". */
 export function funnelBuckets(ads) {
-  const buckets = Object.fromEntries(["TOF", "MOF", "BOF"].map(stage => [stage, { spend: 0, count: 0, purchases: 0 }]));
+  const buckets = Object.fromEntries(["TOF", "MOF", "BOF"].map(stage => [stage, { spend: 0, count: 0, purchases: 0, value: 0 }]));
   for (const ad of ads) {
     if (!(ad.spend > 0)) continue;
     const stage = String(ad.funnelPosition || "").trim().toUpperCase();
@@ -19,6 +19,7 @@ export function funnelBuckets(ads) {
     buckets[stage].spend += ad.spend;
     buckets[stage].count += 1;
     buckets[stage].purchases += ad.purchases || 0;
+    buckets[stage].value += ad.purchaseValue || 0;
   }
   return buckets;
 }

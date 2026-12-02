@@ -60,6 +60,12 @@ export const creativeApi = {
   }),
   createClient: (body) => request("/clients", { method: "POST", body }),
   getClient: (id) => request(`/clients/${id}`),
+  // Account setup (asked once per account): the optimization goal as the service
+  // sees it, HIPAA mode and the owner's brand notes. The goal itself is saved
+  // through lib/optimizationGoal.js (the settings Analytics uses); saveClientSetup
+  // then makes the service pick it up.
+  getClientSetup: (clientId) => request(`/clients/${encodeURIComponent(clientId)}/setup`),
+  saveClientSetup: (clientId, body) => request(`/clients/${encodeURIComponent(clientId)}/setup`, { method: "PUT", body }),
   listProducts: (clientId) => request(`/products?clientId=${encodeURIComponent(clientId)}`),
   createProduct: (body) => request("/products", { method: "POST", body }),
   getProduct: (id) => request(`/products/${id}`),
@@ -88,6 +94,10 @@ export const creativeApi = {
   runMonthlyReview: (productId) => request("/monthly-review/run", { method: "POST", body: { productId } }),
   saveMonthlyReviewNameFilter: (productId, value) => request("/monthly-review/name-filter", { method: "PUT", body: { productId, value } }),
   saveAdNameFilter: (productId, filter) => request("/insights/ad-name-filter", { method: "PATCH", body: { productId, filter } }),
+  // Which of the account's ads belong to a product: { include: [], exclude: [], minSpend }.
+  saveAdScope: (productId, scope) => request(`/products/${encodeURIComponent(productId)}/ad-scope`, { method: "PATCH", body: scope }),
+  // Ads Meta itself flags for creative fatigue: { available, ads: [{ adId, message, url }] }.
+  getFatigue: (productId) => request(`/insights/fatigue?productId=${encodeURIComponent(productId)}`),
   getLearnings: (clientId) => request(`/learnings?clientId=${encodeURIComponent(clientId)}`),
   createLearning: (body) => request("/learnings", { method: "POST", body }),
   updateLearning: (id, body) => request(`/learnings/${encodeURIComponent(id)}`, { method: "PATCH", body }),
