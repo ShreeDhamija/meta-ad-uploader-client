@@ -98,6 +98,10 @@ const isSalesObjective = (c) => {
   return obj === "SALES" || obj === "PRODUCT_SALES" || obj === "CATALOG_SALES";
 };
 
+// Reach (Awareness) Smart+ ads take a single ad text: TikTok rejects more with 40002
+// "Only 1 text is allowed." (the server also caps it, see smartPlusAdGroups.js).
+const isSingleAdTextObjective = (c) => String(c?.objective_type || "").toUpperCase() === "REACH";
+
 // `virtual_objective_type: "SALES"` is only TikTok's new objective *grouping* — a
 // plain WEB_CONVERSIONS campaign pointing at a website reports SALES there too.
 // So it must not be used to decide whether products come from a catalog, or the
@@ -1104,6 +1108,20 @@ export default function TikTokAdCreationForm({
     () => isSmartPlusSelection({ campaigns, selectedCampaign, adGroups, selectedAdGroup, showDuplicateAdGroupBlock, duplicateAdGroup }),
     [selectedCampaign, campaigns, selectedAdGroup, showDuplicateAdGroupBlock, duplicateAdGroup, adGroups],
   );
+
+  // Whether every selected Smart+ campaign takes only 1 ad text (Reach). The server caps the
+  // texts per campaign, so a mixed selection keeps all texts for the others and sends only the
+  // first to the Reach ones.
+  const allSingleAdTextCampaigns = useMemo(
+    () =>
+      isSmartCampaign &&
+      Array.isArray(selectedCampaign) &&
+      selectedCampaign.length > 0 &&
+      selectedCampaign.every((campId) => isSingleAdTextObjective(campaigns.find((x) => x.campaign_id === campId))),
+    [isSmartCampaign, selectedCampaign, campaigns],
+  );
+  // Smart+ takes up to 5 ad text options, unless every selected campaign only allows one (Reach).
+  const allowMultipleAdTexts = isSmartCampaign && !allSingleAdTextCampaigns;
 
   // "Update existing ads" is offered only for Smart+ campaigns, and only when
   // launching into an existing campaign + ad group (not a new/duplicated one)
@@ -7024,7 +7042,7 @@ export default function TikTokAdCreationForm({
                     </Label>
 
                     <div className="space-y-2 mb-0">
-                      {(isSmartCampaign ? adTexts : adTexts.slice(0, 1)).map((text, i) => (
+                      {(allowMultipleAdTexts ? adTexts : adTexts.slice(0, 1)).map((text, i) => (
                         <div key={i} className="flex items-start gap-2">
                           <div className="flex flex-col w-full">
                             <div className="flex items-center justify-between mb-1">
@@ -7047,7 +7065,7 @@ export default function TikTokAdCreationForm({
                               <p className="text-xs text-red-500 mt-1">Duplicate values can cause errors when making ads</p>
                             )}
                           </div>
-                          {isSmartCampaign && adTexts.length > 1 && (
+                          {allowMultipleAdTexts && adTexts.length > 1 && (
                             <Button
                               type="button"
                               variant="ghost"
@@ -7061,7 +7079,7 @@ export default function TikTokAdCreationForm({
                         </div>
                       ))}
 
-                      {isSmartCampaign && adTexts.length < 5 && (
+                      {allowMultipleAdTexts && adTexts.length < 5 && (
                         <Button
                           type="button"
                           size="sm"
