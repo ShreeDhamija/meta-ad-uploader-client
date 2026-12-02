@@ -204,3 +204,16 @@ export function CsScrollArea({ axis = "y", className, viewportClassName, ...prop
   );
 }
 CsScrollArea.propTypes = { axis: PropTypes.oneOf(["x", "y"]), className: PropTypes.string, viewportClassName: PropTypes.string };
+
+/**
+ * Scrolling body for a `cs-modal cs-modal--scroll` dialog: a shadcn scroll area
+ * whose bar sits inside the rounded popup instead of being clipped by it.
+ */
+export function ModalScroll({ children }) {
+  return (
+    <ScrollArea className="cs-modal-scroll" viewportClassName="max-h-[calc(100dvh-34px)]">
+      <div className="cs-modal-scroll__body">{children}</div>
+    </ScrollArea>
+  );
+}
+ModalScroll.propTypes = { children: PropTypes.node };

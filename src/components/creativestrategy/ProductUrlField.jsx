@@ -3,9 +3,10 @@
 // Arrow keys move through the saved links and Enter picks one; with the list
 // closed, Enter submits the form as usual.
 /* eslint-disable react-refresh/only-export-components */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Check, Link2, Loader2, Star } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import useAdAccountSettings from "@/lib/useAdAccountSettings";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +53,11 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
   const lookingForLinks = Boolean(adAccountId) && loading;
   const showList = open && (lookingForLinks || options.length > 0);
   const invalid = value.trim() !== "" && !isValidProductUrl(value);
+
+  // Keep the highlighted link in view while arrowing through a long list.
+  useEffect(() => {
+    if (active >= 0) listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [active]);
 
   const pick = (url) => {
     onChange(url);
@@ -102,7 +108,9 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
         className={cn("cs-modal-input w-full", invalid && "!border-red-400")}
       />
       {showList && (
-        <ul ref={listRef} id="cs-product-url-options" role="listbox" aria-label="Saved links from this ad account" aria-busy={lookingForLinks || undefined} className="cs-url-options">
+        <div ref={listRef} className="cs-url-options" onMouseDown={(event) => event.preventDefault() /* dragging the scrollbar must not blur the input */}>
+        <ScrollArea viewportClassName="max-h-[246px]">
+        <ul id="cs-product-url-options" role="listbox" aria-label="Saved links from this ad account" aria-busy={lookingForLinks || undefined} className="cs-url-options__list">
           {lookingForLinks ? (
             <li className="cs-url-options__loading" role="status">
               <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-neutral-400" />
@@ -132,6 +140,8 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
             </li>
           ))}
         </ul>
+        </ScrollArea>
+        </div>
       )}
       {invalid ? (
         <p className="mt-1.5 px-1 text-xs text-red-600">Enter a valid link, like your-store.com/product</p>

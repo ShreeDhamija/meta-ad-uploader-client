@@ -279,6 +279,28 @@
   padding: 34px;
 }
 
+/* A modal whose body scrolls in a shadcn ScrollArea (see ModalScroll). */
+.cs-modal.cs-modal--scroll {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+}
+.cs-modal-scroll__body {
+  display: grid;
+  gap: 16px;
+  padding: 34px;
+}
+/* Radix lays the content out as a table, which lets long text widen the popup. */
+.cs-modal-scroll [data-radix-scroll-area-viewport] > div,
+.cs-url-options [data-radix-scroll-area-viewport] > div {
+  display: block !important;
+}
+/* Keep the bar clear of the rounded corners. */
+.cs-modal-scroll > [data-orientation="vertical"] {
+  width: 14px;
+  padding: 30px 5px 30px 1px;
+}
+
 .cs-modal-input {
   height: 48px;
   min-height: 48px;
@@ -5357,14 +5379,13 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   top: 52px;
   left: 0;
   right: 0;
-  max-height: 248px;
-  overflow-y: auto;
-  padding: 6px;
+  overflow: hidden;
   border: 1px solid #e2e2e2;
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 10px 30px rgba(29, 29, 29, 0.14);
 }
+.cs-url-options__list { padding: 6px; }
 .cs-url-options__label { padding: 6px 10px 4px; color: #8a746c; font-size: 11px; font-weight: 600; }
 .cs-url-options__loading { display: flex; align-items: center; gap: 8px; padding: 10px; color: #737373; font-size: 13px; }
 .cs-url-options__item {

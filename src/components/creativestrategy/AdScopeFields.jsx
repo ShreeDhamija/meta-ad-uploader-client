@@ -11,6 +11,9 @@ import { useState } from "react";
 import { Filter, Loader2, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
+// Same field look as the Analytics onboarding inputs.
+const FIELD = "border border-gray-300 rounded-2xl bg-white text-sm shadow focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60";
+
 export const EMPTY_AD_SCOPE = { include: [], exclude: [], minSpend: "" };
 
 /** A product row (or the scope the service returns) → form state. */
@@ -56,13 +59,13 @@ function PhraseInput({ label, hint, placeholder, phrases, onChange, disabled }) 
   };
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-medium text-neutral-700">{label} <span className="font-normal text-neutral-400">{hint}</span></p>
+      <p className="text-sm font-medium text-gray-700">{label} <span className="text-xs font-normal text-gray-400">{hint}</span></p>
       {phrases.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {phrases.map((phrase) => (
             <button key={phrase} type="button" disabled={disabled} onClick={() => onChange(phrases.filter((item) => item !== phrase))}
-              title="Remove" className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-neutral-50 px-2.5 py-1 text-xs text-neutral-700 hover:border-neutral-400">
-              {phrase}<X className="h-3 w-3 text-neutral-400" />
+              title="Remove" className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100">
+              {phrase}<X className="h-3 w-3 text-blue-400" />
             </button>
           ))}
         </div>
@@ -71,7 +74,7 @@ function PhraseInput({ label, hint, placeholder, phrases, onChange, disabled }) 
         onChange={(e) => (e.target.value.includes(",") ? add(e.target.value) : setDraft(e.target.value))}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(draft); } }}
         onBlur={() => { if (draft.trim()) add(draft); }}
-        className="cs-brand-input is-compact" />
+        className={`block w-full px-3 py-2.5 placeholder:text-gray-400 ${FIELD}`} />
     </div>
   );
 }
@@ -83,17 +86,17 @@ PhraseInput.propTypes = {
 export function AdScopeFields({ value, onChange, disabled = false }) {
   const set = (patch) => onChange({ ...value, ...patch });
   return (
-    <div className="space-y-3">
-      <PhraseInput label="Only include ads whose name contains" hint="(any of these)" placeholder="e.g. FC2, then Enter"
+    <div className="space-y-4">
+      <PhraseInput label="Only include ads whose name contains" hint="(any of these)" placeholder="e.g. FC2"
         phrases={value.include} onChange={(include) => set({ include })} disabled={disabled} />
-      <PhraseInput label="Leave out ads whose name contains" hint="(any of these)" placeholder="e.g. TEST, then Enter"
+      <PhraseInput label="Leave out ads whose name contains" hint="(any of these)" placeholder="e.g. TEST"
         phrases={value.exclude} onChange={(exclude) => set({ exclude })} disabled={disabled} />
       <div className="space-y-1.5">
-        <p className="text-xs font-medium text-neutral-700">Minimum spend per ad <span className="font-normal text-neutral-400">(30 days)</span></p>
-        <div className="relative w-36">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-neutral-400">$</span>
+        <p className="text-sm font-medium text-gray-700">Minimum spend per ad <span className="text-xs font-normal text-gray-400">(30 days)</span></p>
+        <div className="relative w-40">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
           <input type="number" min="0" step="1" disabled={disabled} value={value.minSpend ?? ""} placeholder="No minimum"
-            onChange={(e) => set({ minSpend: e.target.value })} className="cs-brand-input is-compact !pl-6" />
+            onChange={(e) => set({ minSpend: e.target.value })} className={`w-40 py-2.5 pl-7 pr-3 placeholder:text-gray-400 ${FIELD}`} />
         </div>
       </div>
     </div>

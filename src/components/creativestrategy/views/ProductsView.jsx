@@ -13,12 +13,12 @@ import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { ArrowLeft, Box, Brain, Check, ChevronDown, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, Box, Brain, Check, ChevronDown, ExternalLink, Filter, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2 } from "lucide-react";
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
 import ProductUrlField, { isValidProductUrl, normalizeProductUrl } from "../ProductUrlField";
-import { EmptyState, ErrorBanner, ViewLoading } from "../ui";
+import { EmptyState, ErrorBanner, ModalScroll, ViewLoading } from "../ui";
 import BrandingEditor from "./BrandingEditor";
 import RunBy from "../run-by";
 import { AccountSetupDialog, AccountSetupFields, goalSummary, useAccountSetupForm } from "../AccountSetup";
@@ -54,7 +54,6 @@ export default function ProductsView({ ctx }) {
   const [accountQuery, setAccountQuery] = useState("");
   const createBrandId = selectedBrandId || formBrandId;
   const createBrand = ctx.brands.find((brand) => brand.id === createBrandId);
-  const models = useRunModels(createBrandId);
   const [tab, setTab] = useState("products");
   // Job tracker → "View results" for website reading opens the product editor
   // (once its product is selected, which can lag an account switch).
@@ -66,6 +65,8 @@ export default function ProductsView({ ctx }) {
   // Which of the account's ads belong to the new product (name phrases, minimum spend).
   const [adScope, setAdScope] = useState(EMPTY_AD_SCOPE);
   const [setupOpen, setSetupOpen] = useState(false);
+  // The first product of an account is added in two screens: the product, then the one-time account setup.
+  const [step, setStep] = useState(1);
   const [err, setErr] = useState(null);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -81,9 +82,11 @@ export default function ProductsView({ ctx }) {
   const needsAccountSetup = Boolean(createBrand) && !createBrand.setupCompletedAt && !(Number(createBrand.productCount) > 0);
   const setupForm = useAccountSetupForm(createBrand, adding && needsAccountSetup);
 
+  const onSetupStep = needsAccountSetup && step === 2;
   const add = async (e) => {
     e.preventDefault();
     if (!createBrand || !form.name.trim() || !urlValid) return;
+    if (needsAccountSetup && step === 1) { setErr(null); setStep(2); return; }
     setErr(null);
     setCreating(true);
     // The setup popup is a one-time explainer for the user's very first product
@@ -102,9 +105,8 @@ export default function ProductsView({ ctx }) {
       const response = await creativeApi.createProduct({
         ...form, name: form.name.trim(), url: normalizeProductUrl(form.url),
         adNameInclude: scope.include, adNameExclude: scope.exclude, minAdSpend: scope.minSpend,
-        clientId: createBrandId, aiSelections: models.forRun(RUN_OPERATIONS.setup),
+        clientId: createBrandId, aiSelections: {}, // saved model defaults
       });
-      models.reset(RUN_OPERATIONS.setup);
       if (response.product?.id) {
         setSelectedProductId(response.product.id);
         if (response.cascade?.jobId) {
@@ -184,7 +186,7 @@ export default function ProductsView({ ctx }) {
             </button>
           )}
           <AccountSetupDialog brand={ctx.selectedBrand} open={setupOpen} onOpenChange={setSetupOpen} onSaved={() => reloadBrands()} />
-          <Dialog open={adding} onOpenChange={(open) => { setAdding(open); setFormBrandId(null); setAccountQuery(""); setAccountOpen(false); setErr(null); if (!open) { setCreated(null); setAdScope(EMPTY_AD_SCOPE); } }}>
+          <Dialog open={adding} onOpenChange={(open) => { setAdding(open); setFormBrandId(null); setAccountQuery(""); setAccountOpen(false); setErr(null); setStep(1); if (!open) { setCreated(null); setAdScope(EMPTY_AD_SCOPE); } }}>
             <DialogTrigger asChild>
               <button className="cs-primary-button">
                 <Plus className="h-5 w-5" /> Add New Product
@@ -193,8 +195,9 @@ export default function ProductsView({ ctx }) {
             <DialogContent
               disableSlide
               overlayClassName="bg-black/45 backdrop-blur-[1px]"
-              className="cs-modal max-h-[calc(100dvh-32px)] overflow-y-auto data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]"
+              className="cs-modal cs-modal--scroll data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]"
             >
+              <ModalScroll>
               {created ? (
                 <>
                   <DialogHeader className="items-center text-center">
@@ -220,13 +223,16 @@ export default function ProductsView({ ctx }) {
                 </>
               ) : <>
               <DialogHeader className="items-center text-center">
-                <DialogTitle className="text-2xl font-bold tracking-tight">Add a new product</DialogTitle>
+                {needsAccountSetup && <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Step {step} of 2</p>}
+                <DialogTitle className="text-2xl font-bold tracking-tight">{onSetupStep ? "One-time account setup" : "Add a new product"}</DialogTitle>
                 <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
-                  Add the product details and we’ll use them to build its research, insights, and creative strategy.
+                  {onSetupStep
+                    ? <>We ask this once. It applies to every product in {createBrand?.name || "this account"}, and you can change it any time with <strong>Edit account setup</strong> on the Products page.</>
+                    : "Add the product details and we’ll use them to build its research, insights, and creative strategy."}
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={add} className="mt-3 space-y-4">
-                {!selectedBrandId && <div className="space-y-2">
+                {!onSetupStep && !selectedBrandId && <div className="space-y-2">
                   <p className="text-sm font-medium text-neutral-700">Select an account first</p>
                   <Popover open={accountOpen} onOpenChange={setAccountOpen}>
                     <PopoverTrigger asChild><Button type="button" variant="outline" role="combobox" aria-expanded={accountOpen} disabled={creating || ctx.brandsLoading} className="w-full justify-between rounded-2xl border-gray-300 bg-white shadow hover:bg-white">
@@ -245,6 +251,7 @@ export default function ProductsView({ ctx }) {
                   </Popover>
                 </div>}
                 {createBrand && <>
+                {!onSetupStep && <>
                 <Input
                   aria-label="Product name"
                   placeholder="Product name"
@@ -271,36 +278,33 @@ export default function ProductsView({ ctx }) {
                     ))}
                   </SelectContent>
                 </Select>
-                <details className="rounded-2xl border border-neutral-200 px-4 py-3">
-                  <summary className="cursor-pointer text-sm font-semibold text-neutral-800">
-                    Which ads belong to this product? <span className="font-normal text-neutral-400">(optional)</span>
+                <details className="group rounded-2xl border border-gray-200 px-5 py-4">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-gray-700 [&::-webkit-details-marker]:hidden">
+                    <Filter className="h-4 w-4 text-blue-500" />
+                    Filter ads <span className="font-normal text-gray-400">(optional)</span>
                   </summary>
-                  <p className="mb-3 mt-1.5 text-xs leading-relaxed text-neutral-500">
+                  <p className="mb-4 mt-2 text-xs leading-relaxed text-gray-400">
                     Use this when the ad account runs more than one product, or to ignore small tests. It is applied to every run, so other products&apos; ads are never mixed in. Leave it empty to use every ad.
                   </p>
                   <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
                 </details>
-                {needsAccountSetup && (
-                  <section className="space-y-3 rounded-2xl border border-[rgba(108,52,3,0.18)] bg-[var(--cs-cream)] px-4 py-4">
-                    <div>
-                      <p className="text-sm font-bold text-neutral-900">One-time account setup</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-neutral-600">
-                        We ask this once. It applies to every product in this account and you won&apos;t see it again when adding more products. Change it any time with <strong>Edit account setup</strong> on the Products page.
-                      </p>
-                    </div>
-                    <AccountSetupFields form={setupForm} disabled={creating} />
-                  </section>
-                )}
-                <RunModelControls models={models} operations={RUN_OPERATIONS.setup} title="Models for this product setup" disabled={creating} />
+                </>}
+                {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} />}
                 <ErrorBanner message={err} />
-                <DialogFooter>
+                <DialogFooter className="gap-2 sm:space-x-0">
+                  {onSetupStep && (
+                    <button type="button" disabled={creating} onClick={() => { setErr(null); setStep(1); }} className="cs-onboarding__back h-[52px] rounded-[20px]">
+                      <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+                    </button>
+                  )}
                   <button type="submit" disabled={!form.name.trim() || !urlValid || creating} className="cs-primary-button cs-modal-submit w-full">
-                    {creating ? "Creating & starting setup…" : "Create Product & Start Setup"}
+                    {needsAccountSetup && step === 1 ? "Next" : creating ? "Creating & starting setup…" : "Create Product & Start Setup"}
                   </button>
                 </DialogFooter>
                 </>}
               </form>
               </>}
+              </ModalScroll>
             </DialogContent>
           </Dialog>
           </div>
