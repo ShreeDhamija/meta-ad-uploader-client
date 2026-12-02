@@ -1,7 +1,7 @@
 // Insights performance views ported from the source app's Insights tab:
 //   SpendCpaChart  — "Spend vs CPA" bubble chart (PerformanceCharts.tsx)
-//   TopPerformers  — top 50 ads as one horizontally scrolling row of vertical
-//                    cards (WinnersSpotlight.tsx)
+//   TopPerformers  — every matching ad as one horizontally scrolling row of
+//                    vertical cards, rendered 50 at a time (WinnersSpotlight.tsx)
 // Both read the same per-ad rows the rest of Insights uses (camelCase fields).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
@@ -25,6 +25,10 @@ function fmt$(v) {
 function fmtCents(v) {
   return v >= 100 ? fmt$(v) : `$${v.toFixed(2)}`;
 }
+/** Spend under $1 keeps its cents, so a $0.40 ad doesn't read as "$0". */
+function fmtSpend(v) {
+  return v > 0 && v < 1 ? `$${v.toFixed(2)}` : fmt$(v);
+}
 const cpaOf = (ad) => num(ad.costPerPurchase) || (num(ad.purchases) > 0 ? num(ad.spend) / num(ad.purchases) : null);
 
 /** Spend-weighted CPA across ads (total spend ÷ total conversions). */
@@ -40,25 +44,6 @@ function isFatigued(ad, avgCpa) {
   if (freq > 3) return true;
   const cpa = num(ad.costPerPurchase);
   return freq > 2 && cpa > 0 && avgCpa != null && cpa > avgCpa * 1.2;
-}
-
-function quantile(sorted, q) {
-  const pos = (sorted.length - 1) * q;
-  const lo = Math.floor(pos); const hi = Math.ceil(pos);
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
-}
-
-/**
- * Tukey "far out" fences (Q1 − 3·IQR, Q3 + 3·IQR): only extreme points — a
- * one-conversion $900 CPA, or one ad with 10× everyone's spend — are hidden.
- */
-function outlierFences(values) {
-  if (values.length < 8) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const q1 = quantile(sorted, 0.25); const q3 = quantile(sorted, 0.75);
-  const iqr = q3 - q1;
-  if (iqr <= 0) return null;
-  return { lo: q1 - 3 * iqr, hi: q3 + 3 * iqr };
 }
 
 function Section({ title, actions, children, noDivider = false }) {
@@ -92,9 +77,10 @@ function ScatterTooltip({ active, payload }) {
 }
 ScatterTooltip.propTypes = { active: PropTypes.bool, payload: PropTypes.array };
 
+const AXIS_LABEL = { fontSize: 11, fill: "#57534e", fontWeight: 600 };
+
 export function SpendCpaChart({ ads }) {
-  const [showOutliers, setShowOutliers] = useState(false);
-  const allData = useMemo(() => ads
+  const data = useMemo(() => ads
     .filter((ad) => num(ad.spend) > 0)
     .map((ad) => {
       const cpa = cpaOf(ad);
@@ -104,36 +90,22 @@ export function SpendCpaChart({ ads }) {
     })
     .filter(Boolean), [ads]);
 
-  const { inliers, outlierCount } = useMemo(() => {
-    const cpaF = outlierFences(allData.map((d) => d.cpa));
-    const spendF = outlierFences(allData.map((d) => d.spend));
-    const inside = (v, f) => !f || (v >= f.lo && v <= f.hi);
-    const kept = allData.filter((d) => inside(d.cpa, cpaF) && inside(d.spend, spendF));
-    return { inliers: kept, outlierCount: allData.length - kept.length };
-  }, [allData]);
-
-  if (allData.length < 2) return null;
-  const data = showOutliers ? allData : inliers;
+  if (data.length < 2) return null;
 
   return (
     <Section title="Spend vs CPA" actions={<span className="text-xs text-neutral-400">bubble size = conversions</span>}>
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-neutral-500">
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: VIDEO_COLOR }} /> Video</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: STATIC_COLOR }} /> Static</span>
-        {outlierCount > 0 && (
-          <span className="ml-auto flex items-center gap-2">
-            {showOutliers ? `showing all ${allData.length} ads` : `${outlierCount} extreme outlier${outlierCount === 1 ? "" : "s"} hidden`}
-            <button type="button" onClick={() => setShowOutliers((v) => !v)} className="font-medium text-[#854413] hover:underline">
-              {showOutliers ? "Hide outliers" : "Show all"}
-            </button>
-          </span>
-        )}
+        <span className="ml-auto">{data.length} ads with spend and conversions</span>
       </div>
-      <ResponsiveContainer width="100%" height={280}>
-        <ScatterChart margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+      <ResponsiveContainer width="100%" height={300}>
+        <ScatterChart margin={{ top: 10, right: 10, bottom: 22, left: 14 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
-          <XAxis type="number" dataKey="spend" name="Spend" tickFormatter={fmt$} tick={{ fontSize: 11, fill: "#78716c" }} />
-          <YAxis type="number" dataKey="cpa" name="CPA" tickFormatter={fmt$} tick={{ fontSize: 11, fill: "#78716c" }} />
+          <XAxis type="number" dataKey="spend" name="Spend" tickFormatter={fmt$} tick={{ fontSize: 11, fill: "#78716c" }}
+            label={{ ...AXIS_LABEL, value: "Spend (30d)", position: "insideBottom", offset: -14 }} />
+          <YAxis type="number" dataKey="cpa" name="CPA" tickFormatter={fmt$} tick={{ fontSize: 11, fill: "#78716c" }}
+            label={{ ...AXIS_LABEL, value: "CPA", angle: -90, position: "insideLeft", offset: -4, style: { textAnchor: "middle" } }} />
           <ZAxis type="number" dataKey="conversions" range={[40, 400]} name="Conversions" />
           <Tooltip content={<ScatterTooltip />} cursor={{ strokeDasharray: "3 3" }} />
           <Scatter data={data} fillOpacity={0.75}>
@@ -148,29 +120,33 @@ SpendCpaChart.propTypes = { ads: PropTypes.array.isRequired };
 
 // ── Top performers ───────────────────────────────────────────────────────────
 
-const DEFAULT_LIMIT = 50;
+/** Cards rendered at a time; more are added as the strip nears its end. */
+const PAGE_SIZE = 50;
 /** "Recent launches": ads created in the last 14 days. */
 export const RECENT_DAYS = 14;
 const launchedAt = (ad) => (ad.createdTime ? new Date(ad.createdTime).getTime() : NaN);
 const isRecentLaunch = (ad, now = Date.now()) => launchedAt(ad) >= now - RECENT_DAYS * 86400000;
-function launchLabel(ad) {
-  const days = Math.max(0, Math.floor((Date.now() - launchedAt(ad)) / 86400000));
-  return days === 0 ? "Launched today" : days === 1 ? "Launched yesterday" : `Launched ${days}d ago`;
-}
 const SORTS = {
   spend: { label: "Spend", value: (ad) => num(ad.spend) || null },
-  cpa: { label: "Lowest CPA", value: (ad) => cpaOf(ad), asc: true },
+  cpa: { label: "Lowest CPA", value: (ad) => cpaOf(ad), asc: true, minSpend: true, minConversions: true },
   conversions: { label: "Conversions", value: (ad) => num(ad.purchases) || null },
-  ctr: { label: "CTR", value: (ad) => num(ad.ctr) || null },
-  hook_rate: { label: "Hook rate", value: (ad) => num(ad.hookRate) || null },
+  // Rate sorts (and Lowest CPA above) only rank ads past the spend and
+  // conversion floors; small samples make these rates noise. Ads under them
+  // sink to the end, ordered by spend.
+  ctr: { label: "CTR", value: (ad) => num(ad.ctr) || null, minSpend: true, minConversions: true },
+  hook_rate: { label: "Hook rate", value: (ad) => num(ad.hookRate) || null, minSpend: true, minConversions: true },
   // Week-over-week spend growth; ads that only started spending this week
   // ("new") follow the growing ones.
   growth: { label: "Spend growth", value: (ad) => (ad.trend ? (ad.trend.spendDelta ?? 0.0001) : null), trendingOnly: true },
   newest: { label: "Newest", value: (ad) => (Number.isFinite(launchedAt(ad)) ? launchedAt(ad) : null) },
 };
 
-/** "+45% this week" or "New this week" for a trending ad. */
-const trendLabel = (trend) => (trend.spendDelta != null ? `+${Math.round(trend.spendDelta * 100)}% this week` : "New this week");
+/** Minimum spend and conversions for an ad to be ranked by the CTR, hook rate and Lowest CPA sorts. */
+const MIN_SORT_SPEND = 100;
+const MIN_CONVERSIONS = 5;
+
+/** Week-over-week spend change for a trending ad. */
+const trendLabel = (trend) => (trend.spendDelta != null ? `Spend +${Math.round(trend.spendDelta * 100)}% this week` : "Started spending this week");
 const FORMATS = [{ key: "all", label: "All" }, { key: "video", label: "Video" }, { key: "static", label: "Static" }];
 
 const pct = (v, digits = 1) => `${v.toFixed(digits)}%`;
@@ -282,7 +258,7 @@ AgeBars.propTypes = { rows: PropTypes.array, height: PropTypes.number };
  * `compact` keeps only spend and CPA (no stat grid, charts or badges) and
  * shows `children` at the foot of the same card, e.g. why the ad works.
  */
-export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = false, showLaunch = false, compact = false, children = null }) {
+export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = false, compact = false, children = null }) {
   const video = isVideoAd(ad);
   const thumb = thumbOf(ad);
   const spend = num(ad.spend); const cpa = cpaOf(ad); const conv = num(ad.purchases);
@@ -295,9 +271,12 @@ export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = fa
   const { tone, note } = cpaTone(cpa, avgCpa);
   const fatigued = isFatigued(ad, avgCpa);
 
+  // With details, a click anywhere on the card opens the drawer; the buttons
+  // inside stay for keyboard users and stop the click reaching the card twice.
+  const open = (e) => { e.stopPropagation(); onOpen(ad); };
   return (
-    <article className="cs-top-card">
-      <button type="button" onClick={() => onOpen(ad)} disabled={!thumb && !openDetails} className="cs-top-card__media" aria-label={`${openDetails ? "Open details for" : "Preview"} ${ad.adName || "ad"}`}>
+    <article className={`cs-top-card ${openDetails ? "is-clickable" : ""}`} onClick={openDetails ? () => onOpen(ad) : undefined}>
+      <button type="button" onClick={open} disabled={!thumb && !openDetails} className="cs-top-card__media" aria-label={`${openDetails ? "Open details for" : "Preview"} ${ad.adName || "ad"}`}>
         {thumb ? <LazyThumb root={root} ad={ad} src={thumb} /> : <div className="grid h-full w-full place-items-center text-[#c9a891]"><Zap className="h-5 w-5" /></div>}
         {video && thumb && <span className="cs-top-card__play"><Play className="ml-0.5 h-3.5 w-3.5 fill-white text-white" /></span>}
         <span className="cs-top-card__rank">{rank}</span>
@@ -306,13 +285,13 @@ export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = fa
 
       <div className="cs-top-card__body">
         {openDetails
-          ? <button type="button" onClick={() => onOpen(ad)} className="cs-top-card__name is-link" title={`${ad.adName || "Unnamed"} · open details`}>{ad.adName || "Unnamed"}</button>
+          ? <button type="button" onClick={open} className="cs-top-card__name is-link" title={`${ad.adName || "Unnamed"} · open details`}>{ad.adName || "Unnamed"}</button>
           : <p className="cs-top-card__name" title={ad.adName || "Unnamed"}>{ad.adName || "Unnamed"}</p>}
 
         <div className="cs-top-card__headline">
           <div>
             <span>Spend</span>
-            <strong>{fmt$(spend)}</strong>
+            <strong>{fmtSpend(spend)}</strong>
           </div>
           <div className={tone}>
             <span>CPA</span>
@@ -347,9 +326,8 @@ export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = fa
           <AgeBars rows={ad.ageBreakdown} />
         </div>
 
-        {(ad.trend || fatigued || showLaunch) && (
+        {(ad.trend || fatigued) && (
           <div className="flex flex-wrap gap-1">
-            {showLaunch && Number.isFinite(launchedAt(ad)) && <span className="cs-top-card__launch"><Rocket className="h-3 w-3" />{launchLabel(ad)}</span>}
             {ad.trend && (
               <span className="cs-top-card__trend" title={`$${Math.round(num(ad.trend.currentSpend)).toLocaleString()} spent in the last 7 days${ad.trend.previousSpend ? `, up from $${Math.round(num(ad.trend.previousSpend)).toLocaleString()} the week before` : ""}`}>
                 <Flame className="h-3 w-3" />{trendLabel(ad.trend)}
@@ -367,9 +345,9 @@ export function PerformerCard({ ad, rank, avgCpa, root, onOpen, openDetails = fa
     </article>
   );
 }
-PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, showLaunch: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node };
+PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node };
 
-export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd, limit = DEFAULT_LIMIT }) {
+export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd }) {
   const scrollRef = useRef(null);
   const [scrollRoot, setScrollRoot] = useState(null);
   const setStripRef = useCallback((el) => { scrollRef.current = el; setScrollRoot(el); }, []);
@@ -382,6 +360,9 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
   const [trendingOnly, setTrendingOnly] = useState(false);
   const [recentOnly, setRecentOnly] = useState(false);
   const [sortKey, setSortKey] = useState("spend");
+  // How many matching cards are rendered; grows as the strip is scrolled.
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const matchCountRef = useRef(0);
 
   const avgCpa = useMemo(() => blendedCpa(ads), [ads]);
   // Trending creatives (spend rising week over week, or new this week) are
@@ -426,11 +407,16 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
   }), [basePool]);
   const fatiguedCount = useMemo(() => basePool.filter((ad) => isFatigued(ad, avgCpa)).length, [basePool, avgCpa]);
 
-  // Filters run over every ad with spend, then the limit applies — so a search
-  // can surface an ad outside the top 50.
-  const { displayAds, matchCount } = useMemo(() => {
+  // Filters and sorting run over every ad; cards then render PAGE_SIZE at a
+  // time, with more added as the strip is scrolled toward its end.
+  const sortedAds = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const { value, asc } = SORTS[sortKey];
+    const { value: rawValue, asc, minSpend, minConversions } = SORTS[sortKey];
+    const value = (ad) => {
+      if (minSpend && num(ad.spend) < MIN_SORT_SPEND) return null;
+      if (minConversions && num(ad.purchases) < MIN_CONVERSIONS) return null;
+      return rawValue(ad);
+    };
     const now = Date.now();
     const matched = basePool.filter((ad) => {
       if (q && !String(ad.adName || "").toLowerCase().includes(q)) return false;
@@ -441,7 +427,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       if (recentOnly && !isRecentLaunch(ad, now)) return false;
       return true;
     });
-    const sorted = [...matched].sort((a, b) => {
+    return [...matched].sort((a, b) => {
       const va = value(a); const vb = value(b);
       // Ads without the metric sink to the end, ordered by spend.
       if (va == null && vb == null) return num(b.spend) - num(a.spend);
@@ -449,18 +435,24 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       if (vb == null) return -1;
       return asc ? va - vb : vb - va;
     });
-    return { displayAds: sorted.slice(0, limit), matchCount: matched.length };
-  }, [basePool, query, format, fatiguedOnly, trendingOnly, recentOnly, sortKey, avgCpa, limit]);
+  }, [basePool, query, format, fatiguedOnly, trendingOnly, recentOnly, sortKey, avgCpa]);
+  const matchCount = sortedAds.length;
+  matchCountRef.current = matchCount;
+  const displayAds = useMemo(() => sortedAds.slice(0, shown), [sortedAds, shown]);
 
   const filtersActive = query.trim() !== "" || format !== "all" || fatiguedOnly || trendingOnly || recentOnly;
 
-  useEffect(() => { scrollRef.current?.scrollTo({ left: 0 }); }, [query, format, fatiguedOnly, trendingOnly, recentOnly, sortKey]);
+  useEffect(() => { setShown(PAGE_SIZE); scrollRef.current?.scrollTo({ left: 0 }); }, [query, format, fatiguedOnly, trendingOnly, recentOnly, sortKey]);
 
   const updateScrollState = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
     setCanScrollLeft(el.scrollLeft > 4);
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    // Within ~3 cards of the end: render the next page.
+    if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 640) {
+      setShown((n) => (n < matchCountRef.current ? n + PAGE_SIZE : n));
+    }
   }, []);
   useEffect(() => {
     updateScrollState();
@@ -482,9 +474,10 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
     const step = Math.max(el.clientWidth - 220, 220);
     el.scrollBy({ left: dir === "left" ? -step : step, behavior: "smooth" });
   };
+  const floorNote = [SORTS[sortKey].minSpend && `${fmt$(MIN_SORT_SPEND)}+ spend`, SORTS[sortKey].minConversions && `${MIN_CONVERSIONS}+ conversions`].filter(Boolean).join(", ");
   const summary = filtersActive
-    ? `${matchCount} match${matchCount === 1 ? "" : "es"}${matchCount > displayAds.length ? ` · top ${displayAds.length} shown` : ""}`
-    : `Top ${displayAds.length} by ${SORTS[sortKey].label.toLowerCase()}`;
+    ? `${matchCount} match${matchCount === 1 ? "" : "es"} · by ${SORTS[sortKey].label.toLowerCase()}`
+    : `${matchCount} ad${matchCount === 1 ? "" : "s"} · by ${SORTS[sortKey].label.toLowerCase()}`;
 
   return (
     <Section
@@ -492,7 +485,9 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       noDivider
       actions={(
         <div className="flex items-center gap-2">
-          <span className="cs-top-summary">{summary}{avgCpa ? ` · avg CPA ${fmt$(avgCpa)}` : ""}</span>
+          <span className="cs-top-summary" title={floorNote ? `Ads under ${floorNote} are listed last for this sort` : undefined}>
+            {summary}{floorNote ? ` (${floorNote})` : ""}{avgCpa ? ` · avg CPA ${fmt$(avgCpa)}` : ""}
+          </span>
           <button type="button" onClick={() => scroll("left")} disabled={!canScrollLeft} aria-label="Scroll left" className="cs-top-arrow"><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" onClick={() => scroll("right")} disabled={!canScrollRight} aria-label="Scroll right" className="cs-top-arrow"><ChevronRight className="h-4 w-4" /></button>
         </div>
@@ -557,7 +552,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       >
         <div className="cs-top-strip">
           {displayAds.map((ad, idx) => (
-            <PerformerCard key={ad.adId || idx} ad={ad} rank={idx + 1} avgCpa={avgCpa} root={scrollRoot} onOpen={onOpenAd || setExpanded} openDetails={Boolean(onOpenAd)} showLaunch={recentOnly} />
+            <PerformerCard key={ad.adId || idx} ad={ad} rank={idx + 1} avgCpa={avgCpa} root={scrollRoot} onOpen={onOpenAd || setExpanded} openDetails={Boolean(onOpenAd)} />
           ))}
         </div>
       </CsScrollArea>
@@ -575,4 +570,4 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
     </Section>
   );
 }
-TopPerformers.propTypes = { ads: PropTypes.array.isRequired, trending: PropTypes.array, trendingRefreshing: PropTypes.bool, onOpenAd: PropTypes.func, limit: PropTypes.number };
+TopPerformers.propTypes = { ads: PropTypes.array.isRequired, trending: PropTypes.array, trendingRefreshing: PropTypes.bool, onOpenAd: PropTypes.func };

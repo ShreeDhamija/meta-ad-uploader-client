@@ -5953,7 +5953,8 @@ html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: un
 .cs-intel-angle-pill.is-openable { text-align: left; }
 .cs-intel-angle-hint { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; color: #6c3403; font-size: 11.5px; font-weight: 550; }
 
-.cs-angle-ads { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+/* The angle dialog renders in a portal, outside the root that defines these tokens. */
+.cs-angle-ads { --cs-cream: #fffaf4; --cs-peach: #ffe9d6; --cs-orange: #ffbe85; --cs-orange-ink: #6c3403; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
 .cs-angle-ad { display: flex; flex-direction: column; gap: 8px; }
 .cs-angle-ad .cs-top-card { width: 100%; }
 /* Inside the proven-angle card, below spend/CPA: a divider, not a second card. */
@@ -5975,7 +5976,9 @@ html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: un
 .cs-ad-drawer__media.is-thumb iframe { height: 320px; }
 .cs-ad-drawer__section-label { margin-bottom: 8px; color: #8a746c; font-size: 10.5px; font-weight: 650; text-transform: uppercase; }
 
-.cs-top-card__launch { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid #bfdbfe; border-radius: 999px; color: #1d4ed8; background: #eff6ff; font-size: 10px; font-weight: 650; }
+.cs-top-card.is-clickable { cursor: pointer; transition: border-color 140ms ease, box-shadow 140ms ease; }
+.cs-top-card.is-clickable:hover { border-color: rgba(108, 52, 3, 0.38); box-shadow: 0 4px 12px rgba(59, 23, 11, 0.12); }
+.cs-intel-attribute-pill.is-untested { border-style: dashed; border-color: #c9b8ad; color: #7a6a62; background: transparent; }
 
 .cs-intel-evidence-card.is-button { width: 100%; text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease; }
 .cs-intel-evidence-card.is-button:hover { border-color: rgba(108, 52, 3, 0.35); background: #fff7ef; }

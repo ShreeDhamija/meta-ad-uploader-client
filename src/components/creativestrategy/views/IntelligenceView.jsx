@@ -175,14 +175,14 @@ export default function IntelligenceView({ ctx }) {
       {Array.isArray(a.messaging_themes) && a.messaging_themes.length > 0
         ? <MessagingThemesSection themes={a.messaging_themes} ads={ads} onOpenAd={openAd} />
         : <ProgressiveSection title="Messaging themes" active={auditWorkActive} cards={2} />}
+      {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
+      {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} />}
       {ads.length > 0 ? <FunnelBalanceSection ads={ads} /> : <ProgressiveSection title="Funnel balance" active={adWorkActive} />}
       {ads.length > 0 && <SpendCpaChart ads={ads} />}
       {Array.isArray(a.persona_ad_mapping) && a.persona_ad_mapping.length > 0
         ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
         : <ProgressiveSection title="Customer persona performance" active={auditWorkActive} cards={2} />}
 
-      {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
-      {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} />}
       {/* The audit's untapped angles and gaps are listed under Ad angles → Untapped. */}
 
       {angles.length > 0 && <AngleGroups groups={angleGroups} ads={ads} onOpenAd={openAd} />}
@@ -581,14 +581,29 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
   return <InsightSection title="Customer personas" tone="dark"><p className="mb-3 text-xs text-neutral-400">Personas are inferred from ad content and named after the matching Research persona when there is one. Share is of mapped ad spend; ads may support more than one persona, so shares can exceed 100% combined.</p><div className="space-y-2">{enriched.map((persona, index) => {
     const open = expanded === index; const share = total > 0 ? (persona.spend / total) * 100 : 0;
     const description = persona.cohorts.map((cohort) => cohort.persona).filter((text) => text && text !== persona.title)[0];
-    const anglesNotTested = persona.angles_not_yet_tested?.length ? persona.angles_not_yet_tested : persona.top_unmet_angle ? [persona.top_unmet_angle] : [];
+    const anglesInUse = persona.top_angles_used || [];
+    const inUseKeys = new Set(anglesInUse.map((angle) => String(angle).trim().toLowerCase()));
+    // Angles the analysis thinks this persona would respond to that none of its ads use yet.
+    const anglesNotTested = (persona.angles_not_yet_tested?.length ? persona.angles_not_yet_tested : persona.top_unmet_angle ? [persona.top_unmet_angle] : [])
+      .filter((angle) => !inUseKeys.has(String(angle).trim().toLowerCase()));
     return <div key={`${persona.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white"><button type="button" onClick={() => setExpanded(open ? null : index)} className="flex w-full gap-3 p-3 text-left">
       <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-[15px] text-neutral-800">{persona.title}</strong>{persona.fromResearch && <Badge variant="secondary" className="text-[9px] text-emerald-700">Research persona</Badge>}</div>{description && <p className="mt-1 text-[13px] leading-relaxed text-neutral-600">{description}</p>}
         <MetricPills className="mt-2" items={[`${persona.matchedAds.length} ads`, `${money(persona.spend)} spend`, `${Math.round(share)}% share`, persona.cpa ? `${money(persona.cpa)} CPA` : null]} /><div className="cs-intel-spend-bar mt-3"><div style={{ width: `${Math.max(share, 2)}%` }} /></div>
       </div>{open ? <ChevronDown className="h-4 w-4 text-neutral-400" /> : <ChevronRight className="h-4 w-4 text-neutral-400" />}</button>
       {open && <div className="cs-intel-expanded-stack">
-        {persona.top_angles_used?.length > 0 && <section><h3 className="cs-intel-subsection-title">Angles currently in use</h3><div className="cs-intel-tag-row mt-2">{persona.top_angles_used.map((angle, angleIndex) => <span key={angle} className={`cs-intel-attribute-pill is-tone-${angleIndex % 4}`}>{angle}</span>)}</div></section>}
-        {anglesNotTested.length > 0 && <section><h3 className="cs-intel-subsection-title">Still untested</h3><p className="mt-1 text-[13px] text-neutral-600">{anglesNotTested.join(", ")}</p></section>}
+        {(anglesInUse.length > 0 || anglesNotTested.length > 0) && <section>
+          <h3 className="cs-intel-subsection-title">Angles</h3>
+          {anglesInUse.length > 0 && <div className="cs-intel-tag-row mt-2">
+            {anglesInUse.map((angle, angleIndex) => <span key={`used-${angle}`} className={`cs-intel-attribute-pill is-tone-${angleIndex % 4}`}>{angle}</span>)}
+          </div>}
+          {anglesNotTested.length > 0 && <>
+            {anglesInUse.length > 0 && <hr className="my-3 border-neutral-200" />}
+            <h4 className="text-xs font-semibold text-neutral-500">Untested</h4>
+            <div className="cs-intel-tag-row mt-2">
+              {anglesNotTested.map((angle) => <span key={`untested-${angle}`} className="cs-intel-attribute-pill is-untested">{angle}</span>)}
+            </div>
+          </>}
+        </section>}
         <section><h3 className="cs-intel-subsection-title">Supporting ads</h3><p className="mt-1 text-xs text-neutral-500">Open an ad for its full analysis.</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{persona.matchedAds.map((ad) => <AdEvidenceCard key={ad.adId} ad={ad} onOpen={onOpenAd} />)}</div></section>
       </div>}
     </div>;
@@ -636,9 +651,9 @@ function Block({ title, children, actions, noDivider = false }) {
 }
 Block.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node, actions: PropTypes.node, noDivider: PropTypes.bool };
 
-function InsightSection({ title, description, children, actions, tone }) {
+function InsightSection({ title, description, children, actions, tone, noDivider = false }) {
   return (
-    <section className={`cs-intel-insight ${tone ? `is-persona-style is-${tone}` : ""}`}>
+    <section className={`cs-intel-insight ${tone ? `is-persona-style is-${tone}` : ""} ${noDivider ? "is-no-divider" : ""}`}>
       <header>
         <div className="min-w-0">
           <h2>{title}</h2>
@@ -650,7 +665,7 @@ function InsightSection({ title, description, children, actions, tone }) {
     </section>
   );
 }
-InsightSection.propTypes = { title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, actions: PropTypes.node, tone: PropTypes.oneOf(["dark", "orange"]) };
+InsightSection.propTypes = { title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, actions: PropTypes.node, tone: PropTypes.oneOf(["dark", "orange"]), noDivider: PropTypes.bool };
 
 function Pill({ children }) {
   return <span className="cs-intel-pill">{children}</span>;
@@ -688,7 +703,7 @@ function AngleGroups({ groups, ads, onOpenAd }) {
   });
 
   return (
-    <InsightSection title="Ad angles">
+    <InsightSection title="Ad angles" noDivider>
       <div className="cs-intel-angle-groups">
         {entries.map(([status, items]) => {
           const pills = <div className="cs-intel-angle-group__pills">
