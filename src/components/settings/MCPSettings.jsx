@@ -1,6 +1,6 @@
 import { useState } from "react"
 import PropTypes from "prop-types"
-import { BarChart3, Check, Copy, Link2, MessageCircle, Rocket } from "lucide-react"
+import { BarChart3, Check, Copy, LayoutDashboard, Link2, MessageCircle, Rocket } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 
@@ -59,6 +59,8 @@ const PROMPTS = [
             "Give me budget recommendations and apply the top two.",
             "Which ads are performing poorly? Pause them.",
             "What creatives are trending this week?",
+            "How did my campaigns do last week vs the week before? Show the weekly CPA chart.",
+            "How are the ad sets in my Prospecting campaign doing this month?",
             "Give me an account summary for this week.",
             "Run an audit and a diagnostic report on my ad account.",
         ],
@@ -66,7 +68,18 @@ const PROMPTS = [
     },
 ]
 
-function CopyButton({ text, label }) {
+// A Claude artifact that calls Blip each time it's opened, so it never needs re-running.
+const LIVE_DASHBOARD_PROMPT = `Build me a live Blip dashboard artifact for my [ad account name] ad account. It should call the Blip connector itself every time I open it (don't paste data into it), so it's always current.
+
+Sections:
+1. KPI cards from get_account_overview (last 7 days): spend, conversions, CPA or ROAS, CTR and CPM, each with the % change vs the previous 7 days.
+2. A line chart of weekly CPA by campaign from get_performance (last 30 days), with a table of each campaign's spend, conversions and CPA vs the previous period.
+3. Top ads from get_top_ads and trending creatives from get_trending_creatives, each linked to its Facebook post.
+4. Ads to pause from get_poor_performing_ads.
+
+Style it like a clean analytics app: white rounded cards on a light grey background, blue accents, small grey labels. Show when each section last updated, and if one section fails, keep the others working.`
+
+function CopyButton({ text, label, className }) {
     const [copied, setCopied] = useState(false)
     const handleCopy = async () => {
         try {
@@ -83,7 +96,7 @@ function CopyButton({ text, label }) {
             type="button"
             onClick={handleCopy}
             aria-label={`Copy ${label.toLowerCase()}`}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+            className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-gray-500 transition hover:bg-gray-100 hover:text-gray-900", className)}
         >
             {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
         </button>
@@ -93,6 +106,7 @@ function CopyButton({ text, label }) {
 CopyButton.propTypes = {
     text: PropTypes.string.isRequired,
     label: PropTypes.string.isRequired,
+    className: PropTypes.string,
 }
 
 function SectionHeader({ icon: Icon, title, description }) {
@@ -204,6 +218,28 @@ export default function MCPSettings() {
                     </ul>
                 </div>
             ))}
+
+            {/* Live dashboard: a Claude artifact that calls Blip on every open. Dark so it stands out on the tab. */}
+            <div className="p-4 bg-neutral-900 rounded-2xl space-y-4 text-white">
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                        <LayoutDashboard className="w-4 h-4 text-neutral-400" />
+                        <span className="text-sm font-medium">Live dashboard</span>
+                    </div>
+                    <p className="text-neutral-400 text-[12px]">
+                        In Claude, ask for an artifact that calls Blip each time you open it. It stays current without re-running the chat, and you can pin it to your sidebar.
+                    </p>
+                </div>
+                <div className="relative rounded-2xl border border-neutral-700 bg-neutral-800">
+                    <div className="absolute right-1.5 top-1.5">
+                        <CopyButton text={LIVE_DASHBOARD_PROMPT} label="Prompt" className="text-neutral-400 hover:bg-neutral-700 hover:text-white" />
+                    </div>
+                    <p className="whitespace-pre-line py-3 pl-4 pr-12 text-sm leading-6 text-neutral-200">{LIVE_DASHBOARD_PROMPT}</p>
+                </div>
+                <p className="text-neutral-400 text-[12px]">
+                    Replace [ad account name] with your account. Any Blip report can be its own section: add audience breakdown, budget recommendations, account structure or rejected ads, or drop the ones you don&apos;t need. Claude asks once to let the artifact use Blip.
+                </p>
+            </div>
         </div>
     )
 }
