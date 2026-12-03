@@ -1056,7 +1056,7 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
                                     title="Sort ads by"
                                     className="h-8 w-auto cursor-pointer gap-1.5 rounded-xl border-input bg-background px-3 py-0 text-xs font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-1 focus-visible:ring-ring"
                                 >
-                                    <ArrowDownUp className="h-3.5 w-3.5 text-gray-500" />
+                                    <ArrowDownUp className="h-3.5 w-3.5 text-gray-900" />
                                     <SelectValue placeholder="Sort by" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-2xl bg-white shadow-none">
