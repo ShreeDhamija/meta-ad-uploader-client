@@ -11,6 +11,9 @@ import ClaudeStep2 from "@/assets/MCP/Claude Step 2-1.webp"
 import ChatGPTStep1 from "@/assets/MCP/ChatGPT Step 1.webp"
 // ChatGPT's "Connect to a custom MCP" screen (the file is named Claude Step 2).
 import ChatGPTStep2 from "@/assets/MCP/Claude Step 2.webp"
+import GrokIcon from "@/assets/MCP/grok.png"
+import GrokStep1 from "@/assets/MCP/GrokStep1.png"
+import GrokStep2 from "@/assets/MCP/GrokStep2.png"
 
 const MCP_URL = "https://api.withblip.com/mcp"
 
@@ -34,6 +37,16 @@ const APPS = {
             "Click Authenticate next to Blip, sign in to Blip and click Authorize MCP Access to approve the app.",
         ],
         screenshots: [ChatGPTStep1, ChatGPTStep2],
+    },
+    grok: {
+        label: "Grok",
+        icon: GrokIcon,
+        steps: [
+            "In Grok, click the Connect apps icon at the bottom left, then scroll to the bottom and choose Add a custom connector.",
+            "Name it Blip, choose Remote HTTPS, paste your MCP URL as the Server URL and click Add plugin.",
+            "Sign in to Blip when asked and click Authorize MCP Access to approve the app.",
+        ],
+        screenshots: [GrokStep1, GrokStep2],
     },
 }
 
@@ -164,7 +177,7 @@ export default function MCPSettings() {
                 <SectionHeader
                     icon={Link2}
                     title="Your Blip MCP URL"
-                    description="Add this URL to Claude or ChatGPT to launch ads and view analytics from chat."
+                    description="Add this URL to Claude, ChatGPT or Grok to launch ads and view analytics from chat."
                 />
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-300 bg-white shadow pl-4 pr-1.5 py-1.5">
                     <span className="truncate font-mono text-sm text-gray-900">{MCP_URL}</span>
