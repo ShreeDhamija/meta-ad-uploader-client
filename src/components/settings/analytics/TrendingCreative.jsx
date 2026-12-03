@@ -437,19 +437,23 @@ function AdsTable({ ads, columns, sort, onSort }) {
 
 // One horizontally scrolling row of cards (like the creative strategy's top-ads
 // strip). Cards are sized off the row's width (container query) so six fit in
-// view, never narrower than 168px.
-function AdsGrid({ ads, columns }) {
+// view, never narrower than 168px. `wrap` (the shared link) lays the cards out
+// in rows of four instead.
+function AdsGrid({ ads, columns, wrap = false }) {
     const metricColumns = columns.filter(c => !c.chart)
     const chartColumns = columns.filter(c => c.chart)
-    return (
-        <ScrollArea className="@container" viewportClassName="snap-x snap-mandatory scroll-smooth">
-            <div className="flex gap-3 pb-3">
-                {ads.map(ad => {
+    const cards = ads.map(ad => {
                     const video = isVideoAd(ad)
                     const metrics = metricColumns.filter(c => video || !c.video)
                     const charts = chartColumns.filter(c => video || !c.video)
                     return (
-                        <div key={ad.adId} className="flex w-[calc((100cqw-60px)/6)] min-w-[168px] shrink-0 snap-start flex-col gap-3 rounded-2xl border border-gray-100 p-3 transition-colors hover:border-gray-200">
+                        <div
+                            key={ad.adId}
+                            className={cn(
+                                "flex flex-col gap-3 rounded-2xl border border-gray-100 p-3 transition-colors hover:border-gray-200",
+                                wrap ? "min-w-0" : "w-[calc((100cqw-60px)/6)] min-w-[168px] shrink-0 snap-start",
+                            )}
+                        >
                             <Thumbnail url={ad.thumbnailUrl} name={ad.adName} href={ad.postUrl} className="aspect-square w-full rounded-xl" />
                             <AdNameCell ad={ad} />
                             {metrics.length > 0 && (
@@ -476,8 +480,13 @@ function AdsGrid({ ads, columns }) {
                             ))}
                         </div>
                     )
-                })}
-            </div>
+                })
+    if (wrap) {
+        return <div className="grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">{cards}</div>
+    }
+    return (
+        <ScrollArea className="@container" viewportClassName="snap-x snap-mandatory scroll-smooth">
+            <div className="flex gap-3 pb-3">{cards}</div>
         </ScrollArea>
     )
 }
@@ -1179,7 +1188,7 @@ export function SharedTopAdsView({ snapshot }) {
     return (
         <TooltipProvider delayDuration={150}>
             {snapshot.view === "grid"
-                ? <AdsGrid ads={ads} columns={columns} />
+                ? <AdsGrid ads={ads} columns={columns} wrap />
                 : <AdsTable ads={ads} columns={columns} sort={sort} onSort={handleSort} />}
         </TooltipProvider>
     )
