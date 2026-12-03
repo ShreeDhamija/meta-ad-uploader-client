@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import PropTypes from "prop-types"
 import { BarChart3, Check, Copy, LayoutDashboard, Link2, MessageCircle, Rocket } from "lucide-react"
 import { toast } from "sonner"
@@ -127,6 +127,32 @@ SectionHeader.propTypes = {
     description: PropTypes.string.isRequired,
 }
 
+// Live dashboard: a Claude artifact that calls Blip on every open. Dark so it stands out on the tab.
+function LiveDashboardSection() {
+    return (
+        <div className="p-4 bg-neutral-900 rounded-2xl space-y-4 text-white">
+            <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                    <LayoutDashboard className="w-4 h-4 text-orange-500" />
+                    <span className="text-sm font-medium">Live dashboard</span>
+                </div>
+                <p className="text-neutral-400 text-[12px]">
+                    In Claude, ask for an artifact that calls Blip each time you open it. It stays current without re-running the chat, and you can pin it to your sidebar.
+                </p>
+            </div>
+            <div className="relative rounded-2xl border border-neutral-700 bg-neutral-800">
+                <div className="absolute right-1.5 top-1.5">
+                    <CopyButton text={LIVE_DASHBOARD_PROMPT} label="Prompt" className="text-neutral-400 hover:bg-neutral-700 hover:text-white" />
+                </div>
+                <p className="whitespace-pre-line py-3 pl-4 pr-12 text-sm leading-6 text-neutral-200">{LIVE_DASHBOARD_PROMPT}</p>
+            </div>
+            <p className="text-neutral-400 text-[12px]">
+                Replace [ad account name] with your account. Any Blip report can be its own section: add audience breakdown, budget recommendations, account structure or rejected ads, or drop the ones you don&apos;t need. Claude asks once to let the artifact use Blip.
+            </p>
+        </div>
+    )
+}
+
 export default function MCPSettings() {
     const [app, setApp] = useState("claude")
     const selected = APPS[app]
@@ -209,37 +235,18 @@ export default function MCPSettings() {
 
             {/* Example prompts */}
             {PROMPTS.map((group) => (
-                <div key={group.title} className="p-4 bg-[#f5f5f5] rounded-2xl space-y-4">
-                    <SectionHeader icon={group.icon} title={group.title} description={group.tip} />
-                    <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-gray-700">
-                        {group.prompts.map((prompt) => (
-                            <li key={prompt}>&ldquo;{prompt}&rdquo;</li>
-                        ))}
-                    </ul>
-                </div>
+                <Fragment key={group.title}>
+                    {group.title === "Analytics" && <LiveDashboardSection />}
+                    <div className="p-4 bg-[#f5f5f5] rounded-2xl space-y-4">
+                        <SectionHeader icon={group.icon} title={group.title} description={group.tip} />
+                        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-gray-700">
+                            {group.prompts.map((prompt) => (
+                                <li key={prompt}>&ldquo;{prompt}&rdquo;</li>
+                            ))}
+                        </ul>
+                    </div>
+                </Fragment>
             ))}
-
-            {/* Live dashboard: a Claude artifact that calls Blip on every open. Dark so it stands out on the tab. */}
-            <div className="p-4 bg-neutral-900 rounded-2xl space-y-4 text-white">
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                        <LayoutDashboard className="w-4 h-4 text-neutral-400" />
-                        <span className="text-sm font-medium">Live dashboard</span>
-                    </div>
-                    <p className="text-neutral-400 text-[12px]">
-                        In Claude, ask for an artifact that calls Blip each time you open it. It stays current without re-running the chat, and you can pin it to your sidebar.
-                    </p>
-                </div>
-                <div className="relative rounded-2xl border border-neutral-700 bg-neutral-800">
-                    <div className="absolute right-1.5 top-1.5">
-                        <CopyButton text={LIVE_DASHBOARD_PROMPT} label="Prompt" className="text-neutral-400 hover:bg-neutral-700 hover:text-white" />
-                    </div>
-                    <p className="whitespace-pre-line py-3 pl-4 pr-12 text-sm leading-6 text-neutral-200">{LIVE_DASHBOARD_PROMPT}</p>
-                </div>
-                <p className="text-neutral-400 text-[12px]">
-                    Replace [ad account name] with your account. Any Blip report can be its own section: add audience breakdown, budget recommendations, account structure or rejected ads, or drop the ones you don&apos;t need. Claude asks once to let the artifact use Blip.
-                </p>
-            </div>
         </div>
     )
 }
