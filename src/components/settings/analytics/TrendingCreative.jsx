@@ -23,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/comp
 import { cn } from "@/lib/utils"
 import { SearchableCombobox, sortCampaignsActiveFirst } from "./CreativeEnhancementsReport"
 import { InlineThresholdApply, InlineThresholdInput, useThresholdDraft } from "./InlineThreshold"
+import ReportShareMenu from "./ReportShareMenu"
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://api.withblip.com"
 
@@ -30,9 +31,10 @@ const BLUE = "#3b82f6"
 
 const DAY_OPTIONS = ["7", "14", "30"]
 
-// Units match what the server compares: CPC in account currency, ROAS as a
-// multiple, CTRs in percent. ROAS only applies in ROAS mode.
+// Units match what the server compares: spend and CPC in account currency, ROAS
+// as a multiple, CTRs in percent. ROAS only applies in ROAS mode.
 const METRIC_FILTERS = [
+    { key: "spend", label: "Spend", unit: "$" },
     { key: "cpc", label: "CPC", unit: "$" },
     { key: "roas", label: "ROAS", unit: "x", roasOnly: true },
     { key: "ctr", label: "CTR", unit: "%" },
@@ -787,7 +789,9 @@ const TOP_ADS_LABEL = { cpa: "lowest CPA", roas: "highest ROAS", spend: "spend" 
 
 // Top Ads by default (ranked by the account's saved optimization, rankBy);
 // the 🔥 Trending button switches to the spend-growth view.
-export default function TrendingCreative({ adAccountId, conversionEvent, mode = "cpr", rankBy = "spend", refreshKey, waiting = false, growthPct = 35, onGrowthPctChange, className }) {
+// topAdsMinSpend: the account's saved Top Ads spend floor (null = the server's
+// default, the larger of $150 or 0.5% of account spend), edited inline.
+export default function TrendingCreative({ adAccountId, conversionEvent, mode = "cpr", rankBy = "spend", refreshKey, waiting = false, growthPct = 35, onGrowthPctChange, topAdsMinSpend = null, onTopAdsMinSpendChange, className }) {
     const growthDraft = useThresholdDraft(growthPct, onGrowthPctChange)
     const [trendingOnly, setTrendingOnly] = useState(false)
     // Fetched once without a growth bar; the threshold is applied below, so editing
@@ -881,7 +885,7 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
         // Render the shell immediately; fetch once the conversion event is known.
         if (waiting) { setData(null); setLoading(true); setError(null); return }
         const view = trendingOnly ? "trending" : "top"
-        const cacheKey = `${adAccountId}::${mode}::${conversionEvent || "__auto__"}::${view}::${rankBy}::${windowDays}::${JSON.stringify(activeFilters)}::${refreshKey || 0}`
+        const cacheKey = `${adAccountId}::${mode}::${conversionEvent || "__auto__"}::${view}::${rankBy}::${windowDays}::${JSON.stringify(activeFilters)}::${topAdsMinSpend || ""}::${refreshKey || 0}`
 
         // Cache hit — render instantly, no Helix.
         if (cacheRef.current[cacheKey]) {
@@ -897,6 +901,7 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
 
         const params = new URLSearchParams({ adAccountId, mode, view, rankBy, growthPct: "0", ...activeFilters, days: windowDays })
         if (conversionEvent) params.set("conversionEvent", conversionEvent)
+        if (view === "top" && topAdsMinSpend) params.set("minSpend", String(topAdsMinSpend))
         if (refreshKey) params.set("rk", String(refreshKey))
 
         fetch(`${API_BASE_URL}/api/analytics/trending-creative?${params}`, {
@@ -914,7 +919,7 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
             .finally(() => { if (!cancelled) setLoading(false) })
 
         return () => { cancelled = true }
-    }, [adAccountId, conversionEvent, mode, rankBy, trendingOnly, refreshKey, waiting, activeFilters, windowDays])
+    }, [adAccountId, conversionEvent, mode, rankBy, trendingOnly, refreshKey, waiting, activeFilters, windowDays, topAdsMinSpend])
 
     // Top Ads open sorted by their ranking metric; trending and search by spend.
     const resultMode = data?.mode
@@ -949,10 +954,19 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
     const days = data?.window?.days || Number(windowDays)
     const showTrending = trendingOnly && searchFilterCount === 0
     const topRankBy = data?.mode === "top" ? data.rankBy : rankBy
+    // Top Ads' spend floor: the saved one, else the default the server used.
+    const topFloor = topAdsMinSpend || (data?.mode === "top" ? Math.round(data.spendThreshold || 0) : 0)
+    const topFloorDraft = useThresholdDraft(topFloor || "", onTopAdsMinSpendChange)
     const subtitle = isSearch
         ? `${data.ads.length}${data.totalMatches > data.ads.length ? ` of ${data.totalMatches}` : ""} matching ads in the last ${days} days. Spend change is vs the ${days} days before.`
         : !showTrending
-            ? `Your best ads by ${TOP_ADS_LABEL[topRankBy] || "spend"} over the last ${days} days${data?.spendThreshold > 0 ? `, among ads that spent at least ${formatSpend(data.spendThreshold)}` : ""}.`
+            ? (
+            <>
+                Your best ads by {TOP_ADS_LABEL[topRankBy] || "spend"} over the last {days} days, among ads that spent at least
+                <InlineThresholdInput {...topFloorDraft} prefix="$" width="w-[6.5rem]" disabled={!onTopAdsMinSpendChange} />
+                <InlineThresholdApply {...topFloorDraft} />
+            </>
+        )
             : (
             <>
                 Ads with &gt;
@@ -961,6 +975,28 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
                 <InlineThresholdApply {...growthDraft} />
             </>
         )
+
+    // Share: a frozen copy of the card as shown (ads, order, columns, table/grid),
+    // rendered read-only by pages/SharedReport.jsx through SharedTopAdsView.
+    const shareTitle = searchFilterCount > 0 ? "Creative Search" : showTrending ? "Trending Creatives" : "Top Ads"
+    const shareSubtitle = isSearch
+        ? `${data.ads.length} matching ads in the last ${days} days. Spend change is vs the ${days} days before.`
+        : showTrending
+            ? `Ads with more than ${growthPct}% spend growth over the last ${days} days vs the prior ${days} days.`
+            : `Best ads by ${TOP_ADS_LABEL[topRankBy] || "spend"} over the last ${days} days${data?.spendThreshold > 0 ? `, among ads that spent at least ${formatSpend(data.spendThreshold)}` : ""}.`
+    const getShareSnapshot = async () => ({
+        title: shareTitle,
+        subtitle: shareSubtitle,
+        window: data?.window || null,
+        view,
+        sort,
+        columns: visibleColumns.map(c => c.key),
+        ads: sortedAds,
+    })
+    const shareKey = JSON.stringify([
+        adAccountId, mode, conversionEvent, rankBy, trendingOnly, growthPct, windowDays, activeFilters,
+        topAdsMinSpend, refreshKey, view, sort, visibleColumns.map(c => c.key),
+    ])
 
     return (
         <TooltipProvider delayDuration={150}>
@@ -1052,6 +1088,15 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
                                 </PopoverContent>
                             </Popover>
                             <ViewToggle view={view} onChange={setView} />
+                            <ReportShareMenu
+                                type="topAds"
+                                adAccountId={adAccountId}
+                                getSnapshot={getShareSnapshot}
+                                snapshotKey={shareKey}
+                                disabled={loading || !data?.ads?.length}
+                                disabledReason="No ads to share yet"
+                                iconOnly
+                            />
                         </div>
                     </div>
 
@@ -1077,6 +1122,28 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
                     )}
                 </CardContent>
             </Card>
+        </TooltipProvider>
+    )
+}
+
+// Read-only Top Ads card for a shared link (pages/SharedReport.jsx): the shared
+// snapshot's ads in the same table / grid, with the columns and order the sharer
+// had. Sorting the table only reorders it here.
+export function SharedTopAdsView({ snapshot }) {
+    const [sort, setSort] = useState(snapshot.sort || { key: "spend", dir: "desc" })
+    const columns = (snapshot.columns || []).map(key => COLUMN_BY_KEY[key]).filter(Boolean)
+    const ads = useMemo(() => sortAds(snapshot.ads || [], sort), [snapshot.ads, sort])
+    const handleSort = (key) => {
+        setSort(prev => (prev.key === key
+            ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+            : { key, dir: COLUMN_BY_KEY[key].best }))
+    }
+    if (ads.length === 0) return <EmptyPanel height={160}>No ads in this snapshot</EmptyPanel>
+    return (
+        <TooltipProvider delayDuration={150}>
+            {snapshot.view === "grid"
+                ? <AdsGrid ads={ads} columns={columns} />
+                : <AdsTable ads={ads} columns={columns} sort={sort} onSort={handleSort} />}
         </TooltipProvider>
     )
 }

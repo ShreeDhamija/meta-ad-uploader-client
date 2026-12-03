@@ -4,16 +4,17 @@
 
 import { useRef, useState } from "react"
 import { toast } from "sonner"
-import { Link2, Loader } from "lucide-react"
+import { Link2, Loader, Share2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://api.withblip.com"
 
-// Share button for the audit / diagnostic reports: copies a public link to a
-// snapshot of the report as rendered (pages/SharedReport.jsx). Each new share
-// makes a new link and retires the previous one, so the link is created once
-// per report run (snapshotKey) and reused on later clicks.
-export default function ReportShareMenu({ type, adAccountId, getSnapshot, snapshotKey, disabled = false, disabledReason }) {
+// Share button for the audit / diagnostic reports and the Top Ads card: copies
+// a public link to a snapshot of it as rendered (pages/SharedReport.jsx). Each
+// new share makes a new link and retires the previous one, so the link is
+// created once per report run (snapshotKey) and reused on later clicks.
+// iconOnly: a small square share button (the Top Ads card's toolbar).
+export default function ReportShareMenu({ type, adAccountId, getSnapshot, snapshotKey, disabled = false, disabledReason, iconOnly = false }) {
     const [busy, setBusy] = useState(false)
     const linkRef = useRef({ key: null, url: null })
 
@@ -47,6 +48,23 @@ export default function ReportShareMenu({ type, adAccountId, getSnapshot, snapsh
         } finally {
             setBusy(false)
         }
+    }
+
+    if (iconOnly) {
+        const label = disabled ? disabledReason : "Copy a public link to share"
+        return (
+            <Button
+                variant="outline"
+                size="sm"
+                onClick={copyLink}
+                disabled={disabled || busy}
+                title={label}
+                aria-label={label}
+                className="rounded-xl px-2.5"
+            >
+                {busy ? <Loader className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+            </Button>
+        )
     }
 
     return (

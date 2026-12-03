@@ -5,6 +5,7 @@ import { AuditReportTitle, AuditReportView, AUDIT_ANIMATION_STYLES } from "@/com
 import {
   DiagnosticReportTitle, DiagnosticReportView, DIAGNOSTIC_ANIMATION_STYLES,
 } from "@/components/settings/analytics/AdAccountDiagnostic"
+import { SharedTopAdsView } from "@/components/settings/analytics/TrendingCreative"
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://api.withblip.com"
 
@@ -12,9 +13,9 @@ const FONT = "'Inter Tight', system-ui, sans-serif"
 const LINE = "#E7E9EE"
 const PAPER_2 = "#F8F9FB"
 
-// Public, read-only view of an audit / diagnostic report shared from the
-// analytics dashboard (ReportShareMenu): the report exactly as rendered in
-// the app's dialog, as a white card on the app's dotted background.
+// Public, read-only view of an audit / diagnostic report or the Top Ads card
+// shared from the analytics dashboard (ReportShareMenu): the report exactly as
+// rendered in the app, as a white card on the app's dotted background.
 export default function SharedReport() {
   const { token } = useParams()
   const [shared, setShared] = useState(null)
@@ -37,7 +38,7 @@ export default function SharedReport() {
   }, [token])
 
   useEffect(() => {
-    if (shared) document.title = `${shared.accountName || "Ad account"} · ${shared.type === "audit" ? "Ad Account Audit" : "Diagnostic Report"}`
+    if (shared) document.title = `${shared.accountName || "Ad account"} · ${shared.type === "audit" ? "Ad Account Audit" : shared.type === "topAds" ? shared.snapshot?.title || "Top Ads" : "Diagnostic Report"}`
   }, [shared])
 
   const handleDownloadPdf = async () => {
@@ -74,6 +75,27 @@ export default function SharedReport() {
 
   const { type, accountName, snapshot } = shared
   const isAudit = type === "audit"
+
+  if (type === "topAds") {
+    return (
+      <main className="min-h-screen px-4 py-10 sm:px-6" style={{ fontFamily: FONT }}>
+        <div className="mx-auto w-full max-w-[1280px] overflow-hidden bg-white" style={{ borderRadius: 24, border: `1px solid ${LINE}` }}>
+          <div className="border-b border-gray-100 px-6 py-4">
+            <h1 className="text-lg font-semibold text-gray-900">
+              {accountName ? `${accountName} · ` : ""}{snapshot.title || "Top Ads"}
+            </h1>
+            {snapshot.subtitle && <p className="mt-1 text-sm text-gray-500">{snapshot.subtitle}</p>}
+            {snapshot.window?.since && snapshot.window?.until && (
+              <p className="mt-0.5 text-xs text-gray-400">{snapshot.window.since} – {snapshot.window.until}</p>
+            )}
+          </div>
+          <div className="p-6">
+            <SharedTopAdsView snapshot={snapshot} />
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <>

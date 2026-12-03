@@ -324,6 +324,10 @@ export default function AnalyticsDashboard() {
     const customMetrics = adAccountSettings?.customMetrics ?? NO_CUSTOM_METRICS
     const trendingGrowthPct = resolveAnalyticsThreshold(adAccountSettings?.analyticsThresholds, 'trendingGrowthPct')
     const hitRateWinnerMultiple = resolveAnalyticsThreshold(adAccountSettings?.analyticsThresholds, 'hitRateWinnerMultiple')
+    // Top Ads spend floor, edited inline on the card; null = the server's default floor
+    const topAdsMinSpend = Number(adAccountSettings?.analyticsThresholds?.topAdsMinSpend) > 0
+        ? Number(adAccountSettings.analyticsThresholds.topAdsMinSpend)
+        : null
     // Budget recommendation criteria, edited in the Recommendation Guide
     const recThresholds = useMemo(
         () => resolveRecThresholds(adAccountSettings?.analyticsThresholds),
@@ -2050,6 +2054,8 @@ export default function AnalyticsDashboard() {
                     waiting={adAccountSettingsLoading || autoEventPending}
                     growthPct={trendingGrowthPct}
                     onGrowthPctChange={(value) => handleSaveAnalyticsThreshold('trendingGrowthPct', value)}
+                    topAdsMinSpend={topAdsMinSpend}
+                    onTopAdsMinSpendChange={(value) => handleSaveAnalyticsThreshold('topAdsMinSpend', value)}
                 />
             )}
 
