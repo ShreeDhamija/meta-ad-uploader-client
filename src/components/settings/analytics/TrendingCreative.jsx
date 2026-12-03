@@ -1054,14 +1054,14 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
                                 <SelectTrigger
                                     aria-label="Sort ads by"
                                     title="Sort ads by"
-                                    className="h-8 w-auto gap-1.5 rounded-xl border-gray-200 bg-white px-3 text-xs text-gray-700 shadow-none focus:ring-1"
+                                    className="h-8 w-auto cursor-pointer gap-1.5 rounded-xl border-input bg-background px-3 py-0 text-xs font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-1 focus-visible:ring-ring"
                                 >
                                     <ArrowDownUp className="h-3.5 w-3.5 text-gray-500" />
                                     <SelectValue placeholder="Sort by" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-2xl bg-white shadow-none">
                                     {sortOptions.map(o => (
-                                        <SelectItem key={o.key} value={o.key} className="rounded-md text-xs">{o.label}</SelectItem>
+                                        <SelectItem key={o.key} value={o.key} className="cursor-pointer rounded-xl text-xs">{o.label}</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
