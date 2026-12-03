@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import PropTypes from "prop-types"
-import { Check, ChevronDown, Loader } from "lucide-react"
+import { Check, ChevronDown, Crown, Loader } from "lucide-react"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -78,12 +78,12 @@ CheckMark.propTypes = { checked: PropTypes.bool }
  * `isOwnerRow` → the owner always keeps invite + billing, so only the sync
  * source radio is selectable. A member who pays for the team keeps billing.
  */
-export function MemberPermissionsMenu({ permissions, isOwnerRow, savingKey, onChange }) {
+export function MemberPermissionsMenu({ permissions, isOwnerRow, savingKey, onChange, onTransferOwnership }) {
     const saving = !!savingKey
     const isSyncSource = !!permissions?.isSyncSource
     const canInvite = isOwnerRow || !!permissions?.canInviteMembers
     const canBill = isOwnerRow || !!permissions?.canManageBilling
-    const billingLocked = isOwnerRow || !!permissions?.isBillingOwner
+    const billingLocked = isOwnerRow
 
     // Keep the menu open while toggling so several permissions can be set at once
     const keepOpen = (handler) => (event) => {
@@ -162,6 +162,25 @@ export function MemberPermissionsMenu({ permissions, isOwnerRow, savingKey, onCh
                         As the team owner you can always invite members and handle billing.
                     </p>
                 )}
+
+                {!isOwnerRow && onTransferOwnership && (
+                    <>
+                        <DropdownMenuSeparator className="my-1 bg-gray-100" />
+                        <DropdownMenuItem
+                            disabled={saving}
+                            onSelect={() => onTransferOwnership()}
+                            className="cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2.5 focus:bg-red-50"
+                        >
+                            <Crown className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#F00D55]" />
+                            <div className="space-y-0.5">
+                                <p className="text-sm font-medium text-[#F00D55]">Transfer Team Ownership</p>
+                                <p className="text-xs leading-4 text-gray-500">
+                                    Make this user the team owner. You&apos;ll become a regular member.
+                                </p>
+                            </div>
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     )
@@ -175,6 +194,7 @@ MemberPermissionsMenu.propTypes = {
         isBillingOwner: PropTypes.bool,
     }),
     isOwnerRow: PropTypes.bool,
+    onTransferOwnership: PropTypes.func,
     savingKey: PropTypes.oneOf(["syncSource", "canInviteMembers", "canManageBilling", null]),
     onChange: PropTypes.func.isRequired,
 }

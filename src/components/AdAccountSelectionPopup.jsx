@@ -85,6 +85,18 @@ export default function AdAccountSelectionPopup({
         ))
     }, [accounts, platform, searchQuery])
 
+    // Saved IDs the user can no longer see (e.g. access removed). Shown as their own rows so
+    // they can be unchecked; otherwise they hold a plan slot with no way to free it. Only
+    // computed once the account list has loaded, so nothing flashes as missing while loading.
+    const missingAccountIds = useMemo(() => {
+        if (accounts.length === 0) return []
+        const availableIds = new Set(accounts.map((account) => accountId(account, platform)))
+        const query = searchQuery.toLowerCase().trim()
+        return [...new Set((savedSelection || []).map(String))]
+            .filter((id) => !availableIds.has(id))
+            .filter((id) => !query || id.toLowerCase().includes(query))
+    }, [accounts, platform, savedSelection, searchQuery])
+
     const saveSelection = async () => {
         if (isLoading) return
         if (selectedAccountIds.length === 0) {
@@ -183,7 +195,7 @@ export default function AdAccountSelectionPopup({
                         />
                     </div>
 
-                    {filteredAccounts.length === 0 ? (
+                    {filteredAccounts.length === 0 && (isSingleAccountPlan || missingAccountIds.length === 0) ? (
                         <p className="py-8 text-center text-gray-500">
                             {searchQuery ? "No accounts found matching your search" : `No ${titlePlatform} ad accounts found`}
                         </p>
@@ -208,6 +220,30 @@ export default function AdAccountSelectionPopup({
                         </RadioGroup>
                     ) : (
                         <div className="max-h-60 space-y-2 overflow-y-auto">
+                            {missingAccountIds.map((id) => (
+                                <div key={`missing-${id}`} className="flex items-center space-x-2 rounded-lg border p-3 hover:bg-gray-50">
+                                    <Checkbox
+                                        id={`${platform}-missing-${id}`}
+                                        checked={selectedAccountIds.includes(id)}
+                                        disabled={
+                                            Number.isFinite(maxAccounts)
+                                            && selectedAccountIds.length >= maxAccounts
+                                            && !selectedAccountIds.includes(id)
+                                        }
+                                        onCheckedChange={(checked) => {
+                                            setSelectedAccountIds((previous) => (
+                                                checked
+                                                    ? [...previous, id]
+                                                    : previous.filter((selectedId) => selectedId !== id)
+                                            ))
+                                        }}
+                                    />
+                                    <Label htmlFor={`${platform}-missing-${id}`} className="flex-1 cursor-pointer">
+                                        <div className="font-medium text-gray-500">Account no longer accessible</div>
+                                        <div className="text-sm text-gray-400">ID: {id}</div>
+                                    </Label>
+                                </div>
+                            ))}
                             {filteredAccounts.map((account) => {
                                 const id = accountId(account, platform)
                                 const disabled = Number.isFinite(maxAccounts)

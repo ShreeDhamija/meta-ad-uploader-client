@@ -59,6 +59,8 @@ export default function TeamSettings() {
     const [deletingMemberId, setDeletingMemberId] = useState(null)
     const [savingPermissionsFor, setSavingPermissionsFor] = useState(null)
     const [syncConfirmAction, setSyncConfirmAction] = useState(null) // "enable" | "disable" | null
+    const [transferTarget, setTransferTarget] = useState(null) // member row being made owner
+    const [isTransferring, setIsTransferring] = useState(false)
 
     const {
         syncEnabled,
@@ -73,7 +75,9 @@ export default function TeamSettings() {
             .then((res) => res.json())
             .then((data) => {
                 setTeamData(data)
-                setTeamMode(subscriptionData.isTeamOwner ? "owner" : "member")
+                // The server's flag is current even right after an ownership transfer
+                const isOwner = typeof data?.isOwner === "boolean" ? data.isOwner : subscriptionData.isTeamOwner
+                setTeamMode(isOwner ? "owner" : "member")
             })
             .catch((err) => console.error("Failed to fetch team info:", err))
 
@@ -288,6 +292,33 @@ export default function TeamSettings() {
             toast.error("Failed to update permissions")
         } finally {
             setSavingPermissionsFor(null)
+        }
+    }
+
+    const handleTransferOwnership = async () => {
+        if (!transferTarget) return
+        setIsTransferring(true)
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/teams/transfer-ownership`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ memberId: transferTarget.id }),
+            })
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) {
+                toast.error(data.error || "Failed to transfer ownership")
+                return
+            }
+            toast.success(`${transferTarget.name || "They"} now own${transferTarget.name ? "s" : ""} the team`)
+            setTransferTarget(null)
+            await fetchTeamInfo()
+            refreshSubscriptionData()
+            refetchSyncStatus()
+        } catch {
+            toast.error("Failed to transfer ownership")
+        } finally {
+            setIsTransferring(false)
         }
     }
 
@@ -575,6 +606,7 @@ export default function TeamSettings() {
                                                     isOwnerRow={!!member.isOwner}
                                                     savingKey={savingPermissionsFor?.memberId === member.id ? savingPermissionsFor.key : null}
                                                     onChange={(change) => handlePermissionChange(member.id, change)}
+                                                    onTransferOwnership={() => setTransferTarget(member)}
                                                 />
                                             )}
                                         </div>
@@ -605,10 +637,18 @@ export default function TeamSettings() {
                                         <CloudSync className="h-5 w-5 text-[#003CFF]" />
                                         {syncConfirmAction === "enable" ? "Turn on Team Sync" : "Turn off Team Sync"}
                                     </DialogTitle>
-                                    <DialogDescription className="pt-3 text-sm text-gray-600">
-                                        {syncConfirmAction === "enable"
-                                            ? "Every team member will share one set of ad account settings, starting from the Ad Account Sync Source's settings, and the Sync Source's drafts will be shared with the team. Changes anyone saves will apply to the whole team."
-                                            : "The shared team settings will be copied to each member's personal settings, and every shared draft goes back to the member who created it. From then on everyone edits their own settings separately."}
+                                    <DialogDescription asChild>
+                                        {syncConfirmAction === "enable" ? (
+                                            <ul className="list-disc space-y-2 pl-5 pt-3 text-sm leading-5 text-gray-600">
+                                                <li>Every team member will share one set of ad account settings and drafts for common ad accounts.</li>
+                                                <li>The default source of ad account settings will be the team admin. Any saved ad account settings you have will overwrite other members&apos; ad account settings for common ad accounts. You can change the person to inherit ad account settings from under Permissions on the team page.</li>
+                                                <li>Changes to ad account settings and drafts anyone makes will apply to the whole team.</li>
+                                            </ul>
+                                        ) : (
+                                            <p className="pt-3 text-sm text-gray-600">
+                                                The shared team settings will be copied to each member&apos;s personal settings, and every shared draft goes back to the member who created it. From then on everyone edits their own settings separately.
+                                            </p>
+                                        )}
                                     </DialogDescription>
                                 </DialogHeader>
                                 <DialogFooter className="flex gap-2">
@@ -623,6 +663,53 @@ export default function TeamSettings() {
                                         className="flex-1 rounded-[20px] bg-[#003CFF] text-white hover:bg-[#002fd1]"
                                     >
                                         {syncConfirmAction === "enable" ? "Turn On" : "Turn Off"}
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+
+                        <Dialog open={!!transferTarget} onOpenChange={(open) => !open && !isTransferring && setTransferTarget(null)}>
+                            <DialogOverlay className="bg-black/50 !-mt-[20px]" />
+                            <DialogContent disableSlide className="sm:max-w-[425px] !rounded-[30px]">
+                                <DialogHeader>
+                                    <DialogTitle className="flex items-center gap-2">
+                                        <AlertTriangle className="h-5 w-5 text-red-500" />
+                                        Transfer Team Ownership
+                                    </DialogTitle>
+                                    <DialogDescription asChild>
+                                        <ul className="list-disc space-y-2 pl-5 pt-3 text-sm leading-5 text-gray-600">
+                                            <li>
+                                                {transferTarget?.name || "This member"} will become the team owner, with full control over permissions, team sync, billing and deleting the team.
+                                            </li>
+                                            <li>You&apos;ll become a regular team member. Only the new owner can make you owner again.</li>
+                                            {!syncEnabled && teamData?.syncSourceIsDefault && (
+                                                <li>
+                                                    Team sync is off, so {transferTarget?.name || "they"} will become the default Ad Account Sync Source when it&apos;s turned on.
+                                                </li>
+                                            )}
+                                            {teamData?.billingOwnerId === teamData?.ownerId &&
+                                                ["active", "past_due"].includes(subscriptionData.subscriptionStatus) && (
+                                                <li>
+                                                    The team&apos;s subscription moves to {transferTarget?.name || "them"} and you&apos;ll lose access to billing. The current card stays on file until it&apos;s changed in Billing.
+                                                </li>
+                                            )}
+                                        </ul>
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <DialogFooter className="flex gap-2">
+                                    <Button
+                                        onClick={() => setTransferTarget(null)}
+                                        disabled={isTransferring}
+                                        className="h-[50px] flex-1 rounded-[20px] bg-[#F00D55] text-base text-white hover:bg-[#cf0b48]"
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        onClick={handleTransferOwnership}
+                                        disabled={isTransferring}
+                                        className="h-[50px] flex-1 rounded-[20px] bg-[#003CFF] text-base text-white hover:bg-[#002fd1]"
+                                    >
+                                        {isTransferring ? <Loader className="h-4 w-4 animate-spin" /> : "Transfer"}
                                     </Button>
                                 </DialogFooter>
                             </DialogContent>
