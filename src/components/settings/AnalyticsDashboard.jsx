@@ -333,9 +333,9 @@ export default function AnalyticsDashboard() {
         () => resolveRecThresholds(adAccountSettings?.analyticsThresholds),
         [adAccountSettings?.analyticsThresholds]
     )
-    // Top Ads ranking: the saved optimization (CPA uses the primary event), else spend
+    // Top Ads ranking: most conversions (primary event) in CPA mode, ROAS in ROAS mode, else spend
     const topAdsRankBy = adAccountSettings?.analyticsMode
-        ? (adAccountSettings.analyticsMode === 'roas' ? 'roas' : 'cpa')
+        ? (adAccountSettings.analyticsMode === 'roas' ? 'roas' : 'conversions')
         : 'spend'
     const preferencesLoading = Boolean(selectedAdAccount) && adAccountSettingsLoading
 

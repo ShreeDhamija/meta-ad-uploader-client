@@ -7,7 +7,7 @@ import { Helix } from "ldrs/react"
 import "ldrs/react/Helix.css"
 import {
     Image as ImageIcon, ExternalLink, TrendingUp, Trophy, SlidersHorizontal, XCircle, Info, RotateCcw,
-    Columns3, Table2, LayoutGrid, ArrowDown, ArrowUp,
+    Columns3, Table2, LayoutGrid, ArrowDown, ArrowUp, ArrowDownUp,
 } from "lucide-react"
 import { Area, AreaChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts"
 import { toast } from "sonner"
@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Slider } from "@/components/ui/slider"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { SearchableCombobox, sortCampaignsActiveFirst } from "./CreativeEnhancementsReport"
@@ -434,18 +435,21 @@ function AdsTable({ ads, columns, sort, onSort }) {
     )
 }
 
+// One horizontally scrolling row of cards (like the creative strategy's top-ads
+// strip). Cards are sized off the row's width (container query) so six fit in
+// view, never narrower than 168px.
 function AdsGrid({ ads, columns }) {
     const metricColumns = columns.filter(c => !c.chart)
     const chartColumns = columns.filter(c => c.chart)
     return (
-        <ScrollArea viewportClassName="max-h-[75vh]">
-            <div className="grid grid-cols-1 gap-x-3 gap-y-6 pr-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ScrollArea className="@container" viewportClassName="snap-x snap-mandatory scroll-smooth">
+            <div className="flex gap-3 pb-3">
                 {ads.map(ad => {
                     const video = isVideoAd(ad)
                     const metrics = metricColumns.filter(c => video || !c.video)
                     const charts = chartColumns.filter(c => video || !c.video)
                     return (
-                        <div key={ad.adId} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-100 p-3 transition-colors hover:border-gray-200">
+                        <div key={ad.adId} className="flex w-[calc((100cqw-60px)/6)] min-w-[168px] shrink-0 snap-start flex-col gap-3 rounded-2xl border border-gray-100 p-3 transition-colors hover:border-gray-200">
                             <Thumbnail url={ad.thumbnailUrl} name={ad.adName} href={ad.postUrl} className="aspect-square w-full rounded-xl" />
                             <AdNameCell ad={ad} />
                             {metrics.length > 0 && (
@@ -784,8 +788,13 @@ function FilterPanel({ applied, defaultDays, onApply, onClose, isRoasMode, getCa
 }
 
 // Top Ads ranking (server rankBy): the column it sorts by and its best direction.
-const TOP_ADS_SORT = { cpa: { key: "cpa", dir: "asc" }, roas: { key: "roas", dir: "desc" }, spend: { key: "spend", dir: "desc" } }
-const TOP_ADS_LABEL = { cpa: "lowest CPA", roas: "highest ROAS", spend: "spend" }
+const TOP_ADS_SORT = { conversions: { key: "conversions", dir: "desc" }, cpa: { key: "cpa", dir: "asc" }, roas: { key: "roas", dir: "desc" }, spend: { key: "spend", dir: "desc" } }
+const TOP_ADS_LABEL = { conversions: "most conversions", cpa: "lowest CPA", roas: "highest ROAS", spend: "spend" }
+// The sort menu: in Top Ads it also picks which ads are ranked in (server rankBy).
+const SORT_OPTIONS = {
+    cpa: [{ key: "conversions", label: "Conversions" }, { key: "cpa", label: "CPA" }, { key: "spend", label: "Spend" }],
+    roas: [{ key: "roas", label: "ROAS" }, { key: "conversions", label: "Conversions" }, { key: "spend", label: "Spend" }],
+}
 
 // Top Ads by default (ranked by the account's saved optimization, rankBy);
 // the 🔥 Trending button switches to the spend-growth view.
@@ -794,6 +803,8 @@ const TOP_ADS_LABEL = { cpa: "lowest CPA", roas: "highest ROAS", spend: "spend" 
 export default function TrendingCreative({ adAccountId, conversionEvent, mode = "cpr", rankBy = "spend", refreshKey, waiting = false, growthPct = 35, onGrowthPctChange, topAdsMinSpend = null, onTopAdsMinSpendChange, className }) {
     const growthDraft = useThresholdDraft(growthPct, onGrowthPctChange)
     const [trendingOnly, setTrendingOnly] = useState(false)
+    // Ranking picked in the sort menu (null = the account's default, rankBy).
+    const [rankChoice, setRankChoice] = useState(null)
     // Fetched once without a growth bar; the threshold is applied below, so editing
     // it re-filters instantly instead of re-reading Meta (the server reads the same
     // ads whatever the threshold — growth is only a filter on top).
@@ -875,7 +886,14 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
     ), [cachedList])
 
     // Filters and the Trending toggle belong to one ad account.
-    useEffect(() => { setFilters(EMPTY_FILTERS); setTrendingOnly(false) }, [adAccountId])
+    useEffect(() => { setFilters(EMPTY_FILTERS); setTrendingOnly(false); setRankChoice(null) }, [adAccountId])
+    // Only Top Ads ranks on the server; Trending and search just sort what they get.
+    const fetchRankBy = (!trendingOnly && searchFilterCount === 0 && rankChoice) || rankBy
+    const sortOptions = SORT_OPTIONS[isRoasMode ? "roas" : "cpa"]
+    const handleSortChoice = (key) => {
+        setRankChoice(key)
+        setSort(TOP_ADS_SORT[key])
+    }
 
     useEffect(() => { writeStored(STORAGE_KEYS.hidden, hiddenColumns) }, [hiddenColumns])
     useEffect(() => { writeStored(STORAGE_KEYS.view, view) }, [view])
@@ -885,7 +903,7 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
         // Render the shell immediately; fetch once the conversion event is known.
         if (waiting) { setData(null); setLoading(true); setError(null); return }
         const view = trendingOnly ? "trending" : "top"
-        const cacheKey = `${adAccountId}::${mode}::${conversionEvent || "__auto__"}::${view}::${rankBy}::${windowDays}::${JSON.stringify(activeFilters)}::${topAdsMinSpend || ""}::${refreshKey || 0}`
+        const cacheKey = `${adAccountId}::${mode}::${conversionEvent || "__auto__"}::${view}::${fetchRankBy}::${windowDays}::${JSON.stringify(activeFilters)}::${topAdsMinSpend || ""}::${refreshKey || 0}`
 
         // Cache hit — render instantly, no Helix.
         if (cacheRef.current[cacheKey]) {
@@ -899,7 +917,7 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
         setLoading(true)
         setError(null)
 
-        const params = new URLSearchParams({ adAccountId, mode, view, rankBy, growthPct: "0", ...activeFilters, days: windowDays })
+        const params = new URLSearchParams({ adAccountId, mode, view, rankBy: fetchRankBy, growthPct: "0", ...activeFilters, days: windowDays })
         if (conversionEvent) params.set("conversionEvent", conversionEvent)
         if (view === "top" && topAdsMinSpend) params.set("minSpend", String(topAdsMinSpend))
         if (refreshKey) params.set("rk", String(refreshKey))
@@ -919,7 +937,7 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
             .finally(() => { if (!cancelled) setLoading(false) })
 
         return () => { cancelled = true }
-    }, [adAccountId, conversionEvent, mode, rankBy, trendingOnly, refreshKey, waiting, activeFilters, windowDays, topAdsMinSpend])
+    }, [adAccountId, conversionEvent, mode, fetchRankBy, trendingOnly, refreshKey, waiting, activeFilters, windowDays, topAdsMinSpend])
 
     // Top Ads open sorted by their ranking metric; trending and search by spend.
     const resultMode = data?.mode
@@ -994,7 +1012,7 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
         ads: sortedAds,
     })
     const shareKey = JSON.stringify([
-        adAccountId, mode, conversionEvent, rankBy, trendingOnly, growthPct, windowDays, activeFilters,
+        adAccountId, mode, conversionEvent, fetchRankBy, trendingOnly, growthPct, windowDays, activeFilters,
         topAdsMinSpend, refreshKey, view, sort, visibleColumns.map(c => c.key),
     ])
 
@@ -1028,6 +1046,25 @@ export default function TrendingCreative({ adAccountId, conversionEvent, mode = 
                                 <span className="mr-1.5" aria-hidden="true">🔥</span>
                                 Trending
                             </Button>
+                            <Select
+                                value={sortOptions.some(o => o.key === sort.key) ? sort.key : ""}
+                                onValueChange={handleSortChoice}
+                                disabled={!adAccountId}
+                            >
+                                <SelectTrigger
+                                    aria-label="Sort ads by"
+                                    title="Sort ads by"
+                                    className="h-8 w-auto gap-1.5 rounded-xl border-gray-200 bg-white px-3 text-xs text-gray-700 shadow-none focus:ring-1"
+                                >
+                                    <ArrowDownUp className="h-3.5 w-3.5 text-gray-500" />
+                                    <SelectValue placeholder="Sort by" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-2xl bg-white shadow-none">
+                                    {sortOptions.map(o => (
+                                        <SelectItem key={o.key} value={o.key} className="rounded-md text-xs">{o.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                             <ColumnsPicker columns={availableColumns} hidden={hiddenColumns} onChange={setHiddenColumns} />
                             <Popover open={filterOpen} onOpenChange={setFilterOpen}>
                                 <PopoverTrigger asChild>

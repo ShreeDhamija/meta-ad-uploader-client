@@ -4,7 +4,7 @@
 
 import { useRef, useState } from "react"
 import { toast } from "sonner"
-import { Link2, Loader, Share2 } from "lucide-react"
+import { Link2, Loader, Share } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://api.withblip.com"
@@ -62,7 +62,7 @@ export default function ReportShareMenu({ type, adAccountId, getSnapshot, snapsh
                 aria-label={label}
                 className="rounded-xl px-2.5"
             >
-                {busy ? <Loader className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+                {busy ? <Loader className="h-4 w-4 animate-spin" /> : <Share className="h-4 w-4" />}
             </Button>
         )
     }
