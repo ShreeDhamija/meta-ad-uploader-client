@@ -389,6 +389,7 @@ export default function ProductsView({ ctx }) {
             <AdScopeControl scope={selectedProduct} onSave={saveProductScope} note="Applied to every run. Run Analysis in Insights to rebuild with a new scope." />
           </div>
         )}
+        {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
         {!adding && <div className="mb-4 empty:hidden"><ErrorBanner message={err} /></div>}
         <ContextEditor
           productId={selectedProductId}
@@ -439,6 +440,45 @@ function ProductEditorNav({ onBack }) {
   );
 }
 ProductEditorNav.propTypes = { onBack: PropTypes.func.isRequired };
+
+// The pack in words. Static ads read it next to the product photo, so the pack
+// colour and the exact label wording are spelled out instead of guessed.
+function PackagingEditor({ product, onSaved }) {
+  const saved = product.packagingDescription || "";
+  const [draft, setDraft] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  useEffect(() => { setDraft(saved); }, [saved]);
+  const save = async () => {
+    setSaving(true); setError(null);
+    try { await creativeApi.savePackaging(product.id, draft); await onSaved(); }
+    catch (e) { setError(e.message); }
+    finally { setSaving(false); }
+  };
+  return (
+    <section className="cs-context-card mb-5" style={{ minHeight: 0 }}>
+      <div className="flex items-center justify-between gap-4">
+        <h3 className="cs-context-title">Packaging description</h3>
+        <button type="button" onClick={save} disabled={saving || draft.trim() === saved.trim()} className="cs-context-save">
+          {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
+      <p className="-mt-2 text-xs leading-relaxed text-neutral-500">
+        Describe the pack in words: its colour, the cap, the logo colour and the exact lines printed on the label. Static ads use this with your product photo to keep the pack and its label text right.
+      </p>
+      <textarea
+        value={draft}
+        maxLength={2000}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder={"e.g. White squeeze tube with a matte black flip cap. Logo in dark green. Label reads: “Daily Barrier Cream”, “50 ml”."}
+        className="cs-context-textarea"
+        style={{ minHeight: 96, flex: "none" }}
+      />
+      <ErrorBanner message={error} />
+    </section>
+  );
+}
+PackagingEditor.propTypes = { product: PropTypes.object.isRequired, onSaved: PropTypes.func.isRequired };
 
 // Context editor — per-category manual intel + "Run ingestion" (scrape the
 // product URL to auto-fill).

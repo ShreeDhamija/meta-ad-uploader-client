@@ -95,6 +95,7 @@ export const creativeApi = {
   saveMonthlyReviewNameFilter: (productId, value) => request("/monthly-review/name-filter", { method: "PUT", body: { productId, value } }),
   saveAdNameFilter: (productId, filter) => request("/insights/ad-name-filter", { method: "PATCH", body: { productId, filter } }),
   // Which of the account's ads belong to a product: { include: [], exclude: [], minSpend }.
+  savePackaging: (productId, packagingDescription) => request(`/products/${encodeURIComponent(productId)}/packaging`, { method: "PATCH", body: { packagingDescription } }),
   saveAdScope: (productId, scope) => request(`/products/${encodeURIComponent(productId)}/ad-scope`, { method: "PATCH", body: scope }),
   // Ads Meta itself flags for creative fatigue: { available, ads: [{ adId, message, url }] }.
   getFatigue: (productId) => request(`/insights/fatigue?productId=${encodeURIComponent(productId)}`),
@@ -122,6 +123,8 @@ export const creativeApi = {
   getReferenceAds: (productId) => request(`/generate/reference-ads?productId=${encodeURIComponent(productId)}`),
   getGenerated: (productId, offset = 0) => request(`/generate?productId=${encodeURIComponent(productId)}&offset=${offset}`),
   getGenerationHistory: (productId, kind, offset = 0) => request(`/generate/history?productId=${encodeURIComponent(productId)}&kind=${encodeURIComponent(kind)}&offset=${offset}`),
+  getGeneratedOne: (productId, id) => request(`/generate?productId=${encodeURIComponent(productId)}&id=${encodeURIComponent(id)}`),
+  editGenerated: (id, note, includePair = false) => request(`/generate/${encodeURIComponent(id)}/edit`, { method: "POST", body: { note, includePair } }),
   rateGenerated: (id, rating) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "POST", body: { rating } }),
   downloadGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/download`, { binary: true }),
   deleteGenerated: (id) => request(`/generate/${encodeURIComponent(id)}`, { method: "DELETE" }),

@@ -71,7 +71,6 @@ export default function MonthlyReviewView({ ctx }) {
   const [preview, setPreview] = useState(null);
   // eslint-disable-next-line no-unused-vars -- setTab is used by the hidden tab switch below
   const [tab, setTab] = useState("map");
-  const [mapLayout, setMapLayout] = useState("grid");
   const currentProduct = useRef(selectedProductId);
   currentProduct.current = selectedProductId;
 
@@ -156,7 +155,7 @@ export default function MonthlyReviewView({ ctx }) {
       */}
 
       {tab === "map" && selectedProductId ? (
-        <StrategyMapView ctx={ctx} view={mapLayout} onViewChange={setMapLayout} refreshKey={snapshot?.computedAt ?? null} /* While the switch is hidden there is nowhere to send "see every concept": onOpenMonth={(m) => { setMonth(m); setTab("months"); }} */ />
+        <StrategyMapView ctx={ctx} refreshKey={snapshot?.computedAt ?? null} /* While the switch is hidden there is nowhere to send "see every concept": onOpenMonth={(m) => { setMonth(m); setTab("months"); }} */ />
       ) : !selectedProductId ? (
         <EmptyState icon={CalendarRange} title="No product selected" hint="Select a product above to see its monthly creative review." className="min-h-[420px]" />
       ) : loading && !data ? (

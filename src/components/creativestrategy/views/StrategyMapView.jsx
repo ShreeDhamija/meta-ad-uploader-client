@@ -1,7 +1,7 @@
 // Strategy map (Monthly Review). One surface for what Insights, Research and
 // Weekly Strategy each know about a product: every analyzed ad laid out by
-// persona (coverage grid, with a choice of columns) or by what to do next
-// (action board). Ads keep their Monthly Review batch, so a winner opens into
+// persona (coverage grid, with a choice of columns). Ads keep their Monthly
+// Review batch, so a winner opens into
 // the variants it beat, and any ad opens the Insights drawer.
 // Data: GET /monthly-review/map. Grouping and verdict rules: ../strategy-map.js.
 // Styles: the "Monthly Review: Strategy map" block in creative-strategy.css.
@@ -21,7 +21,7 @@ import CompetitorMatrix from "./CompetitorMatrix";
 import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
 import { verdictHint } from "../strategy-map";
 import PromoPill from "../PromoPill";
-import { COLUMN_AXES, DEFAULT_AXIS, MAP_LAYOUTS, STAGE_LABELS, SUGGESTED, VERDICTS, briefNotes, buildBoard, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
+import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, VERDICTS, briefNotes, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
 const SOURCE_LABEL = { research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
@@ -36,7 +36,7 @@ function statLine(stats, baseline) {
   return [plural(stats.count, "ad"), stats.metric != null ? `${KPI_LABEL[kpi]} ${formatKpi(kpi, stats.metric)}` : stats.count ? (kpi === "roas" ? "no revenue" : "no conversions") : null, delta].filter(Boolean).join(" · ");
 }
 
-export default function StrategyMapView({ ctx, view = "grid", onViewChange = () => {}, refreshKey = null, onOpenMonth = null }) {
+export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = null }) {
   const { selectedProductId, selectedBrandId, selectedBrand, goTo } = ctx;
   const { track } = useJobs();
   const [data, setData] = useState(null);
@@ -80,13 +80,12 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
   // The account's main metric decides what a verdict compares: CPA, or ROAS.
   const kpi = useKpi();
   const grid = useMemo(() => (map ? buildGrid(map, { axis, month, kpi }) : null), [map, axis, month, kpi]);
-  const board = useMemo(() => (map ? buildBoard(map, { month, kpi }) : null), [map, month, kpi]);
   const baseline = grid?.rules.baseline ?? null;
 
   // Everything clickable on the map, by id → what the detail panel shows for it.
   const details = useMemo(() => {
     const out = new Map();
-    if (!map || !grid || !board) return out;
+    if (!map || !grid) return out;
     const axisLabel = COLUMN_AXES.find((a) => a.key === axis)?.label.toLowerCase();
     for (const row of grid.rows) for (const cell of row.cells) {
       if (cell.isSuggested) {
@@ -103,23 +102,15 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
       const hookStyle = axis === "hook" && cell.colKey !== "__none" ? cell.colKey : null;
       const theme = axis === "theme" && cell.colKey !== "__none" ? cell.colKey : null;
       const pattern = axis === "pattern" && cell.colKey !== "__none" ? cell.colKey : null;
+      const onScreen = axis === "onScreen" && cell.colKey !== "__none" ? cell.colKey : null;
       out.set(cell.id, {
         eyebrow: `Persona × ${axisLabel}`, title: `${row.persona.name} × ${cell.colLabel}`, verdict: cell.verdict, stats: cell.stats,
         creatives: cell.creatives, ideas: cell.ideas, gap: cell.gap,
-        create: row.persona.isPersona ? { persona: row.persona.name, stage, angle, format, hookStyle, theme, pattern, direction: cell.gap?.direction, why: cell.gap?.why } : null,
+        create: row.persona.isPersona ? { persona: row.persona.name, stage, angle, format, hookStyle, theme, pattern, onScreen, direction: cell.gap?.direction, why: cell.gap?.why } : null,
       });
     }
-    for (const card of [...board.scale, ...board.fix, ...board.stop, ...board.early]) out.set(`card|${card.id}`, {
-      eyebrow: "Persona × ad angle", title: `${card.personaName} · ${card.angle}`, verdict: card.verdict, stats: card.stats,
-      creatives: card.creatives, ideas: card.ideas, create: card.personaKey === "__none" ? null : { persona: card.personaName, angle: card.angle },
-    });
-    for (const item of board.open.filter((o) => o.kind === "gap")) out.set(item.id, {
-      eyebrow: "Priority gap from the audit", title: `${item.personaName} × ${STAGE_LABELS[item.stage] || item.stage}`, verdict: item.ideas.length ? "idea" : "none",
-      creatives: [], ideas: item.ideas, gap: { direction: item.title, why: item.note },
-      create: { persona: item.personaName, stage: item.stage, direction: item.title, why: item.note },
-    });
     return out;
-  }, [map, grid, board, axis]);
+  }, [map, grid, axis]);
 
   // Nothing is open until something is picked, and a pick that a filter removed closes.
   const activeId = selectedId && details.has(selectedId) ? selectedId : null;
@@ -222,18 +213,11 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
 
         <div className="cs-sm-toolbar">
           {scopeSwitch}
-          <div className="cs-weekly-switcher" role="tablist" aria-label="Map layout">
-            {MAP_LAYOUTS.map((l) => (
-              <button key={l.key} type="button" role="tab" aria-selected={view === l.key} onClick={() => onViewChange(l.key)} className={`cs-weekly-switcher__item ${view === l.key ? "is-active" : ""}`}>{l.label}</button>
+          <div className="cs-weekly-switcher" role="tablist" aria-label="Columns">
+            {COLUMN_AXES.map((a) => (
+              <button key={a.key} type="button" role="tab" aria-selected={axis === a.key} onClick={() => setAxis(a.key)} className={`cs-weekly-switcher__item ${axis === a.key ? "is-active" : ""}`}>{a.label}</button>
             ))}
           </div>
-          {view === "grid" && (
-            <div className="cs-weekly-switcher" role="tablist" aria-label="Columns">
-              {COLUMN_AXES.map((a) => (
-                <button key={a.key} type="button" role="tab" aria-selected={axis === a.key} onClick={() => setAxis(a.key)} className={`cs-weekly-switcher__item ${axis === a.key ? "is-active" : ""}`}>{a.label}</button>
-              ))}
-            </div>
-          )}
           {months.length > 0 && (
             <Select value={month || "all"} onValueChange={(value) => setMonth(value === "all" ? null : value)}>
               <SelectTrigger className="cs-weekly-filter-select cs-panel-select" aria-label="Launch month"><SelectValue /></SelectTrigger>
@@ -244,7 +228,6 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
             </Select>
           )}
           <div className="cs-sm-summary">
-            {view === "grid" && topColumn && <span>Most spend: <strong>{Math.round(topColumn.share * 100)}% {topColumn.label}</strong></span>}
             <TooltipProvider delayDuration={100}>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -257,6 +240,8 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
             </TooltipProvider>
           </div>
         </div>
+
+        {topColumn && <p className="cs-sm-topspend">Most spend: <strong>{Math.round(topColumn.share * 100)}% {topColumn.label}</strong></p>}
 
         {activeMonth && (
           <div className="cs-sm-month">
@@ -281,9 +266,7 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
 
         <div className="cs-sm-layout">
           <div className="min-w-0">
-            {view === "grid"
-              ? <Grid key={axis} grid={grid} axis={axis} media={media} activeId={activeId} onSelect={select} />
-              : <Board board={board} activeId={activeId} onSelect={select} actions={actions} onSeeAngles={(key) => { onViewChange("grid"); setAxis("angle"); setSelectedId(`${key}|${SUGGESTED}`); }} />}
+            <Grid key={axis} grid={grid} axis={axis} media={media} activeId={activeId} onSelect={select} />
           </div>
         </div>
         {/* The cell's detail opens over the page, like the ad drawer, instead of squeezing the grid. */}
@@ -304,7 +287,7 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
           </DialogPrimitive.Portal>
         </DialogPrimitive.Root>
 
-        {view === "grid" && map.potentialPersonas.length > 0 && (
+        {map.potentialPersonas.length > 0 && (
           <section className="cs-intel-panel">
             <header className="cs-intel-panel__header">
               <div className="min-w-0">
@@ -324,7 +307,7 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
     </AdMediaProvider>
   );
 }
-StrategyMapView.propTypes = { ctx: PropTypes.object.isRequired, view: PropTypes.oneOf(["grid", "board"]), onViewChange: PropTypes.func, refreshKey: PropTypes.string, onOpenMonth: PropTypes.func };
+StrategyMapView.propTypes = { ctx: PropTypes.object.isRequired, refreshKey: PropTypes.string, onOpenMonth: PropTypes.func };
 
 const actionsShape = PropTypes.shape({ busy: PropTypes.string, newBrief: PropTypes.func, ideaBrief: PropTypes.func, ideaStatic: PropTypes.func, buildPersona: PropTypes.func });
 
@@ -434,116 +417,6 @@ function Grid({ grid, axis, media, activeId, onSelect }) {
 }
 Grid.propTypes = { grid: PropTypes.object.isRequired, axis: PropTypes.string.isRequired, media: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired };
 
-const BOARD_COLUMNS = [
-  { key: "scale", verdict: "work", title: "Scale", rule: "CPA at or below the map's average", roasRule: "ROAS at or above the map's average" },
-  { key: "fix", verdict: "mixed", title: "Fix", rule: "Up to 25% above the average", roasRule: "Up to 20% below the average" },
-  { key: "stop", verdict: "bad", title: "Stop or rethink", rule: "More than 25% above, or spend with no conversions", roasRule: "More than 20% below, or spend with no revenue" },
-];
-const SPLIT_LABEL = { work: "Working", mixed: "Mixed", bad: "Not working", thin: "Too early to call" };
-
-function Board({ board, activeId, onSelect, actions, onSeeAngles }) {
-  const kpi = useKpi();
-  return (
-    <div className="grid gap-3">
-      <div className="cs-sm-split">
-        <h3>Where the {money(board.total)} went</h3>
-        <div className="cs-sm-split__bar" role="img" aria-label={board.split.map((s) => `${SPLIT_LABEL[s.verdict]} ${Math.round(s.share * 100)}%`).join(", ")}>
-          {board.split.filter((s) => s.share > 0).map((s) => <i key={s.verdict} data-verdict={s.verdict} style={{ width: `${s.share * 100}%` }} />)}
-        </div>
-        <dl>
-          {board.split.map((s) => <div key={s.verdict} data-verdict={s.verdict}><i /><dt>{SPLIT_LABEL[s.verdict]}</dt><dd>{Math.round(s.share * 100)}% · {money(s.spend)}</dd></div>)}
-        </dl>
-      </div>
-
-      <CsScrollArea axis="x" className="cs-sm-scroll">
-        <div className="cs-sm-board">
-          {BOARD_COLUMNS.map((col) => (
-            <div key={col.key} className="cs-sm-board__col">
-              <header data-verdict={col.verdict}>
-                <h3><i />{col.title}<span>{plural(board[col.key].length, "card")} · {money(board[col.key].reduce((s, c) => s + c.stats.spend, 0))}</span></h3>
-                <p>{kpi === "roas" ? col.roasRule : col.rule}</p>
-              </header>
-              {board[col.key].length === 0 && <p className="cs-sm-board__empty">Nothing here.</p>}
-              {board[col.key].map((card) => {
-                const id = `card|${card.id}`;
-                const videos = card.creatives.filter((c) => isVideo(c.mediaType)).length;
-                return (
-                  <button key={id} type="button" data-verdict={card.verdict} onClick={() => onSelect(id)} className={`cs-sm-card ${activeId === id ? "is-selected" : ""}`} aria-pressed={activeId === id}>
-                    <span className="cs-sm-card__eyebrow">{card.personaName}</span>
-                    <h4>{card.angle}</h4>
-                    <span className="cs-sm-card__stats"><strong>{money(card.stats.spend)}</strong>{statLine(card.stats, board.rules.baseline)}</span>
-                    <span className="cs-sm-card__stats">{videos} video · {card.creatives.length - videos} static</span>
-                    <IdeaChip count={card.ideas.length} />
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-          <div className="cs-sm-board__col">
-            <header data-verdict="none">
-              <h3><i />Open space<span>{plural(board.open.length, "card")}</span></h3>
-              <p>No ads yet. Audit gaps first, then Research.</p>
-            </header>
-            {board.open.length === 0 && <p className="cs-sm-board__empty">Nothing here.</p>}
-            {board.open.map((item) => <OpenCard key={item.id} item={item} activeId={activeId} onSelect={onSelect} actions={actions} onSeeAngles={onSeeAngles} />)}
-          </div>
-        </div>
-      </CsScrollArea>
-
-      {board.early.length > 0 && (
-        <section className="cs-sm-split">
-          <h3>Too early to call · under {money(board.rules.floor)} of spend each</h3>
-          <div className="cs-sm-early">
-            {board.early.map((card) => (
-              <button key={card.id} type="button" onClick={() => onSelect(`card|${card.id}`)}>
-                <small>{card.personaName}</small><strong>{card.angle}</strong><span>{money(card.stats.spend)} · {statLine(card.stats, null)}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
-Board.propTypes = { board: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired, actions: actionsShape.isRequired, onSeeAngles: PropTypes.func.isRequired };
-
-function OpenCard({ item, activeId, onSelect, actions, onSeeAngles }) {
-  if (item.kind === "persona") {
-    return (
-      <div className="cs-sm-card" data-verdict="none">
-        <span className="cs-sm-card__eyebrow">Potential persona</span>
-        <h4>{item.title}</h4>
-        {item.note && <p>{item.note}</p>}
-        <BusyButton className="cs-weekly-static-button" busy={actions.busy === `persona|${item.title}`} disabled={Boolean(actions.busy)} onClick={() => actions.buildPersona(item.signal)}>Build persona</BusyButton>
-      </div>
-    );
-  }
-  if (item.kind === "angles") {
-    return (
-      <div className="cs-sm-card" data-verdict="none">
-        <span className="cs-sm-card__eyebrow">{item.personaName}</span>
-        <h4>{item.title}</h4>
-        <p>{item.note}</p>
-        <IdeaChip count={item.ideas.length} />
-        <button type="button" className="cs-weekly-static-button" onClick={() => onSeeAngles(item.personaKey)}>See the angles</button>
-      </div>
-    );
-  }
-  const create = { persona: item.personaName, stage: item.stage, direction: item.title, why: item.note };
-  return (
-    <div className={`cs-sm-card ${activeId === item.id ? "is-selected" : ""}`} data-verdict="idea">
-      <button type="button" className="grid gap-1.5 text-left" onClick={() => onSelect(item.id)}>
-        <span className="cs-sm-card__eyebrow">Priority gap {item.priority} from the audit</span>
-        <h4>{item.personaName} × {STAGE_LABELS[item.stage] || item.stage}</h4>
-        <p>{item.title}</p>
-      </button>
-      <IdeaChip count={item.ideas.length} />
-      <CreateButtons create={create} actions={actions} idPrefix={item.id} />
-    </div>
-  );
-}
-OpenCard.propTypes = { item: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired, actions: actionsShape.isRequired, onSeeAngles: PropTypes.func.isRequired };
-
 function BusyButton({ busy, children, ...props }) {
   return <button type="button" {...props}>{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{children}</button>;
 }
@@ -582,7 +455,7 @@ IdeaCard.propTypes = { idea: PropTypes.object.isRequired, actions: actionsShape.
 function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, onClose }) {
   const kpi = useKpi();
   const creatives = detail.creatives;
-  const filled = [detail.create?.persona && "persona", detail.create?.stage && "awareness stage", detail.create?.angle && "angle", detail.create?.format && "format", detail.create?.hookStyle && "hook style", detail.create?.theme && "messaging theme", detail.create?.pattern && "pattern", detail.create?.direction && "the audit's direction"].filter(Boolean);
+  const filled = [detail.create?.persona && "persona", detail.create?.stage && "awareness stage", detail.create?.angle && "angle", detail.create?.format && "format", detail.create?.hookStyle && "hook style", detail.create?.theme && "messaging theme", detail.create?.pattern && "pattern", detail.create?.onScreen && "who is on screen", detail.create?.direction && "the audit's direction"].filter(Boolean);
   // On the Research column the ideas are listed under their angle; the rest follow below.
   const listed = new Set((detail.suggested || []).flatMap((s) => s.ideas.map((i) => i.id)));
   const ideas = detail.ideas.filter((i) => !listed.has(i.id));

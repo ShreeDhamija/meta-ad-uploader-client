@@ -272,7 +272,7 @@ const PHASE_LABELS = {
   // generate_ad / scripts / briefs
   gathering_context: "Gathering brand context", planning_concepts: "Planning ad concepts", generating: "Creating images",
   picking_concept: "Picking a concept", writing_brief: "Writing the brief", writing_hooks: "Writing hooks",
-  writing_script: "Writing the script", saving: "Saving",
+  writing_script: "Writing the script", saving: "Saving", editing: "Applying your edit",
   // weekly strategy
   refreshing_knowledge: "Updating cross-account patterns", building_briefing: "Reviewing your account", running_strategist: "Writing this week's concepts", saving_concepts: "Saving concepts",
   // research / ingestion / inspiration
@@ -286,7 +286,7 @@ const PHASE_LABELS = {
 };
 const KIND_LABEL = {
   research: "Product research", analyze_ads: "Ad analysis",
-  generate_ad: "Static ad generation", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
+  generate_ad: "Static ad generation", edit_ad: "Static ad edit", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
   ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", competitor_research: "Competitor research", trending_creative: "Trending creatives", ad_comments: "Ad comments",
   monthly_review: "Monthly review", cross_account_knowledge: "Cross-account learnings",
   generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Concept brief",
@@ -321,6 +321,7 @@ export function describeJob(job) {
     const detail = type === "analyze_ads" ? `Completed · ${result.analyzed ?? 0} ads analyzed${result.reused ? ` · ${result.reused} matched an analyzed ad` : ""}${result.failed ? ` · ${result.failed} couldn't be analyzed` : ""}${result.deferred ? ` · ${result.deferred} left for the next run` : ""}`
       : type === "generate_ad" && result.ideaId ? "Completed · static added to the concept card and Generate → Statics"
       : type === "generate_ad" ? `Completed · ${result.saved ?? 0} ads saved`
+      : type === "edit_ad" ? `Completed · saved as version ${result.version ?? 2} of the ad`
       : type === "weekly_strategy" ? `Completed · ${result.ideas_generated ?? 0} concepts`
       : type === "monthly_review" && result.status === "ok" ? `Completed · ${result.concepts ?? 0} concepts`
       : type === "generate_scripts" ? `Completed · ${result.count ?? 0} script${result.count === 1 ? "" : "s"} saved to Scripts`

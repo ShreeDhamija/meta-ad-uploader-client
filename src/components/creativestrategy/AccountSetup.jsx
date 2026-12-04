@@ -3,8 +3,9 @@
 //   • Optimization goal — CPA or ROAS, the conversion event for CPA, and an
 //     optional target. Saved to the same ad-account settings Analytics uses
 //     (lib/optimizationGoal.js), so the two never disagree.
-//   • Brand facts — HIPAA mode and a free-text note, saved to the creative
-//     service and passed to every strategy and copy prompt.
+//   • Brand facts — brand type, HIPAA mode and a free-text note, saved to the
+//     creative service. HIPAA mode and the note reach every strategy and copy
+//     prompt; brand type decides which formats and hook styles are suggested.
 //
 // AccountSetupFields is the form (used inside the first Add Product dialog);
 // AccountSetupDialog is the "Edit account setup" popup on the Products page.
@@ -20,7 +21,21 @@ import { useJobs } from "./JobsContext";
 import { ErrorBanner, ModalScroll } from "./ui";
 
 const NOTES_MAX = 4000;
-const EMPTY_SETUP = { ...EMPTY_GOAL, hipaaMode: false, brandNotes: "" };
+const EMPTY_SETUP = { ...EMPTY_GOAL, brandType: "", hipaaMode: false, brandNotes: "" };
+
+// Same keys as the creative service's BRAND_TYPES (shared/creative-vocab.ts).
+const BRAND_TYPES = [
+  { key: "supplements", label: "Supplements and problem-solving consumables" },
+  { key: "beauty", label: "Beauty and personal care" },
+  { key: "apparel_home", label: "Apparel, jewellery and home" },
+  { key: "food_beverage", label: "Food and beverage" },
+  { key: "regulated", label: "Regulated health and finance" },
+  { key: "saas_b2b", label: "SaaS and B2B" },
+  { key: "apps_games", label: "Apps and games" },
+  { key: "local_services", label: "Local services and lead generation" },
+  { key: "luxury", label: "High-ticket and luxury" },
+  { key: "other", label: "Other" },
+];
 
 /** The goal the service already copied onto the brand row, as form state. */
 function goalOfBrand(mode, event, targetCpa, targetRoas) {
@@ -48,6 +63,7 @@ export function useAccountSetupForm(brand, active) {
   const brandId = brand?.id || null;
   const adAccountId = brand?.metaAdAccountId || null;
   const hipaaMode = Boolean(brand?.hipaaMode);
+  const brandType = BRAND_TYPES.some((t) => t.key === brand?.category) ? brand.category : "";
   const brandNotes = brand?.brandNotes || "";
   const brandMode = brand?.optimizationMode || null;
   const brandEvent = brand?.goalConversionEvent || null;
@@ -57,7 +73,7 @@ export function useAccountSetupForm(brand, active) {
   useEffect(() => {
     if (!active || !brandId) return undefined;
     let cancelled = false;
-    setValue({ ...EMPTY_SETUP, ...goalOfBrand(brandMode, brandEvent, brandTargetCpa, brandTargetRoas), hipaaMode, brandNotes });
+    setValue({ ...EMPTY_SETUP, ...goalOfBrand(brandMode, brandEvent, brandTargetCpa, brandTargetRoas), brandType, hipaaMode, brandNotes });
     setEvents(null);
     setHasSavedGoal(Boolean(brandMode));
     if (!adAccountId) return undefined;
@@ -68,7 +84,7 @@ export function useAccountSetupForm(brand, active) {
       setValue((current) => ({ ...current, ...saved }));
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [active, brandId, adAccountId, hipaaMode, brandNotes, brandMode, brandEvent, brandTargetCpa, brandTargetRoas]);
+  }, [active, brandId, adAccountId, brandType, hipaaMode, brandNotes, brandMode, brandEvent, brandTargetCpa, brandTargetRoas]);
 
   // The events the account's ad sets optimize for: needed for CPA only.
   const wantsEvents = active && Boolean(adAccountId) && value.mode === "cpa" && events === null;
@@ -90,7 +106,7 @@ export function useAccountSetupForm(brand, active) {
   const save = useCallback(async ({ reanalyze = false } = {}) => {
     if (!brandId) throw new Error("Select an account first");
     if (adAccountId) await saveOptimizationGoal(adAccountId, value);
-    return creativeApi.saveClientSetup(brandId, { hipaaMode: value.hipaaMode, brandNotes: value.brandNotes, reanalyze });
+    return creativeApi.saveClientSetup(brandId, { brandType: value.brandType || null, hipaaMode: value.hipaaMode, brandNotes: value.brandNotes, reanalyze });
   }, [adAccountId, brandId, value]);
 
   return { value, setValue, events: events || [], eventsLoading, loading, hasSavedGoal, save, hasAdAccount: Boolean(adAccountId) };
@@ -184,6 +200,15 @@ export function AccountSetupFields({ form, disabled = false }) {
           </div>
         </div>
       )}
+
+      <label className="block space-y-2 rounded-2xl border border-gray-200 px-5 py-4">
+        <span className={`block ${LABEL}`}>Brand type</span>
+        <span className={`block ${HINT}`}>Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.</span>
+        <select value={value.brandType} disabled={disabled} onChange={(e) => set({ brandType: e.target.value })} className={`block w-full px-3 py-2.5 ${FIELD}`}>
+          <option value="">Choose a brand type</option>
+          {BRAND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+        </select>
+      </label>
 
       <label className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
         <span>

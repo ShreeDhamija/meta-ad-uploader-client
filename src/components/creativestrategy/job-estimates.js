@@ -17,6 +17,7 @@ export const JOB_ESTIMATE_MINUTES = {
   weekly_strategy: { first: 10, repeat: 6 },
   monthly_review: { first: 10, repeat: 5 },
   generate_ad: { first: 4, repeat: 4 },
+  edit_ad: { first: 2, repeat: 2 },
   inspo_analyze: { first: 2, repeat: 2 },
   competitor_sync: { first: 4, repeat: 2 },
   competitor_analyze: { first: 2, repeat: 2 },

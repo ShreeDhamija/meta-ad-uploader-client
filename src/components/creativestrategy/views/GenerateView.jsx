@@ -2,7 +2,7 @@
 // retaining their existing API flows.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, ChevronLeft, ChevronRight, ClipboardList, Download, Flame, Info, Loader2, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { AlertTriangle, Box, ChevronLeft, ChevronRight, ClipboardList, Download, Flame, Info, Loader2, Pencil, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import pLimit from "p-limit";
 import VisualInspiration from "./VisualInspiration";
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorBanner } from "../ui";
-import { useJobRunner } from "../JobsContext";
+import { useJobRunner, useJobs } from "../JobsContext";
 import { toast } from "sonner";
 import RunBy from "../run-by";
 import { kpiPill, useKpi } from "../kpi";
@@ -321,12 +321,60 @@ export default function GenerateView({ ctx }) {
     }
   };
 
+  // A rating belongs to one version of an ad (the original or an edit).
   const rate = async (id, rating) => {
     try {
       await creativeApi.rateGenerated(id, rating);
-      setItems((current) => current.map((item) => (item.id === id ? { ...item, myRating: rating } : item)));
+      setItems((current) => current.map((item) => ({
+        ...item,
+        ...(item.id === id ? { myRating: rating } : {}),
+        ...(item.versions ? { versions: item.versions.map((version) => (version.id === id ? { ...version, myRating: rating } : version)) } : {}),
+      })));
     } catch (error) { setErr(error.message); }
   };
+
+  // ── Edits ("change only this") ──
+  // Which version each card shows, when it isn't the latest: { adId: versionId }.
+  const [versionPick, setVersionPick] = useState({});
+  const pickVersion = useCallback((adId, versionId) => setVersionPick((current) => ({ ...current, [adId]: versionId })), []);
+  const { jobs: allJobs, track } = useJobs();
+  const editJobs = useMemo(() => Object.values(allJobs).filter((item) => (item.type || item.meta?.kind) === "edit_ad" && item.meta?.productId === selectedProductId), [allJobs, selectedProductId]);
+  const isActive = (item) => item.status == null || item.status === "queued" || item.status === "running";
+  // The ad (original) a job's edited version belongs to.
+  const adOfVersion = (versionId) => items.find((item) => versionsOf(item).some((version) => version.id === versionId))?.id;
+  const editingAds = new Set(editJobs.filter(isActive).map((item) => adOfVersion(item.adId)).filter(Boolean));
+
+  const requestEdit = async (item, version, note, includePair) => {
+    try {
+      const { jobId, twin } = await creativeApi.editGenerated(version.id, note, includePair);
+      const meta = { kind: "edit_ad", brandId: ctx.selectedBrandId, productId: selectedProductId };
+      track(jobId, meta, { adId: version.id });
+      // The paired version (when ticked) gets the same edit as its own job.
+      if (twin?.jobId) track(twin.jobId, meta, { adId: twin.adId });
+      return true;
+    } catch (error) { setErr(error.message); return false; }
+  };
+
+  // When an edit finishes, reload just that ad and show its newest version.
+  const watchedEdits = useRef(new Set());
+  const finishedEdits = useRef(new Set());
+  useEffect(() => {
+    for (const item of editJobs) {
+      if (isActive(item)) { watchedEdits.current.add(item.id); continue; }
+      if (!watchedEdits.current.has(item.id) || finishedEdits.current.has(item.id)) continue;
+      finishedEdits.current.add(item.id);
+      const adId = item.result?.rootId || adOfVersion(item.adId);
+      if (item.status !== "completed" || !adId) continue;
+      creativeApi.getGeneratedOne(selectedProductId, adId).then((response) => {
+        const fresh = response.items?.[0];
+        if (!fresh) return;
+        setItems((current) => current.map((existing) => (existing.id === adId ? fresh : existing)));
+        setVersionPick((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== adId)));
+      }).catch((error) => setErr(error.message));
+    }
+    // Runs when a job changes state; the lookups read the latest render's items.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editJobs]);
 
   const toggleImage = (id) => setSelectedImages((current) => {
     const next = new Set(current);
@@ -375,7 +423,10 @@ export default function GenerateView({ ctx }) {
       let failures;
       if (bulkAction === "download") {
         const { downloadGeneratedImages } = await import("../downloadGeneratedImages");
-        failures = await downloadGeneratedImages(chosen, (count) => { if (isCurrent()) setBulkProgress(count); }, isCurrent);
+        // Download what each card shows; report a failure against the ad itself.
+        const shown = chosen.map((item) => { const version = shownVersion(item, versionPick); return { ...version, briefMeta: version.briefMeta || item.briefMeta, adId: item.id }; });
+        failures = (await downloadGeneratedImages(shown, (count) => { if (isCurrent()) setBulkProgress(count); }, isCurrent))
+          .map((failure) => ({ ...failure, id: shown.find((version) => version.id === failure.id)?.adId || failure.id }));
       } else {
         const limit = pLimit(4);
         const results = await Promise.all(chosen.map((item) => limit(async () => {
@@ -548,7 +599,8 @@ export default function GenerateView({ ctx }) {
           ) : (
             <>
               {generationActive && <GeneratingNotice label="Generating static variations… new images will appear at the top." />}
-              <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy} />
+              <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy}
+                pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} />
             </>
           )}
           {nextStaticOffset != null && !generationActive && (
@@ -824,8 +876,21 @@ function Field({ label, children }) {
   );
 }
 
-function GenerationGrid({ items, rate, selecting, selected, toggle, disabled }) {
-  const [preview, setPreview] = useState(null);
+// An ad and its edits. versions[0] is the original; each edit follows in order.
+const versionsOf = (item) => (item.versions?.length ? item.versions : [item]);
+/** The version a card shows: the one picked in the expanded view, else the latest. */
+const shownVersion = (item, pick) => {
+  const versions = versionsOf(item);
+  return versions.find((version) => version.id === pick?.[item.id]) || versions[versions.length - 1];
+};
+/** What the finished-image check and the claim check flagged, as plain lines. */
+const imageWarnings = (version) => [
+  ...(version.briefMeta?.image_check?.issues || []).map((issue) => issue.detail),
+  ...(version.briefMeta?.fact_flags || []),
+].filter((line) => typeof line === "string" && line);
+
+function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing }) {
+  const [previewId, setPreviewId] = useState(null);
   const groups = new Map();
   for (const item of items) {
     const key = item.briefMeta?.pair_id || item.id;
@@ -833,28 +898,47 @@ function GenerationGrid({ items, rate, selecting, selected, toggle, disabled }) 
     groups.get(key).push(item);
   }
   // Match the visual group order, including square/portrait pairs.
-  const previewItems = Array.from(groups.values()).flatMap((group) => [...group].sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16"))).filter((item) => item.imageUrl);
+  const previewItems = Array.from(groups.values()).flatMap((group) => [...group].sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16"))).filter((item) => shownVersion(item, pick).imageUrl);
+  const preview = previewItems.find((item) => item.id === previewId) || null;
   const navigatePreview = (direction) => {
-    setPreview((current) => {
-      const index = previewItems.findIndex((item) => item.id === current?.id);
-      return previewItems[(index + direction + previewItems.length) % previewItems.length] || current;
-    });
+    const index = previewItems.findIndex((item) => item.id === previewId);
+    setPreviewId(previewItems[(index + direction + previewItems.length) % previewItems.length]?.id ?? previewId);
   };
+  const versions = preview ? versionsOf(preview) : [];
+  const current = preview ? shownVersion(preview, pick) : null;
+  const warnings = current ? imageWarnings(current) : [];
+  const hasBar = versions.length > 1 || warnings.length > 0;
   return (
     <><div className={`cs-generate-gallery ${items.some((item) => item.briefMeta?.pair_id) ? "has-pairs" : ""}`}>
       {Array.from(groups, ([key, group]) => <div key={key} className={group.length > 1 ? "cs-generate-pair" : undefined}>
         {group.sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16")).map((item) => <div key={item.id}>
-          <GeneratedImage item={item} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled} onPreview={setPreview} />
+          <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
+            onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)}
+            pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
 
         </div>)}
       </div>)}
     </div>
-    <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
+    <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
       <DialogContent hideClose disableSlide aria-describedby={undefined} onKeyDown={(event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); navigatePreview(event.key === "ArrowLeft" ? -1 : 1); }
       }} overlayClassName="bg-black/80" className="w-auto max-w-[95vw] gap-0 border-0 bg-transparent p-0 shadow-none outline-none">
         <DialogTitle className="sr-only">Generated image preview</DialogTitle>
-        {preview && <img src={preview.imageUrl} alt={preview.formatSlug || "Generated ad"} className="block max-h-[90dvh] max-w-[95vw] object-contain" />}
+        {current && <div className="flex flex-col items-center gap-3">
+          <img key={current.id} src={current.imageUrl} alt={preview.formatSlug || "Generated ad"} className={`block max-w-[95vw] object-contain ${hasBar ? "max-h-[76dvh]" : "max-h-[90dvh]"}`} />
+          {hasBar && <div className="cs-image-preview-bar">
+            {versions.length > 1 && <div className="cs-image-preview-versions" role="tablist" aria-label="Versions of this ad">
+              {versions.map((version, index) => (
+                <button key={version.id} type="button" role="tab" aria-selected={version.id === current.id} title={version.editNote ? `Edit: ${version.editNote}` : "Original"}
+                  className={version.id === current.id ? "is-active" : ""} onClick={() => setPick(preview.id, version.id)}>v{index + 1}</button>
+              ))}
+            </div>}
+            {versions.length > 1 && <p className="cs-image-preview-note">{current.editNote ? <>Edit: “{current.editNote}”</> : "Original"}</p>}
+            {warnings.length > 0 && <ul className="cs-image-preview-warnings">
+              {warnings.map((line) => <li key={line}><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{line}</span></li>)}
+            </ul>}
+          </div>}
+        </div>}
         {previewItems.length > 1 && <>
           <button type="button" aria-label="Previous image" className="cs-image-preview-nav is-previous" onClick={() => navigatePreview(-1)}><ChevronLeft size={24} /></button>
           <button type="button" aria-label="Next image" className="cs-image-preview-nav is-next" onClick={() => navigatePreview(1)}><ChevronRight size={24} /></button>
@@ -864,29 +948,73 @@ function GenerationGrid({ items, rate, selecting, selected, toggle, disabled }) 
   );
 }
 
-function GeneratedImage({ item, rate, selecting, selected, toggle, disabled, onPreview }) {
-  const [loaded, setLoaded] = useState(false);
+function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio }) {
+  const [loadedId, setLoadedId] = useState(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
+  // Paired ads (1:1 or 4:5 with a 9:16): whether the edit goes to the other one too.
+  const [withPair, setWithPair] = useState(true);
+  const loaded = loadedId === current.id;
+  const versions = versionsOf(item);
+  const warnings = imageWarnings(current);
+  const meta = current.briefMeta || item.briefMeta;
+  const submit = async (event) => {
+    event?.preventDefault();
+    if (note.trim().length < 3 || sending) return;
+    setSending(true);
+    const started = await onEdit(item, current, note.trim(), Boolean(pairRatio) && withPair);
+    setSending(false);
+    if (started) { setNote(""); setNoteOpen(false); }
+  };
   return (
-    <article className="cs-generate-image-card group relative aspect-square" style={item.briefMeta?.aspect_ratio ? { aspectRatio: item.briefMeta.aspect_ratio.replace(":", " / ") }
-      : /^\d+x\d+$/.test(item.briefMeta?.actual_size || "") ? { aspectRatio: item.briefMeta.actual_size.replace("x", " / ") } : undefined}>
-      {!loaded && item.imageUrl && <div className="absolute inset-0 grid place-items-center"><Loader2 className="h-5 w-5 animate-spin text-[#6c3403]" /></div>}
-      {!item.imageUrl && <div className="absolute inset-0 grid place-items-center text-xs text-stone-500">Preview unavailable</div>}
-      {item.imageUrl && <button type="button" className="absolute inset-0 h-full w-full cursor-zoom-in" aria-label="View full image" onClick={() => onPreview(item)} disabled={selecting}><img
-        src={item.imageUrl}
+    <article className="cs-generate-image-card group relative aspect-square" style={meta?.aspect_ratio ? { aspectRatio: meta.aspect_ratio.replace(":", " / ") }
+      : /^\d+x\d+$/.test(meta?.actual_size || "") ? { aspectRatio: meta.actual_size.replace("x", " / ") } : undefined}>
+      {!loaded && current.imageUrl && <div className="absolute inset-0 grid place-items-center"><Loader2 className="h-5 w-5 animate-spin text-[#6c3403]" /></div>}
+      {!current.imageUrl && <div className="absolute inset-0 grid place-items-center text-xs text-stone-500">Preview unavailable</div>}
+      {current.imageUrl && <button type="button" className="absolute inset-0 h-full w-full cursor-zoom-in" aria-label={versions.length > 1 ? "View full image and switch versions" : "View full image"} onClick={onPreview} disabled={selecting}><img
+        key={current.id}
+        src={current.imageUrl}
         loading="lazy"
         alt={item.formatSlug || "Generated ad"}
-        onLoad={() => setLoaded(true)}
-        onError={() => setLoaded(true)}
+        onLoad={() => setLoadedId(current.id)}
+        onError={() => setLoadedId(current.id)}
         className={`h-full w-full object-contain transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
       /></button>}
+      {editing && <div className="cs-generate-editing" role="status"><Loader2 className="h-4 w-4 animate-spin" /> Applying edit…</div>}
       {selecting && <label className={`cs-generate-image-select ${selected ? "is-selected" : ""}`}>
         <Checkbox className="cs-generate-checkbox" aria-label={`Select ${item.formatSlug || "image"} ${item.briefMeta?.aspect_ratio || ""} ${item.id}`} checked={selected} onCheckedChange={() => toggle(item.id)} disabled={disabled} />
       </label>}
+      {!selecting && warnings.length > 0 && <span className="cs-generate-check-badge" title={warnings.join("\n")} aria-label={`${warnings.length} thing${warnings.length === 1 ? "" : "s"} to check: ${warnings.join("; ")}`}>
+        <AlertTriangle className="h-3 w-3" /> {warnings.length}
+      </span>}
+      {!selecting && !editing && current.imageUrl && !noteOpen && <button type="button" className="cs-generate-rating cs-generate-edit" aria-label="Edit this image" title="Edit this image" onClick={() => setNoteOpen(true)}>
+        <Pencil className="h-3.5 w-3.5" />
+      </button>}
+      {!selecting && noteOpen && <form className="cs-generate-edit-note" onSubmit={submit}>
+        <textarea autoFocus rows={3} maxLength={500} value={note} disabled={sending} placeholder="What should change? Everything else stays."
+          onChange={(event) => setNote(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) submit(event);
+            if (event.key === "Escape") { event.stopPropagation(); setNoteOpen(false); }
+          }} />
+        {pairRatio && <label className="cs-generate-edit-note__hint">
+          <input type="checkbox" checked={withPair} disabled={sending} onChange={(event) => setWithPair(event.target.checked)} />
+          Also edit the {pairRatio === "other" ? "paired" : pairRatio} version
+        </label>}
+        <div className="flex items-center justify-end gap-1.5">
+          <button type="button" className="cs-generate-edit-note__cancel" onClick={() => setNoteOpen(false)} disabled={sending}>Cancel</button>
+          <button type="submit" className="cs-generate-edit-note__apply" disabled={sending || note.trim().length < 3}>
+            {sending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Apply edit"}
+          </button>
+        </div>
+      </form>}
+      {!selecting && versions.length > 1 && <span className="cs-generate-version-badge" aria-label={`Version ${versions.indexOf(current) + 1} of ${versions.length}`}>{versions.indexOf(current) + 1}/{versions.length}</span>}
       {!selecting && <div className="absolute bottom-3 right-3 flex items-center gap-2 opacity-90 transition-opacity group-hover:opacity-100">
-        <button type="button" onClick={() => rate(item.id, "up")} className={`cs-generate-rating is-up ${item.myRating === "up" ? "is-active" : ""}`} aria-label="Thumbs up" aria-pressed={item.myRating === "up"}>
+        <button type="button" onClick={() => rate(current.id, "up")} className={`cs-generate-rating is-up ${current.myRating === "up" ? "is-active" : ""}`} aria-label="Thumbs up" aria-pressed={current.myRating === "up"}>
           <ThumbsUp className="h-3.5 w-3.5" />
         </button>
-        <button type="button" onClick={() => rate(item.id, "down")} className={`cs-generate-rating is-down ${item.myRating === "down" ? "is-active" : ""}`} aria-label="Thumbs down" aria-pressed={item.myRating === "down"}>
+        <button type="button" onClick={() => rate(current.id, "down")} className={`cs-generate-rating is-down ${current.myRating === "down" ? "is-active" : ""}`} aria-label="Thumbs down" aria-pressed={current.myRating === "down"}>
           <ThumbsDown className="h-3.5 w-3.5" />
         </button>
       </div>}
@@ -1164,8 +1292,10 @@ SidebarNumber.propTypes = { label: PropTypes.string.isRequired, value: PropTypes
 SidebarLoading.propTypes = { label: PropTypes.string.isRequired };
 SidebarInput.propTypes = { label: PropTypes.string.isRequired, type: PropTypes.string, value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired, onChange: PropTypes.func.isRequired, placeholder: PropTypes.string };
 Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
-GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.instanceOf(Set).isRequired, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool };
-GeneratedImage.propTypes = { item: PropTypes.object.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
+GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.instanceOf(Set).isRequired, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool,
+  pick: PropTypes.object.isRequired, setPick: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired, editing: PropTypes.instanceOf(Set).isRequired };
+GeneratedImage.propTypes = { item: PropTypes.object.isRequired, current: PropTypes.shape({ id: PropTypes.string.isRequired, imageUrl: PropTypes.string, briefMeta: PropTypes.object, myRating: PropTypes.string }).isRequired,
+  onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
 ResultSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
 TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired };
 TextResultCard.propTypes = { entry: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired };
