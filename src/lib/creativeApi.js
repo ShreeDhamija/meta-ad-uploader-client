@@ -105,6 +105,8 @@ export const creativeApi = {
   deleteLearning: (id) => request(`/learnings/${encodeURIComponent(id)}`, { method: "DELETE" }),
   runResearch: (productId, aiSelections) => request("/research/run", { method: "POST", body: { productId, aiSelections } }),
   getResearch: (productId) => request(`/research?productId=${encodeURIComponent(productId)}`),
+  // Per persona: share of spend, test status, and who Meta delivers its ads to.
+  getAudienceFit: (productId) => request(`/research/audience-fit?productId=${encodeURIComponent(productId)}`),
   expandPersona: (body) => request("/research/persona/expand", { method: "POST", body }),
   // Comments under the brand's own ads (Research → Ad comments).
   getAdComments: (productId) => request(`/ad-comments?productId=${encodeURIComponent(productId)}`),

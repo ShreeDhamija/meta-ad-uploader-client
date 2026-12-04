@@ -21,10 +21,10 @@ import CompetitorMatrix from "./CompetitorMatrix";
 import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
 import { verdictHint } from "../strategy-map";
 import PromoPill from "../PromoPill";
-import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, VERDICTS, briefNotes, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
+import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, columnAxisFor, VERDICTS, briefNotes, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
-const SOURCE_LABEL = { research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
+const SOURCE_LABEL = { angle: "Angle", research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const tierLabel = (idea) => [idea.tier?.replace(/_/g, " "), idea.format].filter(Boolean).join(" · ");
 const isVideo = (mediaType) => String(mediaType || "").toLowerCase().includes("video");
@@ -42,7 +42,10 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
-  const [axis, setAxis] = useState(DEFAULT_AXIS);
+  const [chosenAxis, setAxis] = useState(DEFAULT_AXIS);
+  // Rows are personas, except in the one angle × format view.
+  const [rowBy, setRowBy] = useState("persona");
+  const axis = columnAxisFor(chosenAxis, rowBy);
   const [month, setMonth] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -79,7 +82,7 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   const months = useMemo(() => (map ? monthOptions(map) : []), [map]);
   // The account's main metric decides what a verdict compares: CPA, or ROAS.
   const kpi = useKpi();
-  const grid = useMemo(() => (map ? buildGrid(map, { axis, month, kpi }) : null), [map, axis, month, kpi]);
+  const grid = useMemo(() => (map ? buildGrid(map, { axis, month, kpi, rowBy }) : null), [map, axis, month, kpi, rowBy]);
   const baseline = grid?.rules.baseline ?? null;
 
   // Everything clickable on the map, by id → what the detail panel shows for it.
@@ -103,13 +106,13 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
       const theme = axis === "theme" && cell.colKey !== "__none" ? cell.colKey : null;
       const pattern = axis === "pattern" && cell.colKey !== "__none" ? cell.colKey : null;
       out.set(cell.id, {
-        eyebrow: `Persona × ${axisLabel}`, title: `${row.persona.name} × ${cell.colLabel}`, verdict: cell.verdict, stats: cell.stats,
+        eyebrow: `${rowBy === "angle" ? "Angle" : "Persona"} × ${axisLabel}`, title: `${row.persona.name} × ${cell.colLabel}`, verdict: cell.verdict, stats: cell.stats,
         creatives: cell.creatives, ideas: cell.ideas, gap: cell.gap,
         create: row.persona.isPersona ? { persona: row.persona.name, stage, angle, format, hookStyle, theme, pattern, direction: cell.gap?.direction, why: cell.gap?.why } : null,
       });
     }
     return out;
-  }, [map, grid, axis]);
+  }, [map, grid, axis, rowBy]);
 
   // Nothing is open until something is picked, and a pick that a filter removed closes.
   const activeId = selectedId && details.has(selectedId) ? selectedId : null;
@@ -213,9 +216,11 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
         <div className="cs-sm-toolbar">
           {scopeSwitch}
           <div className="cs-weekly-switcher" role="tablist" aria-label="Columns">
-            {COLUMN_AXES.map((a) => (
-              <button key={a.key} type="button" role="tab" aria-selected={axis === a.key} onClick={() => setAxis(a.key)} className={`cs-weekly-switcher__item ${axis === a.key ? "is-active" : ""}`}>{a.label}</button>
-            ))}
+            {COLUMN_AXES.map((a) => {
+              const on = rowBy === "persona" && axis === a.key;
+              return <button key={a.key} type="button" role="tab" aria-selected={on} onClick={() => { setAxis(a.key); setRowBy("persona"); }} className={`cs-weekly-switcher__item ${on ? "is-active" : ""}`}>{a.label}</button>;
+            })}
+            <button type="button" role="tab" aria-selected={rowBy === "angle"} title="Angles as rows, formats as columns" onClick={() => { setRowBy("angle"); setSelectedId(null); }} className={`cs-weekly-switcher__item ${rowBy === "angle" ? "is-active" : ""}`}>Angle × Format</button>
           </div>
           {months.length > 0 && (
             <Select value={month || "all"} onValueChange={(value) => setMonth(value === "all" ? null : value)}>
@@ -265,7 +270,7 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 
         <div className="cs-sm-layout">
           <div className="min-w-0">
-            <Grid key={axis} grid={grid} axis={axis} media={media} activeId={activeId} onSelect={select} />
+            <Grid key={`${rowBy}|${axis}`} grid={grid} axis={axis} rowLabel={rowBy === "angle" ? "Angle" : "Persona"} media={media} activeId={activeId} onSelect={select} />
           </div>
         </div>
         {/* The cell's detail opens over the page, like the ad drawer, instead of squeezing the grid. */}
@@ -334,7 +339,7 @@ Thumbs.propTypes = { creatives: PropTypes.array.isRequired, media: PropTypes.obj
 const IdeaChip = ({ count }) => (count > 0 ? <span className="cs-sm-chip">{plural(count, "idea")} queued</span> : null);
 IdeaChip.propTypes = { count: PropTypes.number.isRequired };
 
-function Grid({ grid, axis, media, activeId, onSelect }) {
+function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
   const kpi = useKpi();
   // Scrolled sideways: the pinned persona column casts a shadow on what passes under it.
   const [scrolled, setScrolled] = useState(false);
@@ -345,7 +350,7 @@ function Grid({ grid, axis, media, activeId, onSelect }) {
       <div className={`cs-sm-grid ${scrolled ? "is-scrolled" : ""}`} style={style}>
         {split > 0 && <i className="cs-sm-divider" aria-hidden="true" />}
         <div className="cs-sm-row" aria-hidden="true">
-          <div className="cs-sm-colhead"><span>Persona</span></div>
+          <div className="cs-sm-colhead"><span>{rowLabel}</span></div>
           {grid.columns.map((col) => (
             <div key={col.key} className="cs-sm-colhead" title={col.label}>
               <strong>{col.label}</strong>
@@ -414,7 +419,7 @@ function Grid({ grid, axis, media, activeId, onSelect }) {
     </CsScrollArea>
   );
 }
-Grid.propTypes = { grid: PropTypes.object.isRequired, axis: PropTypes.string.isRequired, media: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired };
+Grid.propTypes = { grid: PropTypes.object.isRequired, axis: PropTypes.string.isRequired, rowLabel: PropTypes.string, media: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired };
 
 function BusyButton({ busy, children, ...props }) {
   return <button type="button" {...props}>{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{children}</button>;

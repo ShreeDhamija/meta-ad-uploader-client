@@ -18,6 +18,7 @@ import { useJobRunner } from "../JobsContext";
 import redditIcon from "@/assets/icons/signup/reddit.svg";
 import RunBy from "../run-by";
 import AdCommentsSection from "./AdCommentsSection";
+import { AudienceFitBlock, AudienceFitChip } from "./PersonaAudienceFit";
 
 const ORDER = [
   "reddit_sentiment", "competitor_scan", "brand_deep_dive", "consumer_research_report", "review_mining", "language_bank",
@@ -91,6 +92,15 @@ export default function ResearchView({ ctx }) {
   const [personaBusy, setPersonaBusy] = useState(null);
   const [addForm, setAddForm] = useState(null);
   const [openPersona, setOpenPersona] = useState(null);
+  // Audience fit per persona; the section simply stays hidden if it cannot load.
+  const [fit, setFit] = useState(null);
+  useEffect(() => {
+    setFit(null);
+    if (!selectedProductId) return undefined;
+    let active = true;
+    creativeApi.getAudienceFit(selectedProductId).then((r) => { if (active) setFit(r?.fit ?? null); }).catch(() => {});
+    return () => { active = false; };
+  }, [selectedProductId]);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async (productId, { silent = false } = {}) => {
@@ -278,6 +288,7 @@ export default function ResearchView({ ctx }) {
                     persona={persona}
                     index={index}
                     orange={index % 2 === 1}
+                    fit={fit}
                     onOpen={() => setOpenPersona(index)}
                   />
                 ))}
@@ -321,6 +332,7 @@ export default function ResearchView({ ctx }) {
 
       <PersonaDialog
         models={models}
+        fit={fit}
         persona={openPersona == null ? null : personas[openPersona]}
         index={openPersona}
         busy={openPersona != null && personaBusy === openPersona}
@@ -355,7 +367,7 @@ function adEvidenceLine(evidence) {
   return parts.join(" · ");
 }
 
-function PersonaCard({ persona, index, orange, onOpen }) {
+function PersonaCard({ persona, index, orange, fit, onOpen }) {
   const angles = toDisplayList(findValue(persona, ["angles", "angle"]));
   const name = personaName(persona, index);
   const summary = typeof persona.description === "string" ? persona.description.trim() : "";
@@ -370,11 +382,12 @@ function PersonaCard({ persona, index, orange, onOpen }) {
         </div>
       </header>
       <div className="cs-persona-card__body">
-        {(summary || evidence) && (
+        {(summary || evidence || fit?.mapped) && (
           <div className="cs-persona-card__summary">
             <h4>Summary</h4>
             {summary && <p>{summary}</p>}
             {evidence && <small>{evidence}</small>}
+            <AudienceFitChip fit={fit} persona={persona} />
           </div>
         )}
         <h4>Angles</h4>
@@ -389,7 +402,7 @@ function PersonaCard({ persona, index, orange, onOpen }) {
   );
 }
 
-function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, models }) {
+function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, models, fit }) {
   const [refining, setRefining] = useState(false);
   const [instructions, setInstructions] = useState("");
   const name = personaName(persona, index);
@@ -427,6 +440,7 @@ function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, models })
         </DialogHeader>
         {persona && (
           <div className="cs-research-modal__scroll">
+            <AudienceFitBlock fit={fit} persona={persona} />
             <PersonaProfile persona={persona} />
             <div className="cs-persona-refine">
               <button type="button" onClick={() => setRefining((current) => !current)} className="cs-research-add-button">
@@ -697,6 +711,7 @@ PersonaCard.propTypes = {
   persona: PropTypes.object.isRequired,
   index: PropTypes.number.isRequired,
   orange: PropTypes.bool,
+  fit: PropTypes.object,
   onOpen: PropTypes.func.isRequired,
 };
 PersonaDialog.propTypes = {
@@ -704,6 +719,7 @@ PersonaDialog.propTypes = {
   persona: PropTypes.object,
   index: PropTypes.number,
   busy: PropTypes.bool,
+  fit: PropTypes.object,
   onOpenChange: PropTypes.func.isRequired,
   onRefine: PropTypes.func.isRequired,
 };

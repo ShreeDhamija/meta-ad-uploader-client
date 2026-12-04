@@ -19,6 +19,10 @@ export const COLUMN_AXES = [
   { key: "pattern", label: "Pattern" },
 ];
 export const DEFAULT_AXIS = "hook";
+/** Angle rows shown before the rest fold into "Other angles". */
+export const ANGLE_ROW_LIMIT = 10;
+/** Angle rows are one dedicated view, angle × format: the columns are always formats. */
+export const columnAxisFor = (axis, rowBy) => (rowBy === "angle" ? "format" : axis);
 
 /** Verdict wording for a ROAS account (ROAS is better when higher). */
 export const ROAS_VERDICT_HINTS = {
@@ -149,21 +153,45 @@ function columnsFor(map, creatives, axis) {
 }
 
 /**
+ * Angle rows: the top ANGLE_ROW_LIMIT angles by spend, then everything else as
+ * one "Other angles" row, then the ads with no angle. Angle names are compared
+ * as written; the ads name them, so there is no list to match against.
+ */
+function angleRows(creatives) {
+  const spendBy = new Map();
+  for (const c of creatives) spendBy.set(c.angle || NO_VALUE, (spendBy.get(c.angle || NO_VALUE) || 0) + c.spend);
+  const named = [...spendBy].filter(([k]) => k !== NO_VALUE).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const rows = named.slice(0, ANGLE_ROW_LIMIT).map((angle) => ({ key: "angle|" + angle, name: angle, description: null, match: (c) => c.angle === angle }));
+  const rest = named.slice(ANGLE_ROW_LIMIT);
+  if (rest.length) {
+    const others = new Set(rest);
+    rows.push({ key: "angle|__other", name: "Other angles", description: rest.length + " angles with less spend: " + rest.join(", "), match: (c) => others.has(c.angle) });
+  }
+  if (spendBy.has(NO_VALUE)) rows.push({ key: "angle|" + NO_VALUE, name: "No angle", description: null, match: (c) => !c.angle });
+  return rows.map((r) => ({ ...r, source: "angle", angles: [], isPersona: false }));
+}
+
+/**
  * The coverage grid: one row per persona, one column per value of `axis`.
  * The audit's gaps carry a persona and an awareness stage, so they sit in
  * cells only on the stage axis. Queued ideas sit in cells on the stage axis
  * (by stage) and the angle axis (by angle name); elsewhere they stay on the row.
+ *
+ * `rowBy: "angle"` lays the same ads out by angle (see angleRows). Queued ideas
+ * and audit gaps belong to personas, so that layout shows neither.
  */
-export function buildGrid(map, { axis = DEFAULT_AXIS, month = null, kpi = "cpa" } = {}) {
+export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi = "cpa", rowBy = "persona" } = {}) {
+  const byAngle = rowBy === "angle";
+  const axis = columnAxisFor(wanted, rowBy);
   const creatives = inMonth(map, month);
   const rules = verdictRules(map.totals, kpi);
   const columns = columnsFor(map, creatives, axis);
   const onStage = axis === "stage";
-  const rowDefs = map.personas.map((p) => ({ ...p, isPersona: true }));
-  if (creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads the latest audit didn't group.", angles: [], isPersona: false });
+  const rowDefs = byAngle ? angleRows(creatives) : map.personas.map((p) => ({ ...p, isPersona: true }));
+  if (!byAngle && creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads the latest audit didn't group.", angles: [], isPersona: false });
 
   const rows = rowDefs.map((persona) => {
-    const mine = creatives.filter((c) => (c.personaKey || NO_PERSONA) === persona.key);
+    const mine = byAngle ? creatives.filter(persona.match) : creatives.filter((c) => (c.personaKey || NO_PERSONA) === persona.key);
     const ideas = persona.isPersona ? map.ideas.filter((i) => i.personaKey === persona.key) : [];
     const lane = axis === "angle" && persona.isPersona ? buildLane(map, persona.key, { month }) : null;
     const cells = columns.map((col) => {
@@ -183,7 +211,7 @@ export function buildGrid(map, { axis = DEFAULT_AXIS, month = null, kpi = "cpa" 
     return { persona, cells, stats, verdict: verdictOf(stats, rules), ideas };
   });
 
-  const personaCells = rows.filter((r) => r.persona.isPersona).flatMap((r) => r.cells).filter((c) => c.colKey !== NO_VALUE && !c.isSuggested);
+  const personaCells = rows.filter((r) => byAngle || r.persona.isPersona).flatMap((r) => r.cells).filter((c) => c.colKey !== NO_VALUE && !c.isSuggested);
   const top = [...columns].sort((a, b) => b.spend - a.spend)[0] || null;
   return {
     rules, columns, rows,
