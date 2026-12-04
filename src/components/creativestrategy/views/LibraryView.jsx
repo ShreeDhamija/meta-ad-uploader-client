@@ -20,6 +20,7 @@ import { ViewLoading, EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import "./library.css";
 import { RunByNote } from "../run-by";
+import { FactWarnings } from "../FactWarnings";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://api.withblip.com";
 
@@ -400,6 +401,7 @@ function LibraryCard({ item, updating, setStatus, personaLabels, selectable, pic
         )}
         <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm font-normal leading-6 text-[#342923]">{item.content}</p>
       </div>
+      <FactWarnings flags={item.metadata?.fact_flags} className="mt-3" />
 
       {(statusLabel || personas.length > 0) && (
         <div className="mt-4 flex flex-wrap items-center gap-1.5">

@@ -1,6 +1,7 @@
 // Intelligence (= the source app's "Insights" tab). The detailed sections use
 // creative_strategy_audit aggregates plus per-ad ad_creative_insights evidence.
 import { useCallback, useEffect, useRef, useState } from "react";
+import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Zap } from "lucide-react";
 import { matchInsightAds, funnelBuckets } from "../insight-metrics";
@@ -654,7 +655,7 @@ VisualOpenersSection.propTypes = { openers: PropTypes.any, ads: PropTypes.array.
 
 function AdEvidenceCard({ ad, onOpen }) {
   const kpi = useKpi();
-  const content = <><CreativeThumbnail ad={ad} /><div className="min-w-0 flex-1"><strong className="block truncate text-[13px] text-neutral-800">{ad.adName || "Unnamed"}</strong><MetricPills className="mt-1.5" compact items={[`${money(ad.spend)} spend`, kpiPill(kpi, ad), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% HR` : null]} /></div><MediaTag mediaType={ad.mediaType} />{onOpen && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />}</>;
+  const content = <><CreativeThumbnail ad={ad} /><div className="min-w-0 flex-1"><strong className="block truncate text-[13px] text-neutral-800">{ad.adName || "Unnamed"}</strong>{ad.isPromo && <PromoPill offer={ad.offer} />}<MetricPills className="mt-1.5" compact items={[`${money(ad.spend)} spend`, kpiPill(kpi, ad), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% HR` : null]} /></div><MediaTag mediaType={ad.mediaType} />{onOpen && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />}</>;
   if (!onOpen) return <div className="cs-intel-evidence-card">{content}</div>;
   return <button type="button" onClick={() => onOpen(ad)} className="cs-intel-evidence-card is-button" aria-label={`Open details for ${ad.adName || "ad"}`}>{content}</button>;
 }

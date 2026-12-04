@@ -20,6 +20,7 @@ import { useJobRunner } from "../JobsContext";
 import { toast } from "sonner";
 import RunBy from "../run-by";
 import { kpiPill, useKpi } from "../kpi";
+import { FactWarningChip, FactWarnings } from "../FactWarnings";
 
 const CREATIVITY = [
   { key: "inspired", label: "Inspired (new ad, same look)" },
@@ -1067,6 +1068,7 @@ function TextResultCard({ entry, onOpen }) {
         {concept.awareness_stage && <Tag>{sentenceLabel(concept.awareness_stage)}</Tag>}
         {entry.fromWeekly && <Tag>From Weekly Strategy</Tag>}
         {entry.fromInsights && <Tag>From Insights</Tag>}
+        <FactWarningChip brief={brief} />
       </span>
       <ReferenceLine reference={entry.reference} />
       {concept.angle && <span className="text-xs text-stone-600"><strong className="font-semibold text-stone-700">Angle:</strong> {concept.angle}</span>}
@@ -1111,6 +1113,7 @@ function TextResultDialog({ entry, onClose }) {
               {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction}</p>}
             </div>}
             <ReferenceBlock reference={entry.reference} />
+            <FactWarnings brief={brief} />
             {brief.hooks?.length > 0 && <ResultSection title="Hooks"><ul className="list-disc space-y-1 pl-5">{brief.hooks.map((hook, index) => <li key={index}>{hook}</li>)}</ul></ResultSection>}
             {brief.headlines?.length > 0 && <ResultSection title="Headlines"><ul className="list-disc space-y-1 pl-5">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ul></ResultSection>}
             {brief.script && <ResultSection title="Script"><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}

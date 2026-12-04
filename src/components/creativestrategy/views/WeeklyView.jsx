@@ -17,6 +17,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
 import { useJobRunner, useJobs } from "../JobsContext";
 import RunBy from "../run-by";
+import { FactWarnings } from "../FactWarnings";
 
 const isActive = (job) => job.status == null || job.status === "queued" || job.status === "running";
 
@@ -279,6 +280,8 @@ export default function WeeklyView({ ctx }) {
           </button>
           {selectedBrandId && <div className="space-y-1 text-right text-[11px] text-neutral-500">
             <p>Last run: {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}{lastRunAt && run?.by && <>{" "}<RunBy uid={run.by.uid} auto={run.by.auto} /></>}</p>
+            {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
+            {run?.summary?.sizing?.reason && <p title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{run.summary.sizing.reason}</p>}
             <p>Next run: {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time> (Sydney time)</> : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}</p>
           </div>}
           </div>
@@ -472,6 +475,7 @@ function ConceptCard({ idea, brief, briefing, generatingStatics, updating, appro
         </div>
 
         {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
+        {brief && <FactWarnings brief={brief} className="mb-2" />}
         {brief && <Brief brief={brief} />}
       </div>
     </article>

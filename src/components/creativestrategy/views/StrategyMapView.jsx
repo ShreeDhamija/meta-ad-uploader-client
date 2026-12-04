@@ -20,6 +20,7 @@ import AdDetailDrawer from "./AdDetailDrawer";
 import CompetitorMatrix from "./CompetitorMatrix";
 import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
 import { verdictHint } from "../strategy-map";
+import PromoPill from "../PromoPill";
 import { COLUMN_AXES, DEFAULT_AXIS, MAP_LAYOUTS, STAGE_LABELS, SUGGESTED, VERDICTS, briefNotes, buildBoard, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
@@ -100,10 +101,12 @@ export default function StrategyMapView({ ctx, view = "grid", onViewChange = () 
       const angle = axis === "angle" && cell.colKey !== "__none" ? cell.colKey : null;
       const format = axis === "format" && cell.colKey !== "__none" ? cell.colKey : null;
       const hookStyle = axis === "hook" && cell.colKey !== "__none" ? cell.colKey : null;
+      const theme = axis === "theme" && cell.colKey !== "__none" ? cell.colKey : null;
+      const pattern = axis === "pattern" && cell.colKey !== "__none" ? cell.colKey : null;
       out.set(cell.id, {
         eyebrow: `Persona × ${axisLabel}`, title: `${row.persona.name} × ${cell.colLabel}`, verdict: cell.verdict, stats: cell.stats,
         creatives: cell.creatives, ideas: cell.ideas, gap: cell.gap,
-        create: row.persona.isPersona ? { persona: row.persona.name, stage, angle, format, hookStyle, direction: cell.gap?.direction, why: cell.gap?.why } : null,
+        create: row.persona.isPersona ? { persona: row.persona.name, stage, angle, format, hookStyle, theme, pattern, direction: cell.gap?.direction, why: cell.gap?.why } : null,
       });
     }
     for (const card of [...board.scale, ...board.fix, ...board.stop, ...board.early]) out.set(`card|${card.id}`, {
@@ -579,7 +582,7 @@ IdeaCard.propTypes = { idea: PropTypes.object.isRequired, actions: actionsShape.
 function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, onClose }) {
   const kpi = useKpi();
   const creatives = detail.creatives;
-  const filled = [detail.create?.persona && "persona", detail.create?.stage && "awareness stage", detail.create?.angle && "angle", detail.create?.format && "format", detail.create?.hookStyle && "hook style", detail.create?.direction && "the audit's direction"].filter(Boolean);
+  const filled = [detail.create?.persona && "persona", detail.create?.stage && "awareness stage", detail.create?.angle && "angle", detail.create?.format && "format", detail.create?.hookStyle && "hook style", detail.create?.theme && "messaging theme", detail.create?.pattern && "pattern", detail.create?.direction && "the audit's direction"].filter(Boolean);
   // On the Research column the ideas are listed under their angle; the rest follow below.
   const listed = new Set((detail.suggested || []).flatMap((s) => s.ideas.map((i) => i.id)));
   const ideas = detail.ideas.filter((i) => !listed.has(i.id));
@@ -676,6 +679,7 @@ function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
             {creative.window === "30d" && <span title="This ad isn't in the six-month review, so these are its last 30 days">last 30 days</span>}
           </div>
           <div className="cs-sm-ad__tags">
+            {creative.isPromo && <PromoPill offer={creative.offer} />}
             {batch && <span>Launched {batch.monthLabel}</span>}
             {creative.angle && <span title="Angle, as Insights tagged this ad">{creative.angle}</span>}
             {creative.hookStyle && <span title="Hook style">{creative.hookStyle}</span>}

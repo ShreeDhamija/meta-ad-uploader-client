@@ -15,6 +15,8 @@ export const COLUMN_AXES = [
   { key: "angle", label: "Angle" },
   { key: "format", label: "Format" },
   { key: "stage", label: "Awareness stage" },
+  { key: "theme", label: "Messaging theme" },
+  { key: "pattern", label: "Pattern" },
 ];
 export const DEFAULT_AXIS = "hook";
 export const MAP_LAYOUTS = [{ key: "grid", label: "Coverage grid" }, { key: "board", label: "Action board" }];
@@ -105,27 +107,33 @@ export function cpaDelta(cpa, baseline) {
 
 const inMonth = (map, month) => (month ? map.creatives.filter((c) => c.month === month) : map.creatives);
 
-function columnValue(creative, axis) {
-  if (axis === "stage") return creative.stage || NO_VALUE;
-  if (axis === "hook") return creative.hookStyle || NO_VALUE;
-  if (axis === "angle") return creative.angle || NO_VALUE;
-  return creative.format || NO_VALUE;
+// The column(s) a creative sits in. Theme and pattern come from the Insights
+// audit; an ad has one theme but can match several patterns, so on the pattern
+// axis it appears in each of them (and column shares can add up to over 100%).
+function columnValues(creative, axis) {
+  if (axis === "pattern") return creative.patterns?.length ? creative.patterns : [NO_VALUE];
+  if (axis === "stage") return [creative.stage || NO_VALUE];
+  if (axis === "hook") return [creative.hookStyle || NO_VALUE];
+  if (axis === "angle") return [creative.angle || NO_VALUE];
+  if (axis === "theme") return [creative.theme || NO_VALUE];
+  return [creative.format || NO_VALUE];
 }
+const UNTAGGED = { hook: "Statics", format: "No format", angle: "No angle", stage: "No stage", theme: "No theme", pattern: "No pattern" };
 
 function columnsFor(map, creatives, axis) {
   const total = creatives.reduce((s, c) => s + c.spend, 0);
   const column = (key, label) => {
-    const spend = creatives.filter((c) => columnValue(c, axis) === key).reduce((s, c) => s + c.spend, 0);
+    const spend = creatives.filter((c) => columnValues(c, axis).includes(key)).reduce((s, c) => s + c.spend, 0);
     return { key, label, spend, share: total > 0 ? spend / total : 0 };
   };
   // Only video ads get a hook style, so the ads without one are the statics.
-  const untagged = axis === "hook" ? "Statics" : axis === "format" ? "No format" : axis === "angle" ? "No angle" : "No stage";
+  const untagged = UNTAGGED[axis] || "No value";
   if (axis === "stage") {
     const cols = map.stages.map((s) => column(s, STAGE_LABELS[s] || s));
     return creatives.some((c) => !c.stage) ? [...cols, column(NO_VALUE, untagged)] : cols;
   }
-  // Hook style, angle and format have no fixed list: the values in use, biggest first.
-  const keys = [...new Set(creatives.map((c) => columnValue(c, axis)))];
+  // Hook style, angle, format, theme and pattern have no fixed list: the values in use, biggest first.
+  const keys = [...new Set(creatives.flatMap((c) => columnValues(c, axis)))];
   const cols = keys.map((k) => column(k, k === NO_VALUE ? untagged : k.charAt(0).toUpperCase() + k.slice(1))).sort((a, b) => (a.key === NO_VALUE) - (b.key === NO_VALUE) || b.spend - a.spend);
   // Format and hook style come from preset lists, so the ones this account
   // has never run close the row as open columns, after a divider.
@@ -164,7 +172,7 @@ export function buildGrid(map, { axis = DEFAULT_AXIS, month = null, kpi = "cpa" 
         const waiting = lane ? [...suggested.flatMap((s) => s.ideas), ...lane.otherIdeas] : [];
         return { id: `${persona.key}|${col.key}`, personaKey: persona.key, colKey: col.key, colLabel: col.label, isSuggested: true, suggested, creatives: [], ideas: waiting, gap: null, stats: summarize([]), verdict: waiting.length ? "idea" : "none" };
       }
-      const list = mine.filter((c) => columnValue(c, axis) === col.key);
+      const list = mine.filter((c) => columnValues(c, axis).includes(col.key));
       const cellIdeas = onStage ? ideas.filter((i) => i.stage === col.key) : lane ? lane.running.find((r) => r.angle === col.key)?.ideas || [] : [];
       const gap = onStage && persona.isPersona ? map.gaps.find((g) => g.personaKey === persona.key && g.stage === col.key) || null : null;
       const stats = summarize(list, kpi);
@@ -275,12 +283,14 @@ export function monthOptions(map) {
 }
 
 /** Everything a one-click brief needs to know about where it was started from. */
-export function briefNotes({ stage, angle, format, hookStyle, direction, why }) {
+export function briefNotes({ stage, angle, format, hookStyle, theme, pattern, direction, why }) {
   return [
     stage && `Awareness stage: ${STAGE_LABELS[stage] || stage}.`,
     angle && `Angle: ${angle}.`,
     format && `Creative format: ${format}.`,
     hookStyle && `Hook style: ${hookStyle}.`,
+    theme && `Messaging theme: ${theme}.`,
+    pattern && `Creative pattern to follow: ${pattern}.`,
     direction && `Direction from the creative strategy audit: ${direction}`,
     why && `Why this matters: ${why}`,
   ].filter(Boolean).join("\n");

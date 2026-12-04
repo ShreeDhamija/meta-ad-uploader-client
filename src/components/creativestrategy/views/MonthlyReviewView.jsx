@@ -18,6 +18,7 @@ import { useJobRunner } from "../JobsContext";
 import RunBy from "../run-by";
 import { KPI_LABEL, formatKpi, kpiFromTotals, kpiTone, useKpi } from "../kpi";
 import StrategyMapView from "./StrategyMapView";
+import PromoPill from "../PromoPill";
 
 // The map is the default; the original review (leaderboard + concepts per
 // launch month) stays as its own tab.
@@ -458,8 +459,9 @@ function ConceptCard({ concept, monthSpend, avgCpa, media, token, onPreview }) {
             </div>
           )}
 
-          {winner && (winner.tags?.persona || winner.tags?.primary_angle || !winner.analyzed) && (
+          {winner && (winner.tags?.persona || winner.tags?.primary_angle || winner.promo_offer || !winner.analyzed) && (
             <div className="cs-intel-tag-row">
+              {winner.promo_offer && <PromoPill offer={winner.promo_offer} />}
               {winner.tags?.persona && <span className="cs-intel-attribute-pill is-tone-2" title="Persona (from the Insights audit)">{winner.tags.persona}</span>}
               {winner.tags?.primary_angle && <span className="cs-intel-attribute-pill is-tone-1" title="Angle (from the Insights analysis)">{winner.tags.primary_angle}</span>}
               {!winner.analyzed && <span className="text-[11px] text-neutral-500">Winner not analyzed yet, so no tags</span>}

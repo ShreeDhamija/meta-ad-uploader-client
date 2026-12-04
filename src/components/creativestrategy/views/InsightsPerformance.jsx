@@ -10,6 +10,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Flame, Play, Rocket, Search, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CsScrollArea } from "../ui";
 import { AdThumbImg } from "../meta-media";
+import PromoPill from "../PromoPill";
 
 const VIDEO_COLOR = "#2563eb";
 const STATIC_COLOR = "#f59e0b";
@@ -312,6 +313,7 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
         {openDetails
           ? <button type="button" onClick={open} className="cs-top-card__name is-link" title={`${ad.adName || "Unnamed"} · open details`}>{ad.adName || "Unnamed"}</button>
           : <p className="cs-top-card__name" title={ad.adName || "Unnamed"}>{ad.adName || "Unnamed"}</p>}
+        {ad.isPromo && <div><PromoPill offer={ad.offer} /></div>}
 
         <div className="cs-top-card__headline">
           <div>

@@ -3,6 +3,7 @@
 // comes from the ad_creative_insights row; the media player and thumbnails
 // need an <AdMediaProvider> above it for the product.
 import { useState } from "react";
+import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
 import { ExternalLink, Loader2, Sparkles, X, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -75,7 +76,7 @@ export function HookDetails({ hook, variant = "inline", averages = null }) {
       ["Avg watch", hook.avgWatchTime > 0 ? `${Number(hook.avgWatchTime).toFixed(1)}s` : "—"],
     ] : []),
   ];
-  const tagRow = tags.length > 0 && <div className="cs-intel-tag-row">{tags.map((tag, tagIndex) => <span key={tag} className={`cs-intel-attribute-pill is-tone-${tagIndex % 4}`}>{tag}</span>)}</div>;
+  const tagRow = (tags.length > 0 || hook.isPromo) && <div className="cs-intel-tag-row">{hook.isPromo && <PromoPill offer={hook.offer} />}{tags.map((tag, tagIndex) => <span key={tag} className={`cs-intel-attribute-pill is-tone-${tagIndex % 4}`}>{tag}</span>)}</div>;
   const scorecards = <dl className="cs-ad-drawer__stats">{drawerStats.map(([label, value, comparison]) => <div key={label}>
     <dt>{label}</dt>
     <dd>{value}{comparison && <small className={comparison.tone}>{comparison.label}</small>}</dd>
