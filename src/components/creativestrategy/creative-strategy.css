@@ -1228,58 +1228,71 @@ html body #root .creative-strategy button.cs-generate-switcher__item.is-active {
   background: rgba(49, 11, 0, 0.85);
 }
 
-/* The in-place note that asks what the edit should change. */
+.cs-generate-edit.is-open {
+  background: rgba(49, 11, 0, 0.9);
+}
+
+/* The edit note: a popover beside the image (not clipped by the card). No box
+   around the text, just a cursor, with the actions underneath. */
 .cs-generate-edit-note {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  left: 8px;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid rgba(59, 23, 11, 0.3);
-  border-radius: 14px;
+  width: min(400px, calc(100vw - 24px));
+  padding: 16px 16px 12px;
+  border: 1px solid rgba(59, 23, 11, 0.22);
+  border-radius: 18px;
   background: #fff;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
 }
 
 .cs-generate-edit-note textarea {
+  display: block;
   width: 100%;
+  min-height: 150px;
   resize: none;
-  border: 1px solid #e2e2e2;
-  border-radius: 10px;
-  padding: 6px 8px;
+  border: 0;
+  padding: 0;
   color: #292929;
-  font-size: 12px;
-  line-height: 1.4;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+  line-height: 1.5;
   outline: none;
 }
 
-.cs-generate-edit-note textarea:focus {
-  border-color: #6c3403;
+.cs-generate-edit-note textarea:focus,
+.cs-generate-edit-note textarea:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+.cs-generate-edit-note__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .cs-generate-edit-note__hint {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  margin-right: auto;
   cursor: pointer;
   color: #6b6b6b;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
 .cs-generate-edit-note__cancel,
 .cs-generate-edit-note__apply {
   display: inline-flex;
-  height: 26px;
+  height: 32px;
   align-items: center;
   justify-content: center;
-  padding: 0 10px;
-  border-radius: 9px;
-  font-size: 11px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1287,8 +1300,12 @@ html body #root .creative-strategy button.cs-generate-switcher__item.is-active {
   color: #6b6b6b;
 }
 
+.cs-generate-edit-note__cancel:hover {
+  color: #1d1d1d;
+}
+
 .cs-generate-edit-note__apply {
-  min-width: 74px;
+  min-width: 92px;
   color: #fff;
   background: linear-gradient(0deg, #414141 0%, #000 77.88%);
 }

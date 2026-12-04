@@ -13,6 +13,7 @@ import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorBanner } from "../ui";
@@ -900,9 +901,15 @@ function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pi
   // Match the visual group order, including square/portrait pairs.
   const previewItems = Array.from(groups.values()).flatMap((group) => [...group].sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16"))).filter((item) => shownVersion(item, pick).imageUrl);
   const preview = previewItems.find((item) => item.id === previewId) || null;
+  // Looking at an older version is for the expanded view only: leaving it
+  // (closing, or moving to another image) puts the card back on the latest.
+  const leavePreview = (nextId) => {
+    if (previewId && previewId !== nextId) setPick(previewId, null);
+    setPreviewId(nextId);
+  };
   const navigatePreview = (direction) => {
     const index = previewItems.findIndex((item) => item.id === previewId);
-    setPreviewId(previewItems[(index + direction + previewItems.length) % previewItems.length]?.id ?? previewId);
+    leavePreview(previewItems[(index + direction + previewItems.length) % previewItems.length]?.id ?? previewId);
   };
   const versions = preview ? versionsOf(preview) : [];
   const current = preview ? shownVersion(preview, pick) : null;
@@ -919,7 +926,7 @@ function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pi
         </div>)}
       </div>)}
     </div>
-    <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
+    <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) leavePreview(null); }}>
       <DialogContent hideClose disableSlide aria-describedby={undefined} onKeyDown={(event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); navigatePreview(event.key === "ArrowLeft" ? -1 : 1); }
       }} overlayClassName="bg-black/80" className="w-auto max-w-[95vw] gap-0 border-0 bg-transparent p-0 shadow-none outline-none">
@@ -988,27 +995,33 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
       {!selecting && warnings.length > 0 && <span className="cs-generate-check-badge" title={warnings.join("\n")} aria-label={`${warnings.length} thing${warnings.length === 1 ? "" : "s"} to check: ${warnings.join("; ")}`}>
         <AlertTriangle className="h-3 w-3" /> {warnings.length}
       </span>}
-      {!selecting && !editing && current.imageUrl && !noteOpen && <button type="button" className="cs-generate-rating cs-generate-edit" aria-label="Edit this image" title="Edit this image" onClick={() => setNoteOpen(true)}>
-        <Pencil className="h-3.5 w-3.5" />
-      </button>}
-      {!selecting && noteOpen && <form className="cs-generate-edit-note" onSubmit={submit}>
-        <textarea autoFocus rows={3} maxLength={500} value={note} disabled={sending} placeholder="What should change? Everything else stays."
-          onChange={(event) => setNote(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) submit(event);
-            if (event.key === "Escape") { event.stopPropagation(); setNoteOpen(false); }
-          }} />
-        {pairRatio && <label className="cs-generate-edit-note__hint">
-          <input type="checkbox" checked={withPair} disabled={sending} onChange={(event) => setWithPair(event.target.checked)} />
-          Also edit the {pairRatio === "other" ? "paired" : pairRatio} version
-        </label>}
-        <div className="flex items-center justify-end gap-1.5">
-          <button type="button" className="cs-generate-edit-note__cancel" onClick={() => setNoteOpen(false)} disabled={sending}>Cancel</button>
-          <button type="submit" className="cs-generate-edit-note__apply" disabled={sending || note.trim().length < 3}>
-            {sending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Apply edit"}
+      {/* The note opens as a popover beside the image, so it can be larger than
+          the card. Clicking anywhere else (another pencil included) closes it,
+          which also keeps it to one open at a time. */}
+      {!selecting && !editing && current.imageUrl && <Popover open={noteOpen} onOpenChange={(open) => { if (!sending) setNoteOpen(open); }}>
+        <PopoverTrigger asChild>
+          <button type="button" className={`cs-generate-rating cs-generate-edit ${noteOpen ? "is-open" : ""}`} aria-label="Edit this image" title="Edit this image">
+            <Pencil className="h-3.5 w-3.5" />
           </button>
-        </div>
-      </form>}
+        </PopoverTrigger>
+        <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={12} className="cs-generate-edit-note w-[min(400px,calc(100vw-24px))] rounded-[18px] p-4 pb-3">
+          <form onSubmit={submit}>
+            <textarea autoFocus rows={6} maxLength={500} value={note} disabled={sending} aria-label="What should change" placeholder="What should change? Everything else stays the same."
+              onChange={(event) => setNote(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) submit(event); }} />
+            <div className="cs-generate-edit-note__footer">
+              {pairRatio && <label className="cs-generate-edit-note__hint">
+                <input type="checkbox" checked={withPair} disabled={sending} onChange={(event) => setWithPair(event.target.checked)} />
+                Also edit the {pairRatio === "other" ? "paired" : pairRatio} version
+              </label>}
+              <button type="button" className="cs-generate-edit-note__cancel" onClick={() => setNoteOpen(false)} disabled={sending}>Cancel</button>
+              <button type="submit" className="cs-generate-edit-note__apply" disabled={sending || note.trim().length < 3}>
+                {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Apply edit"}
+              </button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>}
       {!selecting && versions.length > 1 && <span className="cs-generate-version-badge" aria-label={`Version ${versions.indexOf(current) + 1} of ${versions.length}`}>{versions.indexOf(current) + 1}/{versions.length}</span>}
       {!selecting && <div className="absolute bottom-3 right-3 flex items-center gap-2 opacity-90 transition-opacity group-hover:opacity-100">
         <button type="button" onClick={() => rate(current.id, "up")} className={`cs-generate-rating is-up ${current.myRating === "up" ? "is-active" : ""}`} aria-label="Thumbs up" aria-pressed={current.myRating === "up"}>
