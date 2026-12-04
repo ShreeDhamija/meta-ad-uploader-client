@@ -24,7 +24,7 @@ import PromoPill from "../PromoPill";
 import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, columnAxisFor, VERDICTS, briefNotes, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
-const SOURCE_LABEL = { angle: "Angle", research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
+const SOURCE_LABEL = { research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const tierLabel = (idea) => [idea.tier?.replace(/_/g, " "), idea.format].filter(Boolean).join(" · ");
 const isVideo = (mediaType) => String(mediaType || "").toLowerCase().includes("video");
@@ -350,7 +350,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
       <div className={`cs-sm-grid ${scrolled ? "is-scrolled" : ""}`} style={style}>
         {split > 0 && <i className="cs-sm-divider" aria-hidden="true" />}
         <div className="cs-sm-row" aria-hidden="true">
-          <div className="cs-sm-colhead"><span>{rowLabel}</span></div>
+          <div className="cs-sm-colhead">{rowLabel === "Angle" ? <strong>{rowLabel}</strong> : <span>{rowLabel}</span>}</div>
           {grid.columns.map((col) => (
             <div key={col.key} className="cs-sm-colhead" title={col.label}>
               <strong>{col.label}</strong>
@@ -371,10 +371,10 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
               {/* The pinned column: a plain white backing, so nothing shows around the card's corners. */}
               <div className="cs-sm-pin">
               <div className="cs-sm-rowhead" title={row.persona.description || undefined}>
-                <span className={`cs-sm-source is-${row.persona.source}`}>{SOURCE_LABEL[row.persona.source] || "Research"}</span>
+                {row.persona.source !== "angle" && <span className={`cs-sm-source is-${row.persona.source}`}>{SOURCE_LABEL[row.persona.source] || "Research"}</span>}
                 <h3>{row.persona.name}</h3>
                 <div className="cs-sm-rowhead__stats">
-                  {row.stats.count ? <>{money(row.stats.spend)} · {statLine(row.stats, grid.rules.baseline)}</> : "No ads yet"}
+                  {row.stats.count ? <>{money(row.stats.spend)} · {statLine(row.stats, null)}</> : "No ads yet"}
                   {rowIdeas > 0 && <><br />{plural(rowIdeas, "idea")} queued</>}
                 </div>
               </div>
