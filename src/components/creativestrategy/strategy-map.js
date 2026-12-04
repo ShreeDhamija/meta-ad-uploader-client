@@ -14,7 +14,6 @@ export const COLUMN_AXES = [
   { key: "hook", label: "Hook style" },
   { key: "angle", label: "Angle" },
   { key: "format", label: "Format" },
-  { key: "onScreen", label: "On screen" },
   { key: "stage", label: "Awareness stage" },
   { key: "theme", label: "Messaging theme" },
   { key: "pattern", label: "Pattern" },
@@ -116,10 +115,9 @@ function columnValues(creative, axis) {
   if (axis === "hook") return [creative.hookStyle || NO_VALUE];
   if (axis === "angle") return [creative.angle || NO_VALUE];
   if (axis === "theme") return [creative.theme || NO_VALUE];
-  if (axis === "onScreen") return [creative.onScreen || NO_VALUE];
   return [creative.format || NO_VALUE];
 }
-const UNTAGGED = { hook: "Statics", format: "No format", angle: "No angle", stage: "No stage", theme: "No theme", pattern: "No pattern", onScreen: "Not tagged yet" };
+const UNTAGGED = { hook: "Statics", format: "No format", angle: "No angle", stage: "No stage", theme: "No theme", pattern: "No pattern" };
 
 function columnsFor(map, creatives, axis) {
   const total = creatives.reduce((s, c) => s + c.spend, 0);
@@ -136,12 +134,12 @@ function columnsFor(map, creatives, axis) {
   // Hook style, angle, format, theme and pattern have no fixed list: the values in use, biggest first.
   const keys = [...new Set(creatives.flatMap((c) => columnValues(c, axis)))];
   const cols = keys.map((k) => column(k, k === NO_VALUE ? untagged : k.charAt(0).toUpperCase() + k.slice(1))).sort((a, b) => (a.key === NO_VALUE) - (b.key === NO_VALUE) || b.spend - a.spend);
-  // Format, on-screen and hook style come from preset lists, so the ones this
-  // account has never run close the row as open columns, after a divider.
+  // Format and hook style come from preset lists, so the ones this account
+  // has never run close the row as open columns, after a divider.
   // The service sends only the ones that suit the account's brand type.
-  if (axis === "format" || axis === "hook" || axis === "onScreen") {
+  if (axis === "format" || axis === "hook") {
     const used = new Set(keys.map((k) => k.toLowerCase()));
-    const unused = ((axis === "format" ? map.formats : axis === "hook" ? map.hookStyles : map.onScreens) || []).filter((f) => !used.has(f.toLowerCase()))
+    const unused = ((axis === "format" ? map.formats : map.hookStyles) || []).filter((f) => !used.has(f.toLowerCase()))
       .map((f, i) => ({ key: f, label: f.charAt(0).toUpperCase() + f.slice(1), spend: 0, share: 0, isUnused: true, startsUnused: i === 0 }));
     return [...cols, ...unused];
   }
@@ -237,13 +235,12 @@ export function monthOptions(map) {
 }
 
 /** Everything a one-click brief needs to know about where it was started from. */
-export function briefNotes({ stage, angle, format, hookStyle, theme, pattern, onScreen, direction, why }) {
+export function briefNotes({ stage, angle, format, hookStyle, theme, pattern, direction, why }) {
   return [
     stage && `Awareness stage: ${STAGE_LABELS[stage] || stage}.`,
     angle && `Angle: ${angle}.`,
     format && `Creative format: ${format}.`,
     hookStyle && `Hook style: ${hookStyle}.`,
-    onScreen && `On screen: ${onScreen}.`,
     theme && `Messaging theme: ${theme}.`,
     pattern && `Creative pattern to follow: ${pattern}.`,
     direction && `Direction from the creative strategy audit: ${direction}`,

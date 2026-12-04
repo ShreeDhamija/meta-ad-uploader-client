@@ -102,11 +102,10 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
       const hookStyle = axis === "hook" && cell.colKey !== "__none" ? cell.colKey : null;
       const theme = axis === "theme" && cell.colKey !== "__none" ? cell.colKey : null;
       const pattern = axis === "pattern" && cell.colKey !== "__none" ? cell.colKey : null;
-      const onScreen = axis === "onScreen" && cell.colKey !== "__none" ? cell.colKey : null;
       out.set(cell.id, {
         eyebrow: `Persona × ${axisLabel}`, title: `${row.persona.name} × ${cell.colLabel}`, verdict: cell.verdict, stats: cell.stats,
         creatives: cell.creatives, ideas: cell.ideas, gap: cell.gap,
-        create: row.persona.isPersona ? { persona: row.persona.name, stage, angle, format, hookStyle, theme, pattern, onScreen, direction: cell.gap?.direction, why: cell.gap?.why } : null,
+        create: row.persona.isPersona ? { persona: row.persona.name, stage, angle, format, hookStyle, theme, pattern, direction: cell.gap?.direction, why: cell.gap?.why } : null,
       });
     }
     return out;
@@ -455,7 +454,7 @@ IdeaCard.propTypes = { idea: PropTypes.object.isRequired, actions: actionsShape.
 function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, onClose }) {
   const kpi = useKpi();
   const creatives = detail.creatives;
-  const filled = [detail.create?.persona && "persona", detail.create?.stage && "awareness stage", detail.create?.angle && "angle", detail.create?.format && "format", detail.create?.hookStyle && "hook style", detail.create?.theme && "messaging theme", detail.create?.pattern && "pattern", detail.create?.onScreen && "who is on screen", detail.create?.direction && "the audit's direction"].filter(Boolean);
+  const filled = [detail.create?.persona && "persona", detail.create?.stage && "awareness stage", detail.create?.angle && "angle", detail.create?.format && "format", detail.create?.hookStyle && "hook style", detail.create?.theme && "messaging theme", detail.create?.pattern && "pattern", detail.create?.direction && "the audit's direction"].filter(Boolean);
   // On the Research column the ideas are listed under their angle; the rest follow below.
   const listed = new Set((detail.suggested || []).flatMap((s) => s.ideas.map((i) => i.id)));
   const ideas = detail.ideas.filter((i) => !listed.has(i.id));
