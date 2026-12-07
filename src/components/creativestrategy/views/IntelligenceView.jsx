@@ -274,7 +274,7 @@ function isSimilarHook(first, second) {
   return differences / longer.length < 0.2;
 }
 
-function deriveHooksFromAds(ads, auditHooks) {
+export function deriveHooksFromAds(ads, auditHooks) {
   const hooks = [];
   for (const ad of [...ads].sort((x, y) => (y.spend || 0) - (x.spend || 0))) {
     const isVideo = String(ad.mediaType || "").toLowerCase() === "video";
@@ -436,7 +436,7 @@ const CONFIDENCE_HINT = {
   discredited: "Ads using it are underperforming.",
 };
 
-function StrategicPatterns({ patterns, ads, onOpenAd }) {
+export function StrategicPatterns({ patterns, ads, onOpenAd }) {
   if (!patterns.length) return null;
   const items = patterns.map((pattern) => {
     const pct = Number(pattern.spend_pct || 0);
@@ -466,7 +466,7 @@ function readHookView() {
   try { return localStorage.getItem(HOOK_VIEW_KEY) === "inline" ? "inline" : "drawer"; } catch { return "drawer"; }
 }
 
-function TopHooksSection({ hooks, onOpenAd }) {
+export function TopHooksSection({ hooks, onOpenAd }) {
   const kpi = useKpi();
   const [expanded, setExpanded] = useState(null);
   const [showAll, setShowAll] = useState(false);

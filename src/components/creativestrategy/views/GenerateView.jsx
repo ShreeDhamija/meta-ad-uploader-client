@@ -71,7 +71,7 @@ const MODES = [
   { key: "briefs", label: "Briefs" },
 ];
 
-function useGenerationHistory(productId, kind) {
+export function useGenerationHistory(productId, kind) {
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(Boolean(productId));
   const [error, setError] = useState(null);
@@ -922,7 +922,7 @@ const madeIn = (highlight, createdAt) => {
   const at = new Date(createdAt).getTime();
   return at >= highlight.since && at <= highlight.until;
 };
-const versionsOf = (item) => (item.versions?.length ? item.versions : [item]);
+export const versionsOf = (item) => (item.versions?.length ? item.versions : [item]);
 /** The version a card shows: the one picked in the expanded view, else the latest. */
 const shownVersion = (item, pick) => {
   const versions = versionsOf(item);
@@ -934,7 +934,7 @@ const imageWarnings = (version) => [
   ...(version.briefMeta?.fact_flags || []),
 ].filter((line) => typeof line === "string" && line);
 
-function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null }) {
+export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null }) {
   const [previewId, setPreviewId] = useState(null);
   const groups = new Map();
   for (const item of items) {
@@ -1151,7 +1151,7 @@ const sentenceLabel = (value) => {
  * One entry per script or brief across every saved batch (newest first):
  * Scripts batches hold `items[]`, Briefs batches hold one `data`.
  */
-function toTextEntries(batches) {
+export function toTextEntries(batches) {
   return batches.flatMap((batch) => {
     const pieces = Array.isArray(batch.items) ? batch.items : batch.data ? [batch.data] : [];
     return pieces.map((piece, index) => ({
@@ -1293,7 +1293,7 @@ function CopyButton({ text }) {
 }
 
 /** Two-column masonry of script/brief cards; a card opens the full piece. */
-function TextResultsGrid({ entries, highlight = null }) {
+export function TextResultsGrid({ entries, highlight = null }) {
   const [open, setOpen] = useState(null);
   // Alternate cards between two columns so the newest read left → right.
   const columns = [entries.filter((_, index) => index % 2 === 0), entries.filter((_, index) => index % 2 === 1)];

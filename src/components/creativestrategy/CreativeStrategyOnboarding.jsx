@@ -32,7 +32,7 @@ const CREATIVE_STRATEGY_ONBOARDING_SCREENS = [
     title: "Two things to set up first",
     intro: "Everything else is built from these two, so do them before anything else.",
     items: [
-      { label: "Connect your Meta ad account", text: "Your connected accounts show up in the Accounts tab.", tabs: ["brands"] },
+      { label: "Connect your Meta ad account", text: "Link more accounts from the Overview tab. Each one shows up in the account selector.", tabs: ["overview"] },
       { label: "Add your product with its URL", text: "In the Products tab, click New Product and paste the product page link.", tabs: ["products"] },
       { label: "More ads, better insights", text: "Ads with real spend behind them give us much more to learn from." },
     ],
@@ -89,7 +89,7 @@ const CREATIVE_STRATEGY_ONBOARDING_SCREENS = [
     eyebrow: "Tour of the tabs · 1 of 2",
     title: "Set up and understand",
     items: [
-      { label: "Accounts", text: "Your connected Meta ad accounts.", tabs: ["brands"] },
+      { label: "Overview", text: "The most useful findings from every tab for the selected product, in one place.", tabs: ["overview"] },
       { label: "Products", text: "Add and edit the products we build strategy for.", tabs: ["products"] },
       { label: "Insights", text: "Each analyzed ad, with its hook, angle and why it works, plus the strategy audit.", tabs: ["intelligence"] },
       { label: "Monthly Review", text: "Each month's launched concepts, the winners, and what the winners had in common.", tabs: ["monthly"] },

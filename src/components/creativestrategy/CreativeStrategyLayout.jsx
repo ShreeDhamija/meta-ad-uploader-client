@@ -12,7 +12,7 @@ import { creativeApi } from "@/lib/creativeApi";
 import { saveSettings } from "@/lib/saveSettings";
 import useGlobalSettings from "@/lib/useGlobalSettings";
 import { cn } from "@/lib/utils";
-import { BookOpen, Box, CalendarRange, Flame, FlaskConical, Heart, Layers, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, SearchCheck, Zap } from "lucide-react";
+import { BookOpen, Box, CalendarRange, Flame, FlaskConical, Heart, LayoutDashboard, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, SearchCheck, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Toaster } from "sonner";
@@ -23,7 +23,6 @@ import CreativeStrategyOnboarding from "./CreativeStrategyOnboarding";
 import "./creative-strategy.css";
 import { JobsProvider } from "./JobsContext";
 import JobsIndicator from "./JobsIndicator";
-import BrandsView from "./views/BrandsView";
 import ComingSoon from "./views/ComingSoon";
 import GenerateView from "./views/GenerateView";
 import InspirationView from "./views/InspirationView";
@@ -33,6 +32,7 @@ import ProductsView from "./views/ProductsView";
 import ResearchView from "./views/ResearchView";
 import WeeklyView from "./views/WeeklyView";
 import ModelsView from "./views/ModelsView";
+import OverviewView from "./views/OverviewView";
 import MonthlyReviewView from "./views/MonthlyReviewView";
 import { KpiContext, kpiOfBrand } from "./kpi";
 
@@ -40,7 +40,7 @@ import { KpiContext, kpiOfBrand } from "./kpi";
 const COST_TRACKER_UIDS = new Set(["10236978990363167", "10237991305022107"]);
 
 const NAV = [
-  { key: "brands", label: "Accounts", icon: Layers },
+  { key: "overview", label: "Overview", icon: LayoutDashboard },
   { key: "products", label: "Products", icon: Box },
   { key: "intelligence", label: "Insights", icon: Zap },
   { key: "monthly", label: "Monthly Review", icon: CalendarRange },
@@ -65,7 +65,7 @@ const resultTabFor = (job) => (job?.only === "winners" ? "monthly" : RESULT_TABS
 
 const DESCRIPTIONS = {
   models: "Choose your preferred models and compare results on the same input.",
-  brands: "View and manage connected Meta ad accounts.",
+  overview: "The most useful findings from every tab for the selected product, in one place.",
   products: "Create and manage products for the selected account.",
   intelligence: "What's working in your Meta ads: each top-spending ad is broken down (hook, angle, persona), then reviewed together for patterns. Refreshes every Monday, or click Run Analysis.",
   monthly: "Each month's launched concepts, their winning variants, and what the winners had in common.",
@@ -119,7 +119,7 @@ export default function CreativeStrategyLayout() {
       .catch((err) => console.error("Failed to save Creative Strategy onboarding flag:", err));
   }, [setHasSeenCreativeStrategyOnboarding]);
 
-  const [activeTab, setActiveTab] = useState("brands");
+  const [activeTab, setActiveTab] = useState("overview");
   // Icon-only sidebar on wide screens (below lg it's always icon-only).
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem("cs-sidebar-collapsed") === "1"; } catch { return false; }
@@ -197,7 +197,7 @@ export default function CreativeStrategyLayout() {
     if (!userId) return;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(`cs-navigation:${userId}`) || "{}"); } catch { /* Use defaults. */ }
-    setActiveTab(NAV.some((item) => item.key === urlTab) ? urlTab : NAV.some((item) => item.key === saved?.tab) ? saved.tab : "brands");
+    setActiveTab(NAV.some((item) => item.key === urlTab) ? urlTab : NAV.some((item) => item.key === saved?.tab) ? saved.tab : "overview");
     const brandId = typeof saved?.brandId === "string" ? saved.brandId : null;
     previousBrand.current = brandId;
     setSelectedBrandId(brandId);
@@ -335,7 +335,7 @@ export default function CreativeStrategyLayout() {
     }
   }, [brands, brandsLoaded, brandsLoading, restoredUser, userId, selectedBrandId]);
   useEffect(() => {
-    const allowsEmptyAccount = activeTab === "brands" || activeTab === "products";
+    const allowsEmptyAccount = activeTab === "products";
     if (brandsLoaded && !brandsLoading && restoredUser === userId && !allowsEmptyAccount && selectedBrandId && !accountsWithProducts.some((account) => account.id === selectedBrandId)) {
       setSelectedBrandId(null);
     }
@@ -373,7 +373,6 @@ export default function CreativeStrategyLayout() {
 
   const selectedBrand = brands.find((b) => b.id === selectedBrandId) || null;
   const selectedProduct = products.find((p) => p.id === selectedProductId) || null;
-  const selectorsDisabled = activeTab === "brands";
   // Products lists every connected account (that's where an account gets its
   // first product); other tabs only list accounts with products.
   const showAllAccounts = activeTab === "products";
@@ -390,7 +389,7 @@ export default function CreativeStrategyLayout() {
 
   const ctx = {
     userId,
-    brands: activeTab === "brands" || activeTab === "products" ? brands : accountsWithProducts,
+    brands: activeTab === "products" ? brands : accountsWithProducts,
     brandsLoading,
     selectedBrand,
     selectedBrandId,
@@ -418,8 +417,8 @@ export default function CreativeStrategyLayout() {
 
   const renderView = () => {
     switch (activeTab) {
-      case "brands":
-        return <BrandsView ctx={ctx} />;
+      case "overview":
+        return <OverviewView ctx={ctx} />;
       case "products":
         return <ProductsView ctx={ctx} />;
       case "intelligence":
@@ -560,7 +559,6 @@ export default function CreativeStrategyLayout() {
                 <Select
                   value={selectedBrandId || ""}
                   onValueChange={(value) => { if (confirmLeave()) setSelectedBrandId(value || null); }}
-                  disabled={selectorsDisabled}
                 >
                   <SelectTrigger className="cs-pill-control w-[230px] px-4">
                     <SelectValue placeholder={brandsLoading ? "Loading Accounts…" : "Select Account"} />
@@ -576,7 +574,7 @@ export default function CreativeStrategyLayout() {
                   <Select
                     value={selectedProductId || ""}
                     onValueChange={(value) => { if (confirmLeave()) setSelectedProductId(value || null); }}
-                    disabled={selectorsDisabled || !selectedBrandId || productsLoading}
+                    disabled={!selectedBrandId || productsLoading}
                   >
                     <SelectTrigger className="cs-pill-control w-[230px] px-4">
                       <SelectValue placeholder={productsLoading ? "Loading Products…" : "Select Product"} />

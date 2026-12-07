@@ -353,14 +353,19 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
   const split = grid.columns.findIndex((col) => col.startsUnused);
   const style = { "--sm-cols": grid.columns.length, "--sm-split": split };
   return (
+    <TooltipProvider delayDuration={100}>
     <CsScrollArea axis="x" className="cs-sm-scroll" viewportProps={{ onScroll: (event) => setScrolled(event.currentTarget.scrollLeft > 0) }}>
       <div className={`cs-sm-grid ${scrolled ? "is-scrolled" : ""}`} style={style}>
         {split > 0 && <i className="cs-sm-divider" aria-hidden="true" />}
         <div className="cs-sm-row" aria-hidden="true">
           <div className="cs-sm-colhead">{rowLabel === "Angle" ? <strong>{rowLabel}</strong> : <span>{rowLabel}</span>}</div>
           {grid.columns.map((col) => (
-            <div key={col.key} className="cs-sm-colhead" title={col.label}>
-              <strong>{col.label}</strong>
+            <div key={col.key} className="cs-sm-colhead">
+              {/* Long names are cut short in the column: the full one shows on hover. */}
+              <Tooltip>
+                <TooltipTrigger asChild><strong>{col.label}</strong></TooltipTrigger>
+                <TooltipContent side="top" className="cs-sm-colhead__tip">{col.label}</TooltipContent>
+              </Tooltip>
               {col.isSuggested ? <span>Not matched to the ad angles</span> : col.isUnused ? <span>Not used yet</span> : (
                 <>
                   <div className="cs-sm-bar"><i style={{ width: `${Math.round(col.share * 100)}%` }} /></div>
@@ -424,6 +429,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
         })}
       </div>
     </CsScrollArea>
+    </TooltipProvider>
   );
 }
 Grid.propTypes = { grid: PropTypes.object.isRequired, axis: PropTypes.string.isRequired, rowLabel: PropTypes.string, media: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired };

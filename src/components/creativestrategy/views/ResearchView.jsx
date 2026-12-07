@@ -367,7 +367,7 @@ function adEvidenceLine(evidence) {
   return parts.join(" · ");
 }
 
-function PersonaCard({ persona, index, orange, fit, onOpen }) {
+export function PersonaCard({ persona, index, orange, fit, onOpen }) {
   const angles = toDisplayList(findValue(persona, ["angles", "angle"]));
   const name = personaName(persona, index);
   const summary = typeof persona.description === "string" ? persona.description.trim() : "";
@@ -402,7 +402,7 @@ function PersonaCard({ persona, index, orange, fit, onOpen }) {
   );
 }
 
-function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, models, fit }) {
+export function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, models, fit }) {
   const [refining, setRefining] = useState(false);
   const [instructions, setInstructions] = useState("");
   const name = personaName(persona, index);
@@ -560,7 +560,7 @@ function PersonaListSection({ icon, label, items }) {
   );
 }
 
-function ResearchIntelRow({ type, title, data, icon, starred = false, guidelines, runBy }) {
+export function ResearchIntelRow({ type, title, data, icon, starred = false, guidelines, runBy }) {
   // Sections start closed, so the page reads as a list; a star marks the ones most worth opening.
   const [open, setOpen] = useState(false);
   const [headerStuck, setHeaderStuck] = useState(false);

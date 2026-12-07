@@ -373,7 +373,7 @@ export default function LibraryView({ ctx }) {
   );
 }
 
-function LibraryCard({ item, updating, setStatus, personaLabels, selectable, picked, pickDisabled, onTogglePick }) {
+export function LibraryCard({ item, updating, setStatus, personaLabels, selectable, picked, pickDisabled, onTogglePick }) {
   const personas = [...new Set(itemPersonaKeys(item))];
   const approving = updating === `${item.id}:approved`;
   const archiving = updating === `${item.id}:archived`;

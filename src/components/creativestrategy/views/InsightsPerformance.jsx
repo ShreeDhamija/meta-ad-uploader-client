@@ -62,7 +62,7 @@ const KPIS = {
 };
 const kpiFor = (kpi) => KPIS[kpi] || KPIS.cpa;
 
-function Section({ title, actions, children, noDivider = false }) {
+export function Section({ title, actions, children, noDivider = false }) {
   return (
     <section className={`cs-intel-insight ${noDivider ? "is-no-divider" : ""}`}>
       <header><h2>{title}</h2>{actions}</header>
