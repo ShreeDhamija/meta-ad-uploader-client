@@ -68,13 +68,12 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const own = blurb?.source === "brand_research";
   const tiers = (overview?.mix?.tiers || []).filter((t) => t.value && t.value !== "unranked");
   const formats = (overview?.mix?.formats || []).slice(0, 3);
-  const landings = (overview?.mix?.landings || []).slice(0, 2);
+  // The brand's website: its own domain, else where most of its ads send people.
+  const site = brand.domain || overview?.mix?.landings?.[0]?.value || null;
   // Synced fine, nothing live: the brand advertises from another page.
   const noAds = brand.syncState === "ok" && brand.storedAds === 0;
   const fetching = brand.syncState === "pending";
   const differ = list(data.how_to_differentiate);
-  // Research written before complaints were read has no `complaints` key at all.
-  const complaintsMissing = own && data.complaints === undefined;
   const card = Object.fromEntries(Object.entries(data).filter(([key]) => !OWN_FIELDS.has(key)));
   const source = own ? `Your research on this brand · ${when(blurb?.at)}` : `From your product research · ${when(blurb?.at)}`;
 
@@ -85,18 +84,26 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           <BrandLogo url={brand.logoUrl} name={brand.name} size={40} />
           <div className="min-w-0">
             <h2 className="flex items-center gap-1.5">{brand.name}{brand.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" />}</h2>
-            <p className="cs-intel-panel__subheader">
-              {[brand.igUsername ? `@${brand.igUsername}` : brand.domain, brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
+            <p className="cs-intel-panel__subheader cs-comp-brandpanel__sub">
+              {[brand.igUsername && `@${brand.igUsername}`, brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
                 overview?.counts && `${overview.counts.stored} stored, ${overview.counts.analyzed} analyzed`].filter(Boolean).join(" · ")}
+              {site && (
+                <>
+                  {(brand.igUsername || brand.activeAdCount != null || overview?.counts) && " · "}
+                  <a href={`https://${site.replace(/^https?:\/\//, "")}`} target="_blank" rel="noopener noreferrer" title={`Open ${site}`}>
+                    {site.replace(/^https?:\/\//, "").replace(/^www\./, "")}<ExternalLink className="h-3 w-3" />
+                  </a>
+                </>
+              )}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="cs-weekly-static-button">Ad Library <ExternalLink className="h-4 w-4" /></a>
-          {!noAds && (!own || complaintsMissing) && (
+          {!noAds && !own && (
             <button type="button" className="cs-weekly-static-button" onClick={research} disabled={Boolean(waitingSince) || fetching}>
               {waitingSince ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {waitingSince ? "Researching…" : complaintsMissing ? "Add customer complaints" : "Research this brand"}
+              {waitingSince ? "Researching…" : "Research this brand"}
             </button>
           )}
           <button type="button" className="cs-ad-drawer__close" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X className="h-4 w-4" /></button>
@@ -147,11 +154,10 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           </p>
         )}
 
-        {overview && !noAds && (tiers.length > 0 || formats.length > 0 || landings.length > 0) && (
+        {overview && !noAds && (tiers.length > 0 || formats.length > 0) && (
           <div className="cs-comp-card__tags">
             {tiers.map((t) => <span key={t.value} className="cs-comp-tag" data-tier={t.value}>{t.count} {TIER_LABEL[t.value] || t.value}</span>)}
             {formats.map((f) => <span key={f.value} className="cs-comp-tag">{f.count} {f.value}</span>)}
-            {landings.map((l) => <span key={l.value} className="cs-comp-tag">→ {l.value}</span>)}
           </div>
         )}
       </div>

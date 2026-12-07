@@ -124,7 +124,7 @@ export default function CompetitorMatrix({ ctx }) {
                     aria-label={`${b.name}, ${labelOf[stage]}: ${plural(c.count, "ad")}`}>
                     <span className="cs-cm-cell__count">{plural(c.count, "ad")}</span>
                     <span className="cs-cm-cell__stat">
-                      {[c.proven > 0 && `${c.proven} proven`, c.scaling > 0 && `${c.scaling} scaling`].filter(Boolean).join(" · ") || "No strong signal yet"}
+                      {[c.proven > 0 && `${c.proven} proven`, c.scaling > 0 && `${c.scaling} ${c.scaling === 1 ? "winner" : "winners"}`].filter(Boolean).join(" · ") || "No strong signal yet"}
                     </span>
                     <span className="cs-cm-cell__foot">
                       <span className="cs-cm-thumbs">

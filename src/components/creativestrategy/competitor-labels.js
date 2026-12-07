@@ -2,7 +2,7 @@
 // Tiers are signals read from Meta's Ad Library (rank by impressions, days
 // running, variants). Meta publishes no spend or results for other brands' ads.
 
-export const TIER_LABEL = { proven: "Proven", scaling: "Scaling", steady: "Steady", testing: "Testing", unranked: "Unranked" };
+export const TIER_LABEL = { proven: "Proven", scaling: "Winner", steady: "Steady", testing: "Testing", unranked: "Unranked" };
 
 export const TIER_HINT = {
   proven: "Running 30+ days and either in the brand's top 10 by impressions or run as 3+ variants.",

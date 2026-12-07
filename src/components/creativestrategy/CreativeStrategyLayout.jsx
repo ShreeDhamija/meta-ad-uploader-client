@@ -290,7 +290,9 @@ export default function CreativeStrategyLayout() {
         pendingProductId.current = null;
         setSelectedProductId((id) => {
           const wanted = pending ?? id;
-          return next.some((product) => product.id === wanted) ? wanted : null;
+          if (next.some((product) => product.id === wanted)) return wanted;
+          // An account with a single product: choose it, there is nothing else to pick.
+          return next.length === 1 ? next[0].id : null;
         });
       })
       .catch((e) => { if (request === productRequest.current) setProductError(e.message); })

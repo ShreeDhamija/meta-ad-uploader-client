@@ -5,7 +5,7 @@
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "lucide-react";
+import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
@@ -36,56 +36,36 @@ BrandLogo.propTypes = { url: PropTypes.string, name: PropTypes.string, size: Pro
 // ── Tracked brands: one sideways-scrolling row ──────────────────────────────
 
 /**
- * Card per tracked brand. Clicking one opens that brand's view; the menu pauses,
- * refreshes or removes. `compact` shrinks each card to logo, name and handle.
+ * Card per tracked brand: logo, name and handle, with its active ad count
+ * underneath. Clicking one opens that brand's view; the menu pauses,
+ * refreshes or removes. Once every slot is used, "Track a brand" greys out.
  */
 export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, onAdd, onChanged }) {
-  const [compact, setCompact] = useState(() => { try { return window.localStorage.getItem("cs-comp-brands-compact") === "1"; } catch { return false; } });
-  const toggleCompact = () => setCompact((value) => { try { window.localStorage.setItem("cs-comp-brands-compact", value ? "0" : "1"); } catch { /* private mode */ } return !value; });
   const act = async (fn, done) => {
     try { await fn(); if (done) toast.success(done); onChanged(); } catch (e) { toast.error(e.message); }
   };
+  const full = used >= limit;
   return (
     <section className="cs-comp-tracked">
       <header className="cs-comp-tracked__head">
         <h2>Tracked brands</h2>
-        <div className="flex items-center gap-2">
-          <span className="cs-comp-tag">{used} of {limit}</span>
-          <button type="button" className="cs-comp-iconbtn" onClick={toggleCompact} aria-pressed={compact} title={compact ? "Show brand details" : "Show less"} aria-label={compact ? "Show brand details" : "Show less"}>
-            {compact ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
-          </button>
-        </div>
       </header>
       <CsScrollArea axis="x">
-        <div className={`cs-comp-brands ${compact ? "is-compact" : ""}`}>
+        <div className="cs-comp-brands">
           {brands.map((b) => {
-            const delta = b.previousActiveAdCount != null && b.activeAdCount != null ? b.activeAdCount - b.previousActiveAdCount : 0;
             const selected = selectedBrandId === b.brandId;
             const handle = b.igUsername ? `@${b.igUsername}` : b.domain || "—";
             return (
               <div key={b.linkId} className={`cs-comp-brand ${selected ? "is-selected" : ""} ${b.isActive ? "" : "is-paused"}`}>
                 <button type="button" className="cs-comp-brand__main" onClick={() => onSelect(selected ? null : b.brandId)} aria-pressed={selected} title={selected ? "Show every brand" : `Open ${b.name}`}>
                   <span className="cs-comp-brand__head">
-                    <BrandLogo url={b.logoUrl} name={b.name} size={compact ? 28 : 34} />
+                    <BrandLogo url={b.logoUrl} name={b.name} size={28} />
                     <span className="min-w-0">
                       <span className="cs-comp-brand__name"><span>{b.name}</span>{b.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
                       <span className="cs-comp-brand__domain block">{handle}</span>
                     </span>
                   </span>
-                  {!compact && (
-                    <span className="cs-comp-brand__stats">
-                      <span>
-                        <span className="cs-comp-brand__count block">{compact_(b.activeAdCount)}</span>
-                        <span className="cs-comp-brand__label block">
-                          active ads{delta !== 0 && <span className={delta > 0 ? "is-up" : "is-down"}> {delta > 0 ? "+" : ""}{delta}</span>}
-                        </span>
-                      </span>
-                      <span className="cs-comp-brand__side">
-                        <span className="block">{b.newAds} new in 14d</span>
-                        <SyncState brand={b} />
-                      </span>
-                    </span>
-                  )}
+                  <span className="cs-comp-brand__foot"><BrandFoot brand={b} /></span>
                 </button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -109,9 +89,10 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
               </div>
             );
           })}
-          <button type="button" className="cs-comp-add" onClick={() => onAdd()} disabled={used >= limit}>
-            <Plus className={compact ? "h-4 w-4" : "h-5 w-5"} />
-            {used >= limit ? `Limit of ${limit} reached` : brands.length ? "Track a brand" : "Add competitor"}
+          <button type="button" className="cs-comp-add" onClick={() => onAdd()} disabled={full}
+            title={full ? `You track ${limit} brands, the most allowed. Remove one to track another.` : undefined}>
+            <span className="flex items-center gap-1.5"><Plus className="h-4 w-4" />Track a brand</span>
+            {full && <span className="cs-comp-add__note">{limit} of {limit} tracked. Remove one to add another.</span>}
           </button>
         </div>
       </CsScrollArea>
@@ -123,16 +104,22 @@ CompetitorRow.propTypes = {
   selectedBrandId: PropTypes.string, onSelect: PropTypes.func.isRequired, onAdd: PropTypes.func.isRequired, onChanged: PropTypes.func.isRequired,
 };
 
-function SyncState({ brand }) {
-  if (!brand.isActive) return <span className="block">Paused</span>;
-  if (brand.syncState === "pending") return <span className="flex items-center justify-end gap-1"><Loader2 className="h-3 w-3 animate-spin" />Fetching ads</span>;
+/** The line under a brand's name: its active ad count, or why there is none. */
+function BrandFoot({ brand }) {
+  if (!brand.isActive) return <span>Paused</span>;
+  if (brand.syncState === "pending") return <span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />Fetching ads</span>;
   // Synced fine, and the page simply has nothing live.
-  if (brand.syncState === "ok" && brand.storedAds === 0) return <span className="is-error block" title="This page is not running any ads. The brand may advertise from another page.">No ads running</span>;
-  if (brand.syncState === "error") return <span className="is-error block" title={brand.lastError || ""}>Last refresh failed</span>;
-  const days = Math.floor((Date.now() - new Date(brand.lastSuccessAt).getTime()) / 86_400_000);
-  return <span className="block">{days <= 0 ? "Updated today" : `Updated ${days}d ago`}</span>;
+  if (brand.syncState === "ok" && brand.storedAds === 0) return <span className="is-error" title="This page is not running any ads. The brand may advertise from another page.">No ads running</span>;
+  if (brand.syncState === "error" && brand.activeAdCount == null) return <span className="is-error" title={brand.lastError || ""}>Last refresh failed</span>;
+  const delta = brand.previousActiveAdCount != null && brand.activeAdCount != null ? brand.activeAdCount - brand.previousActiveAdCount : 0;
+  return (
+    <span title={brand.syncState === "error" ? `Last refresh failed${brand.lastError ? `: ${brand.lastError}` : ""}` : undefined}>
+      <b>{compact_(brand.activeAdCount)}</b> active ads
+      {delta !== 0 && <span className={delta > 0 ? "is-up" : "is-down"}> {delta > 0 ? "+" : ""}{delta}</span>}
+    </span>
+  );
 }
-SyncState.propTypes = { brand: PropTypes.object.isRequired };
+BrandFoot.propTypes = { brand: PropTypes.object.isRequired };
 
 // ── Add a brand: search by name, pick from the list ─────────────────────────
 
@@ -145,37 +132,53 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
   const [adding, setAdding] = useState(null);
   const [error, setError] = useState(null);
   const latest = useRef(0);
+  // Answers already seen while this popup is open, by lowercased query. Typing on
+  // from "glos" to "glossier" shows the matching pages from "glos" at once while
+  // the new search runs.
+  const seen = useRef(new Map());
 
   useEffect(() => {
     if (open) setQ(initialQuery || "");
-    else { setQ(""); setResults(null); setDirectPageId(null); setError(null); }
+    else { setQ(""); setResults(null); setDirectPageId(null); setError(null); seen.current.clear(); }
   }, [open, initialQuery]);
 
-  // Each lookup costs a credit: wait until typing stops, need three characters.
+  // Each lookup costs a credit: wait until typing pauses, need three characters.
   useEffect(() => {
     const text = q.trim();
+    const key = text.toLowerCase();
     setError(null);
     setCounting(false);
     if (text.length < 3) { setResults(null); setDirectPageId(null); setSearching(false); return undefined; }
     const ticket = ++latest.current;
+    const cached = seen.current.get(key);
+    if (cached) { setResults(cached); setDirectPageId(null); setSearching(false); return undefined; }
+    // Meanwhile: the closest earlier search, narrowed to names that still match.
+    const words = key.split(/\s+/);
+    let prefix = null;
+    for (const [k, list] of seen.current) if (key.startsWith(k) && (!prefix || k.length > prefix.k.length)) prefix = { k, list };
+    if (prefix) setResults(prefix.list.filter((c) => words.every((w) => c.name?.toLowerCase().includes(w) || c.igUsername?.toLowerCase().includes(w))));
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
         const r = await creativeApi.searchCompetitors(clientId, text);
         if (ticket !== latest.current) return;
-        setResults(r.candidates || []);
+        const found = r.candidates || [];
+        setResults(found);
         setDirectPageId(r.query?.kind === "page_id" ? r.query.pageId : null);
+        if (r.query?.kind !== "page_id") seen.current.set(key, found);
         // The pages show first; how many ads each is running follows (a slower lookup).
         if (r.countsPending) {
           setCounting(true);
           creativeApi.getCompetitorSearchCounts(clientId, text).then(({ counts = {} }) => {
+            const withCounts = (list) => list?.map((c) => (counts[c.pageId] != null ? { ...c, activeAds: counts[c.pageId] } : c)) ?? list;
+            if (seen.current.has(key)) seen.current.set(key, withCounts(seen.current.get(key)));
             if (ticket !== latest.current) return;
-            setResults((current) => current?.map((c) => (counts[c.pageId] != null ? { ...c, activeAds: counts[c.pageId] } : c)) ?? current);
+            setResults(withCounts);
           }).catch(() => {}).finally(() => { if (ticket === latest.current) setCounting(false); });
         }
       } catch (e) { if (ticket === latest.current) { setError(e.message); setResults(null); } }
       finally { if (ticket === latest.current) setSearching(false); }
-    }, 400);
+    }, 250);
     return () => clearTimeout(timer);
   }, [q, clientId]);
 
@@ -202,10 +205,13 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
             </div>
             <DialogPrimitive.Close className="cs-ad-drawer__close" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
           </header>
-          <div className="cs-comp-search is-wide">
-            <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Glossier" aria-label="Brand name" />
-            {searching && <span className="cs-comp-search__icon is-end"><Loader2 className="h-4 w-4 animate-spin" /></span>}
+          <div className="grid gap-1.5">
+            <div className="cs-comp-search is-wide">
+              <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Glossier" aria-label="Brand name" />
+              {searching && <span className="cs-comp-search__icon is-end"><Loader2 className="h-4 w-4 animate-spin" /></span>}
+            </div>
+            {counting && <p className="cs-comp-note flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" />Checking how many ads each page is running…</p>}
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
           {directPageId && (
@@ -217,30 +223,32 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
             </div>
           )}
           {results && !directPageId && (results.length === 0
-            ? <p className="cs-comp-note">No pages found. Try the exact brand name as it appears on Facebook or Instagram.</p>
+            ? (!searching && <p className="cs-comp-note">No pages found. Try the exact brand name as it appears on Facebook or Instagram.</p>)
             : (
-              <div className="cs-comp-search-list">
-                {results.map((c) => (
-                  <button key={c.pageId} type="button" disabled={c.tracked || adding === c.pageId} onClick={() => add(c.pageId, c.name)}>
-                    <BrandLogo url={c.logoUrl} name={c.name} />
-                    <span className="min-w-0 flex-1">
-                      <span className="cs-comp-brand__name"><span>{c.name}</span>{c.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
-                      <span className="cs-comp-brand__domain block">
-                        {[c.category, c.likes != null && `${compact_(c.likes)} likes`, c.igUsername && `@${c.igUsername}`].filter(Boolean).join(" · ")}
+              <CsScrollArea className="cs-comp-search-scroll" viewportClassName="cs-comp-search-scroll__viewport">
+                <div className="cs-comp-search-list">
+                  {results.map((c) => (
+                    <button key={c.pageId} type="button" disabled={c.tracked || adding === c.pageId} onClick={() => add(c.pageId, c.name)}>
+                      <BrandLogo url={c.logoUrl} name={c.name} />
+                      <span className="min-w-0 flex-1">
+                        <span className="cs-comp-brand__name"><span>{c.name}</span>{c.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
+                        <span className="cs-comp-brand__domain block">
+                          {[c.category, c.likes != null && `${compact_(c.likes)} likes`, c.igUsername && `@${c.igUsername}`].filter(Boolean).join(" · ")}
+                        </span>
                       </span>
-                    </span>
-                    {c.activeAds != null && (
-                      <span className={`cs-comp-tag shrink-0 ${c.activeAds > 0 ? "" : "is-warn"}`} title="Ads this page is running right now, per Meta's Ad Library">
-                        {c.activeAds > 0 ? `${c.activeAds.toLocaleString()} ${c.activeAds === 1 ? "ad" : "ads"} running` : "No ads running"}
-                      </span>
-                    )}
-                    <span className="cs-comp-tag shrink-0">{c.tracked ? "Tracked" : adding === c.pageId ? "Adding…" : "Track"}</span>
-                  </button>
-                ))}
-              </div>
+                      {c.activeAds != null && (
+                        <span className={`cs-comp-tag shrink-0 ${c.activeAds > 0 ? "" : "is-warn"}`} title="Ads this page is running right now, per Meta's Ad Library">
+                          {c.activeAds > 0 ? `${c.activeAds.toLocaleString()} ${c.activeAds === 1 ? "ad" : "ads"} running` : "No ads running"}
+                        </span>
+                      )}
+                      {c.tracked || adding === c.pageId
+                        ? <span className="cs-comp-tag shrink-0">{c.tracked ? "Tracked" : "Adding…"}</span>
+                        : <span className="cs-comp-tag cs-comp-search-list__track shrink-0">Track</span>}
+                    </button>
+                  ))}
+                </div>
+              </CsScrollArea>
             ))}
-          {counting && <p className="cs-comp-note flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" />Checking how many ads each page is running…</p>}
-          {results?.length > 1 && <p className="cs-comp-note">Several pages can share a name, and big brands often advertise from a country or product page. Pick the page that is running ads. The count is shown for the closest matches only.</p>}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -296,7 +304,7 @@ FilterDropdown.propTypes = {
 const previewLinks = new Map();
 const HOVER_DELAY_MS = 350;
 
-export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = null }) {
+export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = null, productId = null }) {
   // A video card plays (muted) while the pointer rests on it. Only the start
   // of the file is downloaded; moving away stops it.
   const [preview, setPreview] = useState(null);
@@ -317,11 +325,11 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
   const leave = () => { hover.current.over = false; clearTimeout(hover.current.timer); setPreview(null); };
   useEffect(() => () => clearTimeout(hover.current.timer), []);
   return (
-    <div className={`cs-comp-cardwrap ${ad.starred ? "is-starred" : ""}`} onMouseEnter={enter} onMouseLeave={leave}>
+    <div className={`cs-comp-cardwrap ${ad.starred ? "is-starred" : ""} ${clientId ? "has-actions" : ""}`} onMouseEnter={enter} onMouseLeave={leave}>
     {onToggleStar && (
       <button type="button" className="cs-comp-star" onClick={() => onToggleStar(ad)} aria-pressed={Boolean(ad.starred)}
         title={ad.starred ? "Remove from swipe file" : "Add to swipe file"} aria-label={ad.starred ? "Remove from swipe file" : "Add to swipe file"}>
-        <Star className="h-4 w-4" fill={ad.starred ? "currentColor" : "none"} />
+        <Star className="h-3.5 w-3.5" fill={ad.starred ? "currentColor" : "none"} />
       </button>
     )}
     <button type="button" className="cs-comp-card" onClick={() => onOpen(ad)}>
@@ -336,21 +344,98 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
       </span>
       <span className="cs-comp-card__body">
         <span className="cs-comp-card__tags">
-          <TierBadge tier={ad.winnerTier} />
+          {/* "Unranked" says nothing yet, so it is left off the card. */}
+          {ad.winnerTier !== "unranked" && <TierBadge tier={ad.winnerTier} />}
           <span className="cs-comp-tag">{isRestricted(ad) ? "Restricted" : MEDIA_LABEL[ad.mediaType] || ad.mediaType}</span>
-          {ad.collationCount > 1 && <span className="cs-comp-tag" title="Copies of this ad the brand is running">{ad.collationCount} variants</span>}
+          {ad.collationCount > 1 && <span className="cs-comp-tag" title="Meta groups ads that share this creative and text; this is how many the brand is running">{ad.collationCount} variants</span>}
         </span>
-        <span className="cs-comp-card__source">{ad.brandName}{ad.daysRunning != null ? ` · ${ad.isActive === false ? "ran" : "running"} ${ad.daysRunning}d` : ""}</span>
+        <span className="cs-comp-card__source">
+          {ad.brandName}
+          {ad.daysRunning != null && <span title={`${ad.isActive === false ? "Ran for" : "Running for"} ${ad.daysRunning} days`}> · {ad.daysRunning}d</span>}
+        </span>
         {adHook(ad) && <span className="cs-comp-card__hook">{adHook(ad)}</span>}
         {ad.analysisStatus === "analyzed" && (ad.conceptClassification || ad.hookStyle) && (
           <span className="cs-comp-card__meta">{[ad.conceptClassification, ad.hookStyle && humanize(ad.hookStyle)].filter(Boolean).join(" · ")}</span>
         )}
       </span>
     </button>
+    {clientId && <CardGenerateButtons ad={ad} clientId={clientId} productId={productId} />}
     </div>
   );
 }
-CompetitorAdCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, onToggleStar: PropTypes.func, clientId: PropTypes.string };
+CompetitorAdCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, onToggleStar: PropTypes.func, clientId: PropTypes.string, productId: PropTypes.string };
+
+/**
+ * Generating from a tracked brand's ad, for this brand's selected product. The
+ * ad becomes a reference for the generators the app already has, and the
+ * result lands in Generate:
+ *   video ad → a script, or a video brief: concept, three hooks, the script and headlines
+ *   image ad → a static that uses it as the concept reference, or a static brief
+ * The writers keep the ad's structure and register and never its wording,
+ * claims or numbers. A brief or script first asks who it is for and for any
+ * notes (the returned `dialog`); a static does not.
+ */
+function useGenerateFromAd(ad, clientId, productId) {
+  const { track } = useJobs();
+  const [busy, setBusy] = useState(null); // the kind being started
+  const [asking, setAsking] = useState(null); // the option waiting on the popup
+  const isVideo = ad.mediaType === "video";
+  const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
+  // Restricted and catalog ads cannot be generated from.
+  const options = isVideo
+    ? [{ kind: "script", label: "Script", hint: "The spoken script only" }, { kind: "video_brief", label: "Brief", hint: "Concept, three hooks, script and headlines" }]
+    : isImage ? [{ kind: "static", label: "Static", hint: "A finished image ad" }, { kind: "static_brief", label: "Brief", hint: "Concept, headlines and the on-image brief" }]
+      : [];
+  const blocked = !productId ? "Select a product to generate for." : ad.analysisStatus !== "analyzed" ? "Analyze this ad first." : null;
+
+  const run = async (kind, inputs = {}) => {
+    setBusy(kind);
+    try {
+      const { fileId } = await creativeApi.prepareCompetitorReference(ad.id, clientId);
+      if (kind === "static") {
+        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", conceptReferenceIds: [fileId], variationCount: 1 });
+        track(jobId, { kind: "generate_ad", brandId: clientId, productId, label: `Static like ${ad.brandName}'s ad` });
+        toast.success("Making a static with this ad as the reference. In Generate → Statics when done.");
+      } else {
+        const format = kind === "script" ? "script" : kind === "video_brief" ? "video" : "static";
+        const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, referenceFileId: fileId, persona: inputs.persona, notes: inputs.notes });
+        const what = kind === "script" ? "a script" : "a brief";
+        track(jobId, { kind: "generate_brief", brandId: clientId, productId, label: `${kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` });
+        toast.success(`Writing ${what} from this ad. In Generate → Briefs when done.`);
+      }
+    } catch (error) {
+      toast.error(error.message || "Couldn't start that");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const choose = (option) => (option.kind === "static" ? run(option.kind) : setAsking(option));
+
+  // No persona to carry over: another brand's ad only says who it speaks to in free text.
+  const dialog = asking ? (
+    <GenerateInputsDialog request={{ title: `${asking.kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` }} productId={productId}
+      onClose={() => setAsking(null)} onConfirm={(inputs) => { const kind = asking.kind; setAsking(null); run(kind, inputs); }} />
+  ) : null;
+  return { options, blocked, busy, choose, dialog };
+}
+
+/** Small generate buttons along the foot of an ad card. */
+function CardGenerateButtons({ ad, clientId, productId = null }) {
+  const { options, blocked, busy, choose, dialog } = useGenerateFromAd(ad, clientId, productId);
+  if (!options.length) return null;
+  return (
+    <div className="cs-comp-card__actions">
+      {options.map((o) => (
+        <button key={o.kind} type="button" className="cs-comp-card__action" disabled={Boolean(blocked) || Boolean(busy)} onClick={() => choose(o)}
+          title={blocked || `Generate a ${o.label.toLowerCase()} from this ad: ${o.hint.toLowerCase()}`}>
+          {busy === o.kind ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}{o.label}
+        </button>
+      ))}
+      {dialog}
+    </div>
+  );
+}
+CardGenerateButtons.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string };
 
 /** Inline video: a fresh link is fetched when play is pressed (only a poster frame is stored). */
 function AdMedia({ ad, clientId }) {
@@ -398,63 +483,20 @@ function Field({ label, children }) {
 }
 Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
 
-/**
- * "Make something like this" at the foot of the drawer, for this brand's
- * selected product. The ad becomes a reference for the generators the app
- * already has, and the result lands in Generate:
- *   video ad → a video brief built on it: concept, three hooks, the script and headlines
- *   image ad → statics that use it as the concept reference
- * The writers keep the ad's structure and register and never its wording,
- * claims or numbers.
- */
+/** "Make something like this" at the foot of the drawer (see useGenerateFromAd), plus the swipe file button. */
 function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
-  const { track } = useJobs();
-  const [busy, setBusy] = useState(false);
-  // A brief or script first asks who it is for and for any notes; a static does not.
-  const [asking, setAsking] = useState(null); // the option waiting on the popup
-  const isVideo = ad.mediaType === "video";
-  const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
+  const { options, blocked, busy, choose, dialog } = useGenerateFromAd(ad, clientId, productId);
   const swipeButton = onToggleStar && (
     <button type="button" className={`cs-weekly-static-button cs-comp-swipe ${ad.starred ? "is-starred" : ""}`} onClick={onToggleStar} aria-pressed={Boolean(ad.starred)}>
       <Star className="h-4 w-4" fill={ad.starred ? "currentColor" : "none"} />{ad.starred ? "Remove from swipe file" : "Add to swipe file"}
     </button>
   );
   // Restricted and catalog ads cannot be generated from, but can still be kept.
-  if (!isVideo && !isImage) return swipeButton ? <footer className="cs-ad-drawer__actions">{swipeButton}</footer> : null;
-  const analyzed = ad.analysisStatus === "analyzed";
-  const blocked = !productId ? "Select a product to generate for." : !analyzed ? "Analyze this ad first." : null;
-  // What each kind makes, and where it lands.
-  const options = isVideo
-    ? [{ kind: "script", label: "Script", hint: "The spoken script only" }, { kind: "video_brief", label: "Brief", hint: "Concept, three hooks, script and headlines" }]
-    : [{ kind: "static", label: "Static", hint: "A finished image ad" }, { kind: "static_brief", label: "Brief", hint: "Concept, headlines and the on-image brief" }];
-
-  const run = async (kind, inputs = {}) => {
-    setBusy(true);
-    try {
-      const { fileId } = await creativeApi.prepareCompetitorReference(ad.id, clientId);
-      if (kind === "static") {
-        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", conceptReferenceIds: [fileId], variationCount: 1 });
-        track(jobId, { kind: "generate_ad", brandId: clientId, productId, label: `Static like ${ad.brandName}'s ad` });
-        toast.success("Making a static with this ad as the reference. In Generate → Statics when done.");
-      } else {
-        const format = kind === "script" ? "script" : kind === "video_brief" ? "video" : "static";
-        const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, referenceFileId: fileId, persona: inputs.persona, notes: inputs.notes });
-        const what = kind === "script" ? "a script" : "a brief";
-        track(jobId, { kind: "generate_brief", brandId: clientId, productId, label: `${kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` });
-        toast.success(`Writing ${what} from this ad. In Generate → Briefs when done.`);
-      }
-    } catch (error) {
-      toast.error(error.message || "Couldn't start that");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const disabled = Boolean(blocked) || busy;
+  if (!options.length) return swipeButton ? <footer className="cs-ad-drawer__actions">{swipeButton}</footer> : null;
   return (
     <footer className="cs-ad-drawer__actions">
       <DropdownMenu>
-        <DropdownMenuTrigger asChild disabled={disabled}>
+        <DropdownMenuTrigger asChild disabled={Boolean(blocked) || Boolean(busy)}>
           <button type="button" className="cs-primary-button">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Generate from this ad <ChevronDown className="h-4 w-4" />
           </button>
@@ -462,7 +504,7 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
         {/* Above the drawer (z 51): the app's menus sit at 50 and would open behind it. */}
         <DropdownMenuContent align="start" side="top" sideOffset={8} className="cs-select-content cs-comp-options bg-white" style={{ zIndex: 60 }}>
           {options.map((o) => (
-            <DropdownMenuItem key={o.kind} className="cs-comp-option" onSelect={() => (o.kind === "static" ? run(o.kind) : setAsking(o))}>
+            <DropdownMenuItem key={o.kind} className="cs-comp-option" onSelect={() => choose(o)}>
               <span className="grid flex-1 gap-0.5">
                 <span>{o.label}</span>
                 <span className="cs-comp-option__count">{o.hint}</span>
@@ -473,9 +515,7 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
       </DropdownMenu>
       {swipeButton}
       {blocked && <p className="cs-comp-note">{blocked}</p>}
-      {/* No persona to carry over: another brand's ad only says who it speaks to in free text. */}
-      <GenerateInputsDialog request={asking ? { title: `${asking.kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` } : null} productId={productId}
-        onClose={() => setAsking(null)} onConfirm={(inputs) => { const kind = asking.kind; setAsking(null); run(kind, inputs); }} />
+      {dialog}
     </footer>
   );
 }
