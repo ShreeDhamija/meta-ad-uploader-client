@@ -288,7 +288,7 @@ const KIND_LABEL = {
   research: "Product research", analyze_ads: "Ad analysis",
   generate_ad: "Static ad generation", edit_ad: "Static ad edit", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
   ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", competitor_research: "Competitor research", trending_creative: "Trending creatives", ad_comments: "Ad comments",
-  monthly_review: "Monthly review", cross_account_knowledge: "Cross-account learnings",
+  monthly_review: "Overview refresh", cross_account_knowledge: "Cross-account learnings",
   generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Concept brief",
 };
 
@@ -296,7 +296,7 @@ const KIND_LABEL = {
 export function jobTitle(job) {
   const type = job?.type || job?.meta?.kind;
   if (type === "research" && job?.only === "cross_map") return "Persona mapping";
-  if (type === "analyze_ads" && job?.only === "winners") return "Analyzing Monthly Review winners";
+  if (type === "analyze_ads" && job?.only === "winners") return "Analyzing Overview winners";
   if (type === "generate_ad" && (job?.ideaId || job?.meta?.ideaId)) return "Concept static";
   if (type === "generate_brief" && job?.meta?.label) return job.meta.label;
   return KIND_LABEL[type] || job?.meta?.label || "Background task";

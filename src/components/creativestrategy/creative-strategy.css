@@ -5760,8 +5760,9 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
 }
 @media (prefers-reduced-motion: reduce) { .cs-onboarding-arrow { animation: none; } }
 /* Keep the dialog clear of the lit sidebar and its arrow. */
-@media (min-width: 768px) { .cs-onboarding-backdrop.is-spotlit { padding-left: 150px; } }
-@media (min-width: 1024px) { .cs-onboarding-backdrop.is-spotlit { padding-left: 360px; } }
+/* Always leave room for the sidebar, so the popup stays put whether or not tabs are highlighted. */
+@media (min-width: 768px) { .cs-onboarding-backdrop { padding-left: 150px; } }
+@media (min-width: 1024px) { .cs-onboarding-backdrop { padding-left: 360px; } }
 .cs-onboarding-backdrop > .cs-onboarding { z-index: 1; }
 .cs-onboarding__linked-item { margin-inline: -8px; padding: 4px 8px; border-radius: 10px; cursor: default; transition: background 150ms ease; }
 .cs-onboarding__linked-item:hover { background: rgba(255, 190, 133, 0.22); }
@@ -6805,3 +6806,24 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 /* Competitor ad cards in the Top performers strip. */
 .cs-ov-comp-item { display: flex; width: 196px; flex: 0 0 auto; scroll-snap-align: start; }
 .cs-ov-comp-item > * { width: 100%; }
+/* Overview personas: three to a row, angles as chips. */
+.cs-persona-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1180px) { .cs-persona-grid.is-three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cs-persona-grid.is-three { grid-template-columns: minmax(0, 1fr); } }
+/* Onboarding, last screen: "Connect more accounts" under the Add a product form. */
+.cs-onboarding__link { color: #6d605a; font-size: 13px; text-decoration: underline dotted rgba(108, 52, 3, 0.55); text-underline-offset: 4px; }
+.cs-onboarding__link:hover { color: var(--cs-ink); }
+/* Onboarding, welcome screen: inputs → what we find → outputs, across the popup. */
+.cs-onboarding-flow { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; }
+.cs-onboarding-flow__arrow { display: grid; place-items: center; color: var(--cs-orange-ink, #6c3403); }
+.cs-onboarding-flow__box { padding: 16px 16px 18px; border: 1.5px solid rgba(59, 23, 11, 0.55); border-radius: 22px; background: #fff; box-shadow: 0 4px 10px rgba(59, 23, 11, 0.08); }
+.cs-onboarding-flow__box.is-find { background: var(--cs-peach, #ffe9d6); }
+.cs-onboarding-flow__box.is-out { border-color: var(--cs-orange-ink, #6c3403); background: #fff3e6; box-shadow: 0 6px 16px rgba(108, 52, 3, 0.16); }
+.cs-onboarding-flow__box h3 { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; color: #3b170b; font-size: 14px; font-weight: 700; }
+.cs-onboarding-flow__box ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-onboarding-flow__box li { padding: 4px 10px; border: 1px solid rgba(108, 52, 3, 0.24); border-radius: 999px; color: #6c3403; background: var(--cs-cream, #fffaf4); font-size: 12px; line-height: 1.35; }
+.cs-onboarding-flow__box.is-out li { border-color: rgba(108, 52, 3, 0.4); background: #fff; font-weight: 600; }
+@media (max-width: 767px) {
+  .cs-onboarding-flow { grid-template-columns: minmax(0, 1fr); }
+  .cs-onboarding-flow__arrow { transform: rotate(90deg); }
+}

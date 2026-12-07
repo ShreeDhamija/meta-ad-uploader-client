@@ -1,4 +1,4 @@
-// Overview — the most useful part of every tab on one page. Each section is the
+// Summary — the most useful part of every tab on one page. Each section is the
 // component its own tab uses (same look, drawers and actions), given a short
 // slice of that tab's data; the heading's button opens the full tab.
 // Replaces the old Accounts tab, so linking more Meta accounts lives here too.
@@ -56,7 +56,7 @@ function useSection(load, deps) {
   return { ...state, reload, setData };
 }
 
-export default function OverviewView({ ctx }) {
+export default function SummaryView({ ctx }) {
   const { brands, brandsLoading, selectedProductId, goTo, renderHeaderActions } = ctx;
   const [linkAccountsOpen, setLinkAccountsOpen] = useState(false);
   const linkAccountsButton = (
@@ -82,14 +82,14 @@ export default function OverviewView({ ctx }) {
       ) : !selectedProductId ? (
         <EmptyState icon={Box} title="No product selected" hint="Select an account and product above to see its overview." className="min-h-[360px]" />
       ) : (
-        <OverviewBody key={selectedProductId} ctx={ctx} />
+        <SummaryBody key={selectedProductId} ctx={ctx} />
       )}
     </>
   );
 }
-OverviewView.propTypes = { ctx: PropTypes.object.isRequired };
+SummaryView.propTypes = { ctx: PropTypes.object.isRequired };
 
-function OverviewBody({ ctx }) {
+function SummaryBody({ ctx }) {
   const { userId, selectedBrandId, selectedBrand, selectedProductId: productId, goTo } = ctx;
   const adAccountId = selectedBrand?.metaAdAccountId || null;
   const models = useRunModels(productId);
@@ -303,20 +303,20 @@ function OverviewBody({ ctx }) {
   return (
     <AdMediaProvider productId={productId}>
     <KpiContext.Provider value={kpi}>
-    <div className="cs-overview space-y-9">
+    <div className="cs-summary space-y-9">
       <section>
-        <OverviewHeading title="Personas validated by ads" count={validated.length || null} openLabel="Open Research" onOpen={() => goTo("research")} />
+        <SummaryHeading title="Personas validated by ads" count={validated.length || null} openLabel="Open Research" onOpen={() => goTo("research")} />
         <SectionState loading={research.loading} empty={!validated.length} note="No persona is validated by ads yet. Run Insights, then Research: personas whose ads are live get this tag.">
-          <div className="cs-persona-grid">
+          <div className="cs-persona-grid is-three">
             {validated.map(({ persona, index }, position) => (
-              <PersonaCard key={index} persona={persona} index={index} orange={position % 2 === 1} fit={fit} onOpen={() => setOpenPersona(index)} />
+              <PersonaCard key={index} persona={persona} index={index} orange={position % 2 === 1} fit={fit} onOpen={() => setOpenPersona(index)} chips />
             ))}
           </div>
         </SectionState>
       </section>
 
       <section>
-        <OverviewHeading title="What customers say" openLabel="Open Research" onOpen={() => goTo("research")} />
+        <SummaryHeading title="What customers say" openLabel="Open Research" onOpen={() => goTo("research")} />
         <div className="cs-research-intel-list">
           {intel.reddit_sentiment
             ? <ResearchIntelRow type="reddit_sentiment" title="Reddit sentiment" icon={redditIcon} data={intel.reddit_sentiment} runBy={research.data?.lastRunBy || null} />
@@ -326,7 +326,7 @@ function OverviewBody({ ctx }) {
       </section>
 
       <section>
-        <OverviewHeading title="Untested hooks and formats" openLabel="Open Monthly Review" onOpen={() => goTo("monthly")} />
+        <SummaryHeading title="Untested hooks and formats" openLabel="Open Overview" onOpen={() => goTo("monthly")} />
         <SectionState loading={map.loading} empty={!untested || (!untested.hooks.length && !untested.formats.length)} note={untested ? "Every hook style and format on the list has been tried." : "Run Insights to see which hook styles and formats this product hasn't tried."}>
           <div className="cs-ov-untested">
             {untested && [["Hook styles", untested.hooks], ["Formats", untested.formats]].filter(([, values]) => values.length).map(([label, values]) => (
@@ -340,7 +340,7 @@ function OverviewBody({ ctx }) {
       </section>
 
       <section>
-        <OverviewHeading title="Weekly strategy concepts" count={concepts.length || null} openLabel="Open Weekly Strategy" onOpen={() => goTo("weekly")} />
+        <SummaryHeading title="Weekly strategy concepts" count={concepts.length || null} openLabel="Open Weekly Strategy" onOpen={() => goTo("weekly")} />
         <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Strategy.">
           <div className="cs-weekly-grid">
             {[concepts.filter((_, i) => i % 2 === 0), concepts.filter((_, i) => i % 2 === 1)].map((column, columnIndex) => (
@@ -369,7 +369,7 @@ function OverviewBody({ ctx }) {
       </section>
 
       <section>
-        <OverviewHeading title="Suggested headlines and primary text" openLabel="Open Library" onOpen={() => goTo("library")} />
+        <SummaryHeading title="Suggested headlines and primary text" openLabel="Open Library" onOpen={() => goTo("library")} />
         <SectionState loading={library.loading} empty={!copy.headline.length && !copy.primary_text.length} note="No headlines or primary text yet. Generate them in the Library.">
           <div className="grid gap-5 md:grid-cols-2">
             <CopySwitcher title="Headlines" items={copy.headline} updating={libraryUpdating} setStatus={setLibraryStatus} personaLabels={personaLabels} />
@@ -379,7 +379,7 @@ function OverviewBody({ ctx }) {
       </section>
 
       <section>
-        <OverviewHeading title="Generated statics" openLabel="Open Generate" onOpen={() => openGenerate("statics")} />
+        <SummaryHeading title="Generated statics" openLabel="Open Generate" onOpen={() => openGenerate("statics")} />
         <SectionState loading={statics.loading} empty={!staticItems.length} note="No statics generated for this product yet.">
           <GenerationGrid items={staticItems} rate={rate} selecting={false} selected={EMPTY_SET} toggle={() => {}} disabled={false}
             pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} />
@@ -387,14 +387,14 @@ function OverviewBody({ ctx }) {
       </section>
 
       <section>
-        <OverviewHeading title="Briefs and scripts" openLabel="Open Generate" onOpen={() => openGenerate("briefs")} />
+        <SummaryHeading title="Briefs and scripts" openLabel="Open Generate" onOpen={() => openGenerate("briefs")} />
         <SectionState loading={briefs.loading && !briefs.batches.length} empty={!briefEntries.length} note="No briefs or scripts for this product yet.">
           <TextResultsGrid entries={briefEntries} />
         </SectionState>
       </section>
 
       <section className="space-y-5">
-        <OverviewHeading title="From your ads and competitors" openLabel="Open Insights" onOpen={() => goTo("intelligence")} />
+        <SummaryHeading title="From your ads and competitors" openLabel="Open Insights" onOpen={() => goTo("intelligence")} />
         <SectionState loading={insights.loading} empty={!ads.length && !trendingAds.length} note="No analyzed ads yet. Run Analysis in Insights.">
           <TopPerformers ads={ads} trending={trendingAds} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />
         </SectionState>
@@ -426,10 +426,10 @@ function OverviewBody({ ctx }) {
     </AdMediaProvider>
   );
 }
-OverviewBody.propTypes = { ctx: PropTypes.object.isRequired };
+SummaryBody.propTypes = { ctx: PropTypes.object.isRequired };
 
 /** A section's title (with an optional count) and the button to its full tab. */
-function OverviewHeading({ title, count = null, openLabel, onOpen }) {
+function SummaryHeading({ title, count = null, openLabel, onOpen }) {
   return (
     <div className="cs-research-section-heading">
       <div className="flex items-center gap-2">
@@ -440,7 +440,7 @@ function OverviewHeading({ title, count = null, openLabel, onOpen }) {
     </div>
   );
 }
-OverviewHeading.propTypes = { title: PropTypes.string.isRequired, count: PropTypes.number, openLabel: PropTypes.string.isRequired, onOpen: PropTypes.func.isRequired };
+SummaryHeading.propTypes = { title: PropTypes.string.isRequired, count: PropTypes.number, openLabel: PropTypes.string.isRequired, onOpen: PropTypes.func.isRequired };
 
 /** Spinner while the section loads, a short note when it has nothing, else the section. */
 function SectionState({ loading, empty, note, children = null }) {

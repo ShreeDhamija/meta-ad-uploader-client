@@ -32,7 +32,7 @@ import ProductsView from "./views/ProductsView";
 import ResearchView from "./views/ResearchView";
 import WeeklyView from "./views/WeeklyView";
 import ModelsView from "./views/ModelsView";
-import OverviewView from "./views/OverviewView";
+import SummaryView from "./views/SummaryView";
 import MonthlyReviewView from "./views/MonthlyReviewView";
 import { KpiContext, kpiOfBrand } from "./kpi";
 
@@ -40,10 +40,10 @@ import { KpiContext, kpiOfBrand } from "./kpi";
 const COST_TRACKER_UIDS = new Set(["10236978990363167", "10237991305022107"]);
 
 const NAV = [
-  { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "summary", label: "Summary", icon: LayoutDashboard },
   { key: "products", label: "Products", icon: Box },
   { key: "intelligence", label: "Insights", icon: Zap },
-  { key: "monthly", label: "Monthly Review", icon: CalendarRange },
+  { key: "monthly", label: "Overview", icon: CalendarRange },
   { key: "research", label: "Research", icon: SearchCheck },
   { key: "library", label: "Library", icon: BookOpen },
   { key: "generate", label: "Generate", icon: Flame },
@@ -65,10 +65,10 @@ const resultTabFor = (job) => (job?.only === "winners" ? "monthly" : RESULT_TABS
 
 const DESCRIPTIONS = {
   models: "Choose your preferred models and compare results on the same input.",
-  overview: "The most useful findings from every tab for the selected product, in one place.",
+  summary: "The most useful findings from every tab for the selected product, in one place.",
   products: "Create and manage products for the selected account.",
   intelligence: "What's working in your Meta ads: each top-spending ad is broken down (hook, angle, persona), then reviewed together for patterns. Refreshes every Monday, or click Run Analysis.",
-  monthly: "Each month's launched concepts, their winning variants, and what the winners had in common.",
+  monthly: "Each month's new concepts, their winning variants, and what the winners had in common.",
   research: "Run the 7-phase research agent → personas, brand deep dive, language bank.",
   library: "Generate draft hooks, headlines, and primary text from personas and analyzed ads.",
   generate: "Generate static image ads, video scripts, and creative briefs from brand/product context.",
@@ -119,7 +119,7 @@ export default function CreativeStrategyLayout() {
       .catch((err) => console.error("Failed to save Creative Strategy onboarding flag:", err));
   }, [setHasSeenCreativeStrategyOnboarding]);
 
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState("summary");
   // Icon-only sidebar on wide screens (below lg it's always icon-only).
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem("cs-sidebar-collapsed") === "1"; } catch { return false; }
@@ -197,7 +197,7 @@ export default function CreativeStrategyLayout() {
     if (!userId) return;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(`cs-navigation:${userId}`) || "{}"); } catch { /* Use defaults. */ }
-    setActiveTab(NAV.some((item) => item.key === urlTab) ? urlTab : NAV.some((item) => item.key === saved?.tab) ? saved.tab : "overview");
+    setActiveTab(NAV.some((item) => item.key === urlTab) ? urlTab : NAV.some((item) => item.key === saved?.tab) ? saved.tab : "summary");
     const brandId = typeof saved?.brandId === "string" ? saved.brandId : null;
     previousBrand.current = brandId;
     setSelectedBrandId(brandId);
@@ -417,8 +417,8 @@ export default function CreativeStrategyLayout() {
 
   const renderView = () => {
     switch (activeTab) {
-      case "overview":
-        return <OverviewView ctx={ctx} />;
+      case "summary":
+        return <SummaryView ctx={ctx} />;
       case "products":
         return <ProductsView ctx={ctx} />;
       case "intelligence":
@@ -450,7 +450,10 @@ export default function CreativeStrategyLayout() {
     <JobsProvider key={userId} userId={userId}>
       <Toaster richColors position="bottom-left" closeButton />
       <div className="creative-strategy flex min-h-screen">
-        {showOnboarding && <CreativeStrategyOnboarding onFinish={finishOnboarding} />}
+        {showOnboarding && <CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
+          brands, brandsLoading, brandsReady: brandsLoaded && !brandsLoading, selectedBrandId, setSelectedBrandId, setSelectedProductId,
+          reloadBrands: refreshBrands, reloadProducts: () => loadProducts(selectedBrandId), showSetupPopup, markSetupPopupSeen,
+        }} />}
         {/* Sidebar. Its top padding matches <main>'s py-6 so the launcher button's
             top lines up with the account/product row. Icon-only ("compact") when
             collapsed or below lg; then every control is the same square. */}

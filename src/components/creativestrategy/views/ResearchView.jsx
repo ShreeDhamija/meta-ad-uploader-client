@@ -367,7 +367,7 @@ function adEvidenceLine(evidence) {
   return parts.join(" · ");
 }
 
-export function PersonaCard({ persona, index, orange, fit, onOpen }) {
+export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false }) {
   const angles = toDisplayList(findValue(persona, ["angles", "angle"]));
   const name = personaName(persona, index);
   const summary = typeof persona.description === "string" ? persona.description.trim() : "";
@@ -392,7 +392,9 @@ export function PersonaCard({ persona, index, orange, fit, onOpen }) {
         )}
         <h4>Angles</h4>
         {angles.length > 0 ? (
-          <ul>{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
+          chips
+            ? <div className="cs-persona-chips">{angles.map((angle, angleIndex) => <span key={angleIndex}>{angle}</span>)}</div>
+            : <ul>{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
         ) : (
           <p className="cs-research-muted">No angles captured for this persona yet.</p>
         )}
@@ -713,6 +715,7 @@ PersonaCard.propTypes = {
   orange: PropTypes.bool,
   fit: PropTypes.object,
   onOpen: PropTypes.func.isRequired,
+  chips: PropTypes.bool,
 };
 PersonaDialog.propTypes = {
   models: PropTypes.object.isRequired,
