@@ -201,10 +201,17 @@ function Spotlight({ rects, focusTabs }) {
   const focused = hovering ? rects.filter((rect) => focusTabs.includes(rect.tab)) : rects;
   const target = focused.length ? focused : rects;
   const groups = groupRects(rects);
-  const arrow = target.length ? {
-    x: Math.max(...target.map((rect) => rect.x + rect.w)) + 14,
-    y: (Math.min(...target.map((rect) => rect.y)) + Math.max(...target.map((rect) => rect.y + rect.h))) / 2,
-  } : null;
+  // One arrow per highlighted group, level with the targeted tabs in it. (A single
+  // arrow between far-apart groups would point at whatever sits between them.)
+  const arrows = groups.map((group) => {
+    const aimed = group.members.filter((rect) => target.includes(rect));
+    if (!aimed.length) return null;
+    return {
+      key: group.key,
+      x: group.x + group.w + 14,
+      y: (Math.min(...aimed.map((rect) => rect.y)) + Math.max(...aimed.map((rect) => rect.y + rect.h))) / 2,
+    };
+  }).filter(Boolean);
   const box = (rect, pad) => ({ x: rect.x - pad, y: rect.y - pad, width: rect.w + pad * 2, height: rect.h + pad * 2 });
   return (
     <>
@@ -233,11 +240,11 @@ function Spotlight({ rects, focusTabs }) {
           );
         })}
       </svg>
-      {arrow && (
-        <div className="cs-onboarding-arrow" style={{ left: arrow.x, top: arrow.y }} aria-hidden="true">
+      {arrows.map((arrow) => (
+        <div key={arrow.key} className="cs-onboarding-arrow" style={{ left: arrow.x, top: arrow.y }} aria-hidden="true">
           <ArrowLeft className="h-5 w-5" strokeWidth={2.5} />
         </div>
-      )}
+      ))}
     </>
   );
 }
@@ -381,7 +388,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
             </div>
           ) : (
             /* Body: text left, image right (stacked on small screens) */
-            <div key={screen.id} className="cs-onboarding__swap grid items-center gap-8 md:min-h-[420px] md:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+            <div key={screen.id} className="cs-onboarding__swap grid items-center gap-8 md:min-h-[420px] md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               <div className="min-w-0 max-md:order-2">
                 <h2 id="cs-onboarding-title" className="text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
                   {screen.title}

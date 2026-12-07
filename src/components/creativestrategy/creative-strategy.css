@@ -5760,9 +5760,9 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
 }
 @media (prefers-reduced-motion: reduce) { .cs-onboarding-arrow { animation: none; } }
 /* Keep the dialog clear of the lit sidebar and its arrow. */
-/* Always leave room for the sidebar, so the popup stays put whether or not tabs are highlighted. */
-@media (min-width: 768px) { .cs-onboarding-backdrop { padding-left: 150px; } }
-@media (min-width: 1024px) { .cs-onboarding-backdrop { padding-left: 360px; } }
+/* The popup stays centered on every step. On wide screens it narrows so the
+   highlighted sidebar tabs and their arrows stay visible beside it. */
+@media (min-width: 1024px) { .cs-onboarding-backdrop > .cs-onboarding { width: min(920px, max(680px, calc(100vw - 660px))); } }
 .cs-onboarding-backdrop > .cs-onboarding { z-index: 1; }
 .cs-onboarding__linked-item { margin-inline: -8px; padding: 4px 8px; border-radius: 10px; cursor: default; transition: background 150ms ease; }
 .cs-onboarding__linked-item:hover { background: rgba(255, 190, 133, 0.22); }
