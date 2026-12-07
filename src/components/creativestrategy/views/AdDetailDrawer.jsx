@@ -8,6 +8,7 @@ import PropTypes from "prop-types";
 import { ExternalLink, Loader2, Sparkles, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import GenerateInputsDialog from "../GenerateInputsDialog";
 import { creativeApi } from "@/lib/creativeApi";
 import { humanize } from "../JsonView";
 import { CsScrollArea } from "../ui";
@@ -277,6 +278,8 @@ AdDetailDrawer.propTypes = { ad: PropTypes.object, onClose: PropTypes.func.isReq
 function AdDrawerActions({ ad, productId }) {
   const { track } = useJobs();
   const [busy, setBusy] = useState(null);
+  // A brief first asks who it is for and for any notes (GenerateInputsDialog).
+  const [asking, setAsking] = useState(false);
   if (!ad || !productId || !ad.id) return null;
   const isVideo = ad.mediaType === "video";
   const isImage = ad.mediaType === "image";
@@ -285,11 +288,11 @@ function AdDrawerActions({ ad, productId }) {
   const canStatic = isImage && Boolean(ad.storagePath);
   if (!isVideo && !isImage) return null;
 
-  const run = async (kind) => {
+  const run = async (kind, inputs = {}) => {
     setBusy(kind);
     try {
       if (kind === "brief") {
-        const { jobId } = await creativeApi.generateConceptBrief({ productId, format: "video", count: 1, referenceAdId: ad.id, source: "insights" });
+        const { jobId } = await creativeApi.generateConceptBrief({ productId, format: "video", count: 1, referenceAdId: ad.id, source: "insights", persona: inputs.persona, notes: inputs.notes });
         track(jobId, { kind: "generate_brief", productId, label: "Video brief from an ad" });
         toast.success("Writing a video brief from this ad. It'll be in Generate → Briefs.");
       } else {
@@ -306,7 +309,7 @@ function AdDrawerActions({ ad, productId }) {
 
   return (
     <footer className="cs-ad-drawer__actions">
-      {isVideo && <button type="button" className="cs-primary-button" disabled={!canBrief || busy != null} onClick={() => run("brief")}>
+      {isVideo && <button type="button" className="cs-primary-button" disabled={!canBrief || busy != null} onClick={() => setAsking(true)}>
         {busy === "brief" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Generate video brief from this ad
       </button>}
       {isImage && <button type="button" className="cs-primary-button" disabled={!canStatic || busy != null} onClick={() => run("static")}>
@@ -317,6 +320,8 @@ function AdDrawerActions({ ad, productId }) {
           ? (canBrief ? "A new concept, 3 hooks and a full script that keep what works here and change the execution." : "Analyze this ad first (Run Insights) to build a brief on it.")
           : (canStatic ? "Rebuilds this ad's layout with new copy for this product, 2 variations." : "This ad's image wasn't saved, so it can't be used as a layout reference.")}
       </p>
+      <GenerateInputsDialog request={asking ? { title: "Video brief from this ad", sourcePersona: ad.persona || "" } : null} productId={productId}
+        onClose={() => setAsking(false)} onConfirm={(inputs) => { setAsking(false); run("brief", inputs); }} />
     </footer>
   );
 }

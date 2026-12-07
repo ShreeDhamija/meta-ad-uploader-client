@@ -9,6 +9,7 @@ import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
+import GenerateInputsDialog from "../GenerateInputsDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CsScrollArea } from "../ui";
 import { humanize } from "../JsonView";
@@ -140,6 +141,7 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
   const [results, setResults] = useState(null);
   const [directPageId, setDirectPageId] = useState(null);
   const [searching, setSearching] = useState(false);
+  const [counting, setCounting] = useState(false);
   const [adding, setAdding] = useState(null);
   const [error, setError] = useState(null);
   const latest = useRef(0);
@@ -153,6 +155,7 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
   useEffect(() => {
     const text = q.trim();
     setError(null);
+    setCounting(false);
     if (text.length < 3) { setResults(null); setDirectPageId(null); setSearching(false); return undefined; }
     const ticket = ++latest.current;
     setSearching(true);
@@ -162,6 +165,14 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
         if (ticket !== latest.current) return;
         setResults(r.candidates || []);
         setDirectPageId(r.query?.kind === "page_id" ? r.query.pageId : null);
+        // The pages show first; how many ads each is running follows (a slower lookup).
+        if (r.countsPending) {
+          setCounting(true);
+          creativeApi.getCompetitorSearchCounts(clientId, text).then(({ counts = {} }) => {
+            if (ticket !== latest.current) return;
+            setResults((current) => current?.map((c) => (counts[c.pageId] != null ? { ...c, activeAds: counts[c.pageId] } : c)) ?? current);
+          }).catch(() => {}).finally(() => { if (ticket === latest.current) setCounting(false); });
+        }
       } catch (e) { if (ticket === latest.current) { setError(e.message); setResults(null); } }
       finally { if (ticket === latest.current) setSearching(false); }
     }, 400);
@@ -228,6 +239,7 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
                 ))}
               </div>
             ))}
+          {counting && <p className="cs-comp-note flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" />Checking how many ads each page is running…</p>}
           {results?.length > 1 && <p className="cs-comp-note">Several pages can share a name, and big brands often advertise from a country or product page. Pick the page that is running ads. The count is shown for the closest matches only.</p>}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
@@ -279,9 +291,33 @@ FilterDropdown.propTypes = {
 
 // ── Ad card and detail drawer ───────────────────────────────────────────────
 
-export function CompetitorAdCard({ ad, onOpen, onToggleStar = null }) {
+// Hover previews: one playable link per ad, remembered for the page's life
+// (the server reuses the link saved at the last refresh, so most cost nothing).
+const previewLinks = new Map();
+const HOVER_DELAY_MS = 350;
+
+export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = null }) {
+  // A video card plays (muted) while the pointer rests on it. Only the start
+  // of the file is downloaded; moving away stops it.
+  const [preview, setPreview] = useState(null);
+  const hover = useRef({ timer: null, over: false });
+  const canPreview = Boolean(clientId) && ad.mediaType === "video" && !isRestricted(ad);
+  const enter = () => {
+    if (!canPreview) return;
+    hover.current.over = true;
+    hover.current.timer = setTimeout(async () => {
+      try {
+        let link = previewLinks.get(ad.id);
+        if (!link) { link = creativeApi.getCompetitorAdVideo(ad.id, clientId).then((r) => r.url); previewLinks.set(ad.id, link); }
+        const url = await link;
+        if (hover.current.over) setPreview(url);
+      } catch { previewLinks.delete(ad.id); }
+    }, HOVER_DELAY_MS);
+  };
+  const leave = () => { hover.current.over = false; clearTimeout(hover.current.timer); setPreview(null); };
+  useEffect(() => () => clearTimeout(hover.current.timer), []);
   return (
-    <div className={`cs-comp-cardwrap ${ad.starred ? "is-starred" : ""}`}>
+    <div className={`cs-comp-cardwrap ${ad.starred ? "is-starred" : ""}`} onMouseEnter={enter} onMouseLeave={leave}>
     {onToggleStar && (
       <button type="button" className="cs-comp-star" onClick={() => onToggleStar(ad)} aria-pressed={Boolean(ad.starred)}
         title={ad.starred ? "Remove from swipe file" : "Add to swipe file"} aria-label={ad.starred ? "Remove from swipe file" : "Add to swipe file"}>
@@ -293,7 +329,9 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null }) {
         {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" loading="lazy" />
           : isRestricted(ad) ? <span className="cs-comp-card__restricted" title={RESTRICTED_NOTE}><EyeOff className="h-4 w-4" />Preview restricted by Meta</span>
             : "No preview"}
-        {ad.mediaType === "video" && <span className="cs-comp-card__play"><Play className="h-3 w-3 fill-current" /></span>}
+        {preview && <video className="cs-comp-card__preview" src={preview} muted autoPlay loop playsInline preload="auto"
+          onError={() => { previewLinks.delete(ad.id); setPreview(null); }} />}
+        {ad.mediaType === "video" && !preview && <span className="cs-comp-card__play"><Play className="h-3 w-3 fill-current" /></span>}
         {ad.isActive === false && <span className="cs-comp-card__flag">Stopped</span>}
       </span>
       <span className="cs-comp-card__body">
@@ -312,7 +350,7 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null }) {
     </div>
   );
 }
-CompetitorAdCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, onToggleStar: PropTypes.func };
+CompetitorAdCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, onToggleStar: PropTypes.func, clientId: PropTypes.string };
 
 /** Inline video: a fresh link is fetched when play is pressed (only a poster frame is stored). */
 function AdMedia({ ad, clientId }) {
@@ -372,6 +410,8 @@ Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node
 function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
   const { track } = useJobs();
   const [busy, setBusy] = useState(false);
+  // A brief or script first asks who it is for and for any notes; a static does not.
+  const [asking, setAsking] = useState(null); // the option waiting on the popup
   const isVideo = ad.mediaType === "video";
   const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
   const swipeButton = onToggleStar && (
@@ -388,7 +428,7 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
     ? [{ kind: "script", label: "Script", hint: "The spoken script only" }, { kind: "video_brief", label: "Brief", hint: "Concept, three hooks, script and headlines" }]
     : [{ kind: "static", label: "Static", hint: "A finished image ad" }, { kind: "static_brief", label: "Brief", hint: "Concept, headlines and the on-image brief" }];
 
-  const run = async (kind) => {
+  const run = async (kind, inputs = {}) => {
     setBusy(true);
     try {
       const { fileId } = await creativeApi.prepareCompetitorReference(ad.id, clientId);
@@ -398,7 +438,7 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
         toast.success("Making a static with this ad as the reference. In Generate → Statics when done.");
       } else {
         const format = kind === "script" ? "script" : kind === "video_brief" ? "video" : "static";
-        const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, referenceFileId: fileId });
+        const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, referenceFileId: fileId, persona: inputs.persona, notes: inputs.notes });
         const what = kind === "script" ? "a script" : "a brief";
         track(jobId, { kind: "generate_brief", brandId: clientId, productId, label: `${kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` });
         toast.success(`Writing ${what} from this ad. In Generate → Briefs when done.`);
@@ -422,7 +462,7 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
         {/* Above the drawer (z 51): the app's menus sit at 50 and would open behind it. */}
         <DropdownMenuContent align="start" side="top" sideOffset={8} className="cs-select-content cs-comp-options bg-white" style={{ zIndex: 60 }}>
           {options.map((o) => (
-            <DropdownMenuItem key={o.kind} className="cs-comp-option" onSelect={() => run(o.kind)}>
+            <DropdownMenuItem key={o.kind} className="cs-comp-option" onSelect={() => (o.kind === "static" ? run(o.kind) : setAsking(o))}>
               <span className="grid flex-1 gap-0.5">
                 <span>{o.label}</span>
                 <span className="cs-comp-option__count">{o.hint}</span>
@@ -433,6 +473,9 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
       </DropdownMenu>
       {swipeButton}
       {blocked && <p className="cs-comp-note">{blocked}</p>}
+      {/* No persona to carry over: another brand's ad only says who it speaks to in free text. */}
+      <GenerateInputsDialog request={asking ? { title: `${asking.kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` } : null} productId={productId}
+        onClose={() => setAsking(null)} onConfirm={(inputs) => { const kind = asking.kind; setAsking(null); run(kind, inputs); }} />
     </footer>
   );
 }

@@ -401,7 +401,7 @@ export default function InspirationView({ ctx }) {
             ) : (
               <>
                 <div className="cs-comp-grid">
-                  {gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} />)}
+                  {gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} clientId={selectedBrandId} />)}
                 </div>
                 {!allTimeOn && ads.nextOffset != null && (
                   <div className="cs-comp-more">

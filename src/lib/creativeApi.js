@@ -139,6 +139,7 @@ export const creativeApi = {
   // Competitor tracker (Meta Ad Library). `filters` values are arrays or strings.
   getCompetitors: (clientId) => request(`/competitors?clientId=${encodeURIComponent(clientId)}`),
   searchCompetitors: (clientId, q) => request(`/competitors/search?clientId=${encodeURIComponent(clientId)}&q=${encodeURIComponent(q)}`),
+  getCompetitorSearchCounts: (clientId, q) => request(`/competitors/search/counts?clientId=${encodeURIComponent(clientId)}&q=${encodeURIComponent(q)}`),
   addCompetitor: (body) => request("/competitors", { method: "POST", body }),
   updateCompetitor: (linkId, body) => request(`/competitors/${encodeURIComponent(linkId)}`, { method: "PATCH", body }),
   removeCompetitor: (linkId) => request(`/competitors/${encodeURIComponent(linkId)}`, { method: "DELETE" }),
@@ -151,7 +152,7 @@ export const creativeApi = {
   getCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}?clientId=${encodeURIComponent(clientId)}`),
   getCompetitorAdVideo: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/video?clientId=${encodeURIComponent(clientId)}`),
   prepareCompetitorReference: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/reference`, { method: "POST", body: { clientId } }),
-  getCompetitorMatrix: (clientId) => request(`/competitors/matrix?clientId=${encodeURIComponent(clientId)}`),
+  getCompetitorMatrix: (clientId, by) => request(`/competitors/matrix?clientId=${encodeURIComponent(clientId)}${by ? `&by=${encodeURIComponent(by)}` : ""}`),
   starCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/star`, { method: "POST", body: { clientId } }),
   unstarCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/star?clientId=${encodeURIComponent(clientId)}`, { method: "DELETE" }),
   analyzeCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/analyze`, { method: "POST", body: { clientId } }),

@@ -1,12 +1,13 @@
 // Competitor matrix (Monthly Review). The same grid as the strategy map, with
-// the brands you track down the side instead of your personas, and awareness
-// stages across the top. Each cell holds that brand's analyzed ads at that
-// stage. There is no spend or CPA here: Meta publishes none for other brands'
+// the brands you track down the side instead of your personas. Across the top
+// is one thing the analysis recorded about each ad: awareness stage by default,
+// or format, hook style, media type and so on (the "Compare by" buttons). Each
+// cell holds that brand's analyzed ads with that value. There is no spend or CPA here: Meta publishes none for other brands'
 // ads, so cells show counts and signal tiers only.
 // Data: GET /competitors/matrix. Styles: the "Inspiration" block in creative-strategy.css.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Heart, X } from "lucide-react";
+import { Heart, Loader2, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { creativeApi } from "@/lib/creativeApi";
 import { CsScrollArea, EmptyState, ErrorBanner, ProgressiveSection } from "../ui";
@@ -16,26 +17,36 @@ import { MEDIA_LABEL, adHook } from "../competitor-labels";
 import { BrandLogo, CompetitorAdDrawer, TierBadge } from "./CompetitorAds";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const COLUMN_LABELS = { ...STAGE_LABELS, hifi: "Polished", lofi: "Lo-fi", offer: "Has an offer", no_offer: "No offer" };
+/** Free-text columns carry their own label; fixed ones are named here. */
+const columnLabel = (column) => column.label || COLUMN_LABELS[column.key] || humanize(column.key);
+// Why some analyzed ads are missing from a layout.
+const UNPLACED_NOTE = { awareness: "had no clear stage", hook: "had no hook style (statics have none)" };
 
 export default function CompetitorMatrix({ ctx }) {
   const { selectedBrandId, selectedProductId, goTo } = ctx;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
-  const [selected, setSelected] = useState(null); // { brandId, stage }
+  const [by, setBy] = useState("awareness");
+  const [selected, setSelected] = useState(null); // { brandId, stage } — stage is the column key
   const [openAdId, setOpenAdId] = useState(null);
   const [scrolled, setScrolled] = useState(false);
   const current = useRef(selectedBrandId);
   current.current = selectedBrandId;
 
-  const load = useCallback(async (clientId) => {
+  const wanted = useRef(by);
+  wanted.current = by;
+  const load = useCallback(async (clientId, dimension = wanted.current) => {
     if (!clientId) return;
     setLoading(true); setErr(null);
-    try { const r = await creativeApi.getCompetitorMatrix(clientId); if (current.current === clientId) setData(r); }
+    try { const r = await creativeApi.getCompetitorMatrix(clientId, dimension); if (current.current === clientId && wanted.current === dimension) setData(r); }
     catch (e) { if (current.current === clientId) setErr(e.message); }
     finally { if (current.current === clientId) setLoading(false); }
   }, []);
-  useEffect(() => { setData(null); setSelected(null); setOpenAdId(null); load(selectedBrandId); }, [load, selectedBrandId]);
+  useEffect(() => { setData(null); setSelected(null); setOpenAdId(null); setBy("awareness"); load(selectedBrandId, "awareness"); }, [load, selectedBrandId]);
+  // The grid stays up while the next layout loads.
+  const compareBy = (dimension) => { if (dimension === by) return; setBy(dimension); setSelected(null); load(selectedBrandId, dimension); };
 
   if (!selectedBrandId) return <EmptyState icon={Heart} title="No account selected" hint="Select an account to see the brands it tracks." className="min-h-[420px]" />;
   if (loading && !data) return <ProgressiveSection title="Competitor matrix" description="Reading the brands you track…" active cards={4} />;
@@ -48,27 +59,43 @@ export default function CompetitorMatrix({ ctx }) {
     );
   }
 
-  const stages = data.stages;
+  // A server that predates `columns` sends only the awareness stage keys.
+  const columns = data.columns || data.stages.map((key) => ({ key, label: null }));
+  const stages = columns.map((column) => column.key);
+  const labelOf = Object.fromEntries(columns.map((column) => [column.key, columnLabel(column)]));
+  const dimensions = data.dimensions || [];
+  const shownBy = data.by || "awareness";
+  const dimensionLabel = dimensions.find((d) => d.key === shownBy)?.label || "Awareness stage";
   const brand = selected ? data.brands.find((b) => b.brandId === selected.brandId) : null;
-  const cell = brand ? brand.cells[selected.stage] : null;
+  const cell = brand ? brand.cells[selected.stage] || null : null;
   const columnTotals = Object.fromEntries(stages.map((stage) => [stage, data.brands.reduce((n, b) => n + (b.cells[stage]?.count || 0), 0)]));
 
   return (
     <>
       <ErrorBanner message={err} />
       <p className="cs-comp-note">
-        {plural(data.totals.analyzed, "analyzed ad")} from {plural(data.brands.length, "tracked brand")}, by the awareness stage each ad speaks to.
+        {plural(data.totals.analyzed, "analyzed ad")} from {plural(data.brands.length, "tracked brand")}, {shownBy === "awareness" ? "by the awareness stage each ad speaks to" : `by ${dimensionLabel.toLowerCase()}`}.
         {" "}Only a brand&apos;s top ads are analyzed, so an empty cell means none of its top ads sit there, not that the brand runs nothing there.
         {" "}Tiers are signals from Meta&apos;s Ad Library; there is no spend or CPA for other brands&apos; ads.
-        {data.totals.unplaced > 0 && ` ${plural(data.totals.unplaced, "ad")} had no clear stage and ${data.totals.unplaced === 1 ? "is" : "are"} left out.`}
+        {data.totals.unplaced > 0 && ` ${plural(data.totals.unplaced, "ad")} ${UNPLACED_NOTE[shownBy] || "had no value for this"} and ${data.totals.unplaced === 1 ? "is" : "are"} left out.`}
       </p>
+      {dimensions.length > 1 && (
+        <div className="cs-cm-by" role="group" aria-label="Compare brands by">
+          <span className="cs-cm-by__label">Compare by</span>
+          {dimensions.map((d) => (
+            <button key={d.key} type="button" className={`cs-comp-filter ${by === d.key ? "is-active" : ""}`} aria-pressed={by === d.key} onClick={() => compareBy(d.key)}>{d.label}</button>
+          ))}
+          {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />}
+        </div>
+      )}
+      {columns.length === 0 && <p className="cs-comp-note">None of the analyzed ads has a {dimensionLabel.toLowerCase()} recorded.</p>}
       <CsScrollArea axis="x" className="cs-sm-scroll" viewportProps={{ onScroll: (event) => setScrolled(event.currentTarget.scrollLeft > 0) }}>
         <div className={`cs-sm-grid ${scrolled ? "is-scrolled" : ""}`} style={{ "--sm-cols": stages.length, "--sm-split": -1 }}>
           <div className="cs-sm-row" aria-hidden="true">
             <div className="cs-sm-colhead"><span>Brand</span></div>
             {stages.map((stage) => (
-              <div key={stage} className="cs-sm-colhead" title={STAGE_LABELS[stage] || stage}>
-                <strong>{STAGE_LABELS[stage] || humanize(stage)}</strong>
+              <div key={stage} className="cs-sm-colhead" title={labelOf[stage]}>
+                <strong>{labelOf[stage]}</strong>
                 <span>{plural(columnTotals[stage], "ad")}</span>
               </div>
             ))}
@@ -88,10 +115,10 @@ export default function CompetitorMatrix({ ctx }) {
               {stages.map((stage) => {
                 const c = b.cells[stage] || { count: 0, proven: 0, scaling: 0, ads: [] };
                 const isSelected = selected?.brandId === b.brandId && selected?.stage === stage;
-                if (c.count === 0) return <div key={stage} className="cs-cm-cell is-empty" aria-label={`${b.name}, ${STAGE_LABELS[stage] || stage}: no analyzed ads`} />;
+                if (c.count === 0) return <div key={stage} className="cs-cm-cell is-empty" aria-label={`${b.name}, ${labelOf[stage]}: no analyzed ads`} />;
                 return (
                   <button key={stage} type="button" className={`cs-cm-cell ${isSelected ? "is-selected" : ""}`} onClick={() => setSelected({ brandId: b.brandId, stage })}
-                    aria-label={`${b.name}, ${STAGE_LABELS[stage] || stage}: ${plural(c.count, "ad")}`}>
+                    aria-label={`${b.name}, ${labelOf[stage]}: ${plural(c.count, "ad")}`}>
                     <span className="cs-cm-cell__count">{plural(c.count, "ad")}</span>
                     <span className="cs-cm-cell__stat">
                       {[c.proven > 0 && `${c.proven} proven`, c.scaling > 0 && `${c.scaling} scaling`].filter(Boolean).join(" · ") || "No strong signal yet"}
@@ -117,8 +144,8 @@ export default function CompetitorMatrix({ ctx }) {
               <>
                 <header className="cs-ad-drawer__header">
                   <div className="min-w-0">
-                    <p className="cs-sm-detail__eyebrow">Brand × awareness stage</p>
-                    <DialogPrimitive.Title className="cs-ad-drawer__title">{brand.name} × {STAGE_LABELS[selected.stage] || humanize(selected.stage)}</DialogPrimitive.Title>
+                    <p className="cs-sm-detail__eyebrow">Brand × {dimensionLabel.toLowerCase()}</p>
+                    <DialogPrimitive.Title className="cs-ad-drawer__title">{brand.name} × {labelOf[selected.stage]}</DialogPrimitive.Title>
                     <p className="cs-comp-note mt-1">{plural(cell.count, "analyzed ad")}{cell.count > cell.ads.length ? `, strongest ${cell.ads.length} shown` : ""}</p>
                   </div>
                   <DialogPrimitive.Close className="cs-ad-drawer__close" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>

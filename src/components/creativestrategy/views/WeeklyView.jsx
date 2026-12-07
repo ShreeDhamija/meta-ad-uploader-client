@@ -76,6 +76,10 @@ export default function WeeklyView({ ctx }) {
   const [tier, setTier] = useState("all");
   const [status, setStatusFilter] = useState("pending");
   const [filters, setFilters] = useState(ALL_FILTERS);
+  // The brand's products and the one the board is narrowed to. Concepts are
+  // written per brand; the server works out which product(s) each belongs to.
+  const [products, setProducts] = useState([]);
+  const [productFilter, setProductFilter] = useState("all");
   const [startingBrief, setStartingBrief] = useState(null);
   const [startingStatic, setStartingStatic] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -85,9 +89,11 @@ export default function WeeklyView({ ctx }) {
   const [anchorDrawerAd, setAnchorDrawerAd] = useState(null);
   const [openingAnchor, setOpeningAnchor] = useState(null);
 
-  const openAnchor = async (adId) => {
+  // Keyed by the card (idea id): several cards can build on the same ad, and
+  // only the one that was clicked shows the spinner.
+  const openAnchor = async (adId, ideaId) => {
     if (!selectedProductId || !adId || openingAnchor) return;
-    setOpeningAnchor(adId);
+    setOpeningAnchor(ideaId);
     try {
       const { ad } = await creativeApi.getInsightAd(selectedProductId, adId);
       setAnchorDrawerAd(ad);
@@ -106,6 +112,7 @@ export default function WeeklyView({ ctx }) {
       const response = await creativeApi.getWeekly(brandId);
       if (currentBrand.current !== brandId || request !== loadRequest.current) return;
       setIdeas(response.ideas || []);
+      setProducts(response.products || []);
       setRun(response.latestRun || null);
       setSchedule(response.schedule || null);
     } catch (error) {
@@ -117,6 +124,8 @@ export default function WeeklyView({ ctx }) {
 
   useEffect(() => {
     setIdeas([]);
+    setProducts([]);
+    setProductFilter("all");
     setRun(null);
     setSchedule(null);
     setErr(null);
@@ -195,11 +204,16 @@ export default function WeeklyView({ ctx }) {
     load(selectedBrandId, { silent: true });
   }, [finishedBriefKey, load, selectedBrandId]);
 
+  // With a product picked in the filter, briefs and statics are made for it.
+  const showProductFilter = products.length > 1;
+  const activeProduct = showProductFilter && productFilter !== "all" && products.some((product) => product.id === productFilter) ? productFilter : null;
+  const chosenProductId = activeProduct || undefined;
+
   const makeBrief = async (id) => {
     setErr(null);
     setStartingBrief(id);
     try {
-      const { jobId } = await creativeApi.generateBrief(id, undefined, models.forRun(RUN_OPERATIONS.weeklyBrief));
+      const { jobId } = await creativeApi.generateBrief(id, chosenProductId, models.forRun(RUN_OPERATIONS.weeklyBrief));
       models.reset(RUN_OPERATIONS.weeklyBrief);
       track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, ideaId: id });
     } catch (error) {
@@ -213,7 +227,7 @@ export default function WeeklyView({ ctx }) {
     setErr(null);
     setStartingStatic(id);
     try {
-      const { jobId, productId } = await creativeApi.generateIdeaStatic(id, undefined, models.forRun(RUN_OPERATIONS.weeklyStatic));
+      const { jobId, productId } = await creativeApi.generateIdeaStatic(id, chosenProductId, models.forRun(RUN_OPERATIONS.weeklyStatic));
       models.reset(RUN_OPERATIONS.weeklyStatic);
       track(jobId, { kind: "generate_ad", brandId: selectedBrandId, productId, ideaId: id });
     } catch (error) {
@@ -223,7 +237,8 @@ export default function WeeklyView({ ctx }) {
     }
   };
 
-  const byStatus = ideas.filter((idea) => (
+  const inProduct = activeProduct ? ideas.filter((idea) => (idea.productIds || []).includes(activeProduct)) : ideas;
+  const byStatus = inProduct.filter((idea) => (
     status === "pending" ? (idea.status ?? "pending") === "pending"
       : status === "approved" ? idea.status === "approved" || idea.status === "sent_to_inspo"
         : idea.status === "rejected"
@@ -233,18 +248,18 @@ export default function WeeklyView({ ctx }) {
     return result;
   }, {});
   const statusCounts = {
-    pending: ideas.filter((idea) => (idea.status ?? "pending") === "pending").length,
-    approved: ideas.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
-    rejected: ideas.filter((idea) => idea.status === "rejected").length,
+    pending: inProduct.filter((idea) => (idea.status ?? "pending") === "pending").length,
+    approved: inProduct.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
+    rejected: inProduct.filter((idea) => idea.status === "rejected").length,
   };
-  const unique = (key) => [...new Set(ideas.map((idea) => idea[key]).filter(Boolean))];
+  const unique = (key) => [...new Set(inProduct.map((idea) => idea[key]).filter(Boolean))];
   const options = {
     persona: unique("targetPersona"),
     angle: unique("suggestedAngle"),
     format: unique("format"),
     awareness: unique("awarenessStage"),
-    production: [...Object.keys(PRODUCTION_NOTES).filter((key) => ideas.some((idea) => productionKey(idea.productionNote) === key)),
-      ...(ideas.some(isUgcShoot) ? [UGC_FILTER] : [])],
+    production: [...Object.keys(PRODUCTION_NOTES).filter((key) => inProduct.some((idea) => productionKey(idea.productionNote) === key)),
+      ...(inProduct.some(isUgcShoot) ? [UGC_FILTER] : [])],
   };
   const shown = byStatus.filter((idea) =>
     (tier === "all" || idea.tier === tier) &&
@@ -264,7 +279,9 @@ export default function WeeklyView({ ctx }) {
   const nextRunLabel = nextRunAt ? new Date(nextRunAt).toLocaleString("en-AU", {
     timeZone: schedule.timeZone, dateStyle: "medium", timeStyle: "short",
   }) : null;
-  const filtersActive = Object.values(filters).some((value) => value !== "all");
+  const filtersActive = Object.values(filters).some((value) => value !== "all") || Boolean(activeProduct);
+  const clearFilters = () => { setFilters(ALL_FILTERS); setProductFilter("all"); };
+  const unassigned = showProductFilter ? ideas.filter((idea) => !(idea.productIds || []).length).length : 0;
   const weeklyPhase = weeklyJob?.progress?.phase;
 
 
@@ -313,7 +330,18 @@ export default function WeeklyView({ ctx }) {
                   <SegmentedFilter items={STATUSES} value={status} onChange={setStatusFilter} counts={statusCounts} />
                   <SegmentedFilter items={TIERS} value={tier} onChange={setTier} counts={tierCounts} compact />
                 </div>
-                <div className="cs-weekly-dropdown-row">
+                <div className={`cs-weekly-dropdown-row ${showProductFilter ? "has-product" : ""}`}>
+                  {showProductFilter && (
+                    <Select value={activeProduct || "all"} onValueChange={setProductFilter}>
+                      <SelectTrigger className="cs-weekly-filter-select w-full px-3" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
+                        <SelectValue placeholder="Product" />
+                      </SelectTrigger>
+                      <SelectContent className="cs-select-content bg-white">
+                        <SelectItem value="all">Product: All</SelectItem>
+                        {products.map((product) => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )}
                   {[
                     ["persona", "Persona", options.persona],
                     ["angle", "Angle", options.angle],
@@ -332,7 +360,7 @@ export default function WeeklyView({ ctx }) {
                     </Select>
                   ))}
                   {filtersActive && (
-                    <button type="button" onClick={() => setFilters(ALL_FILTERS)} className="cs-weekly-clear">Clear filters</button>
+                    <button type="button" onClick={clearFilters} className="cs-weekly-clear">Clear filters</button>
                   )}
                 </div>
               </div>
@@ -439,7 +467,7 @@ function ConceptCard({ idea, brief, briefing, generatingStatics, updating, appro
         </div>
 
         {/* The ad this concept builds on sits just above the actions. */}
-        <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.anchorAdId} adAccountId={adAccountId} />
+        <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId} />
 
         <div className={`${idea.anchorAdId ? "mt-3" : "mt-5"} flex flex-wrap items-center gap-3`}>
           {isStatic && (
@@ -490,7 +518,7 @@ const anchorMoney = (n) => `$${Math.round(Number(n) || 0).toLocaleString()}`;
  * ad's full analysis in the Insights drawer; an ad no longer in Insights
  * keeps its saved name and links to Ads Manager instead.
  */
-function AnchorAdRow({ idea, onOpen = null, opening = false, adAccountId = null }) {
+function AnchorAdRow({ idea, onOpen = null, opening = false, disabled = false, adAccountId = null }) {
   // The account's main metric: ROAS for a ROAS account, else CPA.
   const kpi = useKpi();
   if (!idea.anchorAdId) return null;
@@ -511,7 +539,7 @@ function AnchorAdRow({ idea, onOpen = null, opening = false, adAccountId = null 
   </span>;
 
   if (ad && onOpen) {
-    return <button type="button" className="cs-weekly-anchor is-link" onClick={() => onOpen(idea.anchorAdId)} disabled={opening} title="Open this ad's analysis">
+    return <button type="button" className="cs-weekly-anchor is-link" onClick={() => onOpen(idea.anchorAdId, idea.id)} disabled={opening || disabled} title="Open this ad's analysis">
       {thumb}{text}
       {opening ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
     </button>;
@@ -581,7 +609,7 @@ ConceptCard.propTypes = {
   openingAnchor: PropTypes.string,
   adAccountId: PropTypes.string,
 };
-AnchorAdRow.propTypes = { idea: PropTypes.object.isRequired, onOpen: PropTypes.func, opening: PropTypes.bool, adAccountId: PropTypes.string };
+AnchorAdRow.propTypes = { idea: PropTypes.object.isRequired, onOpen: PropTypes.func, opening: PropTypes.bool, disabled: PropTypes.bool, adAccountId: PropTypes.string };
 ConceptStatics.propTypes = { statics: PropTypes.array.isRequired, generating: PropTypes.bool.isRequired };
 Brief.propTypes = { brief: PropTypes.object.isRequired };
 BriefSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
