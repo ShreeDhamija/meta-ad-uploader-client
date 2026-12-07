@@ -127,7 +127,7 @@ export const creativeApi = {
   getGenerationHistory: (productId, kind, offset = 0) => request(`/generate/history?productId=${encodeURIComponent(productId)}&kind=${encodeURIComponent(kind)}&offset=${offset}`),
   getGeneratedOne: (productId, id) => request(`/generate?productId=${encodeURIComponent(productId)}&id=${encodeURIComponent(id)}`),
   editGenerated: (id, note, includePair = false) => request(`/generate/${encodeURIComponent(id)}/edit`, { method: "POST", body: { note, includePair } }),
-  rateGenerated: (id, rating) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "POST", body: { rating } }),
+  rateGenerated: (id, rating, note) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "POST", body: { rating, ...(note !== undefined ? { note } : {}) } }),
   downloadGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/download`, { binary: true }),
   deleteGenerated: (id) => request(`/generate/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getFormats: () => request("/generate/formats"),

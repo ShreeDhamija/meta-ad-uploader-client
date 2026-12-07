@@ -6770,3 +6770,18 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-gen-inputs__field > span:first-child { color: #4f4039; font-size: 12px; font-weight: 600; }
 .cs-gen-inputs__select { height: 38px; padding: 0 10px; border: 1px solid rgba(108, 52, 3, 0.22); border-radius: 13px; color: #30150a; background: #fff; font-size: 13px; outline: none; }
 .cs-gen-inputs__select:focus { border-color: rgba(108, 52, 3, 0.62); }
+/* Generate-from-an-ad popup: Cancel and Generate share one height. */
+.cs-gen-inputs__actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.cs-gen-inputs__actions .cs-primary-button, .cs-gen-inputs__actions .cs-weekly-static-button { height: 38px; min-height: 38px; padding: 0 16px; border-radius: 13px; font-size: 13px; }
+/* Inspiration: the (i) beside the sort that explains tiers and Strongest signals. */
+.cs-comp-info { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 999px; color: #8a746c; }
+.cs-comp-info:hover { background: #fdf3ec; color: #6c3403; }
+.cs-comp-info__tip.cs-comp-info__tip { display: grid; width: 340px; gap: 8px; padding: 14px 16px; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 16px; color: #4f4039; background: #fff; box-shadow: 0 12px 32px rgba(29, 20, 15, 0.16); font-size: 11.5px; line-height: 1.5; }
+.cs-comp-info__title { color: #30150a; font-size: 12px; font-weight: 650; }
+.cs-comp-info__tip dl { display: grid; gap: 6px; }
+.cs-comp-info__tip dl > div { display: grid; grid-template-columns: 76px 1fr; align-items: start; gap: 8px; }
+/* Generate: what the job opened from the tracker made, outlined for that visit. */
+.cs-generate-image-card.is-new, .cs-generate-text-card.is-new { outline: 2.5px solid #e8a13a; outline-offset: 2px; }
+/* Generate: copy icons beside brief sections and the description. */
+.cs-copy-icon { display: inline-flex; width: 22px; height: 22px; flex-shrink: 0; align-items: center; justify-content: center; vertical-align: middle; border-radius: 999px; color: #8a746c; }
+.cs-copy-icon:hover { background: #fdf3ec; color: #6c3403; }

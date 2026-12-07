@@ -2,7 +2,8 @@
 // retaining their existing API flows.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { AlertTriangle, Box, ChevronLeft, ChevronRight, ClipboardList, Download, Flame, Info, Loader2, Pencil, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Box, Check, Rocket, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, Flame, Info, Loader2, Pencil, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import pLimit from "p-limit";
 import VisualInspiration from "./VisualInspiration";
@@ -149,6 +150,9 @@ const isJobActive = (job) => Boolean(job) && (job.status == null || job.status =
 
 export default function GenerateView({ ctx }) {
   const { selectedProductId } = ctx;
+  // Opened from the job tracker: outline what that job made, this visit only.
+  const [highlight] = useState(() => ctx.peekResultHighlight?.() || null);
+  useEffect(() => { ctx.clearResultHighlight?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const models = useRunModels(selectedProductId);
   const [mode, setMode] = useState(() => {
     try {
@@ -172,6 +176,19 @@ export default function GenerateView({ ctx }) {
   const staticRequest = useRef(0);
   const bulkSession = useRef(0);
   const [bulkAction, setBulkAction] = useState(null);
+  const [launchConfirm, setLaunchConfirm] = useState(false);
+  const navigate = useNavigate();
+  // Opens the launcher with the selected images (what each card shows) and this account selected.
+  const launchSelected = () => {
+    const chosen = items.filter((item) => selectedImages.has(item.id));
+    const creativeImages = chosen.map((item, index) => {
+      const version = shownVersion(item, versionPick);
+      const ratio = (version.briefMeta || item.briefMeta)?.aspect_ratio?.replace(":", "x");
+      return { id: version.id, name: [item.formatSlug || "generated-ad", ratio, index + 1].filter(Boolean).join("-") };
+    });
+    setLaunchConfirm(false);
+    navigate("/", { state: { creativeImages, adAccountId: ctx.selectedBrand?.metaAdAccountId || undefined } });
+  };
   const [selectedImages, setSelectedImages] = useState(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkProgress, setBulkProgress] = useState(0);
@@ -323,15 +340,19 @@ export default function GenerateView({ ctx }) {
   };
 
   // A rating belongs to one version of an ad (the original or an edit).
-  const rate = async (id, rating) => {
+  // A thumb saves at once; the note (optional, from the popup) follows. Both
+  // shape later statics for this product (the backend's feedback block).
+  const rate = async (id, rating, note) => {
     try {
-      await creativeApi.rateGenerated(id, rating);
+      await creativeApi.rateGenerated(id, rating, note);
+      const patch = { myRating: rating, ...(note !== undefined ? { myNote: note || null } : {}) };
       setItems((current) => current.map((item) => ({
         ...item,
-        ...(item.id === id ? { myRating: rating } : {}),
-        ...(item.versions ? { versions: item.versions.map((version) => (version.id === id ? { ...version, myRating: rating } : version)) } : {}),
+        ...(item.id === id ? patch : {}),
+        ...(item.versions ? { versions: item.versions.map((version) => (version.id === id ? { ...version, ...patch } : version)) } : {}),
       })));
-    } catch (error) { setErr(error.message); }
+      return true;
+    } catch (error) { setErr(error.message); return false; }
   };
 
   // ── Edits ("change only this") ──
@@ -414,6 +435,8 @@ export default function GenerateView({ ctx }) {
   const runBulkAction = async () => {
     const chosen = items.filter((item) => selectedImages.has(item.id));
     if (!chosen.length || bulkBusy) return;
+    // Launch: confirm first; the launcher then fetches the images itself.
+    if (bulkAction === "launch") { setLaunchConfirm(true); return; }
     const session = bulkSession.current;
     const isCurrent = () => session === bulkSession.current;
     setBulkBusy(true);
@@ -506,10 +529,11 @@ export default function GenerateView({ ctx }) {
             {bulkAction ? <>
               <button type="button" className="cs-library-action" disabled={bulkBusy} onClick={() => { setBulkAction(null); setSelectedImages(new Set()); setBulkMessage(""); }}>Cancel</button>
               <button type="button" className={`cs-library-action ${bulkAction === "delete" ? "is-archive" : ""}`} disabled={bulkBusy || generatedLoading || selectedImages.size === 0} onClick={runBulkAction}>
-                {bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : bulkAction === "delete" ? <Trash2 className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-                {bulkAction === "delete" ? "Delete" : "Download"} selected ({selectedImages.size})
+                {bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : bulkAction === "delete" ? <Trash2 className="h-4 w-4" /> : bulkAction === "launch" ? <Rocket className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+                {bulkAction === "delete" ? "Delete" : bulkAction === "launch" ? "Launch" : "Download"} selected ({selectedImages.size})
               </button>
             </> : imageItems.length > 0 && <>
+              <button type="button" className="cs-library-action" disabled={generatedLoading} onClick={() => { setBulkAction("launch"); setBulkMessage(""); }}><Rocket className="h-4 w-4" /> Launch</button>
               <button type="button" className="cs-library-action" disabled={generatedLoading} onClick={() => { setBulkAction("download"); setBulkMessage(""); }}><Download className="h-4 w-4" /> Download</button>
               <button type="button" className="cs-library-action is-archive" disabled={generatedLoading} onClick={() => { setBulkAction("delete"); setBulkMessage(""); }}><Trash2 className="h-4 w-4" /> Delete</button>
             </>}
@@ -601,9 +625,22 @@ export default function GenerateView({ ctx }) {
             <>
               {generationActive && <GeneratingNotice label="Generating static variations… new images will appear at the top." />}
               <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy}
-                pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} />
+                pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} />
             </>
           )}
+          <Dialog open={launchConfirm} onOpenChange={setLaunchConfirm}>
+            <DialogContent hideClose disableSlide aria-describedby={undefined} className="max-w-md rounded-[24px] bg-white p-6 sm:rounded-[24px]" overlayClassName="bg-black/40">
+              <DialogTitle className="text-lg font-semibold text-[#30150a]">Launch {selectedImages.size} image{selectedImages.size === 1 ? "" : "s"}?</DialogTitle>
+              <p className="mt-2 text-sm text-stone-600">
+                You&apos;ll go to the launcher with {selectedImages.size === 1 ? "this image" : "these images"} added to the media preview
+                {ctx.selectedBrand?.name ? <> and <strong>{ctx.selectedBrand.name}</strong> selected as the ad account</> : null}. Pick the campaign, ad set and copy there.
+              </p>
+              <div className="cs-gen-inputs__actions mt-5">
+                <button type="button" className="cs-weekly-static-button" onClick={() => setLaunchConfirm(false)}>Cancel</button>
+                <button type="button" className="cs-primary-button" onClick={launchSelected}><Rocket className="h-4 w-4" />Go to launcher</button>
+              </div>
+            </DialogContent>
+          </Dialog>
           {nextStaticOffset != null && !generationActive && (
             <button type="button" onClick={() => load(selectedProductId, nextStaticOffset)} disabled={generatedLoading || bulkBusy} className="cs-library-action mt-4 self-start">
               {generatedLoading ? "Loading…" : "Load more statics"}
@@ -613,7 +650,7 @@ export default function GenerateView({ ctx }) {
         </GenerateWorkspace>
       )}
 
-      {mode === "briefs" && <BriefPanel key={selectedProductId} productId={selectedProductId} clientId={ctx.selectedBrandId} />}
+      {mode === "briefs" && <BriefPanel key={selectedProductId} productId={selectedProductId} clientId={ctx.selectedBrandId} highlight={highlight} />}
     </div>
     </ModeSwitcherContext.Provider>
   );
@@ -635,7 +672,7 @@ const BRIEF_FORMAT_HELP = {
   ugc: "A brief to hand an outside creator who will film new footage: who they're talking to, hook ideas, talking points with shots, your top videos and shoot requirements. Written for one persona.",
 };
 
-function BriefPanel({ productId, clientId }) {
+function BriefPanel({ productId, clientId, highlight = null }) {
   const models = useRunModels(productId);
   const [format, setFormat] = useState("video");
   const [reference, setReference] = useState(null);
@@ -745,7 +782,7 @@ function BriefPanel({ productId, clientId }) {
       ) : (
         <>
           {busy && <GeneratingNotice label="Writing… new briefs will appear at the top." />}
-          <TextResultsGrid entries={toTextEntries(batches)} />
+          <TextResultsGrid entries={toTextEntries(batches)} highlight={highlight} />
         </>
       )}
     </GenerateWorkspace>
@@ -878,6 +915,12 @@ function Field({ label, children }) {
 }
 
 // An ad and its edits. versions[0] is the original; each edit follows in order.
+/** Whether something was made by the job opened from the tracker (its run window). */
+const madeIn = (highlight, createdAt) => {
+  if (!highlight || !createdAt) return false;
+  const at = new Date(createdAt).getTime();
+  return at >= highlight.since && at <= highlight.until;
+};
 const versionsOf = (item) => (item.versions?.length ? item.versions : [item]);
 /** The version a card shows: the one picked in the expanded view, else the latest. */
 const shownVersion = (item, pick) => {
@@ -890,7 +933,7 @@ const imageWarnings = (version) => [
   ...(version.briefMeta?.fact_flags || []),
 ].filter((line) => typeof line === "string" && line);
 
-function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing }) {
+function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null }) {
   const [previewId, setPreviewId] = useState(null);
   const groups = new Map();
   for (const item of items) {
@@ -920,7 +963,7 @@ function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pi
       {Array.from(groups, ([key, group]) => <div key={key} className={group.length > 1 ? "cs-generate-pair" : undefined}>
         {group.sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16")).map((item) => <div key={item.id}>
           <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
-            onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)}
+            onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)} isNew={versionsOf(item).some((version) => madeIn(highlight, version.createdAt))}
             pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
 
         </div>)}
@@ -955,7 +998,7 @@ function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pi
   );
 }
 
-function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio }) {
+function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio, isNew = false }) {
   const [loadedId, setLoadedId] = useState(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -975,7 +1018,7 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
     if (started) { setNote(""); setNoteOpen(false); }
   };
   return (
-    <article className="cs-generate-image-card group relative aspect-square" style={meta?.aspect_ratio ? { aspectRatio: meta.aspect_ratio.replace(":", " / ") }
+    <article className={`cs-generate-image-card group relative aspect-square ${isNew ? "is-new" : ""}`} style={meta?.aspect_ratio ? { aspectRatio: meta.aspect_ratio.replace(":", " / ") }
       : /^\d+x\d+$/.test(meta?.actual_size || "") ? { aspectRatio: meta.actual_size.replace("x", " / ") } : undefined}>
       {!loaded && current.imageUrl && <div className="absolute inset-0 grid place-items-center"><Loader2 className="h-5 w-5 animate-spin text-[#6c3403]" /></div>}
       {!current.imageUrl && <div className="absolute inset-0 grid place-items-center text-xs text-stone-500">Preview unavailable</div>}
@@ -1024,19 +1067,70 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
       </Popover>}
       {!selecting && versions.length > 1 && <span className="cs-generate-version-badge" aria-label={`Version ${versions.indexOf(current) + 1} of ${versions.length}`}>{versions.indexOf(current) + 1}/{versions.length}</span>}
       {!selecting && <div className="absolute bottom-3 right-3 flex items-center gap-2 opacity-90 transition-opacity group-hover:opacity-100">
-        <button type="button" onClick={() => rate(current.id, "up")} className={`cs-generate-rating is-up ${current.myRating === "up" ? "is-active" : ""}`} aria-label="Thumbs up" aria-pressed={current.myRating === "up"}>
-          <ThumbsUp className="h-3.5 w-3.5" />
-        </button>
-        <button type="button" onClick={() => rate(current.id, "down")} className={`cs-generate-rating is-down ${current.myRating === "down" ? "is-active" : ""}`} aria-label="Thumbs down" aria-pressed={current.myRating === "down"}>
-          <ThumbsDown className="h-3.5 w-3.5" />
-        </button>
+        <RatingButton version={current} rating="up" rate={rate} />
+        <RatingButton version={current} rating="down" rate={rate} />
       </div>}
     </article>
   );
 }
 
-function ResultSection({ title, children }) {
-  return <div className="cs-generate-result"><p className="mb-2 text-xs font-semibold text-[#6c3403]">{title}</p>{children}</div>;
+/**
+ * Thumbs up or down on a generated image. The click saves the rating, then a
+ * popup (like the edit note) asks why, optionally. The note is what lets later
+ * statics for this product learn what to repeat or avoid.
+ */
+function RatingButton({ version, rating, rate }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const active = version.myRating === rating;
+  const up = rating === "up";
+  const click = () => {
+    setNote(active ? version.myNote || "" : "");
+    setOpen(true);
+    if (!active) rate(version.id, rating);
+  };
+  const save = async (event) => {
+    event?.preventDefault();
+    setSaving(true);
+    const ok = await rate(version.id, rating, note.trim());
+    setSaving(false);
+    if (ok) { setOpen(false); if (note.trim()) toast.success("Thanks. Future ads for this product will take that into account."); }
+  };
+  const Icon = up ? ThumbsUp : ThumbsDown;
+  return (
+    <Popover open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
+      <PopoverTrigger asChild>
+        <button type="button" onClick={click} className={`cs-generate-rating is-${rating} ${active ? "is-active" : ""}`} aria-label={up ? "Thumbs up" : "Thumbs down"} aria-pressed={active}>
+          <Icon className="h-3.5 w-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="end" sideOffset={10} collisionPadding={12} className="cs-generate-edit-note w-[min(360px,calc(100vw-24px))] rounded-[18px] p-4 pb-3">
+        <form onSubmit={save}>
+          <textarea autoFocus rows={4} maxLength={500} value={note} disabled={saving} aria-label={up ? "What worked" : "What's off"}
+            placeholder={up ? "What worked? Optional, but it helps future ads for this product." : "What's off? Optional, but it helps future ads for this product avoid it."}
+            onChange={(event) => setNote(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) save(event); }} />
+          <div className="cs-generate-edit-note__footer">
+            <button type="button" className="cs-generate-edit-note__cancel" onClick={() => setOpen(false)} disabled={saving}>Skip</button>
+            <button type="submit" className="cs-generate-edit-note__apply" disabled={saving || !note.trim()}>
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save note"}
+            </button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+RatingButton.propTypes = { version: PropTypes.object.isRequired, rating: PropTypes.oneOf(["up", "down"]).isRequired, rate: PropTypes.func.isRequired };
+
+function ResultSection({ title, children, copyText = null }) {
+  return (
+    <div className="cs-generate-result">
+      <p className="mb-2 flex items-center gap-1 text-xs font-semibold text-[#6c3403]">{title}{copyText && <CopyIcon text={copyText} label={`Copy ${String(title).toLowerCase()}`} />}</p>
+      {children}
+    </div>
+  );
 }
 
 /** "problem_aware" → "Problem aware". */
@@ -1083,18 +1177,26 @@ function ReferenceBlock({ reference }) {
   const kpi = useKpi();
   if (!reference) return null;
   const money = (value) => `$${Math.round(value).toLocaleString()}`;
-  const stats = reference.kind === "upload"
-    ? "Uploaded video, remade for this brand. The video isn't stored, so there's no link to it."
-    : [reference.spend != null && `${money(reference.spend)} spend`, kpiPill(kpi, reference), "this brief is a new version of it"].filter(Boolean).join(" · ");
+  // A tracked brand's ad from Inspiration: an "upload" row that points back to the Ad Library.
+  const fromAdLibrary = reference.source === "ad_library";
+  const stats = fromAdLibrary
+    ? `${reference.brandName ? `${reference.brandName}'s ad` : "A tracked brand's ad"} from the Ad Library, remade for this brand.`
+    : reference.kind === "upload"
+      ? (reference.imageUrl ? "Uploaded ad, remade for this brand." : "Uploaded video, remade for this brand. The video isn't stored, so there's no link to it.")
+      : [reference.spend != null && `${money(reference.spend)} spend`, kpiPill(kpi, reference), "this brief is a new version of it"].filter(Boolean).join(" · ");
+  const link = fromAdLibrary && reference.adLibraryUrl ? reference.adLibraryUrl : reference.imageUrl;
   return (
     <ResultSection title="Reference ad">
       <div className="flex items-center gap-3">
         {reference.imageUrl
-          ? <a href={reference.imageUrl} target="_blank" rel="noreferrer" className="shrink-0"><img src={reference.imageUrl} alt="" className="h-16 w-16 rounded-xl object-cover" /></a>
-          : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-stone-100 text-[10px] text-stone-400">Video</span>}
+          ? <a href={link} target="_blank" rel="noreferrer" className="shrink-0"><img src={reference.imageUrl} alt="" className="h-16 w-16 rounded-xl object-cover" /></a>
+          : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-stone-100 text-[10px] text-stone-400">{reference.mediaType === "image" ? "Image" : "Video"}</span>}
         <div className="min-w-0">
           <p className="truncate font-medium text-stone-800" title={reference.name}>{reference.name}</p>
-          <p className="text-xs text-stone-500">{stats}</p>
+          <p className="text-xs text-stone-500">
+            {stats}
+            {fromAdLibrary && reference.adLibraryUrl && <> <a href={reference.adLibraryUrl} target="_blank" rel="noreferrer" className="text-[#6c3403] underline underline-offset-2">Open in Ad Library</a></>}
+          </p>
         </div>
       </div>
     </ResultSection>
@@ -1157,6 +1259,22 @@ function UgcDocument({ markdown }) {
     : block.type === "h3" ? <h3 key={block.key}>{block.content}</h3> : <p key={block.key}>{block.content}</p>)}</div>;
 }
 
+/** Small copy icon beside a section title or line. */
+function CopyIcon({ text, label = "Copy" }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async (event) => {
+    event.stopPropagation();
+    try { await navigator.clipboard.writeText(String(text || "").trim()); setCopied(true); window.setTimeout(() => setCopied(false), 1400); }
+    catch { toast.error("Couldn't copy — select the text instead."); }
+  };
+  return (
+    <button type="button" onClick={copy} className="cs-copy-icon" aria-label={copied ? "Copied" : label} title={copied ? "Copied" : label}>
+      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
+  );
+}
+CopyIcon.propTypes = { text: PropTypes.string, label: PropTypes.string };
+
 function CopyButton({ text }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -1167,14 +1285,14 @@ function CopyButton({ text }) {
 }
 
 /** Two-column masonry of script/brief cards; a card opens the full piece. */
-function TextResultsGrid({ entries }) {
+function TextResultsGrid({ entries, highlight = null }) {
   const [open, setOpen] = useState(null);
   // Alternate cards between two columns so the newest read left → right.
   const columns = [entries.filter((_, index) => index % 2 === 0), entries.filter((_, index) => index % 2 === 1)];
   return <>
     <div className="cs-generate-text-grid">
       {columns.map((column, columnIndex) => <div key={columnIndex} className="cs-generate-text-grid__column">
-        {column.map((entry) => <TextResultCard key={entry.key} entry={entry} onOpen={() => setOpen(entry)} />)}
+        {column.map((entry) => <TextResultCard key={entry.key} entry={entry} onOpen={() => setOpen(entry)} isNew={madeIn(highlight, entry.createdAt)} />)}
       </div>)}
     </div>
     <TextResultDialog entry={open} onClose={() => setOpen(null)} />
@@ -1194,14 +1312,14 @@ function FormatTag({ format }) {
   return <span className={`cs-format-tag is-${format}`}>{FORMAT_LABELS[format] || sentenceLabel(format)}</span>;
 }
 
-function TextResultCard({ entry, onOpen }) {
+function TextResultCard({ entry, onOpen, isNew = false }) {
   const { concept, brief } = entry;
   const format = formatOf(entry);
   const lead = brief.hooks?.[0] ? { label: "Hook", text: brief.hooks[0] } : brief.headlines?.[0] ? { label: "Headline", text: brief.headlines[0] } : null;
   const snippet = brief.ugc_markdown ? ugcOverview(brief.ugc_markdown) : briefSnippet(brief);
   const date = new Date(entry.createdAt);
   return (
-    <button type="button" onClick={onOpen} className="cs-generate-text-card">
+    <button type="button" onClick={onOpen} className={`cs-generate-text-card ${isNew ? "is-new" : ""}`}>
       <span className="cs-generate-text-card__title">{concept.concept_name || "Untitled concept"}</span>
       <span className="flex flex-wrap gap-1.5">
         <FormatTag format={format} />
@@ -1251,14 +1369,14 @@ function TextResultDialog({ entry, onClose }) {
             {(concept.hypothesis || concept.angle || concept.concept_direction) && <div className="cs-generate-result space-y-2">
               {concept.angle && <p><strong>Angle:</strong> {concept.angle}</p>}
               {concept.hypothesis && <p><strong>Hypothesis:</strong> {concept.hypothesis}</p>}
-              {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction}</p>}
+              {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction} <CopyIcon text={concept.concept_direction} label="Copy description" /></p>}
             </div>}
             <ReferenceBlock reference={entry.reference} />
             <FactWarnings brief={brief} />
             {brief.hooks?.length > 0 && <ResultSection title="Hooks"><ul className="list-disc space-y-1 pl-5">{brief.hooks.map((hook, index) => <li key={index}>{hook}</li>)}</ul></ResultSection>}
-            {brief.headlines?.length > 0 && <ResultSection title="Headlines"><ul className="list-disc space-y-1 pl-5">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ul></ResultSection>}
-            {brief.script && <ResultSection title="Script"><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}
-            {brief.static_brief && <ResultSection title="Static brief"><pre className="whitespace-pre-wrap font-sans">{brief.static_brief}</pre></ResultSection>}
+            {brief.headlines?.length > 0 && <ResultSection title={`Headline iterations (${brief.headlines.length}x)`} copyText={brief.headlines.join("\n")}><p className="mb-1.5 text-xs text-stone-500">Each line is its own version of the ad to test, not one headline.</p><ul className="list-disc space-y-1 pl-5">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ul></ResultSection>}
+            {brief.script && <ResultSection title="Script" copyText={brief.script}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}
+            {brief.static_brief && <ResultSection title="Static brief" copyText={brief.static_brief}><pre className="whitespace-pre-wrap font-sans">{brief.static_brief}</pre></ResultSection>}
             {brief.ugc_markdown && <>
               <div className="flex flex-wrap items-center gap-3">
                 <CopyButton text={brief.ugc_plain || brief.ugc_markdown} />
@@ -1310,12 +1428,12 @@ GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.
 GeneratedImage.propTypes = { item: PropTypes.object.isRequired, current: PropTypes.shape({ id: PropTypes.string.isRequired, imageUrl: PropTypes.string, briefMeta: PropTypes.object, myRating: PropTypes.string }).isRequired,
   onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
 ResultSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
-TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired };
-TextResultCard.propTypes = { entry: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired };
+TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired, highlight: PropTypes.object };
+TextResultCard.propTypes = { entry: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, isNew: PropTypes.bool };
 FormatTag.propTypes = { format: PropTypes.string };
 TextResultDialog.propTypes = { entry: PropTypes.object, onClose: PropTypes.func.isRequired };
 UgcDocument.propTypes = { markdown: PropTypes.string.isRequired };
 CopyButton.propTypes = { text: PropTypes.string.isRequired };
 HistoryControls.propTypes = { history: PropTypes.object.isRequired, disabled: PropTypes.bool };
 Tag.propTypes = { children: PropTypes.node };
-BriefPanel.propTypes = { productId: PropTypes.string, clientId: PropTypes.string };
+BriefPanel.propTypes = { productId: PropTypes.string, clientId: PropTypes.string, highlight: PropTypes.object };

@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Toaster } from "sonner";
 import { createPortal } from "react-dom";
-import { useBlocker, useNavigate } from "react-router-dom";
+import { useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import CostTracker from "./CostTracker";
 import CreativeStrategyOnboarding from "./CreativeStrategyOnboarding";
 import "./creative-strategy.css";
@@ -90,6 +90,9 @@ SidebarTip.propTypes = { label: PropTypes.string.isRequired, show: PropTypes.boo
 
 export default function CreativeStrategyLayout() {
   const navigate = useNavigate();
+  // The open tab lives in the URL (?tab=), so the browser's Back returns to the previous tab.
+  const [searchParams] = useSearchParams();
+  const urlTab = searchParams.get("tab");
   const { isLoggedIn, userId, userName, profilePicUrl, handleLogout } = useAuth();
   const { adAccounts, adAccountsLoading, refetchAdAccounts } = useAppData();
   const {
@@ -187,18 +190,33 @@ export default function CreativeStrategyLayout() {
   const [viewNonce, setViewNonce] = useState(0);
   // What the remounted view should open to, e.g. a product's editor.
   const [viewIntent, setViewIntent] = useState(null);
+  // Opening a generation job from the tracker outlines what it made, once (Generate reads and clears it).
+  const resultHighlight = useRef(null);
 
   useEffect(() => {
     if (!userId) return;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(`cs-navigation:${userId}`) || "{}"); } catch { /* Use defaults. */ }
-    setActiveTab(NAV.some((item) => item.key === saved?.tab) ? saved.tab : "brands");
+    setActiveTab(NAV.some((item) => item.key === urlTab) ? urlTab : NAV.some((item) => item.key === saved?.tab) ? saved.tab : "brands");
     const brandId = typeof saved?.brandId === "string" ? saved.brandId : null;
     previousBrand.current = brandId;
     setSelectedBrandId(brandId);
     setSelectedProductId(brandId && typeof saved?.productId === "string" ? saved.productId : null);
     setRestoredUser(userId);
-  }, [userId]);
+  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Each tab change adds a history entry (the first one replaces the bare URL)...
+  useEffect(() => {
+    if (!userId || restoredUser !== userId || urlTab === activeTab) return;
+    navigate({ search: `?tab=${activeTab}` }, { replace: !NAV.some((item) => item.key === urlTab) });
+  }, [activeTab, restoredUser, userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ...and Back / Forward move between them, asking first if there are unsaved edits.
+  useEffect(() => {
+    if (!userId || restoredUser !== userId || !NAV.some((item) => item.key === urlTab) || urlTab === activeTab) return;
+    if (!confirmLeave()) { navigate({ search: `?tab=${activeTab}` }); return; }
+    setViewIntent(null);
+    setActiveTab(urlTab);
+  }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!userId || restoredUser !== userId) return;
@@ -347,6 +365,7 @@ export default function CreativeStrategyLayout() {
     }
     setActiveTab(tab);
     setViewIntent(tab === "products" && productId ? "edit-product" : null);
+    resultHighlight.current = mode && job.startedAt ? { since: job.startedAt - 5000, until: (job.finishedAt || Date.now()) + 5000 } : null;
     setViewNonce((n) => n + 1);
   }, [confirmLeave, selectedBrandId, userId]);
 
@@ -383,6 +402,8 @@ export default function CreativeStrategyLayout() {
     reloadProducts: () => loadProducts(selectedBrandId),
     goTo: switchTab,
     viewIntent,
+    peekResultHighlight: () => resultHighlight.current,
+    clearResultHighlight: () => { resultHighlight.current = null; },
     showSetupPopup,
     markSetupPopupSeen,
     confirmLeave,

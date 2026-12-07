@@ -5,12 +5,13 @@
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, Check, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "lucide-react";
+import { BadgeCheck, Check, Info, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
 import GenerateInputsDialog from "../GenerateInputsDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CsScrollArea } from "../ui";
 import { humanize } from "../JsonView";
 import { useJobs } from "../JobsContext";
@@ -32,6 +33,34 @@ export function BrandLogo({ url, name, size = 34 }) {
   );
 }
 BrandLogo.propTypes = { url: PropTypes.string, name: PropTypes.string, size: PropTypes.number };
+
+// ── What the tiers and the "Strongest signals" sort mean ────────────────────
+
+const TIER_ORDER = ["scaling", "proven", "steady", "testing", "unranked"];
+
+/** A small (i) that explains the tier pills and the default sort on hover. */
+export function SignalInfo() {
+  return (
+    <TooltipProvider delayDuration={100}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="cs-comp-info" aria-label="What the tiers and Strongest signals mean"><Info className="h-3.5 w-3.5" /></button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="end" className="cs-comp-info__tip">
+          <p className="cs-comp-info__title">Tiers</p>
+          <dl>
+            {TIER_ORDER.map((tier) => (
+              <div key={tier}><dt><span className="cs-comp-tag" data-tier={tier}>{TIER_LABEL[tier]}</span></dt><dd>{TIER_HINT[tier]}</dd></div>
+            ))}
+          </dl>
+          <p className="cs-comp-info__title">Strongest signals</p>
+          <p>Ranks ads on a 0–100 score: half from how high Meta ranks the ad by impressions, 30% from how long it has run (up to 90 days), 20% from how many variants the brand runs (up to 5).</p>
+          <p className="cs-comp-note">These are signals from Meta&apos;s Ad Library. Meta publishes no spend or results for other brands&apos; ads.</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 // ── Tracked brands: one sideways-scrolling row ──────────────────────────────
 

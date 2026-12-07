@@ -83,7 +83,7 @@ export default function GenerateInputsDialog({ request, productId, onClose, onCo
               <textarea autoFocus rows={4} maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} className="cs-generate-textarea w-full"
                 placeholder="Anything the writer should know: what to keep, what to change, an offer to mention…" />
             </label>
-            <div className="flex items-center justify-end gap-2">
+            <div className="cs-gen-inputs__actions">
               <button type="button" className="cs-weekly-static-button" onClick={onClose}>Cancel</button>
               <button type="submit" className="cs-primary-button" disabled={personas === null}><Sparkles className="h-4 w-4" />Generate</button>
             </div>

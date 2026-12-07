@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import { humanize } from "../JsonView";
-import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON } from "./CompetitorAds";
+import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON, SignalInfo } from "./CompetitorAds";
 import CompetitorBrandPanel from "./CompetitorBrandPanel";
 import { MEDIA_LABEL, TIER_LABEL } from "../competitor-labels";
 
@@ -312,13 +312,14 @@ export default function InspirationView({ ctx }) {
                     <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
                     <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" />
                   </div>
-                  <div className="cs-comp-toolbar__end">
+                  <div className="cs-comp-toolbar__end flex items-center gap-1.5">
                     <Select value={sort} onValueChange={setSort}>
                       <SelectTrigger className="cs-weekly-filter-select cs-panel-select" aria-label="Sort ads"><SelectValue /></SelectTrigger>
                       <SelectContent className="cs-select-content bg-white">
                         {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
                       </SelectContent>
                     </Select>
+                    <SignalInfo />
                   </div>
                 </>
               )}
