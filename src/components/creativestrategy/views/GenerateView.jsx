@@ -342,10 +342,11 @@ export default function GenerateView({ ctx }) {
   // A rating belongs to one version of an ad (the original or an edit).
   // A thumb saves at once; the note (optional, from the popup) follows. Both
   // shape later statics for this product (the backend's feedback block).
+  // `rating` null removes your reaction and its note.
   const rate = async (id, rating, note) => {
     try {
-      await creativeApi.rateGenerated(id, rating, note);
-      const patch = { myRating: rating, ...(note !== undefined ? { myNote: note || null } : {}) };
+      if (rating) await creativeApi.rateGenerated(id, rating, note); else await creativeApi.unrateGenerated(id);
+      const patch = rating ? { myRating: rating, ...(note !== undefined ? { myNote: note || null } : {}) } : { myRating: null, myNote: null };
       setItems((current) => current.map((item) => ({
         ...item,
         ...(item.id === id ? patch : {}),
@@ -1090,6 +1091,12 @@ function RatingButton({ version, rating, rate }) {
     setOpen(true);
     if (!active) rate(version.id, rating);
   };
+  const undo = async () => {
+    setSaving(true);
+    const ok = await rate(version.id, null);
+    setSaving(false);
+    if (ok) { setNote(""); setOpen(false); }
+  };
   const save = async (event) => {
     event?.preventDefault();
     setSaving(true);
@@ -1112,6 +1119,7 @@ function RatingButton({ version, rating, rate }) {
             onChange={(event) => setNote(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) save(event); }} />
           <div className="cs-generate-edit-note__footer">
+            {active && <button type="button" className="cs-generate-edit-note__undo" disabled={saving} onClick={undo}>Remove reaction</button>}
             <button type="button" className="cs-generate-edit-note__cancel" onClick={() => setOpen(false)} disabled={saving}>Skip</button>
             <button type="submit" className="cs-generate-edit-note__apply" disabled={saving || !note.trim()}>
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save note"}

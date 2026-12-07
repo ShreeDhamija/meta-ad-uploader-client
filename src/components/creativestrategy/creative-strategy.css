@@ -6783,5 +6783,8 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 /* Generate: what the job opened from the tracker made, outlined for that visit. */
 .cs-generate-image-card.is-new, .cs-generate-text-card.is-new { outline: 2.5px solid #e8a13a; outline-offset: 2px; }
 /* Generate: copy icons beside brief sections and the description. */
-.cs-copy-icon { display: inline-flex; width: 22px; height: 22px; flex-shrink: 0; align-items: center; justify-content: center; vertical-align: middle; border-radius: 999px; color: #8a746c; }
-.cs-copy-icon:hover { background: #fdf3ec; color: #6c3403; }
+.cs-copy-icon { display: inline-flex; width: 24px; height: 24px; flex-shrink: 0; align-items: center; justify-content: center; vertical-align: middle; margin-left: 4px; border: 1px solid rgba(108, 52, 3, 0.16); border-radius: 999px; color: #6c3403; background: #fdf3ec; }
+.cs-copy-icon:hover { border-color: rgba(108, 52, 3, 0.4); background: #f8e6d6; }
+/* Rating popup: undo your thumbs up/down, at the left of the footer. */
+.cs-generate-edit-note__undo { margin-right: auto; color: #b91c1c; font-size: 12px; font-weight: 500; }
+.cs-generate-edit-note__undo:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }

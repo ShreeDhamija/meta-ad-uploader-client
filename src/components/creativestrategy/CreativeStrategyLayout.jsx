@@ -214,6 +214,8 @@ export default function CreativeStrategyLayout() {
   useEffect(() => {
     if (!userId || restoredUser !== userId || !NAV.some((item) => item.key === urlTab) || urlTab === activeTab) return;
     if (!confirmLeave()) { navigate({ search: `?tab=${activeTab}` }); return; }
+    // The sidebar button clicked earlier still has focus and would keep its ring.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setViewIntent(null);
     setActiveTab(urlTab);
   }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -128,6 +128,7 @@ export const creativeApi = {
   getGeneratedOne: (productId, id) => request(`/generate?productId=${encodeURIComponent(productId)}&id=${encodeURIComponent(id)}`),
   editGenerated: (id, note, includePair = false) => request(`/generate/${encodeURIComponent(id)}/edit`, { method: "POST", body: { note, includePair } }),
   rateGenerated: (id, rating, note) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "POST", body: { rating, ...(note !== undefined ? { note } : {}) } }),
+  unrateGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "DELETE" }),
   downloadGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/download`, { binary: true }),
   deleteGenerated: (id) => request(`/generate/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getFormats: () => request("/generate/formats"),
