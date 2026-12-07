@@ -1,7 +1,7 @@
 // Competitor matrix (Monthly Review). The same grid as the strategy map, with
 // the brands you track down the side instead of your personas. Across the top
 // is one thing the analysis recorded about each ad: awareness stage by default,
-// or format, hook style, media type and so on (the "Compare by" buttons). Each
+// or format, hook style, media type and so on (the dropdown above the grid). Each
 // cell holds that brand's analyzed ads with that value. There is no spend or CPA here: Meta publishes none for other brands'
 // ads, so cells show counts and signal tiers only.
 // Data: GET /competitors/matrix. Styles: the "Inspiration" block in creative-strategy.css.
@@ -10,6 +10,7 @@ import PropTypes from "prop-types";
 import { Heart, Loader2, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { creativeApi } from "@/lib/creativeApi";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CsScrollArea, EmptyState, ErrorBanner, ProgressiveSection } from "../ui";
 import { humanize } from "../JsonView";
 import { STAGE_LABELS } from "../strategy-map";
@@ -80,11 +81,13 @@ export default function CompetitorMatrix({ ctx }) {
         {data.totals.unplaced > 0 && ` ${plural(data.totals.unplaced, "ad")} ${UNPLACED_NOTE[shownBy] || "had no value for this"} and ${data.totals.unplaced === 1 ? "is" : "are"} left out.`}
       </p>
       {dimensions.length > 1 && (
-        <div className="cs-cm-by" role="group" aria-label="Compare brands by">
-          <span className="cs-cm-by__label">Compare by</span>
-          {dimensions.map((d) => (
-            <button key={d.key} type="button" className={`cs-comp-filter ${by === d.key ? "is-active" : ""}`} aria-pressed={by === d.key} onClick={() => compareBy(d.key)}>{d.label}</button>
-          ))}
+        <div className="cs-cm-by">
+          <Select value={by} onValueChange={compareBy}>
+            <SelectTrigger className="cs-weekly-filter-select cs-panel-select" aria-label="Compare brands by"><SelectValue /></SelectTrigger>
+            <SelectContent className="cs-select-content bg-white">
+              {dimensions.map((d) => <SelectItem key={d.key} value={d.key}>Brand × {d.label.toLowerCase()}</SelectItem>)}
+            </SelectContent>
+          </Select>
           {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />}
         </div>
       )}

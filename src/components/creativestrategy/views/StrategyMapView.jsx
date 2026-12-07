@@ -36,6 +36,9 @@ function statLine(stats, baseline) {
   return [plural(stats.count, "ad"), stats.metric != null ? `${KPI_LABEL[kpi]} ${formatKpi(kpi, stats.metric)}` : stats.count ? (kpi === "roas" ? "no revenue" : "no conversions") : null, delta].filter(Boolean).join(" · ");
 }
 
+/** The dropdown's value for the angle × format layout (not a column axis). */
+const ANGLE_VIEW = "__angle_format";
+
 export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = null }) {
   const { selectedProductId, selectedBrandId, selectedBrand, goTo } = ctx;
   const { track } = useJobs();
@@ -215,13 +218,17 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 
         <div className="cs-sm-toolbar">
           {scopeSwitch}
-          <div className="cs-weekly-switcher" role="tablist" aria-label="Columns">
-            {COLUMN_AXES.map((a) => {
-              const on = rowBy === "persona" && axis === a.key;
-              return <button key={a.key} type="button" role="tab" aria-selected={on} onClick={() => { setAxis(a.key); setRowBy("persona"); }} className={`cs-weekly-switcher__item ${on ? "is-active" : ""}`}>{a.label}</button>;
-            })}
-            <button type="button" role="tab" aria-selected={rowBy === "angle"} title="Angles as rows, formats as columns" onClick={() => { setRowBy("angle"); setSelectedId(null); }} className={`cs-weekly-switcher__item ${rowBy === "angle" ? "is-active" : ""}`}>Angle × Format</button>
-          </div>
+          {/* One dropdown for the layout: personas against any tag, or angles against formats. */}
+          <Select value={rowBy === "angle" ? ANGLE_VIEW : axis} onValueChange={(value) => {
+            setSelectedId(null);
+            if (value === ANGLE_VIEW) setRowBy("angle"); else { setAxis(value); setRowBy("persona"); }
+          }}>
+            <SelectTrigger className="cs-weekly-filter-select cs-panel-select" aria-label="Compare by"><SelectValue /></SelectTrigger>
+            <SelectContent className="cs-select-content bg-white">
+              {COLUMN_AXES.map((a) => <SelectItem key={a.key} value={a.key}>Persona × {a.label.toLowerCase()}</SelectItem>)}
+              <SelectItem value={ANGLE_VIEW}>Angle × format</SelectItem>
+            </SelectContent>
+          </Select>
           {months.length > 0 && (
             <Select value={month || "all"} onValueChange={(value) => setMonth(value === "all" ? null : value)}>
               <SelectTrigger className="cs-weekly-filter-select cs-panel-select" aria-label="Launch month"><SelectValue /></SelectTrigger>
