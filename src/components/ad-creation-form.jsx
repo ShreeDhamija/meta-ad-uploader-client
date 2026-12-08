@@ -11094,7 +11094,8 @@ export default function AdCreationForm({
                                             aria-label={`Partnership ad code ${index + 1}`}
                                             className={cn("rounded-2xl bg-white pr-9", lookupError && "!border-red-500 shadow-[0_0_8px_rgba(239,68,68,0.3)]")}
                                           />
-                                          {code.trim() && lookup && (
+                                          {/* not_found codes can still be used: no tick, no error. */}
+                                          {code.trim() && lookup && lookup.status !== "not_found" && (
                                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
                                               {lookup.status === "loading" ? (
                                                 <Loader className="h-4 w-4 animate-spin text-gray-400" aria-label="Verifying code" />

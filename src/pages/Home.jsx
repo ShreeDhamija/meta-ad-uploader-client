@@ -2795,8 +2795,12 @@ export default function Home() {
                                 partnershipCodePosts={
                                     isPartnershipAd && partnershipSource === "code"
                                         ? [...new Set(partnershipAdCodes.map((code) => code.trim()).filter(Boolean))]
-                                            .filter((code) => partnershipCodeLookups[code]?.status === "ok")
-                                            .map((code) => ({ code, ...partnershipCodeLookups[code].post }))
+                                            .filter((code) => ["ok", "not_found"].includes(partnershipCodeLookups[code]?.status))
+                                            .map((code) =>
+                                                partnershipCodeLookups[code].status === "ok"
+                                                    ? { code, ...partnershipCodeLookups[code].post }
+                                                    : { code, previewNotFound: true },
+                                            )
                                         : []
                                 }
                                 onRemovePartnershipCode={(code) =>
