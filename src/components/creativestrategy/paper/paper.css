@@ -7,13 +7,15 @@
  * is untouched. To move another tab over, build it from the pieces in
  * section 5 and add its key to PAPER_NATIVE_TABS in CreativeStrategyLayout.
  *
- * 1. Tokens            4. Page (top bar, header, sheet)
- * 2. Look switch       5. Building blocks (cards, buttons, pills, states)
- * 3. Navigation panel  6. Weekly Strategy board
+ * 1. Tokens            4. Page (top bar, header, sheet)   7. Top bar controls and menus
+ * 2. Look switch       5. Building blocks                 8. Insights
+ * 3. Navigation panel  6. Weekly Strategy board           9. Ad panel
  */
 
 /* ── 1. Tokens ─────────────────────────────────────────────────────────────── */
-.creative-strategy {
+/* .csp-scope carries the same tokens to panels rendered outside the app root. */
+.creative-strategy,
+.csp-scope {
   --csp-canvas: #f0ead8;
   --csp-surface: #ffffff;
   --csp-panel: #fbf9f3;
@@ -45,6 +47,14 @@
   color: var(--csp-ink);
   background: var(--csp-canvas);
   -webkit-font-smoothing: antialiased;
+  transition: background-color 260ms ease;
+}
+
+/* Insights sits on a peach canvas; every other tab keeps the beige. */
+.creative-strategy[data-cs-tab="intelligence"] {
+  --csp-canvas: #f0e3db;
+  --csp-panel: #fcf8f5;
+  --csp-wash: #f9f2ed;
 }
 
 /* The page behind the app (seen on overscroll) matches the canvas. */
@@ -52,6 +62,11 @@ body[data-cs-theme="paper"],
 html:has(body[data-cs-theme="paper"]) {
   background-color: #f0ead8;
   background-image: none;
+}
+
+body[data-cs-theme="paper"][data-cs-tab="intelligence"],
+html:has(body[data-cs-theme="paper"][data-cs-tab="intelligence"]) {
+  background-color: #f0e3db;
 }
 
 /*
@@ -242,11 +257,9 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
 .csp-nav__heading {
   padding: 0 10px 4px;
   color: var(--csp-ink-45);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
 }
 
 /* The hover highlight: one element that glides to the hovered tab. */
@@ -549,14 +562,6 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-color: transparent !important;
 }
 
-.creative-strategy[data-cs-theme="paper"] .cs-primary-button:not(.cs-link-accounts-button) {
-  border: 0;
-  border-radius: 14px;
-  background: var(--csp-ink);
-  box-shadow: none;
-  font-size: 15px;
-}
-
 /* ── 5. Building blocks ───────────────────────────────────────────────────── */
 .csp-card {
   border-radius: var(--csp-radius-lg);
@@ -850,7 +855,113 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   .csp-theme__thumb { transition: none; }
 }
 
+
 /* ── 6. Weekly Strategy board ─────────────────────────────────────────────── */
+/* The week at a glance: review progress, run times, model choices. */
+.csp-week {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) auto auto;
+  align-items: center;
+  gap: 16px 40px;
+  padding: 24px 28px;
+}
+
+.csp-week__count {
+  margin-top: 4px;
+  color: var(--csp-ink);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+
+.csp-progress__bar {
+  max-width: 440px;
+  height: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(38, 33, 28, 0.08);
+}
+
+.csp-progress__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--csp-accent);
+  transition: width 500ms var(--csp-ease);
+}
+
+.csp-week__facts {
+  display: flex;
+  gap: 36px;
+  margin: 0;
+}
+
+.csp-week__facts dt {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.csp-week__facts dd {
+  margin: 2px 0 0;
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+.csp-week__facts dd small {
+  display: block;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.csp-week__note {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid var(--csp-line);
+  color: var(--csp-body);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Model choices, opened from the strip above. */
+.csp-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 16px;
+  animation: csp-reveal 180ms var(--csp-ease);
+}
+
+.csp-models .cs-run-models,
+.csp-settings .cs-run-models {
+  border: 0;
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: rgba(38, 33, 28, 0.045);
+}
+
+.csp-models .cs-run-models > summary,
+.csp-settings .cs-run-models > summary {
+  padding: 13px 16px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.csp-models .cs-run-models > summary > span:last-child,
+.csp-settings .cs-run-models > summary > span:last-child {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+/* Pinned filter row. Cards fade out under it instead of meeting a hard edge. */
 .csp-toolbar {
   position: sticky;
   top: 0;
@@ -860,18 +971,18 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
+  padding: 16px 0 12px;
   background: var(--csp-canvas);
+  transition: background-color 260ms ease;
 }
 
-/* Rows fade out under the pinned toolbar instead of meeting a hard edge. */
 .csp-toolbar::after {
   position: absolute;
   top: 100%;
   right: 0;
   left: 0;
   height: 12px;
-  background: linear-gradient(var(--csp-canvas), rgba(240, 234, 216, 0));
+  background: linear-gradient(var(--csp-canvas), transparent);
   content: "";
   pointer-events: none;
 }
@@ -895,36 +1006,91 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   font-size: 14px;
 }
 
-.csp-weekly__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  align-items: start;
-  gap: 24px;
-  padding-top: 4px;
-}
-
-.csp-weekly__list {
+/* Secondary filter (concept type, section jump): quiet chips, white when selected. */
+.csp-chips {
   display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 24px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
-/* A group of concepts: one card, a header, then hairline-separated rows. */
-.csp-group {
-  overflow: hidden;
+.csp-chip {
+  display: inline-flex;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
-.csp-group__head {
+.csp-chip > i {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--csp-ink-45);
+}
+
+.csp-chip.tier-iteration > i { background: #3b6fe0; }
+.csp-chip.tier-format_transformation > i { background: #7c4ddb; }
+.csp-chip.tier-inspired > i { background: #d6418a; }
+.csp-chip.tier-big_swing > i { background: #d99a12; }
+.csp-chip.tier-net_new > i { background: #1aa394; }
+
+.csp-chip > span {
+  color: var(--csp-ink-45);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-chip:hover {
+  color: var(--csp-ink);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.csp-chip.is-empty:not(.is-active) {
+  color: var(--csp-ink-45);
+}
+
+.csp-chip.is-active {
+  --csp-sh: 0 1px 2px rgba(38, 33, 28, 0.08), 0 0 0 1px rgba(38, 33, 28, 0.05);
+  color: var(--csp-ink);
+  background: #fff;
+  box-shadow: var(--csp-sh);
+  font-weight: 600;
+}
+
+.csp-weekly > .csp-chips {
+  margin: 2px 0 28px -4px;
+}
+
+.csp-week + .csp-weekly__board,
+.csp-models + .csp-weekly__board {
+  margin-top: 24px;
+}
+
+/* A group of concepts: a heading on the canvas, then a masonry of cards. */
+.csp-wgroup + .csp-wgroup {
+  margin-top: 44px;
+}
+
+.csp-wgroup__head {
+  margin-bottom: 16px;
+}
+
+.csp-wgroup__head h2 {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 24px 32px 22px;
-  border-bottom: 1px solid var(--csp-line);
-}
-
-.csp-group__head h2 {
+  align-items: center;
+  gap: 10px;
   color: var(--csp-ink);
   font-size: 24px;
   font-weight: 600;
@@ -932,50 +1098,77 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   letter-spacing: -0.02em;
 }
 
-.csp-group__head p {
-  max-width: 62ch;
-  margin-top: 4px;
-  color: var(--csp-body);
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.csp-group__count {
-  flex-shrink: 0;
-  margin-top: 2px;
-  padding: 3px 12px;
-  border: 1px solid var(--csp-accent);
-  border-radius: var(--csp-radius-md);
-  color: var(--csp-accent);
-  font-size: 15px;
+.csp-wgroup__head h2 > span {
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: rgba(0, 0, 0, 0.07);
+  font-size: 14px;
   font-weight: 600;
   line-height: 24px;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.csp-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.csp-wgroup__head p {
+  max-width: 72ch;
+  margin-top: 4px;
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }
 
-.csp-row {
+.csp-masonry {
+  display: grid;
+  grid-template-columns: repeat(var(--csp-cols, 2), minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.csp-masonry__col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* One concept: approve square, title and description, then facts. */
+.csp-concept {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: start;
   column-gap: 14px;
-  padding: 24px 24px 24px 32px;
-  border-bottom: 1px solid var(--csp-line);
-  transition: background-color 160ms ease;
+  padding: 22px 14px 22px 22px;
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+  container-type: inline-size;
+  transition: box-shadow 200ms ease;
 }
 
-.csp-row:last-child {
-  border-bottom: 0;
+.csp-concept:hover,
+.csp-concept.is-open {
+  box-shadow: 0 10px 28px rgba(38, 33, 28, 0.07);
 }
 
-.csp-row:hover,
-.csp-row.is-open {
-  background: rgba(38, 33, 28, 0.018);
+.csp-concept.is-approved {
+  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4);
+}
+
+.csp-concept.is-approved:hover,
+.csp-concept.is-approved.is-open {
+  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4), 0 10px 28px rgba(38, 33, 28, 0.07);
+}
+
+.csp-concept.is-skeleton {
+  grid-template-columns: 22px minmax(0, 1fr);
+  padding-right: 22px;
+  box-shadow: none;
+}
+
+.csp-concept.is-skeleton .csp-concept__body {
+  display: grid;
+  gap: 10px;
 }
 
 /* The approve control: an outlined square that fills when approved. */
@@ -986,7 +1179,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   height: 22px;
   align-items: center;
   justify-content: center;
-  margin-top: 2px;
+  margin-top: 1px;
   padding: 0;
   border: 2px solid var(--csp-bc);
   border-radius: var(--csp-radius-sm);
@@ -1028,11 +1221,11 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   cursor: default;
 }
 
-.csp-row__body {
+.csp-concept__body {
   min-width: 0;
 }
 
-.csp-row__summary {
+.csp-concept__summary {
   display: block;
   width: 100%;
   padding: 0;
@@ -1042,44 +1235,44 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   cursor: pointer;
 }
 
-.csp-row__title {
+.csp-concept__title {
   display: block;
   color: var(--csp-ink);
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 26px;
-  letter-spacing: -0.01em;
+  font-size: 19px;
+  font-weight: 550;
+  line-height: 25px;
+  letter-spacing: -0.015em;
 }
 
-.csp-row.is-dismissed .csp-row__title {
+.csp-concept.is-dismissed .csp-concept__title {
   color: var(--csp-ink-60);
 }
 
-.csp-row__desc {
+.csp-concept__desc {
   display: -webkit-box;
   margin-top: 6px;
   overflow: hidden;
   color: var(--csp-body);
-  font-size: 16px;
-  line-height: 1.35;
+  font-size: 15px;
+  line-height: 1.4;
   letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
-.csp-row.is-open .csp-row__desc {
+.csp-concept.is-open .csp-concept__desc {
   display: block;
   -webkit-line-clamp: unset;
   line-clamp: unset;
 }
 
-.csp-row__meta {
+.csp-concept__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  margin-top: 12px;
+  gap: 6px 12px;
+  margin-top: 14px;
   color: var(--csp-ink-60);
   font-size: 14px;
   line-height: 20px;
@@ -1096,6 +1289,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
+  white-space: nowrap;
 }
 
 .csp-tag.tier-iteration { color: #1e40af; background: #e3ecfb; }
@@ -1103,7 +1297,18 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-tag.tier-inspired { color: #9d174d; background: #fbe6f0; }
 .csp-tag.tier-big_swing { color: #8a4b08; background: #fbf0cc; }
 .csp-tag.tier-net_new { color: #115e59; background: #d5f3ec; }
-.csp-tag.is-approved { color: #fff; background: var(--csp-accent); }
+.csp-tag.is-video { color: #235b87; background: #e5f1fb; }
+.csp-tag.is-static { color: #65428b; background: #f0eaf9; }
+.csp-tag.is-good { color: #166534; background: #dff3e4; }
+.csp-tag.is-warn { color: #8a4b08; background: #fbf0cc; }
+.csp-tag.is-hot { color: #b0400e; background: #fde8d9; }
+.csp-tag.is-accent { color: #4a3470; background: rgba(104, 77, 149, 0.14); }
+.csp-tag.is-outline { color: var(--csp-ink-60); background: transparent; box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.2); }
+
+.csp-tag svg {
+  width: 12px;
+  height: 12px;
+}
 
 .csp-flag {
   display: inline-flex;
@@ -1122,45 +1327,45 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   color: var(--csp-accent);
 }
 
-/* The one-line note under a row (the ad a concept builds on). */
-.csp-row__tip {
+/* The one-line note under a card's facts (the ad a concept builds on). */
+.csp-concept__tip {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   margin-top: 10px;
   color: var(--csp-tip);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.3;
 }
 
-.csp-row__tip svg {
-  width: 16px;
-  height: 16px;
+.csp-concept__tip svg {
+  width: 15px;
+  height: 15px;
   flex-shrink: 0;
 }
 
-.csp-row__tip span {
+.csp-concept__tip span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.csp-row__actions {
+.csp-concept__actions {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin-top: -3px;
+  margin-top: -4px;
 }
 
-.csp-row__chevron.is-open {
+.csp-concept__chevron.is-open {
   transform: rotate(180deg);
 }
 
-.csp-row__detail {
+.csp-concept__detail {
+  grid-column: 1 / -1;
   margin-top: 20px;
-  padding-top: 20px;
+  padding: 20px 8px 0 0;
   border-top: 1px solid var(--csp-line);
   animation: csp-reveal 200ms var(--csp-ease);
 }
@@ -1173,7 +1378,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 .csp-why > div {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -1187,25 +1392,33 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-why dd {
   margin: 0;
   color: #3a3631;
-  font-size: 16px;
-  line-height: 1.4;
+  font-size: 15px;
+  line-height: 1.45;
   letter-spacing: -0.01em;
 }
 
-.csp-row__cta {
+/* In a narrow card the label sits above its text. */
+@container (max-width: 520px) {
+  .csp-why > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+.csp-concept__cta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-top: 22px;
 }
 
-.csp-row__cta-spacer {
+.csp-concept__cta-spacer {
   flex: 1;
 }
 
-/* Pieces shared with the classic card, restyled inside a row. */
-.csp-row .cs-weekly-anchor {
+/* Pieces shared with the classic card, restyled inside a paper card. */
+.csp-concept .cs-weekly-anchor {
   margin-top: 20px;
   padding: 10px 12px;
   border-color: var(--csp-line);
@@ -1213,34 +1426,34 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   color: var(--csp-ink);
 }
 
-.csp-row .cs-weekly-anchor.is-link:hover {
+.csp-concept .cs-weekly-anchor.is-link:hover {
   border-color: var(--csp-accent);
   background: var(--csp-accent-soft);
 }
 
-.csp-row .cs-weekly-anchor__thumb {
+.csp-concept .cs-weekly-anchor__thumb {
   width: 44px;
   height: 44px;
   background: var(--csp-wash);
 }
 
-.csp-row .cs-weekly-anchor__label,
-.csp-row .cs-weekly-anchor__meta {
+.csp-concept .cs-weekly-anchor__label,
+.csp-concept .cs-weekly-anchor__meta {
   color: var(--csp-ink-60);
   font-size: 13px;
 }
 
-.csp-row .cs-weekly-anchor__name {
+.csp-concept .cs-weekly-anchor__name {
   font-size: 15px;
 }
 
-.csp-row .cs-weekly-statics {
+.csp-concept .cs-weekly-statics {
   margin-top: 20px;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 12px;
 }
 
-.csp-row .cs-weekly-static {
+.csp-concept .cs-weekly-static {
   border-color: var(--csp-line);
   border-radius: var(--csp-radius-md);
   color: var(--csp-ink-60);
@@ -1248,13 +1461,13 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   font-size: 13px;
 }
 
-.csp-row .cs-weekly-statics-note {
+.csp-concept .cs-weekly-statics-note {
   margin-top: 8px;
   color: var(--csp-ink-60);
   font-size: 13px;
 }
 
-.csp-row .cs-weekly-brief-result {
+.csp-concept .cs-weekly-brief-result {
   gap: 16px;
   margin-top: 20px;
   padding: 20px 22px;
@@ -1266,221 +1479,1408 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   line-height: 1.5;
 }
 
-.csp-row__warnings {
+.csp-concept__warnings {
   margin-top: 20px;
 }
 
-/* Right-hand rail: progress, concept type and model choices. */
-.csp-rail {
-  position: sticky;
-  top: 76px;
+/* ── 7. Top bar controls and menus ────────────────────────────────────────── */
+/* Account and product pickers: tinted pills, like the filter pills. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control {
+  width: auto;
+  min-width: 200px;
+  max-width: 320px;
+  height: 44px;
+  min-height: 44px;
+  gap: 12px;
+  padding: 0 16px 0 20px;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background-color: rgba(0, 0, 0, 0.07) !important;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:hover:not(:disabled),
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-state="open"] {
+  background-color: rgba(0, 0, 0, 0.11) !important;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:disabled,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-disabled] {
+  border-color: transparent !important;
+  color: var(--csp-ink-45) !important;
+  background-color: rgba(0, 0, 0, 0.04) !important;
+  opacity: 1;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-placeholder] {
+  color: var(--csp-ink-60);
+}
+
+/* Job history and cost: the same pill. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control {
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px 0 18px;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(0, 0, 0, 0.07) !important;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control:hover,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control[aria-expanded="true"] {
+  background: rgba(0, 0, 0, 0.11) !important;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-error {
+  color: #9a2c0b;
+  background: rgba(194, 65, 12, 0.14) !important;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success {
+  color: #166534;
+  background: rgba(22, 163, 74, 0.16) !important;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control .uppercase {
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* Their panels: white, rounded, no border, fade in. */
+.creative-strategy[data-cs-theme="paper"] #cs-job-history,
+.creative-strategy[data-cs-theme="paper"] .cs-cost-popup {
+  margin-top: 10px;
+  padding: 20px;
+  border: 0;
+  border-radius: 24px;
+  color: var(--csp-ink);
+  background: #fff;
+  box-shadow: 0 16px 44px rgba(38, 33, 28, 0.16), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  animation: csp-fade 140ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history h2 {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+@keyframes csp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/*
+ * Dropdown menus open outside the app root, so these are scoped by <body>.
+ * Compact and soft, after the Inspiration filter menus: 4px inset, 10px rows.
+ */
+body[data-cs-theme="paper"] .cs-select-content {
+  border: 0;
+  border-radius: 14px;
+  color: #26211c;
+  background-color: #fff;
+  box-shadow: 0 12px 32px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.07);
+}
+
+body[data-cs-theme="paper"] .cs-select-content[role="listbox"] {
+  padding: 0;
+}
+
+body[data-cs-theme="paper"] .cs-select-content [role="option"] {
+  min-height: 0;
+  margin: 0;
+  padding: 7px 10px !important;
+  border-radius: 10px !important;
+  color: #26211c;
+  font-size: 13.5px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+body[data-cs-theme="paper"] .cs-select-content [role="option"] + [role="option"] {
+  margin-top: 1px;
+}
+
+body[data-cs-theme="paper"] .cs-select-content [role="option"][data-state="checked"] {
+  background-color: rgba(104, 77, 149, 0.1);
+  font-weight: 600;
+}
+
+body[data-cs-theme="paper"] .cs-select-content [role="option"]:hover,
+body[data-cs-theme="paper"] .cs-select-content [role="option"]:focus,
+body[data-cs-theme="paper"] .cs-select-content [role="option"][data-highlighted] {
+  background-color: rgba(38, 33, 28, 0.06) !important;
+}
+
+body[data-cs-theme="paper"] .cs-select-content .cs-select-group-label {
+  padding: 8px 10px 4px;
+  color: rgba(38, 33, 28, 0.5);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* The account and product menus: the same spacing with larger type. */
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg {
+  min-width: 260px;
+  border-radius: 18px;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg[role="listbox"] {
+  padding: 2px;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"] {
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-state="checked"] {
+  font-weight: 600;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
+  padding: 8px 12px 6px;
+  color: rgba(38, 33, 28, 0.55);
+  font-size: 13px;
+}
+
+/* ── 8. Insights ──────────────────────────────────────────────────────────── */
+/* The "Updated …" line under a header button. */
+.csp-header__actions p {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Headline numbers: one white tile each. */
+.csp-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.csp-stat {
+  min-width: 0;
+  padding: 22px 24px 24px;
+}
+
+.csp-stat dt {
+  overflow: hidden;
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-stat dd {
+  margin: 12px 0 0;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: clamp(28px, 2.5vw, 38px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-stat > .csp-skel {
+  display: block;
+}
+
+.csp-caption {
+  margin-top: 12px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.csp-muted {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.csp-subhead {
+  margin-bottom: 10px;
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.csp-tagrow {
   display: flex;
-  max-height: calc(100vh - 168px);
-  flex-direction: column;
-  gap: 16px;
-  overflow-y: auto;
-  border-radius: var(--csp-radius-lg);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.csp-tagrow .csp-tag {
+  white-space: normal;
+}
+
+/* Facts on one line, separated by dots. */
+.csp-factline {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-factline > span + span::before {
+  margin: 0 8px;
+  color: var(--csp-ink-45);
+  content: "·";
+}
+
+/* Jump row: stays on one line and scrolls sideways when it runs out of room. */
+.csp-insights .csp-toolbar {
+  flex-wrap: nowrap;
+  margin-top: 12px;
+}
+
+.csp-chips.is-nav {
+  min-width: 0;
+  flex: 1;
+  flex-wrap: nowrap;
+  margin-left: -4px;
+  padding: 3px 4px;
+  overflow-x: auto;
   scrollbar-width: none;
 }
 
-.csp-rail::-webkit-scrollbar {
+.csp-chips.is-nav::-webkit-scrollbar {
   display: none;
 }
 
-.csp-rail__card {
-  flex-shrink: 0;
-  padding: 24px 20px;
+/* Ad scope, model choices and coverage, opened from the toolbar. */
+.csp-settings {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 8px;
+  padding: 24px 28px 26px;
+  animation: csp-reveal 180ms var(--csp-ease);
 }
 
-.csp-progress__count {
-  margin-top: 8px;
+.csp-settings .csp-muted {
+  max-width: 84ch;
+}
+
+.csp-settings .cs-run-models + .csp-muted {
+  margin-top: 10px;
+}
+
+.csp-settings .cs-monthly-filter-button {
+  height: 40px;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(0, 0, 0, 0.07);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-settings .cs-monthly-filter-button:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.11);
+}
+
+.csp-settings .cs-monthly-filter-button strong {
+  color: var(--csp-ink);
+}
+
+.csp-settings .cs-monthly-filter-button + span {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+/* Sections: a heading on the canvas, then cards. */
+.csp-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 60px;
+  margin-top: 28px;
+}
+
+.csp-sections:empty {
+  display: none;
+}
+
+.csp-insights > .csp-empty,
+.csp-insights .csp-settings + .csp-empty,
+.csp-insights .csp-toolbar + .csp-empty {
+  margin-top: 16px;
+}
+
+.csp-section {
+  min-width: 0;
+  scroll-margin-top: 84px;
+}
+
+.csp-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 32px;
+  margin-bottom: 18px;
+}
+
+.csp-section__head h2 {
+  color: var(--csp-ink);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 34px;
+  letter-spacing: -0.025em;
+}
+
+.csp-section__head p {
+  max-width: 74ch;
+  margin-top: 6px;
+  color: var(--csp-ink-60);
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.csp-section__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.csp-section__card {
+  padding: 28px;
+}
+
+.csp-section .cs-intel-thumbnail {
+  background: rgba(38, 33, 28, 0.06);
+}
+
+.csp-section .cs-intel-thumbnail.is-empty {
+  color: var(--csp-ink-45);
+}
+
+/* Rows in one card, separated by hairlines. */
+.csp-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.csp-item + .csp-item,
+.csp-hooks > li + li,
+.csp-item__skeleton + .csp-item__skeleton {
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-item__head {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 24px 24px 24px 28px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  transition: background-color 160ms ease;
+}
+
+.csp-item__head:hover,
+.csp-item.is-open > .csp-item__head {
+  background: rgba(38, 33, 28, 0.02);
+}
+
+.csp-item__head > .cs-intel-thumbnail {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 14px;
+}
+
+.csp-item__main {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-item__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+
+.csp-item__desc {
+  display: block;
+  max-width: 80ch;
+  margin-top: 6px;
+  color: var(--csp-body);
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.csp-item__main > .csp-factline {
+  margin-top: 12px;
+}
+
+/* Share of spend: a figure and a thin meter on the right of the row. */
+.csp-item__share {
+  display: flex;
+  width: 116px;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.csp-item__share strong {
   color: var(--csp-ink);
   font-size: 24px;
   font-weight: 600;
-  line-height: 32px;
+  line-height: 28px;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
-.csp-progress__bar {
-  height: 8px;
-  margin-top: 14px;
+.csp-item__share small {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 10px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(38, 33, 28, 0.08);
 }
 
-.csp-progress__bar > span {
+.csp-meter > i {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--csp-accent);
-  transition: width 500ms var(--csp-ease);
 }
 
-.csp-facts {
+.csp-item__chevron {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--csp-ink-45);
+  transition: transform 200ms var(--csp-ease);
+}
+
+.csp-item.is-open .csp-item__chevron {
+  transform: rotate(180deg);
+}
+
+.csp-item__detail {
+  display: grid;
+  gap: 22px;
+  padding: 6px 28px 28px;
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-item__skeleton {
   display: grid;
   gap: 10px;
-  margin: 18px 0 0;
+  padding: 24px 28px;
 }
 
-.csp-facts > div {
+/* One ad behind a row: a soft tile that opens the ad panel. */
+.csp-adtiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+}
+
+.csp-adtile {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.csp-facts dt {
-  flex-shrink: 0;
-  color: var(--csp-ink-60);
-}
-
-.csp-facts dd {
   min-width: 0;
-  margin: 0;
-  color: var(--csp-ink);
-  font-weight: 500;
-  text-align: right;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(38, 33, 28, 0.04);
+  text-align: left;
+  transition: background-color 150ms ease;
 }
 
-.csp-facts dd small {
+.csp-adtile.is-button:hover {
+  background: rgba(38, 33, 28, 0.08);
+}
+
+.csp-adtile > .cs-intel-thumbnail {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 10px;
+}
+
+.csp-adtile__main {
   display: block;
-  color: var(--csp-ink-60);
-  font-size: 12px;
-  font-weight: 400;
+  min-width: 0;
+  flex: 1;
 }
 
-.csp-note {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--csp-line);
-  color: var(--csp-body);
+.csp-adtile__name {
+  display: block;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-adtile .csp-factline {
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 18px;
 }
 
-.csp-types {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 10px -8px -8px;
+.csp-adtile__arrow,
+.csp-hook__arrow {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
 }
 
-.csp-type {
+/* Top hooks: numbered quotes. */
+.csp-hook {
   display: flex;
   width: 100%;
-  height: 40px;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
+  gap: 16px;
+  padding: 18px 20px 18px 28px;
   border: 0;
-  border-radius: 10px;
-  color: var(--csp-ink);
   background: transparent;
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
   text-align: left;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color 160ms ease;
 }
 
-.csp-type > i {
-  width: 8px;
-  height: 8px;
+.csp-hook:hover {
+  background: rgba(38, 33, 28, 0.025);
+}
+
+.csp-hook__index {
+  width: 24px;
   flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--csp-ink-45);
-}
-
-.csp-type.tier-iteration > i { background: #3b6fe0; }
-.csp-type.tier-format_transformation > i { background: #7c4ddb; }
-.csp-type.tier-inspired > i { background: #d6418a; }
-.csp-type.tier-big_swing > i { background: #d99a12; }
-.csp-type.tier-net_new > i { background: #1aa394; }
-
-.csp-type > span {
-  margin-left: auto;
   color: var(--csp-ink-45);
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
-.csp-type:hover {
-  background: var(--csp-tint);
+.csp-hook__main {
+  display: block;
+  min-width: 0;
+  flex: 1;
 }
 
-.csp-type.is-empty:not(.is-active) {
+.csp-hook__quote {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.csp-hook__main > .csp-factline {
+  margin-top: 4px;
+}
+
+.csp-more {
+  margin-top: 10px;
+}
+
+/* Top performers: the existing strip and filters, restyled for the canvas. */
+.csp-section .cs-top-summary {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+}
+
+.csp-section .cs-top-arrow {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: #fff;
+  cursor: pointer;
+}
+
+.csp-section .cs-top-arrow:hover:not(:disabled) {
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(38, 33, 28, 0.14);
+  transform: none;
+}
+
+.csp-section .cs-top-arrow:disabled {
+  cursor: default;
+}
+
+.csp-section .cs-top-controls {
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.csp-section .cs-top-search {
+  max-width: 280px;
+}
+
+.csp-section .cs-top-search > svg {
+  left: 14px;
+  width: 16px;
+  height: 16px;
   color: var(--csp-ink-45);
 }
 
-.csp-type.is-active {
-  color: #fff;
-  background: rgba(38, 33, 28, 0.92);
-}
-
-.csp-type.is-active > span {
-  color: rgba(255, 255, 255, 0.62);
-}
-
-.csp-rail__models {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.csp-rail .cs-run-models {
+.csp-section .cs-top-search input.cs-research-input {
+  min-height: 40px;
+  padding: 0 36px 0 38px;
   border: 0;
-  border-radius: var(--csp-radius-md);
+  border-radius: 999px;
   color: var(--csp-ink);
+  background: rgba(0, 0, 0, 0.07) !important;
+  box-shadow: none;
+  font-size: 15px;
+}
+
+.csp-section .cs-top-search input.cs-research-input:focus {
+  background: #fff !important;
+  box-shadow: 0 0 0 2px var(--csp-accent);
+}
+
+.csp-section .cs-top-search input.cs-research-input::placeholder {
+  color: var(--csp-ink-45);
+}
+
+.csp-section .cs-weekly-switcher {
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.csp-section .cs-weekly-switcher__item,
+.csp-section .cs-weekly-switcher.is-compact .cs-weekly-switcher__item {
+  height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: transparent;
+  box-shadow: none;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.csp-section .cs-weekly-switcher__item span {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  color: var(--csp-ink-45);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item:hover {
+  color: var(--csp-ink);
+  background: rgba(0, 0, 0, 0.06);
+  transform: none;
+}
+
+html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.is-active {
+  color: var(--csp-ink);
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.08), 0 0 0 1px rgba(38, 33, 28, 0.05) !important;
+  font-weight: 600;
+}
+
+.creative-strategy .csp-section button.cs-weekly-filter-select,
+.creative-strategy .csp-section button.cs-weekly-filter-select.cs-top-sort {
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  gap: 8px;
+  padding: 0 14px;
+  border-color: transparent !important;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background-color: rgba(0, 0, 0, 0.07) !important;
+  box-shadow: none;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:focus,
+html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:focus-visible {
+  border-color: transparent !important;
+}
+
+.csp-section .cs-weekly-clear {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-accent);
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.csp-section .cs-top-strip {
+  gap: 12px;
+  padding: 4px 4px 26px;
+}
+
+.csp-section .cs-top-card {
+  width: 228px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--csp-ink);
+  box-shadow: none;
+  transition: box-shadow 200ms ease;
+}
+
+.csp-section .cs-top-card.is-clickable {
+  cursor: pointer;
+}
+
+.csp-section .cs-top-card.is-clickable:hover {
+  box-shadow: 0 6px 16px rgba(38, 33, 28, 0.1);
+}
+
+.csp-section .cs-top-card__media {
+  background: #26211c;
+}
+
+.csp-section .cs-top-card__rank {
+  border: 0;
+  color: var(--csp-ink);
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+}
+
+.csp-section .cs-top-card__format {
+  padding: 3px 9px;
+  font-size: 11px;
+  text-transform: none;
+}
+
+.csp-section .cs-top-card__body {
+  gap: 12px;
+  padding: 14px 16px 18px;
+}
+
+.csp-section .cs-top-card__name {
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.csp-section .cs-top-card__headline > div {
+  padding: 9px 11px;
+  border-radius: 12px;
   background: rgba(38, 33, 28, 0.045);
 }
 
-.csp-rail .cs-run-models > summary {
-  padding: 12px 14px;
+.csp-section .cs-top-card__headline span {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.csp-section .cs-top-card__headline strong {
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.csp-section .cs-top-card__headline > div.is-good { background: #e3f3e7; }
+.csp-section .cs-top-card__headline > div.is-good strong { color: #166534; }
+.csp-section .cs-top-card__headline > div.is-bad { background: #fbe9e4; }
+.csp-section .cs-top-card__headline > div.is-bad strong { color: #b42318; }
+
+.csp-section .cs-top-card__sub {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
+.csp-section .cs-top-card__stats,
+.csp-section .cs-top-card__chart {
+  padding-top: 12px;
+  border-top-color: var(--csp-line);
+}
+
+.csp-section .cs-top-card__stats {
+  gap: 10px 6px;
+}
+
+.csp-section .cs-top-stat span,
+.csp-section .cs-top-card__chart > span {
+  color: var(--csp-ink-45);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.csp-section .cs-top-stat strong {
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.csp-section .cs-top-stat.is-muted strong {
+  color: rgba(38, 33, 28, 0.3);
+  font-weight: 500;
+}
+
+.csp-section .cs-top-card__chart-empty {
+  color: var(--csp-ink-45);
+  background: rgba(38, 33, 28, 0.04);
+}
+
+.csp-section .cs-top-age__band b { color: var(--csp-ink-70); }
+.csp-section .cs-top-age__band em { color: var(--csp-ink-45); }
+.csp-section .cs-top-age__band i { background: rgba(104, 77, 149, 0.5); }
+.csp-section .cs-top-age__band:hover i { background: var(--csp-accent); }
+
+/* Funnel balance. */
+.csp-section .cs-intel-funnel-bar {
+  height: 14px;
+  background: rgba(38, 33, 28, 0.08);
+}
+
+.csp-section .cs-intel-funnel-breakdown {
+  gap: 6px;
+  margin-top: 14px;
+  overflow: visible;
+  border-radius: 0;
+}
+
+.csp-section .cs-intel-funnel-segment {
+  padding: 18px 10px;
+  border-radius: 16px;
+}
+
+.csp-section .cs-intel-funnel-segment strong {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+}
+
+.csp-section .cs-intel-funnel-segment p {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.csp-section .cs-intel-funnel-segment small {
+  font-size: 13px;
+}
+
+/* Ad angles: one white card per bucket. */
+.csp-section .cs-intel-angle-groups {
+  gap: 16px;
+}
+
+.csp-section .cs-intel-angle-group {
+  padding: 24px;
+  border: 0;
+  border-radius: var(--csp-radius-lg);
+  background: #fff;
+  box-shadow: none;
+}
+
+.csp-section .cs-intel-angle-group__header {
+  margin-bottom: 10px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.csp-section .cs-intel-angle-group__header h3 {
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.015em;
+}
+
+.csp-section .cs-intel-angle-group__header span {
+  min-width: 0;
+  height: 24px;
+  padding: 0 10px;
+  color: var(--csp-ink-70);
+  background: rgba(0, 0, 0, 0.07);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.csp-section .cs-intel-angle-group > p {
+  margin-bottom: 16px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.csp-section .cs-intel-angle-group__pills {
+  gap: 6px;
+}
+
+.csp-section .cs-intel-angle-pill {
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(38, 33, 28, 0.06);
+  box-shadow: none;
   font-size: 14px;
   font-weight: 500;
 }
 
-.csp-rail .cs-run-models > summary > span:last-child {
-  color: var(--csp-ink-60);
+.csp-section .cs-intel-angle-pill.is-openable:hover {
+  background: rgba(38, 33, 28, 0.11);
+}
+
+.csp-section .cs-intel-angle-pill.is-proven {
+  padding: 5px 6px 5px 13px;
+  border: 0;
+  color: #3f2f60;
+  background: rgba(104, 77, 149, 0.12);
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.csp-section .cs-intel-angle-pill.is-proven:hover {
+  background: rgba(104, 77, 149, 0.2);
+  box-shadow: none;
+  transform: none;
+}
+
+.csp-section .cs-intel-angle-pill__count {
+  color: #4a3470;
+  background: rgba(255, 255, 255, 0.72);
   font-size: 12px;
 }
 
-/* Skeleton rows while the board loads or the strategist is running. */
-.csp-skeleton-row {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  column-gap: 14px;
-  padding: 24px 32px;
+.csp-section .cs-intel-angle-pill__open {
+  background: var(--csp-accent);
+}
+
+/* ── 9. Ad panel ──────────────────────────────────────────────────────────── */
+/* Opens outside the app root (.csp-scope gives it the tokens). White, rounded, fades in. */
+.csp-adp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(38, 33, 28, 0.36);
+}
+
+.csp-adp-overlay[data-state="open"],
+.csp-adp[data-state="open"] {
+  animation: csp-fade 180ms ease-out;
+}
+
+.csp-adp {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 51;
+  display: flex;
+  width: min(800px, calc(100vw - 24px));
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  color: var(--csp-ink);
+  background: #fff;
+  box-shadow: 0 24px 64px rgba(38, 33, 28, 0.24), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  outline: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.csp-adp__header {
+  flex-shrink: 0;
+  padding: 16px 16px 20px 32px;
   border-bottom: 1px solid var(--csp-line);
 }
 
-.csp-skeleton-row:last-child {
-  border-bottom: 0;
+.csp-adp__bar {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
 }
 
-.csp-skeleton-row > div {
+.csp-adp__bar > .csp-tagrow {
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-adp__link {
+  display: inline-flex;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-adp__link:hover {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-adp__link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-adp__title {
+  display: -webkit-box;
+  margin-top: 8px;
+  padding-right: 16px;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.csp-adp__body {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding: 28px 32px 40px;
+}
+
+/* The creative beside its hook and numbers. */
+.csp-adp__hero {
   display: grid;
-  gap: 10px;
+  grid-template-columns: 264px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
 }
 
-/* Narrower windows: the rail moves above the list and lays out side by side. */
+.csp-adp__media {
+  overflow: hidden;
+  border-radius: 20px;
+  background: #f1ede8;
+}
+
+.csp-adp__media img,
+.csp-adp__media video {
+  display: block;
+  width: 100%;
+}
+
+.csp-adp__media img {
+  max-height: 480px;
+  object-fit: contain;
+}
+
+.csp-adp__media-empty {
+  display: grid;
+  aspect-ratio: 4 / 5;
+  place-items: center;
+  color: var(--csp-ink-45);
+}
+
+.csp-adp__media-empty svg {
+  width: 24px;
+  height: 24px;
+}
+
+.csp-adp__lead {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.csp-adp__label {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.csp-adp__quote {
+  margin-top: 6px;
+  color: var(--csp-ink);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.csp-adp__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.csp-adp__stats > div {
+  padding: 12px 14px 13px;
+  border-radius: 14px;
+  background: rgba(38, 33, 28, 0.045);
+}
+
+.csp-adp__stats dt {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-adp__stats dd {
+  margin: 2px 0 0;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-adp__stats small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.csp-adp__stats small.is-good { color: #166534; }
+.csp-adp__stats small.is-bad { color: #b42318; }
+.csp-adp__stats small.is-flat { color: var(--csp-ink-60); }
+
+.csp-adp__note {
+  padding: 14px 18px;
+  border-radius: 16px;
+  color: #7a4a05;
+  background: #fbf0cc;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.csp-adp__section > h3,
+.csp-adp__section-head > h3 {
+  color: var(--csp-ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+}
+
+.csp-adp__section > h3 {
+  margin-bottom: 12px;
+}
+
+.csp-adp__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.csp-adp__section-head > h3 {
+  margin-right: 4px;
+}
+
+.csp-adp__prose {
+  max-width: 68ch;
+  color: #3a3631;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.csp-adp__formula {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.csp-adp__formula > div {
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(104, 77, 149, 0.08);
+}
+
+.csp-adp__formula small {
+  display: block;
+  color: #4a3470;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.csp-adp__formula p {
+  margin-top: 6px;
+  color: #3a3631;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.csp-adp__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.csp-adp__facts dt {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-adp__facts dd {
+  margin: 2px 0 0;
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.csp-adp__facts dd::first-letter {
+  text-transform: uppercase;
+}
+
+.csp-adp__copy {
+  display: grid;
+  gap: 16px;
+}
+
+.csp-adp__copy small {
+  display: block;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.csp-adp__copy p {
+  max-width: 68ch;
+  margin-top: 4px;
+  color: #3a3631;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.csp-adp__transcript {
+  border-radius: 16px;
+  color: #3a3631;
+  background: rgba(38, 33, 28, 0.04);
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.csp-adp__transcript p {
+  padding: 16px 20px;
+}
+
+.csp-adp__mark {
+  padding: 1px 3px;
+  border-radius: 4px;
+  color: inherit;
+  background: rgba(104, 77, 149, 0.2);
+}
+
+.csp-adp .cs-ad-drawer__actions {
+  padding: 16px 32px 20px;
+  border-top: 1px solid var(--csp-line);
+  background: #fff;
+}
+
+.csp-adp .cs-ad-drawer__actions p {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* ── Narrower windows ─────────────────────────────────────────────────────── */
 @media (max-width: 1240px) {
-  .csp-weekly__grid {
-    grid-template-columns: minmax(0, 1fr);
+  .csp-stats {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   }
 
-  .csp-rail {
-    position: static;
-    display: grid;
-    max-height: none;
-    order: -1;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    align-items: start;
-    overflow: visible;
+  .csp-week {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .csp-week__progress {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1501,19 +2901,61 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
     padding: 20px;
   }
 
-  .csp-group__head,
-  .csp-skeleton-row {
-    padding-right: 20px;
+  .csp-section__head h2 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .csp-item__head {
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+
+  .csp-item__share {
+    width: 100%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    order: 3;
+  }
+
+  .csp-item__share .csp-meter {
+    display: none;
+  }
+
+  .csp-item__detail {
+    padding: 4px 20px 22px;
+  }
+
+  .csp-section .cs-intel-angle-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .csp-adp__hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-adp__header {
     padding-left: 20px;
   }
 
-  .csp-row {
-    padding: 20px 14px 20px 20px;
+  .csp-adp__body {
+    padding: 20px 20px 32px;
   }
 
-  .csp-why > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+  .csp-adp .cs-ad-drawer__actions {
+    padding: 14px 20px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csp-adp-overlay[data-state="open"],
+  .csp-adp[data-state="open"],
+  .creative-strategy[data-cs-theme="paper"] #cs-job-history,
+  .creative-strategy[data-cs-theme="paper"] .cs-cost-popup {
+    animation: none;
   }
 }
 
@@ -1521,15 +2963,14 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-btn,
 .csp-icon-btn,
 .csp-pill,
-.csp-type,
+.csp-chip,
 .csp-check,
+.csp-item__head,
+.csp-adtile.is-button,
+.csp-hook,
 .csp-nav__item,
 .csp-nav__launcher,
 .csp-nav__square,
 .csp-theme__option {
   cursor: pointer;
-}
-
-.csp-type.is-active.tier-all > i {
-  background: rgba(255, 255, 255, 0.6);
 }

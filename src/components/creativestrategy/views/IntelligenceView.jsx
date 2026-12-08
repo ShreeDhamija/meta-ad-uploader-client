@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
-import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Zap } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Settings2, Zap } from "lucide-react";
 import { matchInsightAds, funnelBuckets } from "../insight-metrics";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
@@ -20,6 +20,10 @@ import RunBy from "../run-by";
 import { AdScopeControl } from "../AdScopeFields";
 import { KpiContext, KPI_LABEL, formatKpi, kpiFromTotals, kpiPill, useKpi } from "../kpi";
 import AdDetailDrawer, { CreativeThumbnail, HookDetails, MediaTag, computeAccountAverages } from "./AdDetailDrawer";
+import { cn } from "@/lib/utils";
+import { usePaperLook } from "../theme";
+import { PaperEmpty, PaperSection, SectionNav, StatTiles } from "../paper/parts";
+import { PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 const mean = (arr) => (arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null);
@@ -29,6 +33,9 @@ export default function IntelligenceView({ ctx }) {
     selectedProductId, selectedBrand, renderHeaderActions,
   } = ctx;
   const models = useRunModels(selectedProductId);
+  // The paper look lays this tab out differently (see the paper branch below); the data is the same.
+  const paper = usePaperLook();
+  const [showSettings, setShowSettings] = useState(false);
   const [ads, setAds] = useState([]);
   const [audit, setAudit] = useState(null);
   const [err, setErr] = useState(null);
@@ -148,29 +155,166 @@ export default function IntelligenceView({ ctx }) {
     return groups;
   }, {});
 
+  const runButton = (
+    <button type="button" onClick={run} disabled={!selectedProductId || analyzeActive} className="cs-primary-button">
+      {analyzeActive && <Loader2 className="h-4 w-4 animate-spin" />}
+      {analyzeActive ? "Running Analysis…" : "Run Analysis"}
+    </button>
+  );
+  const headerActions = renderHeaderActions(
+    <div className="flex items-center gap-3">
+    <div className="flex flex-col items-end gap-2">
+    {runButton}
+    <p className="text-[11px] text-neutral-500">Updated: {updatedAt ? <time dateTime={updatedAt}>{new Date(updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time> : "Not analyzed yet"}{updatedAt && updatedBy && <>{" "}<RunBy uid={updatedBy.uid} auto={updatedBy.auto} /></>}</p>
+    </div>
+    </div>,
+  );
+  const modelControls = <RunModelControls models={models} operations={RUN_OPERATIONS.intelligence} disabled={Boolean(analyzeActive)} />;
+  const scopeControl = (
+    <AdScopeControl scope={adScope} busy={Boolean(analyzeActive)} note={adScope ? "Run Analysis to rebuild with this scope." : undefined} onSave={async (scope) => {
+      const saved = await creativeApi.saveAdScope(selectedProductId, scope);
+      setAdScope(saved.adScope ?? null);
+      await load(selectedProductId, { silent: true });
+    }} />
+  );
+  const modelNote = "Model choices apply to new analyses and the next audit. Completed ad analyses are reused.";
+  // How much of the account the creative analysis has read.
+  const coverageLead = `Creative analysis covers ${analyzedSpending.length} of ${spendingAds.length} spending ads (${Math.round(spendCoverage * 100)}% of spend).`;
+  const coverageRest = <>
+    {" "}Performance metrics include all saved ads. Each refresh reuses completed analyses and processes remaining spending ads, subject to configured limits and available budget.
+    {a.analysis_coverage?.sampled_ads != null && <> Strategy insights use {a.analysis_coverage.sampled_ads} analyzed ads{a.analysis_coverage.sample_method === "spend_and_evidence_diversity" ? ", selected for spend and distinct creative evidence" : ""}.</>}
+    {a.analysis_coverage?.cluster_coverage?.persona_ad_mapping?.unassigned_ads > 0 && <p className="mt-1">{a.analysis_coverage.cluster_coverage.persona_ad_mapping.unassigned_ads} ads in the strategy analysis could not be assigned to a supported persona.</p>}
+    {a.analysis_coverage?.stale_sections?.length > 0 && <p className="mt-1">Some insight sections are from the previous analysis while their refresh is incomplete.</p>}
+  </>;
+  const hasOpeners = Array.isArray(a.visual_openers) && a.visual_openers.length > 0;
+  const hasThemes = Array.isArray(a.messaging_themes) && a.messaging_themes.length > 0;
+  const hasPersonas = Array.isArray(a.persona_ad_mapping) && a.persona_ad_mapping.length > 0;
+  // Every section, in page order. Both looks show the same list; the pieces inside adapt to the look.
+  const sections = <>
+    <FailedDownloadsBanner ads={failedDownloads} total={analyzedAds.length} />
+    {patterns.length > 0 ? <StrategicPatterns patterns={patterns} ads={ads} onOpenAd={openAd} /> : <Pending title="Most common patterns by spend" active={auditWorkActive} />}
+    {topHooks.length > 0 ? <TopHooksSection key={selectedProductId} hooks={topHooks} onOpenAd={openAd} /> : <Pending title="Top hooks" active={adWorkActive} cards={2} />}
+    {hasOpeners
+      ? <VisualOpenersSection openers={a.visual_openers} ads={ads} onOpenAd={openAd} />
+      : <Pending title="Visual openers" active={auditWorkActive} cards={2} />}
+    {hasThemes
+      ? <MessagingThemesSection themes={a.messaging_themes} ads={ads} onOpenAd={openAd} />
+      : <Pending title="Messaging themes" active={auditWorkActive} cards={2} />}
+    {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
+    {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
+    {ads.length > 0 ? <FunnelBalanceSection ads={ads} /> : <Pending title="Funnel balance" active={adWorkActive} />}
+    {ads.length > 0 && <SpendCpaChart ads={ads} kpi={kpi} />}
+    {hasPersonas
+      ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
+      : <Pending title="Customer persona performance" active={auditWorkActive} cards={2} />}
+
+    {/* The audit's untapped angles and gaps are listed under Ad angles → Untapped. */}
+
+    {angles.length > 0 && <AngleGroups groups={angleGroups} ads={ads} onOpenAd={openAd} kpi={kpi} />}
+  </>;
+  const drawer = (
+    <AdDetailDrawer
+      ad={drawerAd}
+      onClose={() => setDrawerAd(null)}
+      averages={accountAverages}
+      productId={selectedProductId}
+      adAccountId={selectedBrand?.metaAdAccountId || null}
+      // Trending and hook cards can be partial copies; actions need the saved ad row.
+      sourceAd={drawerAd ? ads.find((row) => row.adId === drawerAd.adId) || drawerAd : null}
+    />
+  );
+
+  if (paper) {
+    // Jump links for the sections that have something to show.
+    const navItems = [
+      patterns.length > 0 && { id: "cs-in-patterns", label: "Patterns" },
+      topHooks.length > 0 && { id: "cs-in-hooks", label: "Hooks" },
+      hasOpeners && { id: "cs-in-openers", label: "Openers" },
+      hasThemes && { id: "cs-in-themes", label: "Themes" },
+      (ads.length > 0 || trendingAds.length > 0) && { id: "cs-in-top", label: "Top performers" },
+      totalSpend > 0 && { id: "cs-in-funnel", label: "Funnel" },
+      hasPersonas && { id: "cs-in-personas", label: "Personas" },
+      angles.length > 0 && { id: "cs-in-angles", label: "Angles" },
+    ].filter(Boolean);
+    const nothingYet = !ads.length && !loading && !analyzeActive;
+    return (
+      <KpiContext.Provider value={kpi}>
+      <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
+      <div className="csp-insights">
+        {headerActions}
+        {err && <div className="csp-banner is-error" role="alert">{err}</div>}
+        {analyzeActive && (
+          <div className="csp-banner is-info" role="status">
+            <Loader2 className="animate-spin" />
+            <span><strong>{insightReadyCount} of 6</strong> insight sections ready. Finished sections are live; the rest fill in as the analysis runs.</span>
+          </div>
+        )}
+
+        {!selectedProductId ? (
+          <PaperEmpty icon={Zap} title="No product selected" hint="Select a product above to run and view ad analysis." />
+        ) : (
+          <>
+            {ads.length > 0 ? <StatTiles items={kpis} /> : (loading || adWorkActive) && (
+              <div className="csp-stats" aria-busy="true">
+                {[0, 1, 2, 3, 4].map((index) => (
+                  <div key={index} className="csp-card csp-stat">
+                    <span className="csp-skel" style={{ width: "58%", height: 14 }} />
+                    <span className="csp-skel" style={{ width: "44%", height: 34, marginTop: 14 }} />
+                  </div>
+                ))}
+              </div>
+            )}
+            {spendingAds.length > 0 && <p className="csp-caption">{coverageLead}</p>}
+
+            <div className="csp-toolbar">
+              {navItems.length > 0 ? <SectionNav items={navItems} label="Insight sections" /> : <span />}
+              <button type="button" className={cn("csp-btn is-quiet", showSettings && "is-on")} aria-expanded={showSettings} onClick={() => setShowSettings((value) => !value)}>
+                <Settings2 />
+                Analysis settings
+              </button>
+            </div>
+
+            {showSettings && (
+              <div className="csp-card csp-settings">
+                <div>
+                  <h3 className="csp-subhead">Ads to analyze</h3>
+                  {scopeControl}
+                </div>
+                <div>
+                  <h3 className="csp-subhead">AI models</h3>
+                  {modelControls}
+                  <p className="csp-muted">{modelNote}</p>
+                </div>
+                {spendingAds.length > 0 && (
+                  <div>
+                    <h3 className="csp-subhead">Coverage</h3>
+                    <div className="csp-muted">{coverageLead}{coverageRest}</div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {loading && !ads.length && !analyzeActive && <div className="csp-sections"><SectionSkeleton title="Loading insights…" active cards={3} /></div>}
+            {nothingYet && <PaperEmpty icon={Zap} title="No analysis yet" hint="Run Analysis to break down this product's top-spending ads: hooks, angles, personas and the patterns they share." action={runButton} />}
+            <div className="csp-sections">{sections}</div>
+          </>
+        )}
+        {drawer}
+      </div>
+      </AdMediaProvider>
+      </KpiContext.Provider>
+    );
+  }
+
   return (
     <KpiContext.Provider value={kpi}>
     <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
     <div className="space-y-5">
-      {renderHeaderActions(
-        <div className="flex items-center gap-3">
-        <div className="flex flex-col items-end gap-2">
-        <button type="button" onClick={run} disabled={!selectedProductId || analyzeActive} className="cs-primary-button">
-          {analyzeActive && <Loader2 className="h-4 w-4 animate-spin" />}
-          {analyzeActive ? "Running Analysis…" : "Run Analysis"}
-        </button>
-        <p className="text-[11px] text-neutral-500">Updated: {updatedAt ? <time dateTime={updatedAt}>{new Date(updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time> : "Not analyzed yet"}{updatedAt && updatedBy && <>{" "}<RunBy uid={updatedBy.uid} auto={updatedBy.auto} /></>}</p>
-        </div>
-        </div>
-      )}
+      {headerActions}
       {selectedProductId && <>
-        <RunModelControls models={models} operations={RUN_OPERATIONS.intelligence} disabled={Boolean(analyzeActive)} />
-        <AdScopeControl scope={adScope} busy={Boolean(analyzeActive)} note={adScope ? "Run Analysis to rebuild with this scope." : undefined} onSave={async (scope) => {
-          const saved = await creativeApi.saveAdScope(selectedProductId, scope);
-          setAdScope(saved.adScope ?? null);
-          await load(selectedProductId, { silent: true });
-        }} />
-        <p className="text-xs text-neutral-500">Model choices apply to new analyses and the next audit. Completed ad analyses are reused.</p>
+        {modelControls}
+        {scopeControl}
+        <p className="text-xs text-neutral-500">{modelNote}</p>
       </>}
       <ErrorBanner message={err} />
       <PartialResultsNotice active={analyzeActive} completed={insightReadyCount} total={6} label="insight sections" />
@@ -187,43 +331,13 @@ export default function IntelligenceView({ ctx }) {
 
       {spendingAds.length > 0 && (
         <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-600" role="status">
-          Creative analysis covers {analyzedSpending.length} of {spendingAds.length} spending ads ({Math.round(spendCoverage * 100)}% of spend). Performance metrics include all saved ads. Each refresh reuses completed analyses and processes remaining spending ads, subject to configured limits and available budget.
-          {a.analysis_coverage?.sampled_ads != null && <> Strategy insights use {a.analysis_coverage.sampled_ads} analyzed ads{a.analysis_coverage.sample_method === "spend_and_evidence_diversity" ? ", selected for spend and distinct creative evidence" : ""}.</>}
-          {a.analysis_coverage?.cluster_coverage?.persona_ad_mapping?.unassigned_ads > 0 && <p className="mt-1">{a.analysis_coverage.cluster_coverage.persona_ad_mapping.unassigned_ads} ads in the strategy analysis could not be assigned to a supported persona.</p>}
-          {a.analysis_coverage?.stale_sections?.length > 0 && <p className="mt-1">Some insight sections are from the previous analysis while their refresh is incomplete.</p>}
+          {coverageLead}{coverageRest}
         </div>
       )}
-      <FailedDownloadsBanner ads={failedDownloads} total={analyzedAds.length} />
-      {patterns.length > 0 ? <StrategicPatterns patterns={patterns} ads={ads} onOpenAd={openAd} /> : <ProgressiveSection title="Most common patterns by spend" active={auditWorkActive} />}
-      {topHooks.length > 0 ? <TopHooksSection key={selectedProductId} hooks={topHooks} onOpenAd={openAd} /> : <ProgressiveSection title="Top hooks" active={adWorkActive} cards={2} />}
-      {Array.isArray(a.visual_openers) && a.visual_openers.length > 0
-        ? <VisualOpenersSection openers={a.visual_openers} ads={ads} onOpenAd={openAd} />
-        : <ProgressiveSection title="Visual openers" active={auditWorkActive} cards={2} />}
-      {Array.isArray(a.messaging_themes) && a.messaging_themes.length > 0
-        ? <MessagingThemesSection themes={a.messaging_themes} ads={ads} onOpenAd={openAd} />
-        : <ProgressiveSection title="Messaging themes" active={auditWorkActive} cards={2} />}
-      {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
-      {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
-      {ads.length > 0 ? <FunnelBalanceSection ads={ads} /> : <ProgressiveSection title="Funnel balance" active={adWorkActive} />}
-      {ads.length > 0 && <SpendCpaChart ads={ads} kpi={kpi} />}
-      {Array.isArray(a.persona_ad_mapping) && a.persona_ad_mapping.length > 0
-        ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
-        : <ProgressiveSection title="Customer persona performance" active={auditWorkActive} cards={2} />}
-
-      {/* The audit's untapped angles and gaps are listed under Ad angles → Untapped. */}
-
-      {angles.length > 0 && <AngleGroups groups={angleGroups} ads={ads} onOpenAd={openAd} kpi={kpi} />}
+      {sections}
         </div>
       )}
-      <AdDetailDrawer
-        ad={drawerAd}
-        onClose={() => setDrawerAd(null)}
-        averages={accountAverages}
-        productId={selectedProductId}
-        adAccountId={selectedBrand?.metaAdAccountId || null}
-        // Trending and hook cards can be partial copies; actions need the saved ad row.
-        sourceAd={drawerAd ? ads.find((row) => row.adId === drawerAd.adId) || drawerAd : null}
-      />
+      {drawer}
     </div>
     </AdMediaProvider>
     </KpiContext.Provider>
@@ -342,6 +456,12 @@ export function deriveHooksFromAds(ads, auditHooks) {
   return hooks;
 }
 
+/** A section that has no data yet: a greyed placeholder in classic; in paper a skeleton, and only while it is being worked on. */
+function Pending(props) {
+  const paper = usePaperLook();
+  return paper ? <SectionSkeleton {...props} /> : <ProgressiveSection {...props} />;
+}
+
 function FailedDownloadsBanner({ ads, total }) {
   const [open, setOpen] = useState(false);
   if (!ads.length) return null;
@@ -400,7 +520,9 @@ function clusterAdCount(cluster, matched) {
  * opens the ad drawer.
  */
 function ExpandableClusters({ items, onOpenAd }) {
+  const paper = usePaperLook();
   const [expanded, setExpanded] = useState(null);
+  if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} />;
   return <div className="space-y-2">{items.map((item, index) => {
     const open = expanded === index;
     return <div key={`${item.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
@@ -436,6 +558,8 @@ const CONFIDENCE_HINT = {
   discredited: "Ads using it are underperforming.",
 };
 
+const CONFIDENCE_TONE = { gospel: "good", tested: "accent", suspected: "warn", discredited: "hot" };
+
 export function StrategicPatterns({ patterns, ads, onOpenAd }) {
   if (!patterns.length) return null;
   const items = patterns.map((pattern) => {
@@ -446,12 +570,14 @@ export function StrategicPatterns({ patterns, ads, onOpenAd }) {
       title: pattern.pattern_name || "Pattern",
       description: pattern.pattern || pattern.insight || "",
       badge: level && <span className="cs-intel-attribute-pill is-tone-1" title={CONFIDENCE_HINT[level] || undefined}>Confidence: {humanize(pattern.learning_sheet_level)}</span>,
+      // The same label for the paper look, which draws its own tags.
+      tag: level ? { label: `Confidence: ${humanize(pattern.learning_sheet_level)}`, tone: CONFIDENCE_TONE[level] || "accent", title: CONFIDENCE_HINT[level] || undefined } : null,
       pills: [`${pct.toFixed(0)}% of spend`, pattern.emotional_driver && `Driver: ${pattern.emotional_driver}`, `${clusterAdCount(pattern, matched)} ads`, pattern.saturation_risk && `${humanize(pattern.saturation_risk)} saturation risk`],
       sharePct: pct,
       ads: matched,
     };
   });
-  return <InsightSection title="Most common patterns by spend" description="The storytelling moves your ads use most, ranked by how much spend sits behind them. A pattern is how an ad makes its point, not just its topic. Confidence is the analysis's read: Gospel (a rule for this account), Tested, Suspected (early signal) or Discredited.">
+  return <InsightSection id="cs-in-patterns" title="Most common patterns by spend" description="The storytelling moves your ads use most, ranked by how much spend sits behind them. A pattern is how an ad makes its point, not just its topic. Confidence is the analysis's read: Gospel (a rule for this account), Tested, Suspected (early signal) or Discredited.">
     <ExpandableClusters items={items} onOpenAd={onOpenAd} />
   </InsightSection>;
 }
@@ -467,6 +593,7 @@ function readHookView() {
 }
 
 export function TopHooksSection({ hooks, onOpenAd }) {
+  const paper = usePaperLook();
   const kpi = useKpi();
   const [expanded, setExpanded] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -478,6 +605,13 @@ export function TopHooksSection({ hooks, onOpenAd }) {
     try { localStorage.setItem(HOOK_VIEW_KEY, next); } catch { /* Keep session state. */ }
   };
   if (!hooks.length) return null;
+  // Paper: a plain numbered list; every hook opens in the ad panel.
+  if (paper) {
+    return <PaperSection id="cs-in-hooks" title="Top hooks" description="The opening lines behind your spend. Similar hooks are combined; ads without usable hook text are left out."
+      actions={<span className="csp-muted">{hooks.length} distinct hook{hooks.length === 1 ? "" : "s"}</span>}>
+      <PaperHookList hooks={hooks} onOpenAd={onOpenAd} />
+    </PaperSection>;
+  }
   return <InsightSection title="Top hooks" tone="dark" actions={<div className="flex flex-wrap items-center gap-3">
     <span className="text-xs text-neutral-400">{visibleHooks.length < hooks.length ? `${visibleHooks.length} of ${hooks.length} distinct hooks` : `${hooks.length} distinct hooks`}</span>
     <div className="cs-hook-view-toggle" role="group" aria-label="Open hook details">
@@ -531,11 +665,13 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
     description: theme.description,
     thumbAd: theme.repAd ?? null,
     badge: theme.proven && <Badge variant="secondary" className="text-[9px] text-emerald-700">Proven</Badge>,
+    tag: theme.proven ? { label: "Proven", tone: "good" } : null,
     pills: [`${money(theme.spend)} spend`, `${theme.matchedAds.length} ads`, theme.cpa ? `${formatKpi(kpi, theme.cpa)} ${KPI_LABEL[kpi]}` : null, theme.awareness_level && humanize(theme.awareness_level)],
     sharePct: totalSpend > 0 ? (theme.spend / totalSpend) * 100 : null,
     ads: [...theme.matchedAds].sort((x, y) => (y.spend || 0) - (x.spend || 0)),
   }));
   return <InsightSection
+    id="cs-in-themes"
     title="Messaging themes"
     tone="orange"
     description={`The core desire or problem each ad leads with, like "saves you time" or "finally sleep through the night". Every ad is placed in exactly one theme, so you can see where your spend is concentrated and which messages pay off. Proven themes have 3+ ads, a real share of spend and ${kpi === "roas" ? "a ROAS at or above your average" : "a CPA at or below your average"}. ${enriched.length} theme${enriched.length === 1 ? "" : "s"} detected.`}
@@ -546,6 +682,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
 MessagingThemesSection.propTypes = { themes: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
 function FunnelBalanceSection({ ads }) {
+  const paper = usePaperLook();
   const kpi = useKpi();
   const buckets = funnelBuckets(ads);
   const stages = Object.keys(buckets);
@@ -553,8 +690,9 @@ function FunnelBalanceSection({ ads }) {
   if (!total) return null;
   const activeStages = stages.filter((stage) => buckets[stage].spend > 0);
   const colors = { TOF: "is-tof", MOF: "is-mof", BOF: "is-bof", Unclassified: "is-unclassified" };
-  return <InsightSection title="Funnel balance">
-    <p className="mb-3 text-xs text-neutral-400">Estimated stages from current CPM and frequency relative to this account. {KPI_LABEL[kpi]} is reported as performance, not used to decide audience stage. This does not measure Meta targeting. Missing or conflicting CPM/frequency signals remain unclassified; percentages include all spending ads.</p>
+  const note = `Estimated stages from current CPM and frequency relative to this account. ${KPI_LABEL[kpi]} is reported as performance, not used to decide audience stage. This does not measure Meta targeting. Missing or conflicting CPM/frequency signals remain unclassified; percentages include all spending ads.`;
+  return <InsightSection id="cs-in-funnel" title="Funnel balance" card description={paper ? note : undefined}>
+    {!paper && <p className="mb-3 text-xs text-neutral-400">{note}</p>}
     <div className="cs-intel-funnel-bar">{activeStages.map((stage) => <div key={stage} className={colors[stage]} style={{ width: `${(buckets[stage].spend / total) * 100}%` }} />)}</div>
     <div className="cs-intel-funnel-breakdown">{activeStages.map((stage) => {
       const bucket = buckets[stage]; const cpa = kpiFromTotals(kpi, { spend: bucket.spend, conversions: bucket.purchases, value: bucket.value });
@@ -588,6 +726,7 @@ function mergePersonaCohorts(mappings) {
 }
 
 function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
+  const paper = usePaperLook();
   const kpi = useKpi();
   const [expanded, setExpanded] = useState(null);
   if (!Array.isArray(mappings) || !mappings.length) return null;
@@ -600,6 +739,42 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
   }).sort((x, y) => y.spend - x.spend);
   const coveredAds = new Map(enriched.flatMap(item => item.matchedAds.map(ad => [ad.adId, ad])));
   const total = [...coveredAds.values()].reduce((sum, ad) => sum + (ad.spend || 0), 0);
+  // Angles a persona's ads use, and ones the analysis thinks they would respond to that none of their ads use yet.
+  const personaAngles = (persona) => {
+    const inUse = persona.top_angles_used || [];
+    const inUseKeys = new Set(inUse.map((angle) => String(angle).trim().toLowerCase()));
+    const untested = (persona.angles_not_yet_tested?.length ? persona.angles_not_yet_tested : persona.top_unmet_angle ? [persona.top_unmet_angle] : [])
+      .filter((angle) => !inUseKeys.has(String(angle).trim().toLowerCase()));
+    return { inUse, untested };
+  };
+  if (paper) {
+    const items = enriched.map((persona) => {
+      const { inUse, untested } = personaAngles(persona);
+      return {
+        title: persona.title,
+        tag: persona.fromResearch ? { label: "Research persona", tone: "good" } : null,
+        description: persona.cohorts.map((cohort) => cohort.persona).filter((text) => text && text !== persona.title)[0],
+        pills: [`${persona.matchedAds.length} ads`, `${money(persona.spend)} spend`, persona.cpa ? `${formatKpi(kpi, persona.cpa)} ${KPI_LABEL[kpi]}` : null],
+        sharePct: total > 0 ? (persona.spend / total) * 100 : 0,
+        shareLabel: "of mapped spend",
+        ads: persona.matchedAds,
+        adsTitle: "Supporting ads",
+        details: (inUse.length > 0 || untested.length > 0) && <>
+          {inUse.length > 0 && <div>
+            <h3 className="csp-subhead">Angles in use</h3>
+            <div className="csp-tagrow">{inUse.map((angle) => <span key={angle} className="csp-tag">{angle}</span>)}</div>
+          </div>}
+          {untested.length > 0 && <div>
+            <h3 className="csp-subhead">Not tested yet</h3>
+            <div className="csp-tagrow">{untested.map((angle) => <span key={angle} className="csp-tag is-outline">{angle}</span>)}</div>
+          </div>}
+        </>,
+      };
+    });
+    return <PaperSection id="cs-in-personas" title="Customer personas" description="Inferred from ad content and named after the matching Research persona when there is one. An ad can support more than one persona, so shares can add up to more than 100%.">
+      <PaperClusters items={items} onOpenAd={onOpenAd} />
+    </PaperSection>;
+  }
   return <InsightSection title="Customer personas" tone="dark"><p className="mb-3 text-xs text-neutral-400">Personas are inferred from ad content and named after the matching Research persona when there is one. Share is of mapped ad spend; ads may support more than one persona, so shares can exceed 100% combined.</p><div className="space-y-2">{enriched.map((persona, index) => {
     const open = expanded === index; const share = total > 0 ? (persona.spend / total) * 100 : 0;
     const description = persona.cohorts.map((cohort) => cohort.persona).filter((text) => text && text !== persona.title)[0];
@@ -647,7 +822,7 @@ function VisualOpenersSection({ openers, ads, onOpenAd }) {
       ads: matched,
     };
   });
-  return <InsightSection title="Visual openers" description="Video ads — what appears in the first 2–5 seconds.">
+  return <InsightSection id="cs-in-openers" title="Visual openers" description="Video ads — what appears in the first 2–5 seconds.">
     <ExpandableClusters items={items} onOpenAd={onOpenAd} />
   </InsightSection>;
 }
@@ -674,9 +849,11 @@ function Block({ title, children, actions, noDivider = false }) {
 }
 Block.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node, actions: PropTypes.node, noDivider: PropTypes.bool };
 
-function InsightSection({ title, description, children, actions, tone, noDivider = false }) {
+function InsightSection({ id, title, description, children, actions, tone, noDivider = false, card = false }) {
+  const paper = usePaperLook();
+  if (paper) return <PaperSection id={id} title={title} description={description} actions={actions} card={card}>{children}</PaperSection>;
   return (
-    <section className={`cs-intel-insight ${tone ? `is-persona-style is-${tone}` : ""} ${noDivider ? "is-no-divider" : ""}`}>
+    <section id={id} className={`cs-intel-insight ${tone ? `is-persona-style is-${tone}` : ""} ${noDivider ? "is-no-divider" : ""}`}>
       <header>
         <div className="min-w-0">
           <h2>{title}</h2>
@@ -688,7 +865,7 @@ function InsightSection({ title, description, children, actions, tone, noDivider
     </section>
   );
 }
-InsightSection.propTypes = { title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, actions: PropTypes.node, tone: PropTypes.oneOf(["dark", "orange"]), noDivider: PropTypes.bool };
+InsightSection.propTypes = { id: PropTypes.string, card: PropTypes.bool, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, actions: PropTypes.node, tone: PropTypes.oneOf(["dark", "orange"]), noDivider: PropTypes.bool };
 
 function MetricPills({ items, className = "", compact = false }) {
   const visible = items.filter(Boolean);
@@ -705,6 +882,7 @@ const ANGLE_STATUS_HELP = {
 };
 
 function AngleGroups({ groups, ads, onOpenAd, kpi = "cpa" }) {
+  const paper = usePaperLook();
   const [selectedAngle, setSelectedAngle] = useState(null);
   const [detailAngle, setDetailAngle] = useState(null);
   const matchingAds = selectedAngle ? ads.filter((ad) => selectedAngle.adIds?.includes(ad.adId)).sort((x, y) => (y.spend || 0) - (x.spend || 0)) : [];
@@ -726,7 +904,7 @@ function AngleGroups({ groups, ads, onOpenAd, kpi = "cpa" }) {
   });
 
   return (
-    <InsightSection title="Ad angles" noDivider>
+    <InsightSection id="cs-in-angles" title="Ad angles" noDivider description={paper ? "Every angle found for this product, grouped by how proven it is. Open one to see its ads or the reasoning behind it." : undefined}>
       <div className="cs-intel-angle-groups">
         {entries.map(([status, items]) => {
           const pills = <div className="cs-intel-angle-group__pills">
@@ -758,7 +936,7 @@ function AngleGroups({ groups, ads, onOpenAd, kpi = "cpa" }) {
         })}
       </div>
       <Dialog open={Boolean(selectedAngle)} onOpenChange={(open) => { if (!open) setSelectedAngle(null); }}>
-        <DialogContent disableSlide className="max-w-5xl rounded-[28px] sm:rounded-[28px] bg-[#fffaf5]" overlayClassName="bg-black/40">
+        <DialogContent disableSlide className={cn("max-w-5xl rounded-[28px] sm:rounded-[28px]", paper ? "bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
           <DialogHeader><DialogTitle>{selectedAngle?.name}</DialogTitle><DialogDescription>Ads using this proven angle, highest spend first. Open an ad for its full analysis.</DialogDescription></DialogHeader>
           <CsScrollArea viewportClassName="max-h-[70vh]"><div className="cs-angle-ads pr-3">
             {matchingAds.length ? matchingAds.map((ad, index) => {
@@ -788,12 +966,13 @@ AngleGroups.propTypes = { groups: PropTypes.object.isRequired, ads: PropTypes.ar
  * "Turn into a concept" is a placeholder until it's wired to Weekly Strategy.
  */
 function AngleDetailDialog({ angle, onClose }) {
+  const paper = usePaperLook();
   const [conceptNote, setConceptNote] = useState(false);
   const evidence = angle?.evidence || { research: [], gaps: [], ideas: [] };
   const empty = !evidence.research.length && !evidence.gaps.length && !evidence.ideas.length;
   return (
     <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) { setConceptNote(false); onClose(); } }}>
-      <DialogContent disableSlide className="max-w-xl rounded-[28px] sm:rounded-[28px] bg-[#fffaf5]" overlayClassName="bg-black/40">
+      <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", paper ? "bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && <span className="cs-intel-angle-pill">{humanize(angle.status)}</span>}</div>
           <DialogDescription>{angle && ANGLE_STATUS_HELP[angle.status]?.split(". ")[0]}.</DialogDescription>

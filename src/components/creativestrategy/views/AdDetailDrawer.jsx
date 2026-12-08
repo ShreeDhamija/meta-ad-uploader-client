@@ -15,6 +15,8 @@ import { CsScrollArea } from "../ui";
 import { useJobs } from "../JobsContext";
 import { useKpi } from "../kpi";
 import { AdMediaPlayer, AdThumbImg } from "../meta-media";
+import { usePaperTheme } from "../theme";
+import { PaperMediaTag } from "../paper/parts";
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 
@@ -43,7 +45,6 @@ export function HookDetails({ hook, variant = "inline", averages = null }) {
   const drawer = variant === "drawer";
   // Opened from Top hooks: the copy and why the hook works lead; ad-level data follows.
   const copyFirst = drawer && hook.openedFrom === "hook";
-  const isVideo = String(hook.mediaType || "").toLowerCase() === "video";
   const tags = [
     hook.primaryAngle && `Angle: ${hook.primaryAngle}`, hook.hookStyle && `Style: ${hook.hookStyle}`,
     hook.emotionalTrigger && `Emotion: ${hook.emotionalTrigger}`, hook.awarenessStage && `Awareness: ${plainLabel(hook.awarenessStage)}`,
@@ -58,25 +59,7 @@ export function HookDetails({ hook, variant = "inline", averages = null }) {
     hook.frequency > 0 && `${Number(hook.frequency).toFixed(1)}x frequency`,
     hook.funnelPosition && humanize(hook.funnelPosition),
   ].filter(Boolean);
-  // The grade's "CPA 23.41 vs 30.12; …" comparison goes into the scorecards
-  // (same baseline the grade used); account averages fill in for ungraded ads.
-  const graded = parseGradeComparisons(hook.gradeRationale);
-  const averageFor = (key) => graded[key]?.average ?? averages?.[key] ?? null;
-  const drawerStats = [
-    ["Spend", money(hook.spend)],
-    kpi === "roas"
-      ? ["ROAS", hook.roas > 0 ? `${Number(hook.roas).toFixed(2)}x` : "—", compareToAverage("roas", hook.roas, averageFor("roas"))]
-      : ["CPA", hook.costPerPurchase ? money(hook.costPerPurchase) : "—", compareToAverage("cpa", hook.costPerPurchase, averageFor("cpa"))],
-    ["Conversions", hook.purchases > 0 ? String(hook.purchases) : "—"],
-    ["CTR", hook.ctr != null ? `${Number(hook.ctr).toFixed(2)}%` : "—", compareToAverage("ctr", hook.ctr, averageFor("ctr"))],
-    ["CPM", hook.cpm != null ? money(hook.cpm) : "—", compareToAverage("cpm", hook.cpm, averageFor("cpm"))],
-    ["Frequency", hook.frequency > 0 ? `${Number(hook.frequency).toFixed(1)}x` : "—"],
-    ...(isVideo ? [
-      ["Hook rate", hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}%` : "—", compareToAverage("hook", hook.hookRate, averageFor("hook"))],
-      ...(hook.holdRate > 0 ? [["Hold rate", `${(hook.holdRate * 100).toFixed(1)}%`, compareToAverage("hold", hook.holdRate, averageFor("hold"))]] : []),
-      ["Avg watch", hook.avgWatchTime > 0 ? `${Number(hook.avgWatchTime).toFixed(1)}s` : "—"],
-    ] : []),
-  ];
+  const drawerStats = buildScorecards(hook, kpi, averages);
   const tagRow = (tags.length > 0 || hook.isPromo) && <div className="cs-intel-tag-row">{hook.isPromo && <PromoPill offer={hook.offer} />}{tags.map((tag, tagIndex) => <span key={tag} className={`cs-intel-attribute-pill is-tone-${tagIndex % 4}`}>{tag}</span>)}</div>;
   const scorecards = <dl className="cs-ad-drawer__stats">{drawerStats.map(([label, value, comparison]) => <div key={label}>
     <dt>{label}</dt>
@@ -181,6 +164,32 @@ export function HookDetails({ hook, variant = "inline", averages = null }) {
 }
 HookDetails.propTypes = { hook: PropTypes.object.isRequired, variant: PropTypes.oneOf(["inline", "drawer"]), averages: PropTypes.object };
 
+/**
+ * The ad's scorecards: [label, value, comparison?]. The grade's
+ * "CPA 23.41 vs 30.12; …" comparison supplies the average (the same baseline
+ * the grade used); account averages fill in for ungraded ads.
+ */
+function buildScorecards(hook, kpi, averages) {
+  const isVideo = String(hook.mediaType || "").toLowerCase() === "video";
+  const graded = parseGradeComparisons(hook.gradeRationale);
+  const averageFor = (key) => graded[key]?.average ?? averages?.[key] ?? null;
+  return [
+    ["Spend", money(hook.spend)],
+    kpi === "roas"
+      ? ["ROAS", hook.roas > 0 ? `${Number(hook.roas).toFixed(2)}x` : "—", compareToAverage("roas", hook.roas, averageFor("roas"))]
+      : ["CPA", hook.costPerPurchase ? money(hook.costPerPurchase) : "—", compareToAverage("cpa", hook.costPerPurchase, averageFor("cpa"))],
+    ["Conversions", hook.purchases > 0 ? String(hook.purchases) : "—"],
+    ["CTR", hook.ctr != null ? `${Number(hook.ctr).toFixed(2)}%` : "—", compareToAverage("ctr", hook.ctr, averageFor("ctr"))],
+    ["CPM", hook.cpm != null ? money(hook.cpm) : "—", compareToAverage("cpm", hook.cpm, averageFor("cpm"))],
+    ["Frequency", hook.frequency > 0 ? `${Number(hook.frequency).toFixed(1)}x` : "—"],
+    ...(isVideo ? [
+      ["Hook rate", hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}%` : "—", compareToAverage("hook", hook.hookRate, averageFor("hook"))],
+      ...(hook.holdRate > 0 ? [["Hold rate", `${(hook.holdRate * 100).toFixed(1)}%`, compareToAverage("hold", hook.holdRate, averageFor("hold"))]] : []),
+      ["Avg watch", hook.avgWatchTime > 0 ? `${Number(hook.avgWatchTime).toFixed(1)}s` : "—"],
+    ] : []),
+  ];
+}
+
 /** The grade rationale "CPA 23.41 vs 30.12; CTR 1.20 vs 0.95" → { cpa: { actual, average }, ctr: … }. */
 function parseGradeComparisons(text) {
   const out = {};
@@ -237,7 +246,11 @@ export function computeAccountAverages(ads) {
  * `adAccountId` adds an "Ads Manager" link to the live ad.
  */
 export default function AdDetailDrawer({ ad, onClose, averages = null, productId = null, sourceAd = null, adAccountId = null }) {
+  const paper = usePaperTheme();
   const managerUrl = adsManagerAdUrl(adAccountId, ad?.adId);
+  if (paper) {
+    return <PaperAdPanel ad={ad} onClose={onClose} averages={averages} productId={productId} sourceAd={sourceAd} managerUrl={managerUrl} />;
+  }
   return (
     <DialogPrimitive.Root open={Boolean(ad)} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogPrimitive.Portal>
@@ -268,6 +281,137 @@ export default function AdDetailDrawer({ ad, onClose, averages = null, productId
   );
 }
 AdDetailDrawer.propTypes = { ad: PropTypes.object, onClose: PropTypes.func.isRequired, averages: PropTypes.object, productId: PropTypes.string, sourceAd: PropTypes.object, adAccountId: PropTypes.string };
+
+/**
+ * The ad panel in the paper look: a white sheet floating off the right edge.
+ * The header carries the ad's name; the body leads with the creative, its
+ * hook and its numbers, then the analysis in plain sections.
+ */
+function PaperAdPanel({ ad, onClose, averages, productId, sourceAd, managerUrl }) {
+  return (
+    <DialogPrimitive.Root open={Boolean(ad)} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="csp-adp-overlay" />
+        <DialogPrimitive.Content className="csp-scope csp-adp" aria-describedby={undefined}>
+          {ad && <>
+            <header className="csp-adp__header">
+              <div className="csp-adp__bar">
+                <div className="csp-tagrow">
+                  <PaperMediaTag mediaType={ad.mediaType} />
+                  {ad.trend && <span className="csp-tag is-hot">{ad.trend.spendDelta != null ? `Spend +${Math.round(ad.trend.spendDelta * 100)}% this week` : "New this week"}</span>}
+                  {ad.isPromo && <PromoPill offer={ad.offer} />}
+                </div>
+                {managerUrl && <a href={managerUrl} target="_blank" rel="noopener noreferrer" className="csp-adp__link">
+                  Ads Manager <ExternalLink />
+                </a>}
+                <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X /></DialogPrimitive.Close>
+              </div>
+              <DialogPrimitive.Title className="csp-adp__title" title={ad.adName}>{ad.adName || "Unnamed ad"}</DialogPrimitive.Title>
+            </header>
+            <CsScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+              <PaperAdDetails ad={ad} averages={averages} />
+            </CsScrollArea>
+            <AdDrawerActions ad={sourceAd || ad} productId={productId} />
+          </>}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+PaperAdPanel.propTypes = { ad: PropTypes.object, onClose: PropTypes.func.isRequired, averages: PropTypes.object, productId: PropTypes.string, sourceAd: PropTypes.object, managerUrl: PropTypes.string };
+
+/** Everything the analysis knows about one ad, for the paper panel. Same data as HookDetails. */
+function PaperAdDetails({ ad, averages }) {
+  const kpi = useKpi();
+  const formula = ad.hookFormula || {};
+  const copy = ad.adsManagerCopy || {};
+  const transcript = parseTranscript(ad.transcript, ad.firstSpokenSentence);
+  const isVideo = String(ad.mediaType || "").toLowerCase() === "video";
+  const stats = buildScorecards(ad, kpi, averages);
+  const formulaParts = [["Pattern interrupt", formula.pattern_interrupt], ["Qualifier", formula.qualifier], ["Gap", formula.gap]].filter(([, value]) => value);
+  const attributes = [
+    ["Angle", ad.primaryAngle],
+    ["Hook style", ad.hookStyle],
+    ["Emotion", ad.emotionalTrigger],
+    ["Awareness", ad.awarenessStage && plainLabel(ad.awarenessStage)],
+    ["Benefit", ad.benefitType && plainLabel(ad.benefitType)],
+    ["Bucket", ad.conceptClassification && plainLabel(ad.conceptClassification)],
+    ["Funnel", ad.funnelPosition && humanize(ad.funnelPosition)],
+  ].filter(([, value]) => value);
+  const headline = copy.headline || ad.headlineText;
+  const cta = copy.cta || ad.ctaType;
+
+  return (
+    <div className="csp-adp__body">
+      <section className="csp-adp__hero">
+        <div className="csp-adp__media">
+          <AdMediaPlayer ad={ad} fallback={<div className="csp-adp__media-empty"><Zap /></div>} />
+        </div>
+        <div className="csp-adp__lead">
+          {ad.hookText && <div>
+            <p className="csp-adp__label">Hook</p>
+            <p className="csp-adp__quote">&ldquo;{ad.hookText}&rdquo;</p>
+          </div>}
+          <dl className="csp-adp__stats">{stats.map(([label, value, comparison]) => <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+            {comparison && <small className={comparison.tone}>{comparison.label}</small>}
+          </div>)}</dl>
+        </div>
+      </section>
+
+      {!isAnalyzedAd(ad) && <p className="csp-adp__note">This ad hasn&apos;t had a full creative analysis yet, so there&apos;s no hook breakdown, angle or transcript. Each Run Analysis reads your top-spending ads.</p>}
+
+      {ad.whyItWorks && <section className="csp-adp__section">
+        <h3>Why it works</h3>
+        <p className="csp-adp__prose">{ad.whyItWorks}</p>
+      </section>}
+
+      {formulaParts.length > 0 && <section className="csp-adp__section">
+        <h3>Hook formula</h3>
+        <div className="csp-adp__formula">{formulaParts.map(([label, value]) => <div key={label}><small>{label}</small><p>{value}</p></div>)}</div>
+      </section>}
+
+      {attributes.length > 0 && <section className="csp-adp__section">
+        <h3>Creative read</h3>
+        <dl className="csp-adp__facts">{attributes.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </section>}
+
+      {(copy.primary_text || headline || cta) && <section className="csp-adp__section">
+        <h3>Ad copy</h3>
+        <div className="csp-adp__copy">
+          {copy.primary_text && <div><small>Primary text</small><p>{copy.primary_text}</p></div>}
+          {headline && <div><small>Headline</small><p>{headline}</p></div>}
+          {cta && <div><small>Call to action</small><p>{plainLabel(cta)}</p></div>}
+        </div>
+      </section>}
+
+      {transcript.full && isVideo && <section className="csp-adp__section">
+        <div className="csp-adp__section-head">
+          <h3>Transcript</h3>
+          {transcript.speechQuality && <span className="csp-tag">Speech: {transcript.speechQuality}</span>}
+          {transcript.wordCount && <span className="csp-tag">First sentence: {transcript.wordCount} words</span>}
+        </div>
+        <CsScrollArea className="csp-adp__transcript" viewportClassName="max-h-[340px]">
+          <p>{transcript.highlight
+            ? <>{transcript.full.slice(0, transcript.highlight[0])}<mark className="csp-adp__mark" title="Opening hook (0–8s)">{transcript.full.slice(transcript.highlight[0], transcript.highlight[1])}</mark>{transcript.full.slice(transcript.highlight[1])}</>
+            : <>{transcript.firstSentence && <><mark className="csp-adp__mark" title="Opening hook (0–8s)">{transcript.firstSentence}</mark>{"\n\n"}</>}{transcript.full}</>}</p>
+        </CsScrollArea>
+      </section>}
+
+      {ad.buildingBlocks?.length > 0 && <section className="csp-adp__section">
+        <h3>Building blocks</h3>
+        <div className="csp-tagrow">{ad.buildingBlocks.map((item, index) => <span key={`${item}-${index}`} className="csp-tag">{plainLabel(item)}</span>)}</div>
+      </section>}
+
+      {ad.lifeForce8?.length > 0 && <section className="csp-adp__section">
+        <h3>Core desires</h3>
+        <div className="csp-tagrow">{ad.lifeForce8.map((item, index) => <span key={`${item}-${index}`} className="csp-tag">{plainLabel(item)}</span>)}</div>
+      </section>}
+    </div>
+  );
+}
+PaperAdDetails.propTypes = { ad: PropTypes.object.isRequired, averages: PropTypes.object };
 
 /**
  * "Make something from this ad" at the foot of the drawer. Each button starts a

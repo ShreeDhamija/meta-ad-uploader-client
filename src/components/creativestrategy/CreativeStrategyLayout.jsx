@@ -23,7 +23,7 @@ import CreativeStrategyOnboarding from "./CreativeStrategyOnboarding";
 import "./creative-strategy.css";
 import "./paper/paper.css";
 import PaperSidebar from "./paper/PaperSidebar";
-import { ThemeSwitch, otherTheme, themeLabel, useCsTheme } from "./theme";
+import { CsLookContext, ThemeSwitch, otherTheme, themeLabel, useCsTheme } from "./theme";
 import { JobsProvider } from "./JobsContext";
 import JobsIndicator from "./JobsIndicator";
 import ComingSoon from "./views/ComingSoon";
@@ -57,7 +57,7 @@ const NAV = [
 
 // Tabs already redesigned for the "paper" look lay themselves out on the canvas.
 // The rest keep their existing layout inside one white sheet until they are redone.
-const PAPER_NATIVE_TABS = new Set(["weekly"]);
+const PAPER_NATIVE_TABS = new Set(["weekly", "intelligence"]);
 
 // Where each finished job's results live (job tracker → "View results").
 const RESULT_TABS = {
@@ -129,6 +129,11 @@ export default function CreativeStrategyLayout() {
   const [activeTab, setActiveTab] = useState("summary");
   // "paper" (new look) or "classic"; the sidebar has the switch.
   const [theme, setTheme] = useCsTheme();
+  // A tab can tint the paper canvas (Insights is peach); <body> carries the tab so the page behind matches.
+  useEffect(() => {
+    document.body.dataset.csTab = activeTab;
+    return () => { delete document.body.dataset.csTab; };
+  }, [activeTab]);
   // Icon-only sidebar on wide screens (below lg it's always icon-only).
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem("cs-sidebar-collapsed") === "1"; } catch { return false; }
@@ -457,6 +462,7 @@ export default function CreativeStrategyLayout() {
   const active = NAV.find((n) => n.key === activeTab);
   const paper = theme === "paper";
   const paperNative = PAPER_NATIVE_TABS.has(activeTab);
+  const look = { theme, native: paper && paperNative };
   // Generate fills the window and scrolls inside its own panels.
   const fixedTab = activeTab === "generate";
   const researchStale = Boolean(selectedProduct?.researchStale);
@@ -468,10 +474,10 @@ export default function CreativeStrategyLayout() {
         value={selectedBrandId || ""}
         onValueChange={(value) => { if (confirmLeave()) setSelectedBrandId(value || null); }}
       >
-        <SelectTrigger className="cs-pill-control w-[230px] px-4">
+        <SelectTrigger className="cs-pill-control csp-top-select w-[230px] px-4">
           <SelectValue placeholder={brandsLoading ? "Loading Accounts…" : "Select Account"} />
         </SelectTrigger>
-        <SelectContent className="cs-select-content bg-white">
+        <SelectContent className="cs-select-content csp-menu-lg bg-white">
           {!showAllAccounts && <p className="px-3 py-2 text-xs text-neutral-500">Only accounts with active products show up here.</p>}
           {selectorBrands.map((brand) => (
             <SelectItem key={brand.id} value={brand.id}>{brand.name}</SelectItem>
@@ -484,10 +490,10 @@ export default function CreativeStrategyLayout() {
           onValueChange={(value) => { if (confirmLeave()) setSelectedProductId(value || null); }}
           disabled={!selectedBrandId || productsLoading}
         >
-          <SelectTrigger className="cs-pill-control w-[230px] px-4">
+          <SelectTrigger className="cs-pill-control csp-top-select w-[230px] px-4">
             <SelectValue placeholder={productsLoading ? "Loading Products…" : "Select Product"} />
           </SelectTrigger>
-          <SelectContent className="cs-select-content bg-white">
+          <SelectContent className="cs-select-content csp-menu-lg bg-white">
             {products.map((product) => (
               <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>
             ))}
@@ -503,7 +509,11 @@ export default function CreativeStrategyLayout() {
     </div>
   );
   const viewErrors = (error || productError) ? <div className="mb-4 text-sm text-red-600">{error || productError}</div> : null;
-  const view = <KpiContext.Provider value={kpiOfBrand(selectedBrand)}>{renderView()}</KpiContext.Provider>;
+  const view = (
+    <CsLookContext.Provider value={look}>
+      <KpiContext.Provider value={kpiOfBrand(selectedBrand)}>{renderView()}</KpiContext.Provider>
+    </CsLookContext.Provider>
+  );
   const viewportClassName = fixedTab ? "cs-main-viewport h-full" : "h-full [&>div]:!block";
 
   // Paper look: a large title that scrolls away with the page (Generate keeps a
@@ -522,7 +532,7 @@ export default function CreativeStrategyLayout() {
   return (
     <JobsProvider key={userId} userId={userId}>
       <Toaster richColors position="bottom-left" closeButton />
-      <div className={cn("creative-strategy flex min-h-screen", paper && "csp-root")} data-cs-theme={theme}>
+      <div className={cn("creative-strategy flex min-h-screen", paper && "csp-root")} data-cs-theme={theme} data-cs-tab={activeTab}>
         {showOnboarding && <CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
           brands, brandsLoading, brandsReady: brandsLoaded && !brandsLoading, selectedBrandId, setSelectedBrandId, setSelectedProductId,
           reloadBrands: refreshBrands, reloadProducts: () => loadProducts(selectedBrandId), showSetupPopup, markSetupPopupSeen,

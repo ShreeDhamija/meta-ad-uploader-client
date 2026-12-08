@@ -1,7 +1,7 @@
 // Creative Strategy look: "paper" (the new beige, card-based design) or
 // "classic" (the original). The choice is per browser and switches instantly;
 // nothing about the data or the tabs depends on it.
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Sparkles } from "lucide-react";
 
@@ -11,6 +11,17 @@ export const CS_THEMES = [
 ];
 
 const STORAGE_KEY = "cs-theme";
+
+/**
+ * The look around the current view: `theme` is the chosen look and `native`
+ * is true when the open tab has been redesigned for paper (so it lays itself
+ * out on the canvas). The layout provides it; portaled content still reads it.
+ */
+export const CsLookContext = createContext({ theme: "classic", native: false });
+/** True inside a tab that is laid out for the paper look. */
+export const usePaperLook = () => { const look = useContext(CsLookContext); return look.theme === "paper" && look.native; };
+/** True whenever the paper look is on, redesigned tab or not (for shared panels such as the ad drawer). */
+export const usePaperTheme = () => useContext(CsLookContext).theme === "paper";
 
 const readTheme = () => {
   try { return localStorage.getItem(STORAGE_KEY) === "classic" ? "classic" : "paper"; } catch { return "paper"; }

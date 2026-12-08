@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CsScrollArea } from "../ui";
 import { AdThumbImg } from "../meta-media";
 import PromoPill from "../PromoPill";
+import { usePaperLook } from "../theme";
+import { PaperSection } from "../paper/parts";
 
 const VIDEO_COLOR = "#2563eb";
 const STATIC_COLOR = "#f59e0b";
@@ -62,15 +64,18 @@ const KPIS = {
 };
 const kpiFor = (kpi) => KPIS[kpi] || KPIS.cpa;
 
-export function Section({ title, actions, children, noDivider = false }) {
+export function Section({ id, title, actions, children, noDivider = false, card = false }) {
+  // In a tab laid out for the paper look the heading sits on the canvas; `card` puts the content in a white card.
+  const paper = usePaperLook();
+  if (paper) return <PaperSection id={id} title={title} actions={actions} card={card}>{children}</PaperSection>;
   return (
-    <section className={`cs-intel-insight ${noDivider ? "is-no-divider" : ""}`}>
+    <section id={id} className={`cs-intel-insight ${noDivider ? "is-no-divider" : ""}`}>
       <header><h2>{title}</h2>{actions}</header>
       <div className="cs-intel-insight__body">{children}</div>
     </section>
   );
 }
-Section.propTypes = { title: PropTypes.string.isRequired, actions: PropTypes.node, children: PropTypes.node, noDivider: PropTypes.bool };
+Section.propTypes = { id: PropTypes.string, card: PropTypes.bool, title: PropTypes.string.isRequired, actions: PropTypes.node, children: PropTypes.node, noDivider: PropTypes.bool };
 
 // ── Spend vs CPA ─────────────────────────────────────────────────────────────
 
@@ -110,7 +115,7 @@ export function SpendCpaChart({ ads, kpi = "cpa" }) {
   if (data.length < 2) return null;
 
   return (
-    <Section title={`Spend vs ${metric.label}`} actions={<span className="text-xs text-neutral-400">bubble size = conversions</span>}>
+    <Section id="cs-in-chart" card title={`Spend vs ${metric.label}`} actions={<span className="text-xs text-neutral-400">bubble size = conversions</span>}>
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-neutral-500">
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: VIDEO_COLOR }} /> Video</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: STATIC_COLOR }} /> Static</span>
@@ -512,6 +517,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
 
   return (
     <Section
+      id="cs-in-top"
       title={recentOnly ? `Top performers · recent launches (last ${RECENT_DAYS} days)` : trendingOnly ? "Top performers · trending" : "Top performers"}
       noDivider
       actions={(
