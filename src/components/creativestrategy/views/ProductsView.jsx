@@ -8,7 +8,7 @@ import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { ArrowLeft, ArrowRight, Box, Brain, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Brain, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2, Upload } from "lucide-react";
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
@@ -43,6 +43,7 @@ const CONTEXT_HINTS = {
 const EDIT_SECTIONS = [
   { id: "cs-pr-ads", label: "Ads" },
   { id: "cs-pr-packaging", label: "Packaging" },
+  { id: "cs-pr-reviews", label: "Reviews" },
   { id: "cs-pr-context", label: "Product context" },
   { id: "cs-pr-brand", label: "Brand guidelines" },
   { id: "cs-pr-images", label: "Image library" },
@@ -362,6 +363,7 @@ export default function ProductsView({ ctx }) {
               </PaperSection>
             )}
             {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
+            {selectedProduct && <CustomerReviewsImport productId={selectedProduct.id} />}
             {!adding && err && <ErrorBanner message={err} />}
             <ContextEditor
               productId={selectedProductId}
@@ -472,6 +474,7 @@ export default function ProductsView({ ctx }) {
           </div>
         )}
         {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
+        {selectedProduct && <CustomerReviewsImport productId={selectedProduct.id} />}
         {!adding && <div className="mb-4 empty:hidden"><ErrorBanner message={err} /></div>}
         <ContextEditor
           productId={selectedProductId}
@@ -774,3 +777,128 @@ ContextEditor.propTypes = {
   setUnsavedChanges: PropTypes.func,
   onDelete: PropTypes.func,
 };
+
+// ── Customer reviews the brand imports (CSV export from a review app or app store)
+// Parsed here, so only the useful columns are sent. Statics may quote these
+// word for word with the reviewer's name and stars; review research reads them
+// before anything it finds on the web.
+const REVIEW_COLUMNS = {
+  text: ["review text", "review content", "review body", "body", "content", "review", "text", "comment", "comments", "message", "description"],
+  rating: ["star rating", "rating", "stars", "review score", "score", "review stars", "review rating"],
+  author: ["reviewer name", "display name", "author", "reviewer", "name", "customer name", "nickname", "user name", "username"],
+  title: ["review title", "title", "headline", "subject"],
+  date: ["review date", "date", "created at", "review created (utc)", "review submit date and time", "submitted at", "published at"],
+};
+const squash = (h) => String(h || "").toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+function pickColumns(headers) {
+  const used = new Set();
+  const out = {};
+  for (const [field, names] of Object.entries(REVIEW_COLUMNS)) {
+    const hit = names.map((n) => headers.find((h) => !used.has(h) && squash(h) === n)).find(Boolean);
+    if (hit) { out[field] = hit; used.add(hit); }
+  }
+  return out;
+}
+const parseRating = (v) => {
+  const s = String(v ?? "").trim();
+  if (!s) return undefined;
+  if (s.includes("★")) return (s.match(/★/g) || []).length;
+  const n = parseFloat(s);
+  return n >= 1 && n <= 5 ? Math.round(n) : undefined;
+};
+// Google Play exports are UTF-16; most review apps are UTF-8.
+async function readCsvText(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+  return new TextDecoder(encoding).decode(bytes);
+}
+
+function CustomerReviewsImport({ productId }) {
+  const [summary, setSummary] = useState(null);
+  const [busy, setBusy] = useState(null); // import | remove
+  const [error, setError] = useState(null);
+  const [note, setNote] = useState(null);
+  const paper = usePaperLook();
+  useEffect(() => {
+    let live = true;
+    setSummary(null); setError(null); setNote(null);
+    creativeApi.getReviews(productId).then((r) => { if (live) setSummary(r); }).catch(() => { /* non-fatal */ });
+    return () => { live = false; };
+  }, [productId]);
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusy("import"); setError(null); setNote(null);
+    try {
+      const Papa = (await import("papaparse")).default;
+      const parsed = Papa.parse(await readCsvText(file), { header: true, skipEmptyLines: true });
+      const columns = pickColumns(parsed.meta.fields || []);
+      if (!columns.text) throw new Error(`No review text column found. Columns in this file: ${(parsed.meta.fields || []).slice(0, 12).join(", ") || "none"}.`);
+      const reviews = parsed.data.map((row) => ({
+        text: row[columns.text],
+        rating: columns.rating ? parseRating(row[columns.rating]) : undefined,
+        author: columns.author ? row[columns.author] : undefined,
+        title: columns.title ? row[columns.title] : undefined,
+        date: columns.date ? row[columns.date] : undefined,
+      })).filter((r) => typeof r.text === "string" && r.text.trim());
+      const r = await creativeApi.importReviews(productId, { reviews, fileName: file.name });
+      setSummary(r);
+      setNote(`Read “${columns.text}” as the review${columns.rating ? `, “${columns.rating}” as stars` : ""}${columns.author ? `, “${columns.author}” as the reviewer` : ""}${columns.title ? `, “${columns.title}” as the title` : ""}.`);
+    } catch (err) { setError(err.message); } finally { setBusy(null); }
+  };
+  const remove = async () => {
+    setBusy("remove"); setError(null); setNote(null);
+    try { setSummary(await creativeApi.deleteReviews(productId)); } catch (err) { setError(err.message); } finally { setBusy(null); }
+  };
+
+  const count = summary?.count || 0;
+  const description = "Upload a CSV of your reviews, exported from your review app (Judge.me, Yotpo, Okendo, Loox, Stamped, Trustpilot) or Google Play Console. Statics only quote real reviews, word for word, with the reviewer's name and stars when the file has them.";
+  const body = (
+    <>
+      {count > 0 ? (
+        <div className="space-y-2 text-sm">
+          <p className="font-medium text-neutral-800">
+            {count.toLocaleString()} reviews{summary.averageRating ? ` · ${summary.averageRating}★ average` : ""}{summary.withNames ? ` · ${summary.withNames.toLocaleString()} with reviewer names` : ""}
+          </p>
+          <p className="text-xs text-neutral-500">{summary.fileName ? `From ${summary.fileName}` : "Imported"}{summary.importedAt ? `, ${new Date(summary.importedAt).toLocaleDateString()}` : ""}. Run Research again to rebuild pain points and customer language from them.</p>
+          <ul className="space-y-1.5">
+            {(summary.sample || []).slice(0, 3).map((r, i) => (
+              <li key={i} className="rounded-lg bg-neutral-50 px-3 py-2 text-xs leading-relaxed text-neutral-700">
+                “{r.text.length > 220 ? `${r.text.slice(0, 220)}…` : r.text}”{r.author || r.rating ? <span className="text-neutral-500"> — {[r.author, r.rating ? `${r.rating}★` : ""].filter(Boolean).join(", ")}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-sm text-neutral-500">No reviews imported yet. Without them, statics only use reviews found by research, which never include reviewer names.</p>
+      )}
+      {note && <p className="text-xs text-neutral-500">{note}</p>}
+      <ErrorBanner message={error} />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={`${paper ? "csp-btn is-primary" : "cs-context-save"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
+          {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+          {busy === "import" ? "Importing…" : count ? "Replace with a new file" : "Upload CSV"}
+          <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={onFile} className="sr-only" disabled={Boolean(busy)} />
+        </label>
+        {count > 0 && (
+          <button type="button" onClick={remove} disabled={Boolean(busy)} className={paper ? "csp-btn is-quiet" : "cs-brand-secondary is-small"}>
+            {busy === "remove" ? "Removing…" : "Remove reviews"}
+          </button>
+        )}
+      </div>
+    </>
+  );
+  if (paper) {
+    return <PaperSection id="cs-pr-reviews" title="Customer reviews" card description={description}>{body}</PaperSection>;
+  }
+  return (
+    <section className="cs-context-card mb-5 space-y-3" style={{ minHeight: 0 }}>
+      <h3 className="cs-context-title">Customer reviews</h3>
+      <p className="-mt-2 text-xs leading-relaxed text-neutral-500">{description}</p>
+      {body}
+    </section>
+  );
+}
+CustomerReviewsImport.propTypes = { productId: PropTypes.string.isRequired };

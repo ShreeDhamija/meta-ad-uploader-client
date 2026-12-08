@@ -75,6 +75,11 @@ export const creativeApi = {
   runIngest: (productId, aiSelections) => request("/context/ingest", { method: "POST", body: { productId, aiSelections } }),
   getBranding: (clientId) => request(`/branding?clientId=${encodeURIComponent(clientId)}`),
   saveBranding: (body) => request("/branding", { method: "PUT", body }),
+  // Upload a logo file: { logoUrl (storage key, saved with the guidelines), logoPreviewUrl }.
+  uploadBrandLogo: (clientId, dataBase64) => request("/branding/logo", { method: "POST", body: { clientId, dataBase64 } }),
+  // Brand font: { name, hasFile, specimenPreviewUrl }. The font file (fontBase64) is sent only with licence consent.
+  uploadBrandFont: (body) => request("/branding/font", { method: "POST", body }),
+  deleteBrandFont: (clientId) => request(`/branding/font?clientId=${encodeURIComponent(clientId)}`, { method: "DELETE" }),
   getAssets: (productId) => request(`/products/${encodeURIComponent(productId)}/assets`),
   addAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets`, { method: "POST", body }),
   uploadAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets/upload`, { method: "POST", body }),
@@ -96,6 +101,10 @@ export const creativeApi = {
   saveAdNameFilter: (productId, filter) => request("/insights/ad-name-filter", { method: "PATCH", body: { productId, filter } }),
   // Which of the account's ads belong to a product: { include: [], exclude: [], minSpend }.
   savePackaging: (productId, packagingDescription) => request(`/products/${encodeURIComponent(productId)}/packaging`, { method: "PATCH", body: { packagingDescription } }),
+  // Customer reviews the brand imported: { count, withNames, averageRating, fileName, importedAt, sample }.
+  getReviews: (productId) => request(`/products/${encodeURIComponent(productId)}/reviews`),
+  importReviews: (productId, body) => request(`/products/${encodeURIComponent(productId)}/reviews`, { method: "PUT", body }),
+  deleteReviews: (productId) => request(`/products/${encodeURIComponent(productId)}/reviews`, { method: "DELETE" }),
   saveAdScope: (productId, scope) => request(`/products/${encodeURIComponent(productId)}/ad-scope`, { method: "PATCH", body: scope }),
   // Ads Meta itself flags for creative fatigue: { available, ads: [{ adId, message, url }] }.
   getFatigue: (productId) => request(`/insights/fatigue?productId=${encodeURIComponent(productId)}`),

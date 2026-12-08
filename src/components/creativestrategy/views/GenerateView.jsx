@@ -826,6 +826,21 @@ function BriefPanel({ productId, clientId, highlight = null }) {
     onComplete: () => history.refreshLatest(),
   });
   const busy = starting || isJobActive(job) || isJobActive(scriptsJob);
+  const { track } = useJobs();
+  // Static brief → static ad. The planner keeps the brief's format, headlines
+  // and on-image copy (same path as Weekly → Generate Static). Older briefs
+  // saved only on a weekly idea go through that idea instead.
+  const generateStatic = async (entry) => {
+    try {
+      const aiSelections = models.forRun(RUN_OPERATIONS.weeklyStatic);
+      const { jobId } = entry.legacyWeekly && entry.ideaId
+        ? await creativeApi.generateIdeaStatic(entry.ideaId, productId, aiSelections)
+        : await creativeApi.runGenerate({ productId, briefBatchId: entry.batchId, briefIndex: entry.index, aiSelections });
+      track(jobId, { kind: "generate_ad", productId, ...(entry.ideaId ? { ideaId: entry.ideaId } : {}) });
+      toast.success("Making the static. It will appear under Statics when it's done.");
+      return true;
+    } catch (e) { toast.error(e.message); return false; }
+  };
   const isUgc = format === "ugc";
   const runningCount = job?.progress?.total || (isUgc ? 1 : count);
 
@@ -916,7 +931,7 @@ function BriefPanel({ productId, clientId, highlight = null }) {
       ) : (
         <>
           {busy && <GeneratingNotice label="Writing… new briefs will appear at the top." />}
-          <TextResultsGrid entries={toTextEntries(batches)} highlight={highlight} dated={paper} />
+          <TextResultsGrid entries={toTextEntries(batches)} highlight={highlight} dated={paper} onGenerateStatic={generateStatic} />
         </>
       )}
       {paper && !history.error && <HistoryControls history={history} disabled={busy} />}
@@ -1406,6 +1421,9 @@ export function toTextEntries(batches) {
     const pieces = Array.isArray(batch.items) ? batch.items : batch.data ? [batch.data] : [];
     return pieces.map((piece, index) => ({
       key: `${batch.id}:${index}`,
+      batchId: batch.id,
+      index,
+      ideaId: batch.ideaId || null,
       concept: piece?.concept || {},
       brief: piece?.brief || {},
       createdAt: batch.createdAt,
@@ -1550,7 +1568,7 @@ function CopyButton({ text }) {
  * Two-column masonry of script/brief cards; a card opens the full piece.
  * `dated` (paper look only) splits them under day headings.
  */
-export function TextResultsGrid({ entries, highlight = null, dated = false }) {
+export function TextResultsGrid({ entries, highlight = null, dated = false, onGenerateStatic = null }) {
   const paper = usePaperLook();
   const [open, setOpen] = useState(null);
   // Alternate cards between two columns so the newest read left → right.
@@ -1572,7 +1590,7 @@ export function TextResultsGrid({ entries, highlight = null, dated = false }) {
         ))}
       </div>
     ) : masonry(entries)}
-    <TextResultDialog entry={open} onClose={() => setOpen(null)} />
+    <TextResultDialog entry={open} onClose={() => setOpen(null)} onGenerateStatic={onGenerateStatic} />
   </>;
 }
 
@@ -1635,7 +1653,8 @@ function TextResultCard({ entry, onOpen, isNew = false }) {
   );
 }
 
-function TextResultDialog({ entry, onClose }) {
+function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
+  const [starting, setStarting] = useState(false);
   const paper = usePaperLook();
   const concept = entry?.concept || {};
   const brief = entry?.brief || {};
@@ -1666,6 +1685,15 @@ function TextResultDialog({ entry, onClose }) {
     {brief.headlines?.length > 0 && <ResultSection title={`Headline iterations (${brief.headlines.length}x)`} copyText={brief.headlines.join("\n")}><p className={paper ? "csp-hint" : "mb-1.5 text-xs text-stone-500"}>Each line is its own version of the ad to test, not one headline.</p><ul className="list-disc space-y-1 pl-5">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ul></ResultSection>}
     {brief.script && <ResultSection title="Script" copyText={brief.script}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}
     {brief.static_brief && <ResultSection title="Static brief" copyText={brief.static_brief}><pre className="whitespace-pre-wrap font-sans">{brief.static_brief}</pre></ResultSection>}
+    {format === "static" && onGenerateStatic && (
+      <div className={paper ? "csp-gn-doc__bar" : "flex flex-wrap items-center gap-3"}>
+        <button type="button" disabled={starting} className="cs-primary-button"
+          onClick={async () => { setStarting(true); try { if (await onGenerateStatic(entry)) onClose(); } finally { setStarting(false); } }}>
+          {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{starting ? "Starting…" : "Generate static"}
+        </button>
+        <span className={hintClass}>Makes the ad from this brief: its format, headlines and on-image copy. It appears under Statics.</span>
+      </div>
+    )}
     {brief.ugc_markdown && <>
       <div className={paper ? "csp-gn-doc__bar" : "flex flex-wrap items-center gap-3"}>
         <CopyButton text={brief.ugc_plain || brief.ugc_markdown} />

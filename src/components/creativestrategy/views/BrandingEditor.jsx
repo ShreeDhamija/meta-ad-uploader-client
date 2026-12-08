@@ -30,6 +30,8 @@ const ASSET_LABELS = {
 const LOCKED_TYPES = new Set(["hero_product", "ui_screenshot", "phone_mockup", "brand_mark"]);
 const assetLabel = (type) => ASSET_LABELS[type] || String(type || "Image").replaceAll("_", " ");
 const UNSAVED_MESSAGE = "You have unsaved brand guideline changes. Leave without saving?";
+// Shows a logo's transparent areas, so a white logo is still visible.
+const CHECKERBOARD = { background: "repeating-conic-gradient(#f1f1f1 0% 25%, #fff 0% 50%) 0 0 / 16px 16px" };
 
 const colorRows = (value) => (Array.isArray(value) ? value : []).map((row) => {
   if (typeof row === "string") return { hex: row, name: "", usage: "" };
@@ -54,6 +56,12 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const [isHumanEdited, setIsHumanEdited] = useState(false);
   const [err, setErr] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Viewable URLs for uploaded logos (stored as keys), by key.
+  const [logoPreviews, setLogoPreviews] = useState({});
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [brokenLogo, setBrokenLogo] = useState(null); // the src that failed to load
+  // Brand font: { name, hasFile, specimenPreviewUrl }. Saved on upload, not with the guidelines.
+  const [font, setFont] = useState(null);
   const paper = usePaperLook();
 
   const load = useCallback(async () => {
@@ -71,6 +79,8 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
         reviewLanguageSnippets: snippetRows(gd.reviewLanguageSnippets), copyDocText: gd.copyDocText || "",
         complianceNotes: gd.complianceNotes || "", complianceProhibitedPhrases: gd.complianceProhibitedPhrases || [],
       };
+      setFont(r.font || null);
+      if (gd.logoUrl && r.logoPreviewUrl) setLogoPreviews((current) => ({ ...current, [gd.logoUrl]: r.logoPreviewUrl }));
       setG(next);
       setLoadedGuidelines(next);
       setRefreshPending(false);
@@ -116,6 +126,27 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   };
   const set = (key) => (value) => setG((current) => ({ ...current, [key]: value }));
   const text = (key) => (e) => set(key)(e.target.value);
+  // Logo: a scraped/pasted URL shows as is; an uploaded file is a storage key
+  // with a signed preview. Saved with the rest of the guidelines.
+  const logoIsUpload = g.logoUrl.startsWith("brand-logos/");
+  const logoSrc = logoIsUpload ? logoPreviews[g.logoUrl] || null : /^https?:\/\//i.test(g.logoUrl) ? g.logoUrl : null;
+  const uploadLogo = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setErr("Choose an image file for the logo (PNG, SVG, JPG or WebP)."); return; }
+    if (file.size > 5 * 1024 * 1024) { setErr("The logo must be under 5 MB."); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      setLogoBusy(true); setErr(null);
+      try {
+        const r = await creativeApi.uploadBrandLogo(clientId, reader.result);
+        setLogoPreviews((current) => ({ ...current, [r.logoUrl]: r.logoPreviewUrl }));
+        set("logoUrl")(r.logoUrl);
+      } catch (error) { setErr(error.message); } finally { setLogoBusy(false); }
+    };
+    reader.readAsDataURL(file);
+  };
   // The same fields in both looks; only the classes differ.
   const area = paper ? "csp-textarea" : "cs-brand-input";
   const reviewNote = isHumanEdited ? "Manually reviewed. Future ingestion keeps your edits." : "Auto-detected from the product page. Review and refine anything the site didn't show clearly.";
@@ -134,6 +165,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
 
       <GuidelineCard icon={Type} title="Typography" description="Font families, weights and where each should appear.">
         <FontRows rows={g.fonts} onChange={set("fonts")} />
+        <BrandFontUpload clientId={clientId} font={font} onChange={setFont} />
       </GuidelineCard>
 
       <GuidelineCard icon={MessageSquareText} title="Tone of voice" description="How the brand sounds and how its copy is built.">
@@ -155,8 +187,28 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
         <SnippetRows rows={g.reviewLanguageSnippets} onChange={set("reviewLanguageSnippets")} />
       </GuidelineCard>
 
-      <GuidelineCard icon={ImageIcon} title="Logo rules" description="The canonical mark and its constraints in generated creative.">
-        <Field label="Logo URL"><div className="relative"><Link className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={g.logoUrl} onChange={text("logoUrl")} placeholder="https://…" className={paper ? "csp-input" : "cs-brand-input"} style={{ paddingLeft: 38 }} /></div></Field>
+      <GuidelineCard icon={ImageIcon} title="Logo" description="The mark every static ad uses. Check it's the right one; upload your own if the scraped one is wrong.">
+        <div className="flex items-center gap-4">
+          <div className="flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200" style={CHECKERBOARD}>
+            {logoSrc && brokenLogo !== logoSrc
+              ? <img src={logoSrc} alt="Brand logo" className="max-h-full max-w-full object-contain p-2" onError={() => setBrokenLogo(logoSrc)} />
+              : <span className="px-2 text-center text-xs text-neutral-500">{logoSrc ? "This logo can't be loaded. Upload the file instead." : "No logo yet"}</span>}
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <label className={`${paper ? "csp-btn" : "cs-brand-secondary is-small"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
+              {logoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              {logoBusy ? "Uploading…" : g.logoUrl ? "Replace logo" : "Upload logo"}
+              <input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onChange={uploadLogo} className="sr-only" disabled={logoBusy} />
+            </label>
+            {g.logoUrl && (
+              <button type="button" onClick={() => set("logoUrl")("")} className={paper ? "csp-btn is-quiet is-small" : "cs-brand-secondary is-small"}>
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="text-xs leading-relaxed text-neutral-500">A transparent PNG or SVG works best. A product with its own Logo image in the image library below uses that instead.</p>
+        <Field label="Logo URL"><div className="relative"><Link className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={logoIsUpload ? "" : g.logoUrl} onChange={text("logoUrl")} placeholder={logoIsUpload ? "Uploaded file (paste a URL to replace it)" : "https://…"} className={paper ? "csp-input" : "cs-brand-input"} style={{ paddingLeft: 38 }} /></div></Field>
         <Field label="Usage rules"><textarea rows={6} value={g.logoUsageRules} onChange={text("logoUsageRules")} placeholder="Minimum clear space, approved backgrounds, placement…" className={paper ? "csp-textarea min-h-[150px]" : "cs-brand-input min-h-[150px]"} /></Field>
       </GuidelineCard>
 
@@ -728,3 +780,118 @@ function SnippetRows({ rows, onChange }) {
   );
 }
 SnippetRows.propTypes = { rows: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };
+
+// ── Brand font ──────────────────────────────────────────────────────────────
+// The page draws the font's letters into a picture (the specimen), which the
+// image model gets as a lettering guide. The font file itself is uploaded only
+// when the user confirms their licence allows it; then formats that support it
+// set the headline in the exact font.
+const FONT_EXTENSIONS = ["ttf", "otf", "woff", "woff2"];
+const SPECIMEN_LINES = [["ABCDEFGHIJKLM", 120], ["NOPQRSTUVWXYZ", 120], ["abcdefghijklm", 120], ["nopqrstuvwxyz", 120], ["0123456789 &?!%$.,'", 110], ["Real results, every day.", 96]];
+
+const readAsDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(new Error("Couldn't read the file."));
+  reader.readAsDataURL(file);
+});
+
+async function drawSpecimen(file) {
+  const family = `BrandSpecimen${Date.now()}`;
+  const face = new FontFace(family, await file.arrayBuffer());
+  try { await face.load(); } catch { throw new Error("This file can't be read as a font."); }
+  document.fonts.add(face);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 1000;
+    const c = canvas.getContext("2d");
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.fillStyle = "#111111";
+    let y = 140;
+    for (const [line, start] of SPECIMEN_LINES) {
+      let size = start;
+      c.font = `${size}px "${family}"`;
+      while (c.measureText(line).width > canvas.width - 120 && size > 40) { size -= 4; c.font = `${size}px "${family}"`; }
+      c.fillText(line, 60, y);
+      y += size * 1.32;
+    }
+    return canvas.toDataURL("image/png");
+  } finally {
+    document.fonts.delete(face);
+  }
+}
+
+function BrandFontUpload({ clientId, font, onChange }) {
+  const paper = usePaperLook();
+  const [licensed, setLicensed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    const ext = file.name.toLowerCase().split(".").pop();
+    const isImage = file.type.startsWith("image/");
+    if (!isImage && !FONT_EXTENSIONS.includes(ext)) { setError("Choose a TTF, OTF or WOFF font file, or a picture of the letters."); return; }
+    if (file.size > 6 * 1024 * 1024) { setError("The file must be under 6 MB."); return; }
+    const sendFont = !isImage && licensed;
+    if (sendFont && ext === "woff2") { setError("Headlines can be set from TTF, OTF or WOFF files. Upload the TTF or OTF version, or untick the licence box to use this one as a guide only."); return; }
+    setBusy(true);
+    try {
+      const specimenBase64 = isImage ? await readAsDataUrl(file) : await drawSpecimen(file);
+      const body = { clientId, specimenBase64, ...(isImage ? {} : { fileName: file.name }), ...(sendFont ? { fontBase64: await readAsDataUrl(file) } : {}) };
+      onChange(await creativeApi.uploadBrandFont(body));
+    } catch (err) { setError(err.message || "Upload failed"); } finally { setBusy(false); }
+  };
+  const remove = async () => {
+    setBusy(true); setError(null);
+    try { onChange(await creativeApi.deleteBrandFont(clientId)); } catch (err) { setError(err.message); } finally { setBusy(false); }
+  };
+
+  const has = Boolean(font?.specimenPreviewUrl);
+  return (
+    <div className={paper ? "csp-field" : "mt-4 space-y-2"}>
+      <span className={paper ? "csp-label" : "cs-brand-label"}>Headline font for statics</span>
+      {has && (
+        <div className="space-y-1.5">
+          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
+            <img src={font.specimenPreviewUrl} alt="Font specimen" className="block max-h-40 w-full object-contain" />
+          </div>
+          <p className="text-xs leading-relaxed text-neutral-600">
+            {font.name ? <span className="font-medium text-neutral-800">{font.name}. </span> : null}
+            {font.hasFile
+              ? "Headlines are set in this exact font on formats that support it; other text is drawn by the AI using this picture as a guide."
+              : "The AI uses this picture as a guide for all text. Upload the font file with the licence box ticked to set headlines in the exact font."}
+          </p>
+        </div>
+      )}
+      <label className="flex items-start gap-2 text-xs leading-relaxed text-neutral-600">
+        <input type="checkbox" checked={licensed} onChange={(e) => setLicensed(e.target.checked)} className="mt-0.5" />
+        <span>My licence for this font allows uploading it to a web service, or it&apos;s a free font (for example from Google Fonts). Without this, only a picture of the letters is uploaded and the font file stays on your computer.</span>
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={`${paper ? "csp-btn" : "cs-brand-secondary is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+          {busy ? "Uploading…" : has ? "Replace font" : "Upload font"}
+          <input type="file" accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onFile} className="sr-only" disabled={busy} />
+        </label>
+        {has && (
+          <button type="button" onClick={remove} disabled={busy} className={paper ? "csp-btn is-quiet is-small" : "cs-brand-secondary is-small"}>
+            Remove
+          </button>
+        )}
+      </div>
+      <p className="text-xs leading-relaxed text-neutral-500">The headline weight works best (for example the Bold file). A photo or screenshot of the letters also works as a guide. Saved straight away.</p>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+BrandFontUpload.propTypes = {
+  clientId: PropTypes.string,
+  font: PropTypes.shape({ name: PropTypes.string, hasFile: PropTypes.bool, specimenPreviewUrl: PropTypes.string }),
+  onChange: PropTypes.func.isRequired,
+};
