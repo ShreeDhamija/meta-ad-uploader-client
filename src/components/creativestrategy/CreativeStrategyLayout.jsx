@@ -12,7 +12,7 @@ import { creativeApi } from "@/lib/creativeApi";
 import { saveSettings } from "@/lib/saveSettings";
 import useGlobalSettings from "@/lib/useGlobalSettings";
 import { cn } from "@/lib/utils";
-import { BookOpen, Box, CalendarRange, Flame, FlaskConical, Heart, LayoutDashboard, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, SearchCheck, Zap } from "lucide-react";
+import { BookOpen, Box, CalendarRange, Flame, FlaskConical, Heart, LayoutDashboard, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, SearchCheck, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Toaster } from "sonner";
@@ -21,6 +21,9 @@ import { useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import CostTracker from "./CostTracker";
 import CreativeStrategyOnboarding from "./CreativeStrategyOnboarding";
 import "./creative-strategy.css";
+import "./paper/paper.css";
+import PaperSidebar from "./paper/PaperSidebar";
+import { ThemeSwitch, otherTheme, themeLabel, useCsTheme } from "./theme";
 import { JobsProvider } from "./JobsContext";
 import JobsIndicator from "./JobsIndicator";
 import ComingSoon from "./views/ComingSoon";
@@ -40,17 +43,21 @@ import { KpiContext, kpiOfBrand } from "./kpi";
 const COST_TRACKER_UIDS = new Set(["10236978990363167", "10237991305022107"]);
 
 const NAV = [
-  { key: "summary", label: "Summary", icon: LayoutDashboard },
-  { key: "products", label: "Products", icon: Box },
-  { key: "intelligence", label: "Insights", icon: Zap },
-  { key: "monthly", label: "Overview", icon: CalendarRange },
-  { key: "research", label: "Research", icon: SearchCheck },
-  { key: "library", label: "Library", icon: BookOpen },
-  { key: "generate", label: "Generate", icon: Flame },
-  { key: "inspiration", label: "Inspiration", icon: Heart },
-  { key: "weekly", label: "Weekly Strategy", icon: MousePointerClick },
-  { key: "models", label: "AI Models", icon: FlaskConical },
+  { key: "summary", label: "Summary", icon: LayoutDashboard, group: "Workspace" },
+  { key: "products", label: "Products", icon: Box, group: "Workspace" },
+  { key: "intelligence", label: "Insights", icon: Zap, group: "Analyse" },
+  { key: "monthly", label: "Overview", icon: CalendarRange, group: "Analyse" },
+  { key: "research", label: "Research", icon: SearchCheck, group: "Analyse" },
+  { key: "library", label: "Library", icon: BookOpen, group: "Create" },
+  { key: "generate", label: "Generate", icon: Flame, group: "Create" },
+  { key: "inspiration", label: "Inspiration", icon: Heart, group: "Create" },
+  { key: "weekly", label: "Weekly Strategy", icon: MousePointerClick, group: "Create" },
+  { key: "models", label: "AI Models", icon: FlaskConical, group: "Setup" },
 ];
+
+// Tabs already redesigned for the "paper" look lay themselves out on the canvas.
+// The rest keep their existing layout inside one white sheet until they are redone.
+const PAPER_NATIVE_TABS = new Set(["weekly"]);
 
 // Where each finished job's results live (job tracker → "View results").
 const RESULT_TABS = {
@@ -120,6 +127,8 @@ export default function CreativeStrategyLayout() {
   }, [setHasSeenCreativeStrategyOnboarding]);
 
   const [activeTab, setActiveTab] = useState("summary");
+  // "paper" (new look) or "classic"; the sidebar has the switch.
+  const [theme, setTheme] = useCsTheme();
   // Icon-only sidebar on wide screens (below lg it's always icon-only).
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem("cs-sidebar-collapsed") === "1"; } catch { return false; }
@@ -411,6 +420,7 @@ export default function CreativeStrategyLayout() {
     setUnsavedChanges,
     renderHeaderActions,
     renderHeaderStatus,
+    theme,
   };
 
   if (!isLoggedIn) return null;
@@ -445,18 +455,99 @@ export default function CreativeStrategyLayout() {
   };
 
   const active = NAV.find((n) => n.key === activeTab);
+  const paper = theme === "paper";
+  const paperNative = PAPER_NATIVE_TABS.has(activeTab);
+  // Generate fills the window and scrolls inside its own panels.
+  const fixedTab = activeTab === "generate";
+  const researchStale = Boolean(selectedProduct?.researchStale);
+
+  // Account / product pickers and the job tracker: the same controls in both looks.
+  const selectors = (
+    <div className="cs-global-selector-card__selectors">
+      <Select
+        value={selectedBrandId || ""}
+        onValueChange={(value) => { if (confirmLeave()) setSelectedBrandId(value || null); }}
+      >
+        <SelectTrigger className="cs-pill-control w-[230px] px-4">
+          <SelectValue placeholder={brandsLoading ? "Loading Accounts…" : "Select Account"} />
+        </SelectTrigger>
+        <SelectContent className="cs-select-content bg-white">
+          {!showAllAccounts && <p className="px-3 py-2 text-xs text-neutral-500">Only accounts with active products show up here.</p>}
+          {selectorBrands.map((brand) => (
+            <SelectItem key={brand.id} value={brand.id}>{brand.name}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {showProductSelector && (
+        <Select
+          value={selectedProductId || ""}
+          onValueChange={(value) => { if (confirmLeave()) setSelectedProductId(value || null); }}
+          disabled={!selectedBrandId || productsLoading}
+        >
+          <SelectTrigger className="cs-pill-control w-[230px] px-4">
+            <SelectValue placeholder={productsLoading ? "Loading Products…" : "Select Product"} />
+          </SelectTrigger>
+          <SelectContent className="cs-select-content bg-white">
+            {products.map((product) => (
+              <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </div>
+  );
+  const statusControls = (
+    <div className="cs-global-selector-card__status">
+      <JobsIndicator resultTabFor={resultTabFor} onOpenResult={openJobResult} />
+      {COST_TRACKER_UIDS.has(String(userId)) && <CostTracker clientId={selectedBrandId} />}
+    </div>
+  );
+  const viewErrors = (error || productError) ? <div className="mb-4 text-sm text-red-600">{error || productError}</div> : null;
+  const view = <KpiContext.Provider value={kpiOfBrand(selectedBrand)}>{renderView()}</KpiContext.Provider>;
+  const viewportClassName = fixedTab ? "cs-main-viewport h-full" : "h-full [&>div]:!block";
+
+  // Paper look: a large title that scrolls away with the page (Generate keeps a
+  // compact one in place, since its panels scroll on their own).
+  const paperHeader = (
+    <header className={cn("csp-header", fixedTab && "is-fixed")}>
+      <div className="min-w-0">
+        <h1 className="csp-title">{active?.label}</h1>
+        {DESCRIPTIONS[activeTab] && <p className="csp-lede">{DESCRIPTIONS[activeTab]}</p>}
+        <div ref={setHeaderStatusTarget} />
+      </div>
+      <div ref={setHeaderActionsTarget} className="csp-header__actions" />
+    </header>
+  );
 
   return (
     <JobsProvider key={userId} userId={userId}>
       <Toaster richColors position="bottom-left" closeButton />
-      <div className="creative-strategy flex min-h-screen">
+      <div className={cn("creative-strategy flex min-h-screen", paper && "csp-root")} data-cs-theme={theme}>
         {showOnboarding && <CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
           brands, brandsLoading, brandsReady: brandsLoaded && !brandsLoading, selectedBrandId, setSelectedBrandId, setSelectedProductId,
           reloadBrands: refreshBrands, reloadProducts: () => loadProducts(selectedBrandId), showSetupPopup, markSetupPopupSeen,
         }} />}
-        {/* Sidebar. Its top padding matches <main>'s py-6 so the launcher button's
+        {paper ? (
+          <PaperSidebar
+            nav={NAV}
+            activeTab={activeTab}
+            onSelect={switchTab}
+            staleTabs={{ research: researchStale }}
+            compact={compactSidebar}
+            canCollapse={!narrowScreen}
+            collapsed={collapsed}
+            onToggleCollapsed={toggleCollapsed}
+            onLauncher={() => navigate("/")}
+            userName={userName}
+            profilePicUrl={profilePicUrl}
+            onLogout={handleLogout}
+            theme={theme}
+            onThemeChange={setTheme}
+          />
+        ) : (
+        /* Classic sidebar. Its top padding matches <main>'s py-6 so the launcher button's
             top lines up with the account/product row. Icon-only ("compact") when
-            collapsed or below lg; then every control is the same square. */}
+            collapsed or below lg; then every control is the same square. */
         <aside className={cn("relative z-10 flex h-screen w-[290px] flex-col overflow-hidden px-4 py-6 transition-[width] duration-200 max-lg:w-[80px] max-lg:min-w-[80px] max-lg:px-2", collapsed && "w-[80px] min-w-[80px] px-2")}>
           <img
             src={doodle}
@@ -488,7 +579,7 @@ export default function CreativeStrategyLayout() {
               <nav className={cn("space-y-2", compactSidebar && "flex flex-col items-center")}>
                 {NAV.map(({ key, label, icon: Icon }) => {
                   // The selected product's research is past its refresh age.
-                  const stale = key === "research" && Boolean(selectedProduct?.researchStale);
+                  const stale = key === "research" && researchStale;
                   return (
                   <SidebarTip key={key} label={stale ? `${label} (out of date, re-run it)` : label} show={compactSidebar}>
                   <button
@@ -520,8 +611,17 @@ export default function CreativeStrategyLayout() {
               </nav>
             </div>
 
-            {/* Footer: collapse toggle (wide screens only), then profile / logout. */}
+            {/* Footer: look switch, collapse toggle (wide screens only), then profile / logout. */}
             <div className={cn("relative z-10 mt-auto space-y-3 pt-4", compactSidebar && "flex flex-col items-center")}>
+              {compactSidebar ? (
+                <SidebarTip label={`Switch to ${themeLabel(otherTheme(theme)).toLowerCase()}`} show>
+                  <button type="button" onClick={() => setTheme(otherTheme(theme))} aria-label={`Switch to ${themeLabel(otherTheme(theme)).toLowerCase()}`} className="cs-sidebar-square cs-sidebar-collapse">
+                    <Sparkles className="h-5 w-5" />
+                  </button>
+                </SidebarTip>
+              ) : (
+                <ThemeSwitch theme={theme} onChange={setTheme} />
+              )}
               {!narrowScreen && (
                 <SidebarTip label={collapsed ? "Expand sidebar" : "Collapse sidebar"} show>
                   <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} className="cs-sidebar-square cs-sidebar-collapse">
@@ -553,47 +653,34 @@ export default function CreativeStrategyLayout() {
           </div>
           </TooltipProvider>
         </aside>
+        )}
 
-        {/* Main */}
+        {paper ? (
+        /* Paper look: the page sits straight on the canvas. Pickers stay pinned on
+            top; everything under them scrolls. */
+        <main className={cn("csp-main", paperNative && "is-native")}>
+          <div className="cs-global-selector-card csp-topbar">
+            {selectors}
+            {statusControls}
+          </div>
+          <div className="csp-stage">
+            {fixedTab && paperHeader}
+            <ScrollArea key={`${activeTab}:${viewNonce}`} className="min-h-0 flex-1" viewportClassName={viewportClassName}>
+              <div className={cn("csp-page", fixedTab && "is-fixed")}>
+                {!fixedTab && paperHeader}
+                {viewErrors}
+                {paperNative ? view : <div className="csp-sheet">{view}</div>}
+              </div>
+            </ScrollArea>
+          </div>
+        </main>
+        ) : (
+        /* Classic look */
         <main className="min-w-0 flex-1 py-6 pr-6">
           <div className="flex h-[calc(100vh-3rem)] min-h-0 flex-col gap-4">
             <div className="cs-global-selector-card">
-              <div className="cs-global-selector-card__selectors">
-                <Select
-                  value={selectedBrandId || ""}
-                  onValueChange={(value) => { if (confirmLeave()) setSelectedBrandId(value || null); }}
-                >
-                  <SelectTrigger className="cs-pill-control w-[230px] px-4">
-                    <SelectValue placeholder={brandsLoading ? "Loading Accounts…" : "Select Account"} />
-                  </SelectTrigger>
-                  <SelectContent className="cs-select-content bg-white">
-                    {!showAllAccounts && <p className="px-3 py-2 text-xs text-neutral-500">Only accounts with active products show up here.</p>}
-                    {selectorBrands.map((brand) => (
-                      <SelectItem key={brand.id} value={brand.id}>{brand.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {showProductSelector && (
-                  <Select
-                    value={selectedProductId || ""}
-                    onValueChange={(value) => { if (confirmLeave()) setSelectedProductId(value || null); }}
-                    disabled={!selectedBrandId || productsLoading}
-                  >
-                    <SelectTrigger className="cs-pill-control w-[230px] px-4">
-                      <SelectValue placeholder={productsLoading ? "Loading Products…" : "Select Product"} />
-                    </SelectTrigger>
-                    <SelectContent className="cs-select-content bg-white">
-                      {products.map((product) => (
-                        <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-              <div className="cs-global-selector-card__status">
-                <JobsIndicator resultTabFor={resultTabFor} onOpenResult={openJobResult} />
-                {COST_TRACKER_UIDS.has(String(userId)) && <CostTracker clientId={selectedBrandId} />}
-              </div>
+              {selectors}
+              {statusControls}
             </div>
 
             <div className="cs-main-surface flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -608,20 +695,21 @@ export default function CreativeStrategyLayout() {
               <div ref={setHeaderActionsTarget} className="flex shrink-0 flex-wrap items-center justify-end gap-3" />
             </header>
 
-            <ScrollArea key={`${activeTab}:${viewNonce}`} className="min-h-0 flex-1" viewportClassName={activeTab === "generate" ? "cs-main-viewport h-full" : "h-full [&>div]:!block"}>
+            <ScrollArea key={`${activeTab}:${viewNonce}`} className="min-h-0 flex-1" viewportClassName={viewportClassName}>
               <div
                 className={cn(
                   "w-full px-12 pb-12 pt-3 max-lg:px-7 max-lg:pb-7 max-lg:pt-3 max-md:px-5 max-md:pb-5 max-md:pt-3",
-                  activeTab === "generate" && "flex h-full min-h-0 flex-col pb-6 max-lg:pb-5",
+                  fixedTab && "flex h-full min-h-0 flex-col pb-6 max-lg:pb-5",
                 )}
               >
-                {(error || productError) && <div className="mb-4 text-sm text-red-600">{error || productError}</div>}
-                <KpiContext.Provider value={kpiOfBrand(selectedBrand)}>{renderView()}</KpiContext.Provider>
+                {viewErrors}
+                {view}
               </div>
             </ScrollArea>
             </div>
           </div>
         </main>
+        )}
       </div>
     </JobsProvider>
   );

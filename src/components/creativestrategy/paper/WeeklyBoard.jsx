@@ -1,0 +1,400 @@
+// Weekly Strategy in the "paper" look. Same state and actions as the classic
+// board (WeeklyView owns them and passes `board`); only the layout differs:
+// concepts are a review list (one row each, details on demand) with the
+// week's progress, concept types and model choices in a side rail.
+import { useState } from "react";
+import PropTypes from "prop-types";
+import {
+  Check, ChevronDown, ClipboardList, ImagePlus, Inbox, Loader2, MousePointerClick, PartyPopper, Play, RotateCcw, SlidersHorizontal, X, Zap,
+} from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { FactWarnings } from "../FactWarnings";
+import RunBy from "../run-by";
+import RunModelControls from "../RunModelControls";
+import { RUN_OPERATIONS } from "../run-model-operations";
+import {
+  ANCHOR_LABELS, AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, formatTier, isAnalysisIdea, productionKey,
+} from "../views/weekly-parts";
+
+const STATUS_LABELS = { pending: "To review" };
+const FILTERS = [
+  ["persona", "Persona"],
+  ["angle", "Angle"],
+  ["format", "Format"],
+  ["awareness", "Awareness"],
+  ["production", "Production"],
+];
+const capitalize = (text) => { const value = String(text); return value.charAt(0).toUpperCase() + value.slice(1); };
+const productionLabel = (value) => (value === UGC_FILTER ? "UGC (creator shoot)" : PRODUCTION_NOTES[value]?.label ?? value);
+
+export default function WeeklyBoard({ board }) {
+  const {
+    selectedBrandId, renderHeaderActions, models,
+    ideas, inProduct, shown, conceptGroups, loading, err, jobActive,
+    status, setStatus, statusCounts, tier, setTier, tierCounts,
+    filters, setFilters, options, filtersActive, clearFilters,
+    products, showProductFilter, activeProduct, setProductFilter, unassigned,
+    run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
+    runStrategy, startingBrief, startingStatic,
+  } = board;
+  // Rows open one at a time or several; the list starts fully collapsed.
+  const [openRows, setOpenRows] = useState(() => new Set());
+  const [showFilters, setShowFilters] = useState(false);
+  const toggleRow = (id) => setOpenRows((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const hasIdeas = ideas.length > 0;
+  const total = inProduct.length;
+  const reviewed = statusCounts.approved + statusCounts.rejected;
+  const percent = total ? Math.round((reviewed / total) * 100) : 0;
+  const activeFilterCount = Object.values(filters).filter((value) => value !== "all").length + (activeProduct ? 1 : 0);
+  const narrowed = filtersActive || tier !== "all";
+  const resetNarrowing = () => { clearFilters(); setTier("all"); };
+  const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
+
+  const runButton = (large) => (
+    <button type="button" className={cn("csp-btn is-primary", large && "is-large")} onClick={runStrategy} disabled={!selectedBrandId || jobActive}>
+      {jobActive ? <Loader2 className="animate-spin" /> : <Play />}
+      {jobActive ? "Running strategy…" : "Run strategy"}
+    </button>
+  );
+
+  const list = () => {
+    if (!hasIdeas) {
+      if (loading || jobActive) return <BoardSkeleton label={jobActive ? "Writing this week's concepts…" : "Loading concepts…"} />;
+      return <Empty icon={Inbox} title="No concepts yet" hint="Run strategy to write this week's concepts. It needs analyzed ads and completed research for this account." action={runButton(false)} />;
+    }
+    if (shown.length > 0) {
+      return conceptGroups.map((group) => (
+        <section key={group.key} className="csp-card csp-group">
+          <header className="csp-group__head">
+            <div>
+              <h2>{group.title}</h2>
+              <p>{group.hint}</p>
+            </div>
+            <span className="csp-group__count" title={`${group.items.length} concept${group.items.length === 1 ? "" : "s"}`}>{group.items.length}</span>
+          </header>
+          <ul className="csp-rows">
+            {group.items.map((idea) => (
+              <ConceptRow key={idea.id} idea={idea} open={openRows.has(idea.id)} onToggle={() => toggleRow(idea.id)} board={board} />
+            ))}
+          </ul>
+        </section>
+      ));
+    }
+    if (narrowed) {
+      return <Empty icon={SlidersHorizontal} title="Nothing matches" hint="No concepts match these filters." action={<button type="button" className="csp-btn is-outline" onClick={resetNarrowing}><RotateCcw />Clear filters</button>} />;
+    }
+    if (status === "pending" && total > 0) {
+      return <Empty icon={PartyPopper} title="All caught up" hint="Every concept this week has been reviewed. Approved ones are ready for briefs and statics." action={statusCounts.approved > 0 ? <button type="button" className="csp-btn is-outline" onClick={() => setStatus("approved")}>See approved</button> : null} />;
+    }
+    return <Empty icon={Inbox} title="Nothing here" hint={`No ${statusLabel(status).toLowerCase()} concepts yet.`} />;
+  };
+
+  return (
+    <div className="csp-weekly">
+      {renderHeaderActions(runButton(true))}
+      {err && <div className="csp-banner is-error" role="alert">{err}</div>}
+      {jobActive && hasIdeas && (
+        <div className="csp-banner is-info" role="status">
+          <Loader2 className="animate-spin" />
+          The strategist is running. This board updates as soon as it finishes.
+        </div>
+      )}
+
+      {!selectedBrandId ? (
+        <Empty icon={MousePointerClick} title="No account selected" hint="Select an account above to see this week's concepts." />
+      ) : (
+        <>
+          {hasIdeas && (
+            <div className="csp-toolbar">
+              <div className="csp-pills" role="group" aria-label="Review status">
+                {STATUSES.map((item) => (
+                  <button key={item.key} type="button" className={cn("csp-pill", status === item.key && "is-active")} aria-pressed={status === item.key} onClick={() => setStatus(item.key)}>
+                    {statusLabel(item.key)}
+                    <span>{statusCounts[item.key] || 0}</span>
+                  </button>
+                ))}
+              </div>
+              <button type="button" className={cn("csp-btn is-quiet", showFilters && "is-on")} aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
+                <SlidersHorizontal />
+                Filters
+                {activeFilterCount > 0 && <span className="csp-btn__count">{activeFilterCount}</span>}
+              </button>
+            </div>
+          )}
+
+          {hasIdeas && showFilters && (
+            <div className="csp-card csp-filters">
+              {showProductFilter && (
+                <Select value={activeProduct || "all"} onValueChange={setProductFilter}>
+                  <SelectTrigger className="csp-select" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
+                    <SelectValue placeholder="Product" />
+                  </SelectTrigger>
+                  <SelectContent className="cs-select-content bg-white">
+                    <SelectItem value="all">Product: All</SelectItem>
+                    {products.map((product) => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
+              {FILTERS.map(([key, label]) => (
+                <Select key={key} value={filters[key]} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
+                  <SelectTrigger className="csp-select">
+                    <SelectValue placeholder={label} />
+                  </SelectTrigger>
+                  <SelectContent className="cs-select-content bg-white">
+                    <SelectItem value="all">{label}: All</SelectItem>
+                    {(options[key] || []).map((value) => <SelectItem key={value} value={value}>{key === "production" ? productionLabel(value) : value}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              ))}
+              <div className="csp-filters__foot">
+                <span>{shown.length} concept{shown.length === 1 ? "" : "s"} shown</span>
+                {filtersActive && <button type="button" className="csp-btn is-quiet is-small" onClick={clearFilters}><RotateCcw />Clear filters</button>}
+              </div>
+            </div>
+          )}
+
+          <div className="csp-weekly__grid">
+            <div className="csp-weekly__list">{list()}</div>
+
+            <aside className="csp-rail" aria-label="This week">
+              <section className="csp-card csp-rail__card">
+                <p className="csp-eyebrow">This week</p>
+                <p className="csp-progress__count">{total ? `${reviewed} out of ${total} reviewed` : "No concepts yet"}</p>
+                <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={total} aria-valuenow={reviewed}>
+                  <span style={{ width: `${percent}%` }} />
+                </div>
+                <dl className="csp-facts">
+                  <div>
+                    <dt>Last run</dt>
+                    <dd>
+                      {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}
+                      {lastRunAt && run?.by && <small><RunBy uid={run.by.uid} auto={run.by.auto} /></small>}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Next run</dt>
+                    <dd>
+                      {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time><small>Sydney time</small></>
+                        : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}
+                    </dd>
+                  </div>
+                </dl>
+                {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
+                {run?.summary?.sizing?.reason && (
+                  <p className="csp-note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{run.summary.sizing.reason}</p>
+                )}
+              </section>
+
+              {hasIdeas && (
+                <section className="csp-card csp-rail__card">
+                  <p className="csp-eyebrow">Concept type</p>
+                  <div className="csp-types">
+                    {TIERS.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className={cn("csp-type", `tier-${item.key}`, tier === item.key && "is-active", !tierCounts[item.key] && "is-empty")}
+                        aria-pressed={tier === item.key}
+                        onClick={() => setTier(item.key)}
+                      >
+                        <i aria-hidden="true" />
+                        {item.label}
+                        <span>{tierCounts[item.key] || 0}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="csp-card csp-rail__card">
+                <p className="csp-eyebrow">AI models</p>
+                <div className="csp-rail__models">
+                  <RunModelControls models={models} operations={RUN_OPERATIONS.weekly} title="This strategy run" disabled={jobActive} />
+                  {hasIdeas && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyBrief} title="Next brief or script" disabled={Boolean(startingBrief)} />}
+                  {ideas.some((idea) => idea.format === "static") && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyStatic} title="Next static" disabled={Boolean(startingStatic)} />}
+                </div>
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One concept. Collapsed it is a title, two lines of description and a line of
+ * facts; the square on the left approves it. Opening it shows the reasoning,
+ * the ad it builds on, and the brief / static it has produced.
+ */
+function ConceptRow({ idea, open, onToggle, board }) {
+  const {
+    briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor, openingAnchor, adAccountId,
+  } = board;
+  const brief = idea.sourceEvidence?.brief_copy;
+  const writing = briefing.has(idea.id);
+  const isStatic = idea.format === "static";
+  const statics = idea.statics || [];
+  const generatingStatic = generatingStatics.has(idea.id);
+  const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
+  const rejected = idea.status === "rejected";
+  const approving = updating === `${idea.id}:approved`;
+  const rejecting = updating === `${idea.id}:rejected`;
+  const resetting = updating === `${idea.id}:pending`;
+  const busy = Boolean(updating);
+  const production = PRODUCTION_NOTES[productionKey(idea.productionNote)];
+  const anchorName = idea.anchorAdId ? (idea.anchorAd?.adName || idea.anchorAdName || "Unnamed ad") : null;
+  const seedName = isAnalysisIdea(idea) ? String(idea.referenceSource).replace(/^seed:\s*/i, "") : null;
+  const facts = [idea.format, idea.awarenessStage, idea.targetPersona, production?.label].filter(Boolean).map(capitalize);
+  const detailId = `csp-concept-${idea.id}`;
+  const checkBusy = approving || (approved && resetting);
+  const toggleApproved = () => (approved ? updateStatus(idea.id, "pending") : approve(idea.id));
+
+  return (
+    <li className={cn("csp-row", open && "is-open", rejected && "is-dismissed")}>
+      <button
+        type="button"
+        className={cn("csp-check", approved && "is-checked", checkBusy && "is-busy")}
+        onClick={toggleApproved}
+        disabled={busy}
+        aria-pressed={approved}
+        aria-label={approved ? `Approved. Move "${idea.title}" back to review` : `Approve "${idea.title}"`}
+        title={approved ? "Approved. Click to move it back to review" : "Approve"}
+      >
+        {checkBusy ? <Loader2 className="animate-spin" /> : <Check strokeWidth={3} />}
+      </button>
+
+      <div className="csp-row__body">
+        <button type="button" className="csp-row__summary" onClick={onToggle} aria-expanded={open} aria-controls={detailId}>
+          <span className="csp-row__title">{idea.title}</span>
+          {idea.conceptDescription && <span className="csp-row__desc">{idea.conceptDescription}</span>}
+        </button>
+
+        <div className="csp-row__meta">
+          <span className={`csp-tag tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
+          {facts.length > 0 && <span>{facts.join(" · ")}</span>}
+          {writing ? <span className="csp-flag is-busy"><Loader2 className="animate-spin" />Writing…</span>
+            : brief && <span className="csp-flag"><ClipboardList />{isStatic ? "Brief ready" : "Script ready"}</span>}
+          {generatingStatic ? <span className="csp-flag is-busy"><Loader2 className="animate-spin" />Generating static…</span>
+            : statics.length > 0 && <span className="csp-flag"><ImagePlus />{statics.length} static{statics.length === 1 ? "" : "s"}</span>}
+        </div>
+
+        {!open && (anchorName || seedName) && (
+          <p className="csp-row__tip">
+            <Zap />
+            <span>{anchorName ? `${ANCHOR_LABELS[idea.tier] || "Built on"} ${anchorName}` : `From an ad analysis gap: ${seedName}`}</span>
+          </p>
+        )}
+
+        {open && (
+          <div id={detailId} className="csp-row__detail">
+            <dl className="csp-why">
+              {idea.suggestedAngle && <div><dt>Angle</dt><dd>{idea.suggestedAngle}</dd></div>}
+              {idea.hypothesis && <div><dt>Hypothesis</dt><dd>{idea.hypothesis}</dd></div>}
+              {idea.whyNow && <div><dt>Why now</dt><dd>{idea.whyNow}</dd></div>}
+              {production && <div><dt>Production</dt><dd>{production.label}. {production.hint}</dd></div>}
+              {seedName && <div><dt>Source</dt><dd>Developed from the ad analysis idea &ldquo;{seedName}&rdquo;.</dd></div>}
+            </dl>
+
+            <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId} />
+
+            <div className="csp-row__cta">
+              <button type="button" className="csp-btn is-outline" onClick={() => makeBrief(idea.id)} disabled={writing}>
+                {writing ? <Loader2 className="animate-spin" /> : <ClipboardList />}
+                {writing ? "Writing…" : isStatic ? (brief ? "Regenerate brief" : "Generate brief") : (brief ? "Regenerate script" : "Generate script")}
+              </button>
+              {isStatic && (
+                <button type="button" className="csp-btn is-outline" onClick={() => makeStatic(idea.id)} disabled={generatingStatic}>
+                  {generatingStatic ? <Loader2 className="animate-spin" /> : <ImagePlus />}
+                  {generatingStatic ? "Generating…" : statics.length ? "New static" : "Generate static"}
+                </button>
+              )}
+              <span className="csp-row__cta-spacer" />
+              {!rejected && (
+                <button type="button" className="csp-btn is-quiet" onClick={() => updateStatus(idea.id, "rejected")} disabled={busy}>
+                  {rejecting && <Loader2 className="animate-spin" />}
+                  Dismiss
+                </button>
+              )}
+              {(approved || rejected) && (
+                <button type="button" className="csp-btn is-quiet" onClick={() => updateStatus(idea.id, "pending")} disabled={busy}>
+                  {resetting && <Loader2 className="animate-spin" />}
+                  Move back to review
+                </button>
+              )}
+              {!approved && (
+                <button type="button" className="csp-btn is-accent" onClick={() => approve(idea.id)} disabled={busy}>
+                  {approving ? <Loader2 className="animate-spin" /> : <Check />}
+                  Approve
+                </button>
+              )}
+            </div>
+
+            {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
+            {brief && <FactWarnings brief={brief} className="csp-row__warnings" />}
+            {brief && <Brief brief={brief} />}
+          </div>
+        )}
+      </div>
+
+      <div className="csp-row__actions">
+        {rejected ? (
+          <button type="button" className="csp-btn is-quiet is-small" onClick={() => updateStatus(idea.id, "pending")} disabled={busy}>
+            {resetting ? <Loader2 className="animate-spin" /> : <RotateCcw />}
+            Restore
+          </button>
+        ) : (
+          <button type="button" className="csp-icon-btn" onClick={() => updateStatus(idea.id, "rejected")} disabled={busy} aria-label={`Dismiss "${idea.title}"`} title="Dismiss">
+            {rejecting ? <Loader2 className="animate-spin" /> : <X />}
+          </button>
+        )}
+        <button type="button" className={cn("csp-icon-btn csp-row__chevron", open && "is-open")} onClick={onToggle} aria-expanded={open} aria-controls={detailId} aria-label={open ? "Hide details" : "Show details"}>
+          <ChevronDown />
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function Empty({ icon: Icon, title, hint, action }) {
+  return (
+    <div className="csp-empty">
+      {Icon && <Icon strokeWidth={1.5} />}
+      <h3>{title}</h3>
+      {hint && <p>{hint}</p>}
+      {action && <div className="csp-empty__action">{action}</div>}
+    </div>
+  );
+}
+
+/** Placeholder rows while concepts load or the strategist is writing them. */
+function BoardSkeleton({ label }) {
+  return (
+    <section className="csp-card csp-group" aria-busy="true">
+      <header className="csp-group__head">
+        <div><h2>{label}</h2></div>
+      </header>
+      {[0, 1, 2, 3].map((index) => (
+        <div key={index} className="csp-skeleton-row">
+          <span className="csp-skel" style={{ width: 22, height: 22 }} />
+          <div>
+            <span className="csp-skel" style={{ width: `${46 + index * 9}%`, height: 20 }} />
+            <span className="csp-skel" style={{ width: "92%", height: 14 }} />
+            <span className="csp-skel" style={{ width: "64%", height: 14 }} />
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+WeeklyBoard.propTypes = { board: PropTypes.object.isRequired };
+ConceptRow.propTypes = { idea: PropTypes.object.isRequired, open: PropTypes.bool.isRequired, onToggle: PropTypes.func.isRequired, board: PropTypes.object.isRequired };
+Empty.propTypes = { icon: PropTypes.elementType, title: PropTypes.string.isRequired, hint: PropTypes.string, action: PropTypes.node };
+BoardSkeleton.propTypes = { label: PropTypes.string.isRequired };

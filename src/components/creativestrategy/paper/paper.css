@@ -1,0 +1,1535 @@
+/*
+ * Creative Strategy "paper" look
+ *
+ * A calm, card-on-canvas design: beige page, white 24px-radius cards, large
+ * tight titles, 16px body copy and generous padding. Everything here is new
+ * (`csp-` classes) or scoped to [data-cs-theme="paper"], so the classic look
+ * is untouched. To move another tab over, build it from the pieces in
+ * section 5 and add its key to PAPER_NATIVE_TABS in CreativeStrategyLayout.
+ *
+ * 1. Tokens            4. Page (top bar, header, sheet)
+ * 2. Look switch       5. Building blocks (cards, buttons, pills, states)
+ * 3. Navigation panel  6. Weekly Strategy board
+ */
+
+/* ── 1. Tokens ─────────────────────────────────────────────────────────────── */
+.creative-strategy {
+  --csp-canvas: #f0ead8;
+  --csp-surface: #ffffff;
+  --csp-panel: #fbf9f3;
+  --csp-wash: #f7f4ea;
+  --csp-ink: #26211c;
+  --csp-ink-70: rgba(38, 33, 28, 0.7);
+  --csp-ink-60: rgba(38, 33, 28, 0.6);
+  --csp-ink-45: rgba(38, 33, 28, 0.45);
+  --csp-body: #6a6d78;
+  --csp-line: rgba(0, 0, 0, 0.1);
+  --csp-tint: rgba(38, 33, 28, 0.06);
+  --csp-tint-strong: rgba(38, 33, 28, 0.1);
+  /* The theme colour: selection, approval and outlined actions. */
+  --csp-accent: #684d95;
+  --csp-accent-hover: #563f7b;
+  --csp-accent-soft: rgba(104, 77, 149, 0.1);
+  --csp-tip: #905910;
+  --csp-danger: #c2410c;
+  --csp-radius-sm: 8px;
+  --csp-radius-md: 12px;
+  --csp-radius-lg: 24px;
+  --csp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.creative-strategy[data-cs-theme="paper"] {
+  --cs-canvas: var(--csp-canvas);
+  height: 100vh;
+  overflow: hidden;
+  color: var(--csp-ink);
+  background: var(--csp-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The page behind the app (seen on overscroll) matches the canvas. */
+body[data-cs-theme="paper"],
+html:has(body[data-cs-theme="paper"]) {
+  background-color: #f0ead8;
+  background-image: none;
+}
+
+/*
+ * The app resets every focused button's border and shadow to grey. New
+ * controls keep their own: each sets --csp-bc (border) and --csp-sh (shadow)
+ * and this restores them on focus, with a visible ring for keyboard users.
+ */
+html body #root .creative-strategy button[class*="csp-"]:focus,
+html body #root .creative-strategy button[class*="csp-"]:focus-visible {
+  border-color: var(--csp-bc, transparent) !important;
+  box-shadow: var(--csp-sh, none) !important;
+}
+
+html body #root .creative-strategy button[class*="csp-"]:focus-visible {
+  outline: 2px solid var(--csp-accent) !important;
+  outline-offset: 2px;
+}
+
+/* ── 2. Look switch (shown in both sidebars) ──────────────────────────────── */
+.csp-theme {
+  position: relative;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(38, 33, 28, 0.07);
+}
+
+.csp-theme__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.csp-theme[data-value="classic"] .csp-theme__thumb {
+  transform: translateX(100%);
+}
+
+.csp-theme__option {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  color: rgba(38, 33, 28, 0.55);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 160ms ease;
+}
+
+.csp-theme__option svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-theme__option:hover,
+.csp-theme__option[aria-pressed="true"] {
+  color: #26211c;
+}
+
+.csp-theme__option[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+/* ── 3. Navigation panel ──────────────────────────────────────────────────── */
+.csp-nav {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  width: 260px;
+  height: calc(100vh - 24px);
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px;
+  padding: 12px;
+  border: 1px solid #fff;
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-panel);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.02), 0 1px 12px rgba(0, 0, 0, 0.06), 0 0 1px rgba(0, 0, 0, 0.32);
+  transition: width 220ms var(--csp-ease);
+}
+
+.csp-nav.is-compact {
+  width: 70px;
+  padding: 12px 10px;
+}
+
+.csp-nav__brand {
+  display: flex;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px 0 6px;
+}
+
+.csp-nav__brand img {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.csp-nav__brand strong {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-nav.is-compact .csp-nav__brand {
+  justify-content: center;
+  padding: 0;
+}
+
+.csp-nav__launcher {
+  display: flex;
+  width: 100%;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: var(--csp-tint);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-nav__launcher:hover {
+  color: var(--csp-ink);
+  background: var(--csp-tint-strong);
+}
+
+.csp-nav__launcher svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.csp-nav.is-compact .csp-nav__launcher {
+  justify-content: center;
+  padding: 0;
+}
+
+.csp-nav__list {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  margin-right: -4px;
+  padding: 4px 4px 4px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.csp-nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csp-nav__heading {
+  padding: 0 10px 4px;
+  color: var(--csp-ink-45);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+/* The hover highlight: one element that glides to the hovered tab. */
+.csp-nav__glider {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  left: 0;
+  z-index: 0;
+  border-radius: 10px;
+  background: rgba(38, 33, 28, 0.055);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 220ms var(--csp-ease), height 220ms var(--csp-ease), opacity 160ms ease;
+}
+
+.csp-nav__glider.is-on {
+  opacity: 1;
+}
+
+.csp-nav__glider.is-jump {
+  transition: opacity 160ms ease;
+}
+
+.csp-nav__item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.csp-nav__item:hover {
+  color: var(--csp-ink);
+}
+
+.csp-nav__item.is-active {
+  color: var(--csp-ink);
+  background: rgba(38, 33, 28, 0.09);
+  font-weight: 600;
+}
+
+.csp-nav__icon {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.csp-nav__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.csp-nav__item.is-active .csp-nav__icon {
+  color: var(--csp-accent);
+}
+
+.csp-nav__label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-nav__dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5484d;
+  box-shadow: 0 0 0 2px var(--csp-panel);
+}
+
+.csp-nav__tag {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #b42318;
+  background: rgba(229, 72, 77, 0.12);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.csp-nav.is-compact .csp-nav__list {
+  gap: 8px;
+}
+
+.csp-nav.is-compact .csp-nav__group + .csp-nav__group {
+  padding-top: 8px;
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-nav.is-compact .csp-nav__item {
+  height: 40px;
+  justify-content: center;
+  padding: 0;
+}
+
+.csp-nav__footer {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.csp-nav__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px 2px 6px;
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-nav__user img {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.csp-nav__user > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-nav__square {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-nav__square:hover {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-nav__square svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ── 4. Page ──────────────────────────────────────────────────────────────── */
+.csp-main {
+  display: flex;
+  min-width: 0;
+  height: 100vh;
+  flex: 1;
+  flex-direction: column;
+}
+
+.creative-strategy .csp-topbar {
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 16px 40px 10px 28px;
+}
+
+.csp-stage {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.csp-page {
+  width: 100%;
+  padding: 0 40px 72px 28px;
+}
+
+.csp-page.is-fixed {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  padding-bottom: 24px;
+}
+
+/* Redesigned tabs keep a readable measure on very wide screens. */
+.csp-main.is-native .csp-topbar,
+.csp-main.is-native .csp-page {
+  max-width: 1360px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.csp-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+  padding: 28px 0 28px;
+}
+
+.csp-header.is-fixed {
+  flex-shrink: 0;
+  align-items: center;
+  padding: 10px 40px 18px 28px;
+}
+
+.csp-title {
+  color: var(--csp-ink);
+  font-size: clamp(40px, 4.4vw, 60px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.csp-header.is-fixed .csp-title {
+  font-size: 36px;
+}
+
+.csp-lede {
+  max-width: 640px;
+  margin-top: 14px;
+  color: var(--csp-ink-60);
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.csp-header.is-fixed .csp-lede {
+  max-width: 820px;
+  margin-top: 6px;
+  font-size: 15px;
+}
+
+.csp-header__actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* Tabs not yet redesigned keep their own layout inside one white sheet. */
+.csp-sheet {
+  padding: 32px;
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+}
+
+.csp-page.is-fixed .csp-sheet {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Existing controls, restyled to sit on the canvas. */
+.creative-strategy[data-cs-theme="paper"] button.cs-pill-control {
+  height: 44px;
+  min-height: 44px;
+  border-color: transparent !important;
+  border-radius: 14px;
+  box-shadow: none;
+  font-size: 15px;
+}
+
+.creative-strategy[data-cs-theme="paper"] .cs-compact-control {
+  border-color: transparent !important;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+html body #root .creative-strategy[data-cs-theme="paper"] button.cs-pill-control:focus,
+html body #root .creative-strategy[data-cs-theme="paper"] button.cs-pill-control:focus-visible,
+html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-control:focus,
+html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-control:focus-visible {
+  border-color: transparent !important;
+}
+
+.creative-strategy[data-cs-theme="paper"] .cs-primary-button:not(.cs-link-accounts-button) {
+  border: 0;
+  border-radius: 14px;
+  background: var(--csp-ink);
+  box-shadow: none;
+  font-size: 15px;
+}
+
+/* ── 5. Building blocks ───────────────────────────────────────────────────── */
+.csp-card {
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+}
+
+.csp-eyebrow {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.csp-btn {
+  --csp-bc: transparent;
+  display: inline-flex;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--csp-bc);
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+
+.csp-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.csp-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.csp-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.csp-btn.is-large {
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 14px;
+  font-size: 16px;
+}
+
+.csp-btn.is-small {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.csp-btn.is-primary {
+  color: #fff;
+  background: var(--csp-ink);
+}
+
+.csp-btn.is-primary:hover:not(:disabled) {
+  background: #000;
+}
+
+.csp-btn.is-accent {
+  color: #fff;
+  background: var(--csp-accent);
+}
+
+.csp-btn.is-accent:hover:not(:disabled) {
+  background: var(--csp-accent-hover);
+}
+
+.csp-btn.is-outline {
+  --csp-bc: var(--csp-accent);
+  color: var(--csp-accent);
+}
+
+.csp-btn.is-outline:hover:not(:disabled) {
+  background: var(--csp-accent-soft);
+}
+
+.csp-btn.is-quiet {
+  color: var(--csp-ink-70);
+}
+
+.csp-btn.is-quiet:hover:not(:disabled),
+.csp-btn.is-quiet.is-on {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-btn__count {
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--csp-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.csp-icon-btn {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-45);
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease, transform 200ms var(--csp-ease);
+}
+
+.csp-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.csp-icon-btn:hover:not(:disabled) {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-icon-btn:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* Filter pills: tinted at rest, ink when selected. */
+.csp-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.csp-pill {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(0, 0, 0, 0.07);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-pill > span {
+  color: var(--csp-ink-45);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-pill:hover {
+  background: rgba(0, 0, 0, 0.11);
+}
+
+.csp-pill.is-active {
+  color: #fff;
+  background: rgba(38, 33, 28, 0.92);
+}
+
+.csp-pill.is-active > span {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.csp-select {
+  --csp-bc: var(--csp-line);
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--csp-bc);
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: #fff;
+  box-shadow: none;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.csp-select:hover {
+  --csp-bc: rgba(0, 0, 0, 0.22);
+}
+
+.csp-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.csp-banner svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.csp-banner.is-info {
+  color: #3f2f60;
+  background: rgba(104, 77, 149, 0.12);
+}
+
+.csp-banner.is-error {
+  color: #9a2c0b;
+  background: rgba(194, 65, 12, 0.12);
+}
+
+/* Empty state: a soft tinted block with a large, plain message. */
+.csp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 64px 24px;
+  border-radius: 32px;
+  background: rgba(0, 0, 0, 0.05);
+  text-align: center;
+}
+
+.csp-empty > svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 6px;
+  color: var(--csp-ink-45);
+}
+
+.csp-empty h3 {
+  color: var(--csp-ink);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -0.03em;
+}
+
+.csp-empty p {
+  max-width: 440px;
+  color: var(--csp-ink-60);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.csp-empty__action {
+  margin-top: 14px;
+}
+
+.csp-skel {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(38, 33, 28, 0.06) 25%, rgba(38, 33, 28, 0.11) 37%, rgba(38, 33, 28, 0.06) 63%);
+  background-size: 400% 100%;
+  animation: csp-shimmer 1.4s ease infinite;
+}
+
+@keyframes csp-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+@keyframes csp-reveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csp-skel { animation: none; }
+  .csp-nav__glider,
+  .csp-theme__thumb { transition: none; }
+}
+
+/* ── 6. Weekly Strategy board ─────────────────────────────────────────────── */
+.csp-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  background: var(--csp-canvas);
+}
+
+/* Rows fade out under the pinned toolbar instead of meeting a hard edge. */
+.csp-toolbar::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 12px;
+  background: linear-gradient(var(--csp-canvas), rgba(240, 234, 216, 0));
+  content: "";
+  pointer-events: none;
+}
+
+.csp-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 20px 24px;
+  animation: csp-reveal 180ms var(--csp-ease);
+}
+
+.csp-filters__foot {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+}
+
+.csp-weekly__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 24px;
+  padding-top: 4px;
+}
+
+.csp-weekly__list {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* A group of concepts: one card, a header, then hairline-separated rows. */
+.csp-group {
+  overflow: hidden;
+}
+
+.csp-group__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 32px 22px;
+  border-bottom: 1px solid var(--csp-line);
+}
+
+.csp-group__head h2 {
+  color: var(--csp-ink);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+
+.csp-group__head p {
+  max-width: 62ch;
+  margin-top: 4px;
+  color: var(--csp-body);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.csp-group__count {
+  flex-shrink: 0;
+  margin-top: 2px;
+  padding: 3px 12px;
+  border: 1px solid var(--csp-accent);
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-accent);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.csp-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 14px;
+  padding: 24px 24px 24px 32px;
+  border-bottom: 1px solid var(--csp-line);
+  transition: background-color 160ms ease;
+}
+
+.csp-row:last-child {
+  border-bottom: 0;
+}
+
+.csp-row:hover,
+.csp-row.is-open {
+  background: rgba(38, 33, 28, 0.018);
+}
+
+/* The approve control: an outlined square that fills when approved. */
+.csp-check {
+  --csp-bc: var(--csp-accent);
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  padding: 0;
+  border: 2px solid var(--csp-bc);
+  border-radius: var(--csp-radius-sm);
+  color: transparent;
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.csp-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-check:hover:not(:disabled) {
+  color: var(--csp-accent);
+  background: var(--csp-accent-soft);
+}
+
+.csp-check:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.csp-check.is-checked {
+  color: #fff;
+  background: var(--csp-accent);
+}
+
+.csp-check.is-checked:hover:not(:disabled) {
+  color: #fff;
+  background: var(--csp-accent-hover);
+}
+
+.csp-check.is-busy {
+  color: var(--csp-accent);
+  background: transparent;
+}
+
+.csp-check:disabled {
+  cursor: default;
+}
+
+.csp-row__body {
+  min-width: 0;
+}
+
+.csp-row__summary {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csp-row__title {
+  display: block;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+
+.csp-row.is-dismissed .csp-row__title {
+  color: var(--csp-ink-60);
+}
+
+.csp-row__desc {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--csp-body);
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.csp-row.is-open .csp-row__desc {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.csp-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.csp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: var(--csp-tint);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.csp-tag.tier-iteration { color: #1e40af; background: #e3ecfb; }
+.csp-tag.tier-format_transformation { color: #5b21b6; background: #ece7fa; }
+.csp-tag.tier-inspired { color: #9d174d; background: #fbe6f0; }
+.csp-tag.tier-big_swing { color: #8a4b08; background: #fbf0cc; }
+.csp-tag.tier-net_new { color: #115e59; background: #d5f3ec; }
+.csp-tag.is-approved { color: #fff; background: var(--csp-accent); }
+
+.csp-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--csp-ink-70);
+  font-weight: 500;
+}
+
+.csp-flag svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-flag.is-busy {
+  color: var(--csp-accent);
+}
+
+/* The one-line note under a row (the ad a concept builds on). */
+.csp-row__tip {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--csp-tip);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.csp-row__tip svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.csp-row__tip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: -3px;
+}
+
+.csp-row__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.csp-row__detail {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--csp-line);
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-why {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.csp-why > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.csp-why dt {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.csp-why dd {
+  margin: 0;
+  color: #3a3631;
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.csp-row__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.csp-row__cta-spacer {
+  flex: 1;
+}
+
+/* Pieces shared with the classic card, restyled inside a row. */
+.csp-row .cs-weekly-anchor {
+  margin-top: 20px;
+  padding: 10px 12px;
+  border-color: var(--csp-line);
+  border-radius: 14px;
+  color: var(--csp-ink);
+}
+
+.csp-row .cs-weekly-anchor.is-link:hover {
+  border-color: var(--csp-accent);
+  background: var(--csp-accent-soft);
+}
+
+.csp-row .cs-weekly-anchor__thumb {
+  width: 44px;
+  height: 44px;
+  background: var(--csp-wash);
+}
+
+.csp-row .cs-weekly-anchor__label,
+.csp-row .cs-weekly-anchor__meta {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+.csp-row .cs-weekly-anchor__name {
+  font-size: 15px;
+}
+
+.csp-row .cs-weekly-statics {
+  margin-top: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+}
+
+.csp-row .cs-weekly-static {
+  border-color: var(--csp-line);
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink-60);
+  background: var(--csp-wash);
+  font-size: 13px;
+}
+
+.csp-row .cs-weekly-statics-note {
+  margin-top: 8px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+.csp-row .cs-weekly-brief-result {
+  gap: 16px;
+  margin-top: 20px;
+  padding: 20px 22px;
+  border: 0;
+  border-radius: 16px;
+  color: #3a3631;
+  background: var(--csp-wash);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.csp-row__warnings {
+  margin-top: 20px;
+}
+
+/* Right-hand rail: progress, concept type and model choices. */
+.csp-rail {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  max-height: calc(100vh - 168px);
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  border-radius: var(--csp-radius-lg);
+  scrollbar-width: none;
+}
+
+.csp-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.csp-rail__card {
+  flex-shrink: 0;
+  padding: 24px 20px;
+}
+
+.csp-progress__count {
+  margin-top: 8px;
+  color: var(--csp-ink);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+
+.csp-progress__bar {
+  height: 8px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(38, 33, 28, 0.08);
+}
+
+.csp-progress__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--csp-accent);
+  transition: width 500ms var(--csp-ease);
+}
+
+.csp-facts {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+}
+
+.csp-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.csp-facts dt {
+  flex-shrink: 0;
+  color: var(--csp-ink-60);
+}
+
+.csp-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--csp-ink);
+  font-weight: 500;
+  text-align: right;
+}
+
+.csp-facts dd small {
+  display: block;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.csp-note {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--csp-line);
+  color: var(--csp-body);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.csp-types {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px -8px -8px;
+}
+
+.csp-type {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--csp-ink);
+  background: transparent;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-align: left;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-type > i {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--csp-ink-45);
+}
+
+.csp-type.tier-iteration > i { background: #3b6fe0; }
+.csp-type.tier-format_transformation > i { background: #7c4ddb; }
+.csp-type.tier-inspired > i { background: #d6418a; }
+.csp-type.tier-big_swing > i { background: #d99a12; }
+.csp-type.tier-net_new > i { background: #1aa394; }
+
+.csp-type > span {
+  margin-left: auto;
+  color: var(--csp-ink-45);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-type:hover {
+  background: var(--csp-tint);
+}
+
+.csp-type.is-empty:not(.is-active) {
+  color: var(--csp-ink-45);
+}
+
+.csp-type.is-active {
+  color: #fff;
+  background: rgba(38, 33, 28, 0.92);
+}
+
+.csp-type.is-active > span {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.csp-rail__models {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.csp-rail .cs-run-models {
+  border: 0;
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: rgba(38, 33, 28, 0.045);
+}
+
+.csp-rail .cs-run-models > summary {
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.csp-rail .cs-run-models > summary > span:last-child {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+}
+
+/* Skeleton rows while the board loads or the strategist is running. */
+.csp-skeleton-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 24px 32px;
+  border-bottom: 1px solid var(--csp-line);
+}
+
+.csp-skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.csp-skeleton-row > div {
+  display: grid;
+  gap: 10px;
+}
+
+/* Narrower windows: the rail moves above the list and lays out side by side. */
+@media (max-width: 1240px) {
+  .csp-weekly__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-rail {
+    position: static;
+    display: grid;
+    max-height: none;
+    order: -1;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 900px) {
+  .creative-strategy .csp-topbar {
+    padding: 14px 20px 8px 12px;
+  }
+
+  .csp-page {
+    padding: 0 20px 48px 12px;
+  }
+
+  .csp-header.is-fixed {
+    padding: 8px 20px 14px 12px;
+  }
+
+  .csp-sheet {
+    padding: 20px;
+  }
+
+  .csp-group__head,
+  .csp-skeleton-row {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .csp-row {
+    padding: 20px 14px 20px 20px;
+  }
+
+  .csp-why > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Tailwind's reset gives buttons the default cursor; these are all clickable. */
+.csp-btn,
+.csp-icon-btn,
+.csp-pill,
+.csp-type,
+.csp-check,
+.csp-nav__item,
+.csp-nav__launcher,
+.csp-nav__square,
+.csp-theme__option {
+  cursor: pointer;
+}
+
+.csp-type.is-active.tier-all > i {
+  background: rgba(255, 255, 255, 0.6);
+}
