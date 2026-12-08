@@ -2449,7 +2449,7 @@ export default function MediaPreview({
                           </div>
                           {/* creator handle where the file name usually goes */}
                           <p className="mt-1 ml-1 text-sm truncate max-w-full">
-                            {post.authorName ? `@${post.authorName}` : "Partnership post"}
+                            {post.previewNotFound ? "Preview not found" : post.authorName ? `@${post.authorName}` : "Partnership post"}
                           </p>
                         </div>
                       ))}
