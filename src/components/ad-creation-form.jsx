@@ -11119,6 +11119,11 @@ export default function AdCreationForm({
                                         )}
                                       </div>
                                       {lookupError && <p className="pl-1 text-xs text-red-500">{lookupError}</p>}
+                                      {lookup?.status === "not_found" && (
+                                        <p className="pl-1 text-xs text-amber-600">
+                                          Couldn't find a preview for this post. You can still create the ad, but double-check the code.
+                                        </p>
+                                      )}
                                     </div>
                                   );
                                 })}
