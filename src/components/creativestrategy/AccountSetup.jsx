@@ -19,6 +19,8 @@ import { creativeApi } from "@/lib/creativeApi";
 import { EMPTY_GOAL, conversionEventName, fetchConversionEvents, loadOptimizationGoal, saveOptimizationGoal } from "@/lib/optimizationGoal";
 import { useJobs } from "./JobsContext";
 import { ErrorBanner, ModalScroll } from "./ui";
+import { usePaperLook } from "./theme";
+import "./paper/products.css";
 
 const NOTES_MAX = 4000;
 const EMPTY_SETUP = { ...EMPTY_GOAL, brandType: "", hipaaMode: false, brandNotes: "" };
@@ -126,6 +128,107 @@ export function AccountSetupFields({ form, disabled = false }) {
   const eventOptions = isCpa && value.conversionEvent && !events.some((evt) => evt.event === value.conversionEvent)
     ? [{ event: value.conversionEvent, label: conversionEventName(value.conversionEvent) }, ...events]
     : events;
+  const paper = usePaperLook();
+  const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
+  const brandTypeHint = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
+  const hipaaHint = <>For telehealth and similar. Copy, scripts and briefs then avoid first-person patient stories, naming the viewer&apos;s condition, and guarantee claims.</>;
+  const notesPlaceholder = "e.g. what a winning ad means for you, claims or offers to avoid, key dates, whether you can shoot new video or only edit";
+  const targetInput = (className) => (
+    <input type="number" min="0" step={isCpa ? "1" : "0.1"} disabled={disabled}
+      value={isCpa ? value.targetCPA : value.targetROAS}
+      onChange={(e) => set(isCpa ? { targetCPA: e.target.value } : { targetROAS: e.target.value })}
+      placeholder={isCpa ? "e.g. 30" : "e.g. 3.0"}
+      aria-label={paper ? `Target ${isCpa ? "CPA" : "ROAS"}` : undefined}
+      className={className} />
+  );
+
+  // Paper look: one calm group per question, the goal as a two-way choice.
+  if (paper) {
+    return (
+      <div className="csp-pr-setup">
+        {hasAdAccount && (
+          <section className="csp-pr-group">
+            <div className="csp-pr-group__row">
+              <div className="min-w-0">
+                <p className="csp-label" id="cs-pr-focus-label">Optimization focus</p>
+                <p className="csp-hint">{focusHint}</p>
+              </div>
+              <div className="csp-pr-seg" role="group" aria-labelledby="cs-pr-focus-label">
+                {loading && <Loader2 className="csp-pr-spin animate-spin" aria-label="Loading saved goal" />}
+                <button type="button" disabled={disabled || loading} aria-pressed={!isCpa} onClick={() => setMode("roas")} className={`csp-pr-seg__item ${isCpa ? "" : "is-active"}`}>ROAS</button>
+                <button type="button" disabled={disabled || loading} aria-pressed={isCpa} onClick={() => setMode("cpa")} className={`csp-pr-seg__item ${isCpa ? "is-active" : ""}`}>CPA</button>
+              </div>
+            </div>
+
+            {isCpa && (
+              <div className="csp-field">
+                <p className="csp-label">Conversion event</p>
+                {eventsLoading ? (
+                  <p className="csp-hint csp-pr-inline"><Loader2 className="csp-pr-spin animate-spin" aria-hidden="true" />Loading events from ad sets…</p>
+                ) : eventOptions.length > 0 ? (
+                  <ScrollArea className="csp-pr-events" viewportClassName="max-h-[196px]">
+                    <div>
+                      {eventOptions.map((evt) => {
+                        const selected = value.conversionEvent === evt.event;
+                        const adSets = evt.activeAdsets ?? evt.count ?? 0;
+                        return (
+                          <button key={evt.event} type="button" disabled={disabled} aria-pressed={selected} onClick={() => set({ conversionEvent: evt.event })}
+                            className={`csp-pr-event ${selected ? "is-active" : ""}`}>
+                            <span>
+                              <strong>{evt.label}</strong>
+                              {adSets > 0 && <small>{adSets} ad set{adSets === 1 ? "" : "s"}</small>}
+                            </span>
+                            {selected && <Check aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </ScrollArea>
+                ) : (
+                  <p className="csp-hint">No conversion events found. We&apos;ll use the event most of your ad sets optimize for.</p>
+                )}
+              </div>
+            )}
+
+            <div className="csp-field">
+              <p className="csp-label">Target {isCpa ? "CPA" : "ROAS"} <span className="csp-pr-soft">(optional)</span></p>
+              <p className="csp-hint">Sets the benchmark your ads are judged against.</p>
+              <div className={`csp-pr-affix ${isCpa ? "has-prefix" : "has-suffix"}`}>
+                {isCpa && <span className="csp-pr-affix__mark">$</span>}
+                {targetInput("csp-input")}
+                {!isCpa && <span className="csp-pr-affix__mark is-end">x</span>}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <label className="csp-pr-group csp-field">
+          <span className="csp-label">Brand type</span>
+          <span className="csp-hint">{brandTypeHint}</span>
+          <select value={value.brandType} disabled={disabled} onChange={(e) => set({ brandType: e.target.value })} className="csp-input csp-pr-native">
+            <option value="">Choose a brand type</option>
+            {BRAND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+          </select>
+        </label>
+
+        <label className="csp-pr-group csp-pr-group__row">
+          <span className="min-w-0">
+            <span className="csp-label">HIPAA / regulated health brand</span>
+            <span className="csp-hint">{hipaaHint}</span>
+          </span>
+          <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="csp-pr-switch shrink-0" />
+        </label>
+
+        <label className="csp-pr-group csp-field">
+          <span className="csp-label">Anything else we should know about the brand? <span className="csp-pr-soft">(optional)</span></span>
+          <textarea rows={3} maxLength={NOTES_MAX} disabled={disabled} value={value.brandNotes}
+            onChange={(e) => set({ brandNotes: e.target.value })}
+            placeholder={notesPlaceholder}
+            className="csp-textarea" />
+        </label>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -250,6 +353,7 @@ export function AccountSetupDialog({ brand, open, onOpenChange, onSaved }) {
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
   useEffect(() => { if (open) { setError(null); setNote(null); } }, [open]);
+  const paper = usePaperLook();
 
   const submit = async (e) => {
     e.preventDefault();
@@ -275,9 +379,15 @@ export function AccountSetupDialog({ brand, open, onOpenChange, onSaved }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
-      <DialogContent disableSlide overlayClassName="bg-black/45 backdrop-blur-[1px]"
-        className="cs-modal cs-modal--scroll data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]">
+      <DialogContent disableSlide overlayClassName={paper ? "bg-black/40" : "bg-black/45 backdrop-blur-[1px]"}
+        className={paper ? "csp-scope csp-dialog is-scroll csp-pr-dialog" : "cs-modal cs-modal--scroll data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]"}>
         <ModalScroll>
+        {paper ? (
+          <DialogHeader className="csp-pr-dialog__head">
+            <DialogTitle>Account setup</DialogTitle>
+            <DialogDescription>Applies to every product in {brand?.name || "this account"}.</DialogDescription>
+          </DialogHeader>
+        ) : (
         <DialogHeader className="items-center text-center">
           <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-700"><Settings2 className="h-5 w-5" /></span>
           <DialogTitle className="text-2xl font-bold tracking-tight">Account setup</DialogTitle>
@@ -285,10 +395,11 @@ export function AccountSetupDialog({ brand, open, onOpenChange, onSaved }) {
             Applies to every product in {brand?.name || "this account"}.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="mt-3 space-y-4">
+        )}
+        <form onSubmit={submit} className={paper ? "csp-pr-form" : "mt-3 space-y-4"}>
           <AccountSetupFields form={form} disabled={saving} />
           <ErrorBanner message={error} />
-          {note && <p className="cs-setup-tracker-note">{note}</p>}
+          {note && <p className={paper ? "csp-pr-note" : "cs-setup-tracker-note"}>{note}</p>}
           <DialogFooter>
             {note
               ? <button type="button" onClick={() => onOpenChange(false)} className="cs-primary-button cs-modal-submit w-full">Done</button>

@@ -1,0 +1,429 @@
+/*
+ * Library in the "paper" look: header actions, a pinned filter row, then
+ * hooks, headlines and primary text as groups of white cards in a masonry.
+ * Everything is prefixed csp-lb-; shared pieces come from paper.css.
+ */
+
+/* ── Header actions ───────────────────────────────────────────────────────── */
+.csp-lb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 12px;
+}
+
+/* Same height as the Generate button beside them. */
+.csp-btn.csp-lb-tall {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.csp-lb-actions .csp-lb-runby {
+  width: 100%;
+  text-align: right;
+}
+
+/* "What to generate" menu. Opens outside the app root (csp-scope gives the tokens). */
+.csp-lb-menu {
+  width: 264px;
+  padding: 6px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--csp-ink);
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.07);
+}
+
+.csp-lb-menu__label {
+  padding: 8px 12px 6px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.csp-lb-menu__option {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--csp-ink);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-align: left;
+  outline: none;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-lb-menu__option + .csp-lb-menu__option {
+  margin-top: 1px;
+}
+
+.csp-lb-menu__option:hover,
+.csp-lb-menu__option:focus-visible {
+  background: var(--csp-tint);
+}
+
+.csp-lb-menu__option.is-active {
+  background: var(--csp-accent-soft);
+  font-weight: 600;
+}
+
+.csp-lb-menu__option svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--csp-accent);
+}
+
+/* ── Page ─────────────────────────────────────────────────────────────────── */
+.csp-lb {
+  min-width: 0;
+}
+
+.csp-lb > .csp-empty {
+  margin-top: 16px;
+}
+
+.csp-card.csp-lb-models {
+  margin: 0 0 12px;
+}
+
+/* ── Pinned row: status pills, persona and sort, then the jump chips ──────── */
+.csp-lb-toolbar {
+  gap: 10px 12px;
+}
+
+.csp-lb-toolbar__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.csp-lb-toolbar__side .csp-btn {
+  cursor: pointer;
+}
+
+.csp-lb-toolbar .csp-select.csp-lb-select {
+  --csp-bc: transparent;
+  width: auto;
+  min-width: 172px;
+  max-width: 280px;
+  height: 40px;
+  gap: 8px;
+  padding: 0 14px 0 16px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.csp-lb-toolbar .csp-select.csp-lb-select:hover,
+.csp-lb-toolbar .csp-select.csp-lb-select[data-state="open"] {
+  --csp-bc: rgba(0, 0, 0, 0.16);
+}
+
+.csp-lb-toolbar__jump {
+  display: flex;
+  min-width: 0;
+  flex-basis: 100%;
+}
+
+/* Template picking: the pinned row becomes one card with the count and Save. */
+.csp-lb-picker {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 18px 20px 18px 24px;
+  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4);
+}
+
+.csp-lb-picker__title {
+  color: var(--csp-ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+}
+
+.csp-lb-picker .csp-factline {
+  margin-top: 4px;
+}
+
+.csp-lb-picker__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.csp-lb-picker__actions .csp-btn {
+  height: 44px;
+  cursor: pointer;
+}
+
+/* ── Groups: a heading on the canvas, then the cards ──────────────────────── */
+.csp-lb-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 52px;
+  margin-top: 20px;
+}
+
+.csp-lb-group {
+  min-width: 0;
+  scroll-margin-top: 136px;
+  transition: opacity 200ms ease;
+}
+
+.csp-lb-group.is-dimmed {
+  opacity: 0.45;
+}
+
+.csp-lb-group__head {
+  margin-bottom: 16px;
+}
+
+.csp-lb-group__head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--csp-ink);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 34px;
+  letter-spacing: -0.025em;
+}
+
+.csp-lb-group__head h2 > span:not(.csp-tag) {
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: rgba(0, 0, 0, 0.07);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-lb-group__head h2 > .csp-tag {
+  letter-spacing: 0;
+}
+
+.csp-lb-group__head p {
+  max-width: 72ch;
+  margin-top: 4px;
+  color: var(--csp-ink-60);
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+/* A group with nothing to show. */
+.csp-lb-none {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 24px 28px;
+  border-radius: var(--csp-radius-lg);
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.csp-lb-none strong {
+  color: var(--csp-ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.csp-lb-none span {
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* ── One piece of copy (also shown on the Summary tab) ────────────────────── */
+.csp-lb-card {
+  min-width: 0;
+  padding: 22px 16px 20px 24px;
+  text-align: left;
+  transition: box-shadow 200ms ease, opacity 200ms ease;
+}
+
+.csp-lb-card:hover {
+  box-shadow: 0 10px 28px rgba(38, 33, 28, 0.07);
+}
+
+.csp-lb-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.csp-lb-card__text {
+  min-width: 0;
+  flex: 1;
+  padding-right: 8px;
+  color: var(--csp-ink);
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.csp-lb-card.is-archived .csp-lb-card__text {
+  color: var(--csp-ink-60);
+}
+
+.csp-lb-card__top > .csp-icon-btn {
+  margin-top: -4px;
+  cursor: pointer;
+}
+
+.csp-lb-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding-right: 8px;
+}
+
+.csp-lb-card__meta:empty {
+  display: none;
+}
+
+.csp-lb-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0 -2px;
+  padding-right: 8px;
+}
+
+.csp-lb-card__actions .csp-btn {
+  cursor: pointer;
+}
+
+.csp-lb-card__actions .csp-btn:disabled {
+  cursor: not-allowed;
+}
+
+.csp-lb-card__actions .csp-lb-card__reset {
+  margin-left: auto;
+}
+
+/* The shared fact-check note, softened to sit inside a paper card. */
+.csp-lb-card .csp-lb-warn {
+  margin: 14px 8px 0 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--csp-radius-md);
+  color: #8a4b08;
+  background: #fbf0cc;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* Picking copy for a template: the whole card is the target. */
+.csp-lb-card.is-selectable {
+  padding-right: 24px;
+  cursor: pointer;
+}
+
+.csp-lb-card.is-picked,
+.csp-lb-card.is-picked:hover {
+  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.55);
+}
+
+.csp-lb-card.is-pick-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.csp-lb-card.is-pick-disabled:hover {
+  box-shadow: none;
+}
+
+.csp-lb-checkbox {
+  --csp-bc: var(--csp-accent);
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border: 2px solid var(--csp-bc);
+  border-radius: var(--csp-radius-sm);
+  color: #fff;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-lb-checkbox:hover:not(:disabled) {
+  background: var(--csp-accent-soft);
+}
+
+.csp-lb-checkbox[data-state="checked"],
+.csp-lb-checkbox[data-state="checked"]:hover:not(:disabled) {
+  background: var(--csp-accent);
+}
+
+.csp-lb-checkbox:disabled {
+  cursor: not-allowed;
+}
+
+.csp-lb-checkbox svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ── Name-your-template dialog ────────────────────────────────────────────── */
+.csp-lb-dialog h2 + p {
+  margin-top: 8px;
+}
+
+.csp-lb-dialog__form {
+  display: grid;
+  gap: 24px;
+}
+
+.csp-lb-dialog .csp-btn {
+  height: 44px;
+  cursor: pointer;
+}
+
+.csp-lb-dialog .csp-hint.csp-lb-error {
+  color: var(--csp-danger);
+}
+
+@media (max-width: 900px) {
+  .csp-lb-toolbar__side {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .csp-lb-group__head h2 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}

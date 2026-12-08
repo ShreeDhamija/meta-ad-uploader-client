@@ -16,6 +16,8 @@ import { CsScrollArea } from "../ui";
 import { humanize } from "../JsonView";
 import { useJobs } from "../JobsContext";
 import { MEDIA_LABEL, RESTRICTED_NOTE, TIER_HINT, TIER_LABEL, adHook, adLibraryPageUrl, isRestricted } from "../competitor-labels";
+import { usePaperLook, usePaperTheme } from "../theme";
+import "../paper/inspiration.css";
 
 const compact_ = (n) => (n == null ? "–" : Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n));
 
@@ -24,6 +26,21 @@ export function TierBadge({ tier }) {
   return <span className="cs-comp-tag" data-tier={tier} title={TIER_HINT[tier]}>{TIER_LABEL[tier] || tier}</span>;
 }
 TierBadge.propTypes = { tier: PropTypes.string };
+
+/** Paper look: the tier as a tinted tag. */
+function PaperTier({ tier }) {
+  if (!tier) return null;
+  return <span className="csp-tag csp-is-tier" data-tier={tier} title={TIER_HINT[tier]}>{TIER_LABEL[tier] || tier}</span>;
+}
+PaperTier.propTypes = { tier: PropTypes.string };
+
+/** Paper look: the media type as a tag ("Restricted" when Meta withholds the creative). */
+function PaperMedia({ ad }) {
+  if (isRestricted(ad)) return <span className="csp-tag">Restricted</span>;
+  const tone = ad.mediaType === "video" ? "is-video" : ad.mediaType === "image" ? "is-static" : "";
+  return <span className={`csp-tag ${tone}`}>{MEDIA_LABEL[ad.mediaType] || ad.mediaType}</span>;
+}
+PaperMedia.propTypes = { ad: PropTypes.object.isRequired };
 
 export function BrandLogo({ url, name, size = 34 }) {
   return (
@@ -40,6 +57,30 @@ const TIER_ORDER = ["scaling", "proven", "steady", "testing", "unranked"];
 
 /** A small (i) that explains the tier pills and the default sort on hover. */
 export function SignalInfo() {
+  const paper = usePaperLook();
+  const scoreNote = "Ranks ads on a 0–100 score: half from how high Meta ranks the ad by impressions, 30% from how long it has run (up to 90 days), 20% from how many variants the brand runs (up to 5).";
+  if (paper) {
+    return (
+      <TooltipProvider delayDuration={100}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" className="csp-icon-btn" aria-label="What the tiers and Strongest signals mean"><Info /></button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="end" className="csp-scope csp-is-tip">
+            <p className="csp-is-tip__title">Tiers</p>
+            <dl>
+              {TIER_ORDER.map((tier) => (
+                <div key={tier}><dt><span className="csp-tag csp-is-tier" data-tier={tier}>{TIER_LABEL[tier]}</span></dt><dd>{TIER_HINT[tier]}</dd></div>
+              ))}
+            </dl>
+            <p className="csp-is-tip__title">Strongest signals</p>
+            <p>{scoreNote}</p>
+            <p className="csp-muted">These are signals from Meta&apos;s Ad Library. Meta publishes no spend or results for other brands&apos; ads.</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
   return (
     <TooltipProvider delayDuration={100}>
       <Tooltip>
@@ -54,7 +95,7 @@ export function SignalInfo() {
             ))}
           </dl>
           <p className="cs-comp-info__title">Strongest signals</p>
-          <p>Ranks ads on a 0–100 score: half from how high Meta ranks the ad by impressions, 30% from how long it has run (up to 90 days), 20% from how many variants the brand runs (up to 5).</p>
+          <p>{scoreNote}</p>
           <p className="cs-comp-note">These are signals from Meta&apos;s Ad Library. Meta publishes no spend or results for other brands&apos; ads.</p>
         </TooltipContent>
       </Tooltip>
@@ -74,6 +115,63 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
     try { await fn(); if (done) toast.success(done); onChanged(); } catch (e) { toast.error(e.message); }
   };
   const full = used >= limit;
+  const paper = usePaperLook();
+  const fullTitle = full ? `You track ${limit} brands, the most allowed. Remove one to track another.` : undefined;
+  // The options menu of one brand; the same in both looks.
+  const menu = (b) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={paper ? "csp-icon-btn csp-is-brand__menu" : "cs-comp-brand__menu"} aria-label={`Options for ${b.name}`}><MoreHorizontal className="h-4 w-4" /></button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={paper ? "cs-select-content csp-is-menu bg-white" : "cs-select-content bg-white"}>
+        <DropdownMenuItem disabled={!b.canRefresh || !b.isActive} onSelect={() => act(() => creativeApi.syncCompetitor(b.linkId), "Refresh started")}>
+          <RefreshCw className="mr-2 h-4 w-4" />{b.canRefresh ? "Refresh now" : "Refreshed in the last 24h"}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => act(() => creativeApi.updateCompetitor(b.linkId, { isActive: !b.isActive }))}>
+          {b.isActive ? <><Pause className="mr-2 h-4 w-4" />Pause tracking</> : <><Play className="mr-2 h-4 w-4" />Resume tracking</>}
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={adLibraryPageUrl(b.pageId)} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Open in Ad Library</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem className="text-red-600" onSelect={() => { if (window.confirm(`Stop tracking ${b.name}?`)) act(() => creativeApi.removeCompetitor(b.linkId), `${b.name} removed`); }}>
+          <Trash2 className="mr-2 h-4 w-4" />Remove
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  if (paper) {
+    return (
+      <section className="csp-is-tracked">
+        <header className="csp-is-tracked__head">
+          <h2>Tracked brands</h2>
+          <span className="csp-muted">{used} of {limit}</span>
+        </header>
+        <div className="csp-is-brands">
+          {brands.map((b) => {
+            const selected = selectedBrandId === b.brandId;
+            const handle = b.igUsername ? `@${b.igUsername}` : b.domain || "—";
+            return (
+              <div key={b.linkId} className={`csp-is-brand ${selected ? "is-selected" : ""} ${b.isActive ? "" : "is-paused"}`}>
+                <button type="button" className="csp-is-brand__main" onClick={() => onSelect(selected ? null : b.brandId)} aria-pressed={selected} title={selected ? "Show every brand" : `Open ${b.name}`}>
+                  <BrandLogo url={b.logoUrl} name={b.name} size={44} />
+                  <span className="csp-is-brand__text">
+                    <span className="csp-is-brand__name"><span>{b.name}</span>{b.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" />}</span>
+                    <span className="csp-is-brand__handle">{handle}</span>
+                    <span className="csp-is-brand__foot"><BrandFoot brand={b} /></span>
+                  </span>
+                </button>
+                {menu(b)}
+              </div>
+            );
+          })}
+          <button type="button" className="csp-is-add" onClick={() => onAdd()} disabled={full} title={fullTitle}>
+            <span><Plus />Track a brand</span>
+            {full && <span className="csp-is-add__note">{limit} of {limit} tracked. Remove one to add another.</span>}
+          </button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="cs-comp-tracked">
       <header className="cs-comp-tracked__head">
@@ -96,30 +194,12 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
                   </span>
                   <span className="cs-comp-brand__foot"><BrandFoot brand={b} /></span>
                 </button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button type="button" className="cs-comp-brand__menu" aria-label={`Options for ${b.name}`}><MoreHorizontal className="h-4 w-4" /></button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="cs-select-content bg-white">
-                    <DropdownMenuItem disabled={!b.canRefresh || !b.isActive} onSelect={() => act(() => creativeApi.syncCompetitor(b.linkId), "Refresh started")}>
-                      <RefreshCw className="mr-2 h-4 w-4" />{b.canRefresh ? "Refresh now" : "Refreshed in the last 24h"}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => act(() => creativeApi.updateCompetitor(b.linkId, { isActive: !b.isActive }))}>
-                      {b.isActive ? <><Pause className="mr-2 h-4 w-4" />Pause tracking</> : <><Play className="mr-2 h-4 w-4" />Resume tracking</>}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <a href={adLibraryPageUrl(b.pageId)} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Open in Ad Library</a>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="text-red-600" onSelect={() => { if (window.confirm(`Stop tracking ${b.name}?`)) act(() => creativeApi.removeCompetitor(b.linkId), `${b.name} removed`); }}>
-                      <Trash2 className="mr-2 h-4 w-4" />Remove
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {menu(b)}
               </div>
             );
           })}
           <button type="button" className="cs-comp-add" onClick={() => onAdd()} disabled={full}
-            title={full ? `You track ${limit} brands, the most allowed. Remove one to track another.` : undefined}>
+            title={fullTitle}>
             <span className="flex items-center gap-1.5"><Plus className="h-4 w-4" />Track a brand</span>
             {full && <span className="cs-comp-add__note">{limit} of {limit} tracked. Remove one to add another.</span>}
           </button>
@@ -161,6 +241,7 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
   const [adding, setAdding] = useState(null);
   const [error, setError] = useState(null);
   const latest = useRef(0);
+  const paper = usePaperTheme();
   // Answers already seen while this popup is open, by lowercased query. Typing on
   // from "glos" to "glossier" shows the matching pages from "glos" at once while
   // the new search runs.
@@ -221,6 +302,67 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
     } catch (e) { setError(e.message); } finally { setAdding(null); }
   };
 
+  const tracks = (c) => (c.tracked || adding === c.pageId ? (c.tracked ? "Tracked" : "Adding…") : null);
+  const runningLabel = (c) => (c.activeAds > 0 ? `${c.activeAds.toLocaleString()} ${c.activeAds === 1 ? "ad" : "ads"} running` : "No ads running");
+  const pageFacts = (c) => [c.category, c.likes != null && `${compact_(c.likes)} likes`, c.igUsername && `@${c.igUsername}`].filter(Boolean).join(" · ");
+  if (paper) {
+    return (
+      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="csp-adp-overlay" />
+          <DialogPrimitive.Content className="csp-scope csp-dialog csp-is-add-dialog" aria-describedby={undefined}>
+            <header className="csp-is-dialog-head">
+              <div className="min-w-0">
+                <DialogPrimitive.Title>Track a brand</DialogPrimitive.Title>
+                <p>Search by brand name, or paste a website or a Meta Ad Library link.</p>
+              </div>
+              <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X /></DialogPrimitive.Close>
+            </header>
+            <div>
+              <div className="csp-is-search is-wide">
+                <Search />
+                <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Glossier" aria-label="Brand name" />
+                {searching && <Loader2 className="is-end animate-spin" />}
+              </div>
+              {counting && <p className="csp-hint csp-is-counting"><Loader2 className="h-3.5 w-3.5 animate-spin" />Checking how many ads each page is running…</p>}
+            </div>
+            {error && <p className="csp-is-adp-error" role="alert">{error}</p>}
+            {directPageId && (
+              <div className="csp-is-direct">
+                <span>Ad Library page <span className="font-mono">{directPageId}</span></span>
+                <button type="button" className="csp-btn is-accent" disabled={adding === directPageId} onClick={() => add(directPageId)}>
+                  {adding === directPageId ? "Adding…" : "Track this page"}
+                </button>
+              </div>
+            )}
+            {results && !directPageId && (results.length === 0
+              ? (!searching && <p className="csp-muted">No pages found. Try the exact brand name as it appears on Facebook or Instagram.</p>)
+              : (
+                <CsScrollArea className="csp-is-results-scroll" viewportClassName="csp-is-results-scroll__viewport">
+                  <div className="csp-is-results">
+                    {results.map((c) => (
+                      <button key={c.pageId} type="button" disabled={c.tracked || adding === c.pageId} onClick={() => add(c.pageId, c.name)}>
+                        <BrandLogo url={c.logoUrl} name={c.name} size={40} />
+                        <span className="min-w-0 flex-1">
+                          <span className="csp-is-brand__name"><span>{c.name}</span>{c.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" />}</span>
+                          <span className="csp-is-brand__handle">{pageFacts(c)}</span>
+                        </span>
+                        {c.activeAds != null && (
+                          <span className={`csp-tag shrink-0 ${c.activeAds > 0 ? "" : "is-warn"}`} title="Ads this page is running right now, per Meta's Ad Library">{runningLabel(c)}</span>
+                        )}
+                        {tracks(c)
+                          ? <span className="csp-tag shrink-0">{tracks(c)}</span>
+                          : <span className="csp-tag is-accent csp-is-results__track shrink-0">Track</span>}
+                      </button>
+                    ))}
+                  </div>
+                </CsScrollArea>
+              ))}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    );
+  }
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -262,12 +404,12 @@ export function AddCompetitorDialog({ open, onOpenChange, clientId, productId, o
                       <span className="min-w-0 flex-1">
                         <span className="cs-comp-brand__name"><span>{c.name}</span>{c.verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}</span>
                         <span className="cs-comp-brand__domain block">
-                          {[c.category, c.likes != null && `${compact_(c.likes)} likes`, c.igUsername && `@${c.igUsername}`].filter(Boolean).join(" · ")}
+                          {pageFacts(c)}
                         </span>
                       </span>
                       {c.activeAds != null && (
                         <span className={`cs-comp-tag shrink-0 ${c.activeAds > 0 ? "" : "is-warn"}`} title="Ads this page is running right now, per Meta's Ad Library">
-                          {c.activeAds > 0 ? `${c.activeAds.toLocaleString()} ${c.activeAds === 1 ? "ad" : "ads"} running` : "No ads running"}
+                          {runningLabel(c)}
                         </span>
                       )}
                       {c.tracked || adding === c.pageId
@@ -296,14 +438,15 @@ export const MEDIA_ICON = { video: Video, image: ImageIcon, carousel: GalleryHor
 export function FilterDropdown({ label, options, selected, onChange, format = humanize, icons = null }) {
   const toggle = (value) => onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
   const empty = options.length === 0 && selected.length === 0;
+  const paper = usePaperLook();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={empty}>
-        <button type="button" className={`cs-comp-filter ${selected.length ? "is-active" : ""}`}>
+        <button type="button" className={`${paper ? "csp-pill csp-is-filter" : "cs-comp-filter"} ${selected.length ? "is-active" : ""}`}>
           {label}{selected.length > 0 && <b>{selected.length}</b>}<ChevronDown className="h-3.5 w-3.5" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="cs-select-content cs-comp-options max-h-80 overflow-y-auto bg-white">
+      <DropdownMenuContent align="start" className={`cs-select-content cs-comp-options ${paper ? "csp-is-menu " : ""}max-h-80 overflow-y-auto bg-white`}>
         {options.map((o) => {
           const Icon = icons?.[o.value];
           const on = selected.includes(o.value);
@@ -353,11 +496,53 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
   };
   const leave = () => { hover.current.over = false; clearTimeout(hover.current.timer); setPreview(null); };
   useEffect(() => () => clearTimeout(hover.current.timer), []);
+  const paper = usePaperLook();
+  const starLabel = ad.starred ? "Remove from swipe file" : "Add to swipe file";
+  const variantsHint = "Meta groups ads that share this creative and text; this is how many the brand is running";
+  const analysisLine = ad.analysisStatus === "analyzed" && (ad.conceptClassification || ad.hookStyle)
+    ? [ad.conceptClassification, ad.hookStyle && humanize(ad.hookStyle)].filter(Boolean).join(" · ") : "";
+  if (paper) {
+    return (
+      <div className={`csp-is-card ${ad.starred ? "is-starred" : ""}`} onMouseEnter={enter} onMouseLeave={leave}>
+        {onToggleStar && (
+          <button type="button" className="csp-is-star" onClick={() => onToggleStar(ad)} aria-pressed={Boolean(ad.starred)} title={starLabel} aria-label={starLabel}>
+            <Star fill={ad.starred ? "currentColor" : "none"} />
+          </button>
+        )}
+        <button type="button" className="csp-is-card__open" onClick={() => onOpen(ad)}>
+          <span className="csp-is-card__media">
+            {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" loading="lazy" />
+              : isRestricted(ad) ? <span className="csp-is-card__restricted" title={RESTRICTED_NOTE}><EyeOff className="h-4 w-4" />Preview restricted by Meta</span>
+                : "No preview"}
+            {preview && <video src={preview} muted autoPlay loop playsInline preload="auto"
+              onError={() => { previewLinks.delete(ad.id); setPreview(null); }} />}
+            {ad.mediaType === "video" && !preview && <span className="csp-is-card__play"><Play className="h-3 w-3 fill-current" /></span>}
+            {ad.isActive === false && <span className="csp-is-card__flag">Stopped</span>}
+          </span>
+          <span className="csp-is-card__body">
+            <span className="csp-tagrow">
+              {/* "Unranked" says nothing yet, so it is left off the card. */}
+              {ad.winnerTier !== "unranked" && <PaperTier tier={ad.winnerTier} />}
+              <PaperMedia ad={ad} />
+              {ad.collationCount > 1 && <span className="csp-tag" title={variantsHint}>{ad.collationCount} variants</span>}
+            </span>
+            {adHook(ad) && <span className="csp-is-card__hook">{adHook(ad)}</span>}
+            <span className="csp-is-card__source">
+              {ad.brandName}
+              {ad.daysRunning != null && <span title={`${ad.isActive === false ? "Ran for" : "Running for"} ${ad.daysRunning} days`}> · {ad.daysRunning}d</span>}
+            </span>
+            {analysisLine && <span className="csp-is-card__meta">{analysisLine}</span>}
+          </span>
+        </button>
+        {clientId && <CardGenerateButtons ad={ad} clientId={clientId} productId={productId} paper />}
+      </div>
+    );
+  }
   return (
     <div className={`cs-comp-cardwrap ${ad.starred ? "is-starred" : ""} ${clientId ? "has-actions" : ""}`} onMouseEnter={enter} onMouseLeave={leave}>
     {onToggleStar && (
       <button type="button" className="cs-comp-star" onClick={() => onToggleStar(ad)} aria-pressed={Boolean(ad.starred)}
-        title={ad.starred ? "Remove from swipe file" : "Add to swipe file"} aria-label={ad.starred ? "Remove from swipe file" : "Add to swipe file"}>
+        title={starLabel} aria-label={starLabel}>
         <Star className="h-3.5 w-3.5" fill={ad.starred ? "currentColor" : "none"} />
       </button>
     )}
@@ -376,7 +561,7 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
           {/* "Unranked" says nothing yet, so it is left off the card. */}
           {ad.winnerTier !== "unranked" && <TierBadge tier={ad.winnerTier} />}
           <span className="cs-comp-tag">{isRestricted(ad) ? "Restricted" : MEDIA_LABEL[ad.mediaType] || ad.mediaType}</span>
-          {ad.collationCount > 1 && <span className="cs-comp-tag" title="Meta groups ads that share this creative and text; this is how many the brand is running">{ad.collationCount} variants</span>}
+          {ad.collationCount > 1 && <span className="cs-comp-tag" title={variantsHint}>{ad.collationCount} variants</span>}
         </span>
         <span className="cs-comp-card__source">
           {ad.brandName}
@@ -449,13 +634,13 @@ function useGenerateFromAd(ad, clientId, productId) {
 }
 
 /** Small generate buttons along the foot of an ad card. */
-function CardGenerateButtons({ ad, clientId, productId = null }) {
+function CardGenerateButtons({ ad, clientId, productId = null, paper = false }) {
   const { options, blocked, busy, choose, dialog } = useGenerateFromAd(ad, clientId, productId);
   if (!options.length) return null;
   return (
-    <div className="cs-comp-card__actions">
+    <div className={paper ? "csp-is-card__actions" : "cs-comp-card__actions"}>
       {options.map((o) => (
-        <button key={o.kind} type="button" className="cs-comp-card__action" disabled={Boolean(blocked) || Boolean(busy)} onClick={() => choose(o)}
+        <button key={o.kind} type="button" className={paper ? "csp-is-card__action" : "cs-comp-card__action"} disabled={Boolean(blocked) || Boolean(busy)} onClick={() => choose(o)}
           title={blocked || `Generate a ${o.label.toLowerCase()} from this ad: ${o.hint.toLowerCase()}`}>
           {busy === o.kind ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}{o.label}
         </button>
@@ -464,11 +649,13 @@ function CardGenerateButtons({ ad, clientId, productId = null }) {
     </div>
   );
 }
-CardGenerateButtons.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string };
+CardGenerateButtons.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string, paper: PropTypes.bool };
 
 /** Inline video: a fresh link is fetched when play is pressed (only a poster frame is stored). */
-function AdMedia({ ad, clientId }) {
+function AdMedia({ ad, clientId, paper = false }) {
   const [state, setState] = useState({ status: "idle" });
+  const box = paper ? "csp-adp__media csp-is-media" : "cs-comp-drawer__media";
+  const blank = paper ? "csp-adp__media-empty" : "cs-ad-drawer__media-empty";
   useEffect(() => { setState({ status: "idle" }); }, [ad.id]);
   const play = async () => {
     setState({ status: "loading" });
@@ -476,22 +663,22 @@ function AdMedia({ ad, clientId }) {
     catch (e) { setState({ status: "failed", message: e.message }); }
   };
   if (isRestricted(ad)) {
-    return <div className="cs-comp-drawer__media"><div className="cs-comp-drawer__restricted"><EyeOff className="h-5 w-5" /><span>{RESTRICTED_NOTE}</span></div></div>;
+    return <div className={box}><div className="cs-comp-drawer__restricted"><EyeOff className="h-5 w-5" /><span>{RESTRICTED_NOTE}</span></div></div>;
   }
   if (ad.mediaType !== "video") {
-    return <div className="cs-comp-drawer__media">{ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" /> : <div className="cs-ad-drawer__media-empty">No preview</div>}</div>;
+    return <div className={box}>{ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" /> : <div className={blank}>No preview</div>}</div>;
   }
   if (state.status === "ready") {
     return (
-      <div className="cs-comp-drawer__media">
+      <div className={box}>
         <video src={state.url} poster={ad.thumbnailUrl || undefined} controls autoPlay playsInline
           onError={() => setState({ status: "failed", message: "This video could not be played here." })} />
       </div>
     );
   }
   return (
-    <div className="cs-comp-drawer__media">
-      {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" /> : <div className="cs-ad-drawer__media-empty" />}
+    <div className={box}>
+      {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" /> : <div className={blank} />}
       {state.status === "failed" ? (
         <div className="cs-comp-drawer__failed">
           <div>{state.message}<br /><a href={ad.adLibraryUrl} target="_blank" rel="noopener noreferrer">Open in Ad Library</a></div>
@@ -504,7 +691,7 @@ function AdMedia({ ad, clientId }) {
     </div>
   );
 }
-AdMedia.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired };
+AdMedia.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, paper: PropTypes.bool };
 
 function Field({ label, children }) {
   if (!children || (Array.isArray(children) && !children.length)) return null;
@@ -512,11 +699,18 @@ function Field({ label, children }) {
 }
 Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
 
+/** Paper look: a labelled paragraph of the ad panel; nothing when it has no text. */
+function PaperField({ label, children }) {
+  if (!children || (Array.isArray(children) && !children.length)) return null;
+  return <div><small>{label}</small><p>{children}</p></div>;
+}
+PaperField.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
+
 /** "Make something like this" at the foot of the drawer (see useGenerateFromAd), plus the swipe file button. */
-function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
+function GenerateActions({ ad, clientId, productId, onToggleStar = null, paper = false }) {
   const { options, blocked, busy, choose, dialog } = useGenerateFromAd(ad, clientId, productId);
   const swipeButton = onToggleStar && (
-    <button type="button" className={`cs-weekly-static-button cs-comp-swipe ${ad.starred ? "is-starred" : ""}`} onClick={onToggleStar} aria-pressed={Boolean(ad.starred)}>
+    <button type="button" className={`${paper ? "csp-btn is-quiet csp-is-swipe" : "cs-weekly-static-button cs-comp-swipe"} ${ad.starred ? "is-starred" : ""}`} onClick={onToggleStar} aria-pressed={Boolean(ad.starred)}>
       <Star className="h-4 w-4" fill={ad.starred ? "currentColor" : "none"} />{ad.starred ? "Remove from swipe file" : "Add to swipe file"}
     </button>
   );
@@ -531,7 +725,7 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
           </button>
         </DropdownMenuTrigger>
         {/* Above the drawer (z 51): the app's menus sit at 50 and would open behind it. */}
-        <DropdownMenuContent align="start" side="top" sideOffset={8} className="cs-select-content cs-comp-options bg-white" style={{ zIndex: 60 }}>
+        <DropdownMenuContent align="start" side="top" sideOffset={8} className={paper ? "cs-select-content cs-comp-options csp-is-menu bg-white" : "cs-select-content cs-comp-options bg-white"} style={{ zIndex: 60 }}>
           {options.map((o) => (
             <DropdownMenuItem key={o.kind} className="cs-comp-option" onSelect={() => choose(o)}>
               <span className="grid flex-1 gap-0.5">
@@ -543,17 +737,18 @@ function GenerateActions({ ad, clientId, productId, onToggleStar = null }) {
         </DropdownMenuContent>
       </DropdownMenu>
       {swipeButton}
-      {blocked && <p className="cs-comp-note">{blocked}</p>}
+      {blocked && <p className={paper ? undefined : "cs-comp-note"}>{blocked}</p>}
       {dialog}
     </footer>
   );
 }
-GenerateActions.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string, onToggleStar: PropTypes.func };
+GenerateActions.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string, onToggleStar: PropTypes.func, paper: PropTypes.bool };
 
 export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, onChanged }) {
   const [ad, setAd] = useState(null);
   const [error, setError] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const paper = usePaperTheme();
 
   const load = async () => {
     try { const r = await creativeApi.getCompetitorAd(adId, clientId); setAd(r.ad); } catch (e) { setError(e.message); }
@@ -589,6 +784,120 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
   };
   const formula = ad?.hookFormula || {};
   const hook = ad ? ad.firstSpokenSentence || ad.firstOverlayHeadline || ad.title : "";
+  const panelTitle = ad ? `${ad.brandName} · ${isRestricted(ad) ? "restricted" : MEDIA_LABEL[ad.mediaType] || ad.mediaType} ad` : "Ad";
+  const hookWhy = [formula.pattern_interrupt, formula.qualifier, formula.gap].filter(Boolean).join(" ");
+  const structure = ad ? (ad.buildingBlocks || []).map(humanize).join(" → ") : "";
+  const variantsTitle = "Open this ad in the Ad Library, where Meta lists the ads that use this creative and text";
+  const signalsNote = <>Tier, rank and days running are signals. Meta publishes no spend or results for other brands&apos; ads.</>;
+  const restrictedNote = "There is no creative to analyze: Meta withholds it from logged-out viewers. The primary text above is all the Ad Library gives for this ad.";
+  const analyzeNote = ad?.analysisStatus === "failed" ? "The last analysis failed." : "Only a brand's top ads are analyzed automatically.";
+
+  if (paper) {
+    const reads = ad ? [
+      ["Hook type", ad.hookStyle && humanize(ad.hookStyle)],
+      ["Format", ad.conceptClassification],
+      ["Awareness stage", ad.awarenessStage && humanize(ad.awarenessStage)],
+      ["Emotion", ad.emotionalTrigger],
+    ].filter(([, value]) => value) : [];
+    return (
+      <DialogPrimitive.Root open={Boolean(adId)} onOpenChange={(open) => { if (!open) onClose(); }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="csp-adp-overlay" />
+          <DialogPrimitive.Content className="csp-scope csp-adp" aria-describedby={undefined}>
+            <header className="csp-adp__header">
+              <div className="csp-adp__bar">
+                <div className="csp-tagrow">
+                  {ad && <>
+                    <PaperTier tier={ad.winnerTier} />
+                    <PaperMedia ad={ad} />
+                    {ad.isActive === false && <span className="csp-tag">Stopped</span>}
+                    {ad.isActive == null && <span className="csp-tag is-outline" title="Not seen in the latest refresh; it may still be running.">Status unknown</span>}
+                  </>}
+                </div>
+                {ad && <a href={ad.adLibraryUrl} target="_blank" rel="noopener noreferrer" className="csp-adp__link">Ad Library <ExternalLink /></a>}
+                <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X /></DialogPrimitive.Close>
+              </div>
+              <DialogPrimitive.Title className="csp-adp__title">{panelTitle}</DialogPrimitive.Title>
+            </header>
+            <CsScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+              <div className="csp-adp__body">
+                {error && <p className="csp-is-adp-error" role="alert">{error}</p>}
+                {!ad && !error && <div className="csp-is-adp-loading"><Loader2 className="h-5 w-5 animate-spin" /></div>}
+                {ad && (
+                  <>
+                    <section className="csp-adp__hero">
+                      <AdMedia ad={ad} clientId={clientId} paper />
+                      <div className="csp-adp__lead">
+                        {hook && <div>
+                          <p className="csp-adp__label">Hook</p>
+                          <p className="csp-adp__quote">&ldquo;{hook}&rdquo;</p>
+                        </div>}
+                        <dl className="csp-adp__stats">
+                          {ad.daysRunning != null && <div><dt>{ad.isActive === false ? "Ran for" : "Running"}</dt><dd>{ad.daysRunning}d</dd></div>}
+                          {ad.bestRank != null && <div><dt>Rank by impressions</dt><dd>#{ad.bestRank}</dd></div>}
+                          <div>
+                            <dt>Variants live</dt>
+                            <dd>
+                              {(ad.collationCount || 1) > 1
+                                ? <a href={ad.adLibraryUrl} target="_blank" rel="noopener noreferrer" className="csp-is-statlink" title={variantsTitle}>{ad.collationCount}<ExternalLink /></a>
+                                : 1}
+                            </dd>
+                          </div>
+                        </dl>
+                        <p className="csp-muted">{signalsNote}</p>
+                      </div>
+                    </section>
+
+                    {(ad.title || ad.bodyText || ad.ctaText || ad.landingDomain) && (
+                      <section className="csp-adp__section">
+                        <h3>Copy</h3>
+                        <div className="csp-adp__copy">
+                          <PaperField label="Headline">{ad.title}</PaperField>
+                          <PaperField label="Primary text">{ad.bodyText}</PaperField>
+                          <PaperField label="Button">{ad.ctaText}</PaperField>
+                          <PaperField label="Sends people to">{ad.landingDomain}</PaperField>
+                        </div>
+                      </section>
+                    )}
+
+                    <section className="csp-adp__section">
+                      <h3>Analysis</h3>
+                      {ad.analysisStatus === "analyzed" ? (
+                        <>
+                          {reads.length > 0 && <dl className="csp-adp__facts csp-is-adp-facts">{reads.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+                          <div className="csp-adp__copy">
+                            <PaperField label="Angle">{ad.primaryAngle}</PaperField>
+                            <PaperField label="Offer">{ad.offer}</PaperField>
+                            <PaperField label="Who it speaks to">{ad.audienceSignal}</PaperField>
+                            <PaperField label="Why the hook works">{hookWhy}</PaperField>
+                            <PaperField label="Structure">{structure}</PaperField>
+                            <PaperField label="What it looks like">{ad.mediaDescription}</PaperField>
+                            <PaperField label="Transcript">{ad.transcript}</PaperField>
+                          </div>
+                        </>
+                      ) : pending ? (
+                        <p className="csp-is-pending"><Loader2 className="h-4 w-4 animate-spin" />Analyzing this ad…</p>
+                      ) : isRestricted(ad) ? (
+                        <p className="csp-muted">{restrictedNote}</p>
+                      ) : ad.mediaType === "catalog" || ad.mediaType === "other" ? (
+                        <p className="csp-muted">Catalog ads are product feeds, so they are not analyzed.</p>
+                      ) : (
+                        <div className="csp-is-analyze">
+                          <p className="csp-muted">{analyzeNote}</p>
+                          <button type="button" className="csp-btn is-outline" onClick={analyze} disabled={analyzing}>{analyzing ? "Starting…" : "Analyze this ad"}</button>
+                        </div>
+                      )}
+                    </section>
+                  </>
+                )}
+              </div>
+            </CsScrollArea>
+            {ad && <GenerateActions ad={ad} clientId={clientId} productId={productId} onToggleStar={toggleStar} paper />}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    );
+  }
 
   return (
     <DialogPrimitive.Root open={Boolean(adId)} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -597,7 +906,7 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
         <DialogPrimitive.Content className="cs-ad-drawer" aria-describedby={undefined}>
           <header className="cs-ad-drawer__header">
             <div className="min-w-0">
-              <DialogPrimitive.Title className="cs-ad-drawer__title">{ad ? `${ad.brandName} · ${isRestricted(ad) ? "restricted" : MEDIA_LABEL[ad.mediaType] || ad.mediaType} ad` : "Ad"}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="cs-ad-drawer__title">{panelTitle}</DialogPrimitive.Title>
               {ad && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   <TierBadge tier={ad.winnerTier} />
@@ -626,12 +935,12 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
                           <dt>Variants live</dt>
                           <dd>
                             {(ad.collationCount || 1) > 1
-                              ? <a href={ad.adLibraryUrl} target="_blank" rel="noopener noreferrer" className="cs-comp-stats__link" title="Open this ad in the Ad Library, where Meta lists the ads that use this creative and text">{ad.collationCount}<ExternalLink className="h-3 w-3" /></a>
+                              ? <a href={ad.adLibraryUrl} target="_blank" rel="noopener noreferrer" className="cs-comp-stats__link" title={variantsTitle}>{ad.collationCount}<ExternalLink className="h-3 w-3" /></a>
                               : 1}
                           </dd>
                         </div>
                       </dl>
-                      <p className="cs-comp-note mt-3">Tier, rank and days running are signals. Meta publishes no spend or results for other brands&apos; ads.</p>
+                      <p className="cs-comp-note mt-3">{signalsNote}</p>
                     </div>
                   </div>
 
@@ -657,20 +966,20 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
                         <Field label="Angle">{ad.primaryAngle}</Field>
                         <Field label="Offer">{ad.offer}</Field>
                         <Field label="Who it speaks to">{ad.audienceSignal}</Field>
-                        <Field label="Why the hook works">{[formula.pattern_interrupt, formula.qualifier, formula.gap].filter(Boolean).join(" ")}</Field>
-                        <Field label="Structure">{(ad.buildingBlocks || []).map(humanize).join(" → ")}</Field>
+                        <Field label="Why the hook works">{hookWhy}</Field>
+                        <Field label="Structure">{structure}</Field>
                         <Field label="What it looks like">{ad.mediaDescription}</Field>
                         <Field label="Transcript">{ad.transcript}</Field>
                       </dl>
                     ) : pending ? (
                       <p className="flex items-center gap-2 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Analyzing this ad…</p>
                     ) : isRestricted(ad) ? (
-                      <p className="cs-comp-note">There is no creative to analyze: Meta withholds it from logged-out viewers. The primary text above is all the Ad Library gives for this ad.</p>
+                      <p className="cs-comp-note">{restrictedNote}</p>
                     ) : ad.mediaType === "catalog" || ad.mediaType === "other" ? (
                       <p className="cs-comp-note">Catalog ads are product feeds, so they are not analyzed.</p>
                     ) : (
                       <div className="grid gap-2 justify-items-start">
-                        <p className="cs-comp-note">{ad.analysisStatus === "failed" ? "The last analysis failed." : "Only a brand's top ads are analyzed automatically."}</p>
+                        <p className="cs-comp-note">{analyzeNote}</p>
                         <button type="button" className="cs-weekly-static-button" onClick={analyze} disabled={analyzing}>{analyzing ? "Starting…" : "Analyze this ad"}</button>
                       </div>
                     )}

@@ -113,4 +113,4 @@ export function PaperEmpty({ icon: Icon, title, hint, action }) {
     </div>
   );
 }
-PaperEmpty.propTypes = { icon: PropTypes.elementType, title: PropTypes.string.isRequired, hint: PropTypes.string, action: PropTypes.node };
+PaperEmpty.propTypes = { icon: PropTypes.elementType, title: PropTypes.node.isRequired, hint: PropTypes.string, action: PropTypes.node };

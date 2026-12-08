@@ -57,7 +57,7 @@ const NAV = [
 
 // Tabs already redesigned for the "paper" look lay themselves out on the canvas.
 // The rest keep their existing layout inside one white sheet until they are redone.
-const PAPER_NATIVE_TABS = new Set(["weekly", "intelligence"]);
+const PAPER_NATIVE_TABS = new Set(["weekly", "intelligence", "summary", "products", "monthly", "research", "library", "generate", "inspiration"]);
 
 // Where each finished job's results live (job tracker → "View results").
 const RESULT_TABS = {

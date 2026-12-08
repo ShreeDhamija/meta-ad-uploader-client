@@ -50,11 +50,38 @@
   transition: background-color 260ms ease;
 }
 
-/* Insights sits on a peach canvas; every other tab keeps the beige. */
+/* Each tab sits on its own canvas colour; Weekly keeps the beige. */
 .creative-strategy[data-cs-tab="intelligence"] {
   --csp-canvas: #f0e3db;
   --csp-panel: #fcf8f5;
   --csp-wash: #f9f2ed;
+}
+
+.creative-strategy[data-cs-tab="summary"],
+.creative-strategy[data-cs-tab="library"] {
+  --csp-canvas: #f4f3ee;
+  --csp-panel: #fcfbf9;
+  --csp-wash: #f8f7f3;
+}
+
+.creative-strategy[data-cs-tab="products"],
+.creative-strategy[data-cs-tab="generate"] {
+  --csp-canvas: #e5e3e8;
+  --csp-panel: #faf9fb;
+  --csp-wash: #f3f2f5;
+}
+
+.creative-strategy[data-cs-tab="monthly"],
+.creative-strategy[data-cs-tab="inspiration"] {
+  --csp-canvas: #dce6f0;
+  --csp-panel: #f8fafc;
+  --csp-wash: #eff4f9;
+}
+
+.creative-strategy[data-cs-tab="research"] {
+  --csp-canvas: #e3e8e4;
+  --csp-panel: #f9fbf9;
+  --csp-wash: #f1f5f2;
 }
 
 /* The page behind the app (seen on overscroll) matches the canvas. */
@@ -68,6 +95,14 @@ body[data-cs-theme="paper"][data-cs-tab="intelligence"],
 html:has(body[data-cs-theme="paper"][data-cs-tab="intelligence"]) {
   background-color: #f0e3db;
 }
+
+body[data-cs-theme="paper"][data-cs-tab="summary"], html:has(body[data-cs-theme="paper"][data-cs-tab="summary"]),
+body[data-cs-theme="paper"][data-cs-tab="library"], html:has(body[data-cs-theme="paper"][data-cs-tab="library"]) { background-color: #f4f3ee; }
+body[data-cs-theme="paper"][data-cs-tab="products"], html:has(body[data-cs-theme="paper"][data-cs-tab="products"]),
+body[data-cs-theme="paper"][data-cs-tab="generate"], html:has(body[data-cs-theme="paper"][data-cs-tab="generate"]) { background-color: #e5e3e8; }
+body[data-cs-theme="paper"][data-cs-tab="monthly"], html:has(body[data-cs-theme="paper"][data-cs-tab="monthly"]),
+body[data-cs-theme="paper"][data-cs-tab="inspiration"], html:has(body[data-cs-theme="paper"][data-cs-tab="inspiration"]) { background-color: #dce6f0; }
+body[data-cs-theme="paper"][data-cs-tab="research"], html:has(body[data-cs-theme="paper"][data-cs-tab="research"]) { background-color: #e3e8e4; }
 
 /*
  * The app resets every focused button's border and shadow to grey. New
@@ -472,6 +507,19 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   max-width: 1360px;
   margin-right: auto;
   margin-left: auto;
+}
+
+/* Generate is a workspace: it uses the whole window. */
+.creative-strategy[data-cs-tab="generate"] .csp-main.is-native .csp-topbar,
+.creative-strategy[data-cs-tab="generate"] .csp-main.is-native .csp-page {
+  max-width: none;
+}
+
+.csp-page.is-fixed > .csp-fill {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
 }
 
 .csp-header {
@@ -1489,29 +1537,30 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   width: auto;
   min-width: 200px;
   max-width: 320px;
-  height: 44px;
-  min-height: 44px;
-  gap: 12px;
-  padding: 0 16px 0 20px;
+  height: 40px;
+  min-height: 40px;
+  gap: 10px;
+  padding: 0 14px 0 18px;
   border-radius: 999px;
-  color: var(--csp-ink);
-  background-color: rgba(0, 0, 0, 0.07) !important;
-  font-size: 16px;
-  font-weight: 500;
+  color: var(--csp-ink-70);
+  background-color: rgba(255, 255, 255, 0.5) !important;
+  font-size: 15px;
+  font-weight: 400;
   letter-spacing: -0.01em;
   transition: background-color 150ms ease;
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:hover:not(:disabled),
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-state="open"] {
-  background-color: rgba(0, 0, 0, 0.11) !important;
+  color: var(--csp-ink);
+  background-color: rgba(255, 255, 255, 0.9) !important;
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:disabled,
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-disabled] {
   border-color: transparent !important;
   color: var(--csp-ink-45) !important;
-  background-color: rgba(0, 0, 0, 0.04) !important;
+  background-color: rgba(255, 255, 255, 0.28) !important;
   opacity: 1;
 }
 
@@ -1522,20 +1571,22 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 /* Job history and cost: the same pill. */
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control {
   min-width: 0;
-  height: 44px;
-  min-height: 44px;
-  padding: 0 16px 0 18px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px 0 16px;
   border-radius: 999px;
-  color: var(--csp-ink);
-  background: rgba(0, 0, 0, 0.07) !important;
-  font-size: 15px;
+  color: var(--csp-ink-70);
+  background: rgba(255, 255, 255, 0.5) !important;
+  font-size: 14px;
+  font-weight: 400;
   letter-spacing: -0.01em;
   transition: background-color 150ms ease;
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control:hover,
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control[aria-expanded="true"] {
-  background: rgba(0, 0, 0, 0.11) !important;
+  color: var(--csp-ink);
+  background: rgba(255, 255, 255, 0.9) !important;
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-error {
@@ -2867,6 +2918,198 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   color: var(--csp-ink-60);
   font-size: 13px;
   line-height: 1.4;
+}
+
+/* ── 10. Forms, dialogs and loading (shared by every tab) ─────────────────── */
+.csp-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.csp-label {
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.csp-hint {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.csp-input,
+.csp-textarea {
+  --csp-bc: var(--csp-line);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--csp-bc) !important;
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: #fff !important;
+  box-shadow: none !important;
+  font-size: 15px;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 150ms ease;
+}
+
+.csp-input {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.csp-textarea {
+  min-height: 96px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+
+.csp-input::placeholder,
+.csp-textarea::placeholder {
+  color: var(--csp-ink-45);
+}
+
+.csp-input:hover,
+.csp-textarea:hover {
+  --csp-bc: rgba(0, 0, 0, 0.22);
+}
+
+.csp-input:focus,
+.csp-input:focus-visible,
+.csp-input[data-state="open"],
+.csp-textarea:focus,
+.csp-textarea:focus-visible {
+  --csp-bc: var(--csp-accent);
+  border-color: var(--csp-accent) !important;
+}
+
+html body #root .creative-strategy button.csp-input:focus,
+html body #root .creative-strategy button.csp-select:focus {
+  border-color: var(--csp-bc) !important;
+}
+
+/*
+ * Dialogs open outside the app root: give DialogContent "csp-scope csp-dialog"
+ * (with disableSlide) so it gets the tokens. White, rounded, fade only.
+ */
+.csp-dialog {
+  width: calc(100% - 32px);
+  gap: 20px;
+  padding: 32px;
+  border: 0 !important;
+  border-radius: 28px !important;
+  color: var(--csp-ink);
+  background: #fff;
+  box-shadow: 0 24px 64px rgba(38, 33, 28, 0.2), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  -webkit-font-smoothing: antialiased;
+}
+
+.csp-dialog h2 {
+  color: var(--csp-ink);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.03em;
+}
+
+.csp-dialog h2 + p {
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* A dialog whose body scrolls inside ModalScroll. */
+.csp-dialog.is-scroll {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+}
+
+.csp-dialog.is-scroll .cs-modal-scroll__body {
+  gap: 20px;
+  padding: 32px;
+}
+
+.csp-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Tab-level loading. */
+.csp-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 72px 24px;
+  color: var(--csp-ink-60);
+  font-size: 15px;
+}
+
+.csp-loading svg {
+  width: 22px;
+  height: 22px;
+  color: var(--csp-ink-45);
+}
+
+/* A section that is still being worked out. */
+.csp-pending {
+  padding: 24px 28px;
+}
+
+.csp-pending__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.csp-pending__head h3 {
+  color: var(--csp-ink-70);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.csp-pending__head p {
+  margin-top: 4px;
+  color: var(--csp-ink-45);
+  font-size: 14px;
+}
+
+.csp-pending__head svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+}
+
+.csp-pending__rows {
+  display: grid;
+  gap: 10px;
+}
+
+.csp-pending__rows.is-cards {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.csp-pending__card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--csp-wash);
 }
 
 /* ── Narrower windows ─────────────────────────────────────────────────────── */

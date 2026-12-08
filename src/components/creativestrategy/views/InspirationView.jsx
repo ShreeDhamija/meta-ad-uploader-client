@@ -8,7 +8,7 @@
 // analyze inline and are never stored.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Heart, Loader2, Search, Star, Upload } from "lucide-react";
+import { Box, Flame, Heart, Loader2, Search, SlidersHorizontal, Star, Upload } from "lucide-react";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -20,6 +20,8 @@ import { humanize } from "../JsonView";
 import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON, SignalInfo } from "./CompetitorAds";
 import CompetitorBrandPanel from "./CompetitorBrandPanel";
 import { MEDIA_LABEL, TIER_LABEL } from "../competitor-labels";
+import { usePaperLook } from "../theme";
+import "../paper/inspiration.css";
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -37,6 +39,12 @@ function GridSkeleton({ count = 8 }) {
   return <div className="cs-comp-grid" aria-hidden="true">{Array.from({ length: count }, (_, i) => <div key={i} className="cs-comp-skel is-card" />)}</div>;
 }
 GridSkeleton.propTypes = { count: PropTypes.number };
+
+/** The same placeholders in the paper look. */
+function PaperGridSkeleton({ count = 8 }) {
+  return <div className="csp-is-grid" aria-hidden="true">{Array.from({ length: count }, (_, i) => <div key={i} className="csp-skel csp-is-skel-card" />)}</div>;
+}
+PaperGridSkeleton.propTypes = { count: PropTypes.number };
 const EMPTY_FILTERS = { media: [], format: [], hook: [], awareness: [], tier: [], status: [] };
 const VIEWS = [{ value: "tracked", label: "Tracked brands" }, { value: "swipe", label: "Swipe file" }];
 const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest", label: "Newest" }, { value: "longest", label: "Longest running" }, { value: "rank", label: "Top by impressions" }];
@@ -46,8 +54,11 @@ const ANALYSIS_FILTERS = ["format", "hook", "awareness"];
 export default function InspirationView({ ctx }) {
   const { selectedBrandId, selectedProductId, renderHeaderActions } = ctx;
   const models = useRunModels(`${selectedBrandId}:${selectedProductId}`);
+  const paper = usePaperLook();
   const [view, setView] = useState("tracked");
   const [err, setErr] = useState(null);
+  // Paper look: the model choices for the next upload open from the toolbar.
+  const [showModels, setShowModels] = useState(false);
 
   // Uploaded references.
   const [items, setItems] = useState([]);
@@ -146,7 +157,16 @@ export default function InspirationView({ ctx }) {
   });
 
   // Top right of the page: which view.
-  const headerAction = renderHeaderActions(
+  const headerAction = renderHeaderActions(paper ? (
+    <div className="csp-pills" role="tablist" aria-label="Inspiration view">
+      {VIEWS.map((v) => (
+        <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => switchView(v.value)}
+          className={`csp-pill ${view === v.value ? "is-active" : ""}`}>
+          {v.label}
+        </button>
+      ))}
+    </div>
+  ) : (
     <div className="flex items-center gap-3">
       <div className="cs-weekly-switcher" role="tablist" aria-label="Inspiration view">
         {VIEWS.map((v) => (
@@ -157,10 +177,10 @@ export default function InspirationView({ ctx }) {
         ))}
       </div>
     </div>
-  );
+  ));
   // Swipe file only: add an image or video ad of your own.
   const uploadButton = (
-    <button type="button" className="cs-comp-filter" onClick={() => fileRef.current?.click()} disabled={!selectedBrandId || busy}
+    <button type="button" className={paper ? "csp-btn is-primary" : "cs-comp-filter"} onClick={() => fileRef.current?.click()} disabled={!selectedBrandId || busy}
       title="Upload an image or video ad to keep as a reference. Its concept, hook, angle and awareness stage are analyzed.">
       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}{busy ? "Uploading…" : "Add reference"}
     </button>
@@ -247,6 +267,155 @@ export default function InspirationView({ ctx }) {
   // A page that synced fine and has nothing live (the brand advertises from another page).
   const noAdsOnPage = selectedBrandRow && selectedBrandRow.syncState === "ok" && selectedBrandRow.storedAds === 0;
 
+  // Pieces both looks share.
+  const dropdowns = (
+    <>
+      <FilterDropdown label="Media" options={options("media", MEDIA_LABEL)} selected={filters.media} onChange={setFilter("media")} icons={MEDIA_ICON} />
+      <FilterDropdown label="Format" options={options("format")} selected={filters.format} onChange={setFilter("format")} format={(v) => v} />
+      <FilterDropdown label="Hook" options={options("hook")} selected={filters.hook} onChange={setFilter("hook")} />
+      <FilterDropdown label="Awareness" options={options("awareness")} selected={filters.awareness} onChange={setFilter("awareness")} />
+      <FilterDropdown label="Tier" options={options("tier", TIER_LABEL)} selected={filters.tier} onChange={setFilter("tier")} />
+    </>
+  );
+  const sortSelect = (
+    <Select value={sort} onValueChange={setSort}>
+      <SelectTrigger className={paper ? "csp-select csp-is-sort" : "cs-weekly-filter-select cs-panel-select"} aria-label="Sort ads"><SelectValue /></SelectTrigger>
+      <SelectContent className="cs-select-content bg-white">
+        {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+  const allTimeHint = "This brand's best ads ever by impressions, including ones it has stopped running. Fetched from the Ad Library when you turn it on.";
+  const summaryLine = allTimeOn
+    ? (allTime.loading ? "Fetching from the Ad Library…" : `${gridAds.length} all-time top ads by impressions, stopped ones included. Filters and search do not apply here.`)
+    : gridLoading ? "Loading ads…"
+    : swipe
+      ? <>{ads.total} starred {ads.total === 1 ? "ad" : "ads"}{!dropdownFilters && <> and {uploads.length} uploaded {uploads.length === 1 ? "reference" : "references"}</>}{analyzedOnly && " · analyzed ads only"}. Starred ads count 30% more when the app ranks competitor ads for research and weekly strategy.</>
+      : <>{ads.total} {ads.total === 1 ? "ad" : "ads"} from {selectedBrandRow ? selectedBrandRow.name : "tracked brands"}{starredOnly && " · starred only"}{analyzedOnly && " · analyzed ads only"}</>;
+  const nothingToShow = !gridLoading && gridAds.length === 0 && uploads.length === 0;
+  const emptyGridState = activeFilterCount > 0 && !allTimeOn
+    ? <EmptyState icon={Heart} title="Nothing matches these filters" hint="Clear a filter to see more ads." />
+    : swipe || starredOnly
+      ? <EmptyState icon={Star} title="Your swipe file is empty" hint="Star an ad from a tracked brand, on its card or in its expanded view, or add a reference of your own: an image or video ad whose concept, hook, angle and awareness stage get analyzed. Images analyze in the background; videos analyze as they upload and are not stored."
+        action={swipe ? <div className="mt-3">{uploadButton}</div> : undefined} />
+      : <EmptyState icon={Heart} title="No ads yet" hint={fetching ? "Fetching ads for the brands you track. This takes a minute or two." : "Nothing to show here yet."} />;
+  const cards = (
+    <>
+      {uploads.map((it) => <UploadedReferenceCard key={it.id} item={it} />)}
+      {gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} clientId={selectedBrandId} productId={selectedProductId || null} />)}
+    </>
+  );
+  const moreLabel = adsLoading ? "Loading…" : `Show more (${ads.total - ads.items.length} left)`;
+  const noBrandsState = !hasBrands && !swipe && (
+    <EmptyState icon={Heart} title="Track a competitor" hint="Use Track a brand above to search for one by name. Its top ads are analyzed, refreshed every week, and used by research and weekly strategy." />
+  );
+  const popups = (
+    <>
+      <AddCompetitorDialog open={addOpen} onOpenChange={setAddOpen} clientId={selectedBrandId} productId={selectedProductId || undefined} initialQuery={addQuery}
+        onAdded={() => { loadBrands(); loadAds(0); }} />
+      <CompetitorAdDrawer adId={openAdId} clientId={selectedBrandId} productId={selectedProductId || null} onClose={() => setOpenAdId(null)} onChanged={() => loadAds(0)} />
+    </>
+  );
+
+  if (paper && !brandsLoaded) {
+    return (
+      <div className="csp-is" aria-busy="true">
+        {headerAction}
+        <ErrorBanner message={err} />
+        <section className="csp-is-tracked">
+          <header className="csp-is-tracked__head"><h2>Tracked brands</h2></header>
+          <div className="csp-is-brands" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="csp-skel csp-is-skel-brand" />)}</div>
+        </section>
+        <section className="csp-is-ads" aria-hidden="true">
+          <div className="csp-skel csp-is-skel-line" />
+          <PaperGridSkeleton count={8} />
+        </section>
+      </div>
+    );
+  }
+
+  if (paper) {
+    return (
+      <div className="csp-is">
+        {headerAction}
+        <input ref={fileRef} type="file" accept="image/*,video/*" onChange={onPick} className="hidden" />
+        <ErrorBanner message={err} />
+
+        {!swipe && (
+          <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter}
+            onSelect={selectBrand} onAdd={() => openAdd()} onChanged={() => { loadBrands(); loadAds(0); }} />
+        )}
+
+        {selectedBrandRow && (
+          <CompetitorBrandPanel key={selectedBrandRow.linkId} brand={selectedBrandRow} clientId={selectedBrandId} productId={selectedProductId || null}
+            onClose={() => selectBrand(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} />
+        )}
+
+        {(swipe || (hasBrands && !noAdsOnPage)) && (
+          <section className="csp-is-ads">
+            <div className="csp-toolbar csp-is-toolbar">
+              {swipe && uploadButton}
+              {selectedBrandRow && (
+                <button type="button" className={`csp-pill ${allTimeOn ? "is-active" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)} title={allTimeHint}>
+                  <Flame />{allTime?.loading ? "Loading…" : "All-time top ads"}
+                </button>
+              )}
+              {!allTimeOn && (
+                <>
+                  {!swipe && (
+                    <button type="button" className={`csp-pill ${starredOnly ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
+                      title="Show only the ads in your swipe file">
+                      <Star fill={starredOnly ? "currentColor" : "none"} />Starred
+                    </button>
+                  )}
+                  {dropdowns}
+                  <div className="csp-is-search">
+                    <Search />
+                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" />
+                  </div>
+                </>
+              )}
+              <div className="csp-is-toolbar__end">
+                {swipe && (
+                  <button type="button" className={`csp-btn is-quiet ${showModels ? "is-on" : ""}`} aria-expanded={showModels} onClick={() => setShowModels((v) => !v)}
+                    title="Models for the next uploaded reference">
+                    <SlidersHorizontal />Models
+                  </button>
+                )}
+                {!allTimeOn && <>{sortSelect}<SignalInfo /></>}
+              </div>
+            </div>
+
+            {swipe && showModels && (
+              <div className="csp-card csp-models">
+                <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next uploaded reference" disabled={busy} />
+              </div>
+            )}
+
+            <div className="csp-is-summary">
+              <span>{summaryLine}</span>
+              {!allTimeOn && activeFilterCount > 0 && <button type="button" className="csp-btn is-quiet is-small" onClick={clearFilters}>Clear filters</button>}
+            </div>
+
+            {gridLoading ? <PaperGridSkeleton count={allTimeOn ? 8 : 12} /> : nothingToShow ? emptyGridState : (
+              <>
+                <div className="csp-is-grid">{cards}</div>
+                {!allTimeOn && ads.nextOffset != null && (
+                  <div className="csp-is-more">
+                    <button type="button" className="csp-btn is-outline" disabled={adsLoading} onClick={() => loadAds(ads.nextOffset)}>{moreLabel}</button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
+        {noBrandsState}
+        {popups}
+      </div>
+    );
+  }
+
   if (!brandsLoaded) {
     return (
       <div className="cs-comp" aria-busy="true">
@@ -291,7 +460,7 @@ export default function InspirationView({ ctx }) {
               {swipe && uploadButton}
               {selectedBrandRow && (
                 <button type="button" className={`cs-comp-filter ${allTimeOn ? "is-active" : ""}`} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
-                  title="This brand's best ads ever by impressions, including ones it has stopped running. Fetched from the Ad Library when you turn it on.">
+                  title={allTimeHint}>
                   <span aria-hidden="true">🔥</span>{allTime?.loading ? "Loading…" : "All-time top ads"}
                 </button>
               )}
@@ -303,22 +472,13 @@ export default function InspirationView({ ctx }) {
                       <Star className="h-3.5 w-3.5" fill={starredOnly ? "currentColor" : "none"} />Starred
                     </button>
                   )}
-                  <FilterDropdown label="Media" options={options("media", MEDIA_LABEL)} selected={filters.media} onChange={setFilter("media")} icons={MEDIA_ICON} />
-                  <FilterDropdown label="Format" options={options("format")} selected={filters.format} onChange={setFilter("format")} format={(v) => v} />
-                  <FilterDropdown label="Hook" options={options("hook")} selected={filters.hook} onChange={setFilter("hook")} />
-                  <FilterDropdown label="Awareness" options={options("awareness")} selected={filters.awareness} onChange={setFilter("awareness")} />
-                  <FilterDropdown label="Tier" options={options("tier", TIER_LABEL)} selected={filters.tier} onChange={setFilter("tier")} />
+                  {dropdowns}
                   <div className="cs-comp-search">
                     <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
                     <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" />
                   </div>
                   <div className="cs-comp-toolbar__end flex items-center gap-1.5">
-                    <Select value={sort} onValueChange={setSort}>
-                      <SelectTrigger className="cs-weekly-filter-select cs-panel-select" aria-label="Sort ads"><SelectValue /></SelectTrigger>
-                      <SelectContent className="cs-select-content bg-white">
-                        {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    {sortSelect}
                     <SignalInfo />
                   </div>
                 </>
@@ -326,34 +486,17 @@ export default function InspirationView({ ctx }) {
             </div>
 
             <div className="cs-comp-summary">
-              <span>
-                {allTimeOn
-                  ? (allTime.loading ? "Fetching from the Ad Library…" : `${gridAds.length} all-time top ads by impressions, stopped ones included. Filters and search do not apply here.`)
-                  : gridLoading ? "Loading ads…"
-                  : swipe
-                    ? <>{ads.total} starred {ads.total === 1 ? "ad" : "ads"}{!dropdownFilters && <> and {uploads.length} uploaded {uploads.length === 1 ? "reference" : "references"}</>}{analyzedOnly && " · analyzed ads only"}. Starred ads count 30% more when the app ranks competitor ads for research and weekly strategy.</>
-                    : <>{ads.total} {ads.total === 1 ? "ad" : "ads"} from {selectedBrandRow ? selectedBrandRow.name : "tracked brands"}{starredOnly && " · starred only"}{analyzedOnly && " · analyzed ads only"}</>}
-              </span>
+              <span>{summaryLine}</span>
               {!allTimeOn && activeFilterCount > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}
             </div>
 
-            {gridLoading ? <GridSkeleton count={allTimeOn ? 8 : 12} /> : gridAds.length === 0 && uploads.length === 0 ? (
-              activeFilterCount > 0 && !allTimeOn
-                ? <EmptyState icon={Heart} title="Nothing matches these filters" hint="Clear a filter to see more ads." />
-                : swipe || starredOnly
-                  ? <EmptyState icon={Star} title="Your swipe file is empty" hint="Star an ad from a tracked brand, on its card or in its expanded view, or add a reference of your own: an image or video ad whose concept, hook, angle and awareness stage get analyzed. Images analyze in the background; videos analyze as they upload and are not stored."
-                    action={swipe ? <div className="mt-3">{uploadButton}</div> : undefined} />
-                  : <EmptyState icon={Heart} title="No ads yet" hint={fetching ? "Fetching ads for the brands you track. This takes a minute or two." : "Nothing to show here yet."} />
-            ) : (
+            {gridLoading ? <GridSkeleton count={allTimeOn ? 8 : 12} /> : nothingToShow ? emptyGridState : (
               <>
-                <div className="cs-comp-grid">
-                  {uploads.map((it) => <UploadedReferenceCard key={it.id} item={it} />)}
-                  {gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} clientId={selectedBrandId} productId={selectedProductId || null} />)}
-                </div>
+                <div className="cs-comp-grid">{cards}</div>
                 {!allTimeOn && ads.nextOffset != null && (
                   <div className="cs-comp-more">
                     <button type="button" className="cs-weekly-static-button" disabled={adsLoading} onClick={() => loadAds(ads.nextOffset)}>
-                      {adsLoading ? "Loading…" : `Show more (${ads.total - ads.items.length} left)`}
+                      {moreLabel}
                     </button>
                   </div>
                 )}
@@ -363,13 +506,8 @@ export default function InspirationView({ ctx }) {
         </section>
       )}
 
-      {!hasBrands && !swipe && (
-        <EmptyState icon={Heart} title="Track a competitor" hint="Use Track a brand above to search for one by name. Its top ads are analyzed, refreshed every week, and used by research and weekly strategy." />
-      )}
-
-      <AddCompetitorDialog open={addOpen} onOpenChange={setAddOpen} clientId={selectedBrandId} productId={selectedProductId || undefined} initialQuery={addQuery}
-        onAdded={() => { loadBrands(); loadAds(0); }} />
-      <CompetitorAdDrawer adId={openAdId} clientId={selectedBrandId} productId={selectedProductId || null} onClose={() => setOpenAdId(null)} onChanged={() => loadAds(0)} />
+      {noBrandsState}
+      {popups}
     </div>
   );
 }
@@ -377,6 +515,41 @@ export default function InspirationView({ ctx }) {
 /** An ad you uploaded yourself, in the swipe file. Details open in place once it is analyzed. */
 function UploadedReferenceCard({ item: it }) {
   const [open, setOpen] = useState(false);
+  const paper = usePaperLook();
+  const details = (
+    <>
+      <Row k="Format" v={it.formatDescription} />
+      <Row k="Visual" v={it.visualStyle} />
+      <Row k="Hook" v={it.hookStyle && humanize(it.hookStyle)} />
+      <Row k="Awareness" v={it.awarenessStage && humanize(it.awarenessStage)} />
+      <Row k="Blocks" v={(it.buildingBlocks || []).join(" → ")} />
+      {it.mediaDescription && <p>{it.mediaDescription}</p>}
+      {it.transcript && <p className="line-clamp-4 whitespace-pre-wrap">{it.transcript}</p>}
+    </>
+  );
+  if (paper) {
+    return (
+      <div className="csp-is-card">
+        <span className="csp-is-card__media">
+          {it.imageUrl ? <img src={it.imageUrl} alt={it.fileName} loading="lazy" /> : it.fileType === "video" ? "Video (not stored)" : "No preview"}
+        </span>
+        <div className="csp-is-card__body">
+          <span className="csp-tagrow">
+            <span className="csp-tag is-accent">Uploaded</span>
+            <span className={`csp-tag ${it.fileType === "video" ? "is-video" : "is-static"}`}>{it.fileType === "video" ? "Video" : "Image"}</span>
+            {it.analysisStatus !== "analyzed" && <span className={`csp-tag ${it.analysisStatus === "failed" ? "is-hot" : "is-warn"}`}>{it.analysisStatus === "failed" ? "Analysis failed" : "Analyzing"}</span>}
+            {it.conceptClassification && <span className="csp-tag">{it.conceptClassification}</span>}
+          </span>
+          {it.primaryAngle && <span className="csp-is-card__hook">{it.primaryAngle}</span>}
+          <span className="csp-is-card__source" title={it.fileName}>{it.fileName}</span>
+          {it.analysisStatus === "analyzed" && (
+            <button type="button" className="csp-is-card__link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "Details"}</button>
+          )}
+          {open && <div className="csp-is-card__details">{details}</div>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="cs-comp-card">
       <span className="cs-comp-card__media">
@@ -395,15 +568,7 @@ function UploadedReferenceCard({ item: it }) {
           <button type="button" className="cs-comp-card__link" onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "Details"}</button>
         )}
         {open && (
-          <div className="cs-comp-card__details">
-            <Row k="Format" v={it.formatDescription} />
-            <Row k="Visual" v={it.visualStyle} />
-            <Row k="Hook" v={it.hookStyle && humanize(it.hookStyle)} />
-            <Row k="Awareness" v={it.awarenessStage && humanize(it.awarenessStage)} />
-            <Row k="Blocks" v={(it.buildingBlocks || []).join(" → ")} />
-            {it.mediaDescription && <p>{it.mediaDescription}</p>}
-            {it.transcript && <p className="line-clamp-4 whitespace-pre-wrap">{it.transcript}</p>}
-          </div>
+          <div className="cs-comp-card__details">{details}</div>
         )}
       </div>
     </div>

@@ -15,6 +15,8 @@ import { useJobs } from "../JobsContext";
 import { TIER_LABEL, adLibraryPageUrl } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
 import { CompetitorCard } from "./ResearchSections";
+import { usePaperLook } from "../theme";
+import "../paper/inspiration.css";
 
 const list = (value) => (Array.isArray(value) ? value.filter((v) => typeof v === "string" && v.trim()) : []);
 const text = (value) => (typeof value === "string" ? value.trim() : "");
@@ -24,6 +26,7 @@ const OWN_FIELDS = new Set(["summary", "how_to_differentiate", "generated_at", "
 
 export default function CompetitorBrandPanel({ brand, clientId, productId = null, onClose, onFindAnother = null }) {
   const { track } = useJobs();
+  const paper = usePaperLook();
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(false);
@@ -77,6 +80,135 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const card = Object.fromEntries(Object.entries(data).filter(([key]) => !OWN_FIELDS.has(key)));
   const source = own ? `Your research on this brand · ${when(blurb?.at)}` : `From your product research · ${when(blurb?.at)}`;
 
+  // The line under the brand's name: handle, counts and its website.
+  const subline = (
+    <>
+      {[brand.igUsername && `@${brand.igUsername}`, brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
+        overview?.counts && `${overview.counts.stored} stored, ${overview.counts.analyzed} analyzed`].filter(Boolean).join(" · ")}
+      {site && (
+        <>
+          {(brand.igUsername || brand.activeAdCount != null || overview?.counts) && " · "}
+          <a href={`https://${site.replace(/^https?:\/\//, "")}`} target="_blank" rel="noopener noreferrer" title={`Open ${site}`}>
+            {site.replace(/^https?:\/\//, "").replace(/^www\./, "")}<ExternalLink className="h-3 w-3" />
+          </a>
+        </>
+      )}
+    </>
+  );
+  const summary = text(data.summary) || text(data.patterns_and_takeaways) || "Research summary";
+  const noAdsNote = (
+    <>
+      We checked Meta&apos;s Ad Library for this page and it has no active ads. Big brands often advertise from a country or product page
+      instead of their main one. Remove this one and track the page that runs the ads.
+    </>
+  );
+  const noResearchNote = fetching
+    ? `Fetching ${brand.name}'s ads from the Ad Library. This takes a minute or two; research works best once it finishes.`
+    : `No research on ${brand.name} yet. Research it for a summary of how it advertises and how your ads can differ.`;
+  const gatedNote = overview && overview.gatedAds > 0 ? (
+    <>
+      {overview.gatedAds} of {overview.counts?.stored ?? overview.gatedAds} stored ads are restricted by Meta: it shows their creative only to logged-in adults (common for health, contraception, alcohol and similar categories).
+      {" "}For those we have the primary text but no image, video, headline or landing page, so they cannot be analyzed or used to generate from. Open them in the Ad Library while signed in to Facebook to see them.
+    </>
+  ) : null;
+  const basisNote = own
+    ? `Written from ${data.ads_used || 0} of this brand's analyzed ads${data.homepage_read ? " and its website" : ""}. Ad Library data has no spend or results, so a "top" ad here means long-running, high-ranked or much-duplicated.`
+    : "This is the brand's entry in your product research. Use Research this brand for a read based on its tracked ads.";
+
+  /* The full research, laid out as the Research page lays out a competitor. Rendered inside the
+     page root so the Research styles apply. */
+  const researchDialog = (
+    <DialogPrimitive.Root open={open && Boolean(blurb)} onOpenChange={setOpen}>
+      <DialogPrimitive.Portal container={typeof document !== "undefined" ? document.querySelector(".creative-strategy") : undefined}>
+        <DialogPrimitive.Overlay className={paper ? "csp-adp-overlay" : "cs-ad-drawer-overlay"} />
+        <DialogPrimitive.Content className={paper ? "csp-dialog csp-is-research-dialog" : "cs-comp-modal"} aria-describedby={undefined}>
+          <header className={paper ? "csp-is-dialog-head" : "cs-ad-drawer__header"}>
+            <div className="min-w-0">
+              <p className={paper ? "csp-eyebrow" : "cs-sm-detail__eyebrow"}>{source}</p>
+              <DialogPrimitive.Title className={paper ? undefined : "cs-ad-drawer__title"}>{brand.name}</DialogPrimitive.Title>
+            </div>
+            <DialogPrimitive.Close className={paper ? "csp-icon-btn" : "cs-ad-drawer__close"} aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
+          </header>
+          <div className={paper ? "csp-is-research-dialog__scroll" : "cs-comp-modal__scroll"}>
+            <div className={paper ? "csp-is-research-dialog__body" : "cs-comp-modal__body"}>
+              {text(data.summary) && <p className={paper ? "csp-adp__prose" : "cs-comp-modal__summary"}>{text(data.summary)}</p>}
+              {differ.length > 0 && (
+                <div className={paper ? "csp-is-differ" : "cs-comp-research cs-comp-modal__differ"}>
+                  <strong>How your ads can differ</strong>
+                  <ul className={paper ? undefined : "cs-comp-bullets"}>{differ.map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
+              )}
+              <CompetitorCard competitor={{ ...card, name: card.name || brand.name, customer_reviews: own ? data.complaints : undefined }} index={0} full />
+              <p className={paper ? "csp-muted" : "cs-comp-note"}>{basisNote}</p>
+            </div>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+
+  if (paper) {
+    return (
+      <section className="csp-card csp-is-panel">
+        <header className="csp-is-panel__head">
+          <div className="csp-is-panel__id">
+            <BrandLogo url={brand.logoUrl} name={brand.name} size={56} />
+            <div className="min-w-0">
+              <h2>{brand.name}{brand.verified && <BadgeCheck className="h-5 w-5 shrink-0 text-sky-500" />}</h2>
+              <p className="csp-is-panel__sub">{subline}</p>
+            </div>
+          </div>
+          <div className="csp-is-panel__actions">
+            <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="csp-btn is-quiet">Ad Library <ExternalLink /></a>
+            {!noAds && !own && (
+              <button type="button" className="csp-btn is-outline" onClick={research} disabled={Boolean(waitingSince) || fetching}>
+                {waitingSince ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                {waitingSince ? "Researching…" : "Research this brand"}
+              </button>
+            )}
+            <button type="button" className="csp-icon-btn" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X /></button>
+          </div>
+        </header>
+
+        {error && <p className="csp-is-adp-error" role="alert">{error}</p>}
+        {!overview && !error && <div className="csp-skel" style={{ height: 84, borderRadius: 18 }} aria-hidden="true" />}
+
+        {overview && noAds && (
+          <div className="csp-is-research">
+            <span className="min-w-0">
+              <span className="csp-is-research__label">This page is not running any ads</span>
+              <span className="csp-is-research__text">{noAdsNote}</span>
+            </span>
+            {onFindAnother && <button type="button" className="csp-btn is-outline" onClick={onFindAnother}>Find another page</button>}
+          </div>
+        )}
+
+        {overview && !noAds && (blurb ? (
+          <button type="button" className="csp-is-research" onClick={() => setOpen(true)} title="Open the full research" aria-haspopup="dialog">
+            <span className="min-w-0">
+              <span className="csp-is-research__label">{source}</span>
+              <span className="csp-is-research__text is-clamped">{summary}</span>
+            </span>
+            <Maximize2 />
+          </button>
+        ) : (
+          <p className="csp-muted">{noResearchNote}</p>
+        ))}
+
+        {gatedNote && <p className="csp-muted">{gatedNote}</p>}
+
+        {overview && !noAds && (tiers.length > 0 || formats.length > 0) && (
+          <div className="csp-tagrow">
+            {tiers.map((t) => <span key={t.value} className="csp-tag csp-is-tier" data-tier={t.value}>{t.count} {TIER_LABEL[t.value] || t.value}</span>)}
+            {formats.map((f) => <span key={f.value} className="csp-tag">{f.count} {f.value}</span>)}
+          </div>
+        )}
+
+        {researchDialog}
+      </section>
+    );
+  }
+
   return (
     <section className="cs-intel-panel cs-comp-brandpanel">
       <header className="cs-comp-brandpanel__head">
@@ -85,16 +217,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           <div className="min-w-0">
             <h2 className="flex items-center gap-1.5">{brand.name}{brand.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" />}</h2>
             <p className="cs-intel-panel__subheader cs-comp-brandpanel__sub">
-              {[brand.igUsername && `@${brand.igUsername}`, brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
-                overview?.counts && `${overview.counts.stored} stored, ${overview.counts.analyzed} analyzed`].filter(Boolean).join(" · ")}
-              {site && (
-                <>
-                  {(brand.igUsername || brand.activeAdCount != null || overview?.counts) && " · "}
-                  <a href={`https://${site.replace(/^https?:\/\//, "")}`} target="_blank" rel="noopener noreferrer" title={`Open ${site}`}>
-                    {site.replace(/^https?:\/\//, "").replace(/^www\./, "")}<ExternalLink className="h-3 w-3" />
-                  </a>
-                </>
-              )}
+              {subline}
             </p>
           </div>
         </div>
@@ -119,10 +242,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
             <div className="cs-comp-research__toggle" style={{ cursor: "default" }}>
               <span className="min-w-0">
                 <span className="cs-comp-research__eyebrow">This page is not running any ads</span>
-                <span className="cs-comp-research__summary">
-                  We checked Meta&apos;s Ad Library for this page and it has no active ads. Big brands often advertise from a country or product page
-                  instead of their main one. Remove this one and track the page that runs the ads.
-                </span>
+                <span className="cs-comp-research__summary">{noAdsNote}</span>
               </span>
               {onFindAnother && <button type="button" className="cs-weekly-static-button shrink-0" onClick={onFindAnother}>Find another page</button>}
             </div>
@@ -134,25 +254,16 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
             <button type="button" className="cs-comp-research__toggle" onClick={() => setOpen(true)} title="Open the full research">
               <span className="min-w-0">
                 <span className="cs-comp-research__eyebrow">{source}</span>
-                <span className="cs-comp-research__summary is-clamped">{text(data.summary) || text(data.patterns_and_takeaways) || "Research summary"}</span>
+                <span className="cs-comp-research__summary is-clamped">{summary}</span>
               </span>
               <Maximize2 className="h-4 w-4 shrink-0" />
             </button>
           </div>
         ) : (
-          <p className="cs-comp-note">
-            {fetching
-              ? `Fetching ${brand.name}'s ads from the Ad Library. This takes a minute or two; research works best once it finishes.`
-              : `No research on ${brand.name} yet. Research it for a summary of how it advertises and how your ads can differ.`}
-          </p>
+          <p className="cs-comp-note">{noResearchNote}</p>
         ))}
 
-        {overview && overview.gatedAds > 0 && (
-          <p className="cs-comp-note">
-            {overview.gatedAds} of {overview.counts?.stored ?? overview.gatedAds} stored ads are restricted by Meta: it shows their creative only to logged-in adults (common for health, contraception, alcohol and similar categories).
-            {" "}For those we have the primary text but no image, video, headline or landing page, so they cannot be analyzed or used to generate from. Open them in the Ad Library while signed in to Facebook to see them.
-          </p>
-        )}
+        {gatedNote && <p className="cs-comp-note">{gatedNote}</p>}
 
         {overview && !noAds && (tiers.length > 0 || formats.length > 0) && (
           <div className="cs-comp-card__tags">
@@ -162,39 +273,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
         )}
       </div>
 
-      {/* The full research, laid out as the Research page lays out a competitor. Rendered inside the
-          page root so the Research styles apply. */}
-      <DialogPrimitive.Root open={open && Boolean(blurb)} onOpenChange={setOpen}>
-        <DialogPrimitive.Portal container={typeof document !== "undefined" ? document.querySelector(".creative-strategy") : undefined}>
-          <DialogPrimitive.Overlay className="cs-ad-drawer-overlay" />
-          <DialogPrimitive.Content className="cs-comp-modal" aria-describedby={undefined}>
-            <header className="cs-ad-drawer__header">
-              <div className="min-w-0">
-                <p className="cs-sm-detail__eyebrow">{source}</p>
-                <DialogPrimitive.Title className="cs-ad-drawer__title">{brand.name}</DialogPrimitive.Title>
-              </div>
-              <DialogPrimitive.Close className="cs-ad-drawer__close" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
-            </header>
-            <div className="cs-comp-modal__scroll">
-              <div className="cs-comp-modal__body">
-                {text(data.summary) && <p className="cs-comp-modal__summary">{text(data.summary)}</p>}
-                {differ.length > 0 && (
-                  <div className="cs-comp-research cs-comp-modal__differ">
-                    <strong>How your ads can differ</strong>
-                    <ul className="cs-comp-bullets">{differ.map((item) => <li key={item}>{item}</li>)}</ul>
-                  </div>
-                )}
-                <CompetitorCard competitor={{ ...card, name: card.name || brand.name, customer_reviews: own ? data.complaints : undefined }} index={0} full />
-                <p className="cs-comp-note">
-                  {own
-                    ? `Written from ${data.ads_used || 0} of this brand's analyzed ads${data.homepage_read ? " and its website" : ""}. Ad Library data has no spend or results, so a "top" ad here means long-running, high-ranked or much-duplicated.`
-                    : "This is the brand's entry in your product research. Use Research this brand for a read based on its tracked ads."}
-                </p>
-              </div>
-            </div>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+      {researchDialog}
     </section>
   );
 }

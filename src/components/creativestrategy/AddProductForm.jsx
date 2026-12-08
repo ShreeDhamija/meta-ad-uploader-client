@@ -18,6 +18,8 @@ import ProductUrlField, { isValidProductUrl, normalizeProductUrl } from "./Produ
 import { ErrorBanner } from "./ui";
 import { AccountSetupFields, useAccountSetupForm } from "./AccountSetup";
 import { AdScopeFields, EMPTY_AD_SCOPE, adScopePayload } from "./AdScopeFields";
+import { usePaperLook } from "./theme";
+import "./paper/products.css";
 
 const TYPES = ["physical", "saas", "info", "service"];
 
@@ -102,6 +104,103 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
     }
   };
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const paper = usePaperLook();
+  const visibleBrands = brands.filter((brand) => `${brand.name} ${brand.metaAdAccountId}`.toLowerCase().includes(accountQuery.trim().toLowerCase()));
+  const pickBrand = (brand) => { setFormBrandId(brand.id); setAccountOpen(false); setAccountQuery(""); setStep(1); };
+  const accountLabel = createBrand?.name || (brandsLoading ? "Loading accounts…" : "Select account");
+  const submitLabel = needsAccountSetup && step === 1 ? "Next" : creating ? "Creating & starting setup…" : "Create Product & Start Setup";
+  const scopeNote = <>Use this when the ad account runs more than one product, or to ignore small tests. It is applied to every run, so other products&apos; ads are never mixed in. Leave it empty to use every ad.</>;
+
+  // Paper look: labelled fields with room between them. Same state and handlers.
+  if (paper) {
+    return (
+      <>
+        {renderHeader?.({ onSetupStep, step, needsAccountSetup, brand: createBrand })}
+        <form onSubmit={add} className="csp-pr-form">
+          {!onSetupStep && !lockedBrandId && (
+            <div className="csp-field">
+              <span className="csp-label" id="cs-pr-account-label">Account</span>
+              <Popover open={accountOpen} onOpenChange={setAccountOpen}>
+                <PopoverTrigger asChild>
+                  <button type="button" role="combobox" aria-expanded={accountOpen} aria-labelledby="cs-pr-account-label" disabled={creating || brandsLoading} className="csp-input csp-pr-combo">
+                    <span className={createBrand ? "" : "is-placeholder"}>{accountLabel}</span><ChevronDown aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="csp-scope csp-pr-pop is-menu z-[60] w-[var(--radix-popover-trigger-width)]">
+                  <Command shouldFilter={false} className="csp-pr-command">
+                    <CommandInput wrapperClassName="csp-pr-command__search" placeholder="Search accounts…" value={accountQuery} onValueChange={setAccountQuery} />
+                    <CommandList className="csp-pr-command__list"><CommandEmpty>No accounts found.</CommandEmpty>
+                      {visibleBrands.map((brand) => (
+                        <CommandItem key={brand.id} value={brand.id} onSelect={() => pickBrand(brand)} className="csp-pr-command__item">
+                          <span className="min-w-0 flex-1 truncate">{brand.name}</span>{createBrandId === brand.id && <Check aria-hidden="true" />}
+                        </CommandItem>
+                      ))}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+              {!createBrand && <span className="csp-hint">Pick the ad account this product belongs to. The rest of the form opens once it&apos;s chosen.</span>}
+            </div>
+          )}
+          {createBrand && <>
+            {!onSetupStep && <>
+              <label className="csp-field">
+                <span className="csp-label">Product name</span>
+                <Input placeholder="e.g. Daily Barrier Cream" value={form.name} onChange={set("name")} className="csp-input" autoFocus />
+              </label>
+              <div className="csp-field">
+                <label className="csp-label" htmlFor="cs-pr-product-url">Product page</label>
+                <ProductUrlField
+                  value={form.url}
+                  onChange={(url) => setForm((f) => ({ ...f, url }))}
+                  adAccountId={createBrand.metaAdAccountId}
+                  disabled={creating}
+                />
+              </div>
+              <div className="csp-field">
+                <span className="csp-label" id="cs-pr-type-label">Product type</span>
+                <Select value={form.productType} onValueChange={(v) => setForm((f) => ({ ...f, productType: v }))}>
+                  <SelectTrigger className="csp-select capitalize" aria-labelledby="cs-pr-type-label">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="cs-select-content bg-white">
+                    {TYPES.map((type) => (
+                      <SelectItem key={type} value={type} className="capitalize">
+                        {type}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <details className="csp-pr-more">
+                <summary>
+                  <Filter aria-hidden="true" />
+                  <span>Filter ads <em>optional</em></span>
+                  <ChevronDown aria-hidden="true" className="csp-pr-more__chevron" />
+                </summary>
+                <div className="csp-pr-more__body">
+                  <p className="csp-hint">{scopeNote}</p>
+                  <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
+                </div>
+              </details>
+            </>}
+            {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} />}
+            <ErrorBanner message={err} />
+            <div className="csp-pr-form__actions">
+              {onSetupStep && (
+                <button type="button" disabled={creating} onClick={() => { setErr(null); setStep(1); }} className="csp-btn is-quiet is-large">
+                  <ArrowLeft aria-hidden="true" /> Back
+                </button>
+              )}
+              <button type="submit" disabled={!form.name.trim() || !urlValid || creating} className="cs-primary-button cs-modal-submit w-full">
+                {submitLabel}
+              </button>
+            </div>
+          </>}
+        </form>
+      </>
+    );
+  }
 
   return (
     <>

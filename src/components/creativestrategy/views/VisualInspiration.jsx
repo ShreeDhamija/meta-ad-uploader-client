@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Upload, Loader2, X } from "lucide-react";
+import { Image as ImageIcon, Upload, Loader2, X } from "lucide-react";
 import { creativeApi } from "@/lib/creativeApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBanner } from "../ui";
+import { usePaperLook } from "../theme";
+import { cn } from "@/lib/utils";
 
 const TABS = [
   { key: "examples", label: "Brand examples", limit: 6 },
@@ -15,6 +17,22 @@ const HELP = {
   products: "Up to 4 images of your actual product, so packaging, product or UI look right in every image.",
   concepts: "A saved inspiration or uploaded ad whose layout you want to copy (never its product). Picking one makes it the layout for that variation in both modes; several rotate across variations.",
 };
+// Class names per look. The markup is shared.
+const LOOK_CLASSIC = {
+  trigger: "cs-visual-link", warn: "text-xs text-amber-800", error: "text-xs text-red-700", dialog: "cs-visual-dialog", tabs: "cs-visual-tabs", panel: "cs-visual-panel",
+  help: "text-sm text-stone-600", action: "cs-library-action", upload: "cs-visual-upload", scraper: "cs-visual-scraper", scraperRow: "cs-visual-scraper-row",
+  status: "text-xs text-stone-600", grid: "cs-visual-grid", card: "cs-visual-card", checkbox: "cs-visual-checkbox", save: "cs-library-action self-start",
+  loading: "py-8 text-center text-sm", empty: "py-8 text-center text-sm text-stone-500", name: "cs-visual-name", remove: "cs-visual-remove",
+  footer: "cs-visual-footer", done: "cs-primary-button cs-visual-done",
+};
+const LOOK_PAPER = {
+  trigger: "csp-btn is-outline csp-gn-wide", warn: "csp-hint csp-gn-warn", error: "csp-hint csp-gn-error", dialog: "csp-scope csp-dialog csp-gn-visual", tabs: "csp-pills csp-gn-pills", panel: "csp-gn-visual__panel",
+  help: "csp-muted", action: "csp-btn is-outline self-start", upload: "csp-gn-drop", scraper: "csp-gn-scraper", scraperRow: "csp-gn-row",
+  status: "csp-hint", grid: "csp-gn-picks", card: "csp-gn-pick", checkbox: "csp-gn-pick__box", save: "csp-btn is-outline is-small self-start",
+  loading: "csp-muted py-8 text-center", empty: "csp-muted py-8 text-center", name: "csp-gn-pick__name", remove: "csp-gn-pick__remove",
+  footer: "csp-gn-visual__foot", done: "cs-primary-button",
+};
+
 const readFile = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result);
@@ -23,6 +41,8 @@ const readFile = (file) => new Promise((resolve, reject) => {
 });
 
 export default function VisualInspiration({ productId, clientId, onChange }) {
+  const paper = usePaperLook();
+  const c = paper ? LOOK_PAPER : LOOK_CLASSIC;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("examples");
   const [sources, setSources] = useState({ examples: [], products: [], concepts: [] });
@@ -171,24 +191,25 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
   };
 
   return <>
-    <button type="button" className="cs-visual-link" onClick={() => setOpen(true)} disabled={!productId}>
+    <button type="button" className={c.trigger} onClick={() => setOpen(true)} disabled={!productId}>
+      {paper && <ImageIcon aria-hidden="true" />}
       Visual inspiration
     </button>
-    {!loading && !loadError && selected.examples.length + selected.products.length + selected.concepts.length === 0 && <p className="text-xs text-amber-800" role="status">Select or upload at least one image to generate ads.</p>}
-    {error && !open && <p className="text-xs text-red-700">{error} Open Visual inspiration to retry.</p>}
+    {!loading && !loadError && selected.examples.length + selected.products.length + selected.concepts.length === 0 && <p className={c.warn} role="status">Select or upload at least one image to generate ads.</p>}
+    {error && !open && <p className={c.error}>{error} Open Visual inspiration to retry.</p>}
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent disableSlide className="cs-visual-dialog" overlayClassName="bg-black/40">
+      <DialogContent disableSlide className={c.dialog} overlayClassName="bg-black/40">
         <DialogHeader><DialogTitle>Visual inspiration</DialogTitle><DialogDescription>Choose the images your static generator will use.</DialogDescription></DialogHeader>
-        <div className="cs-visual-tabs" role="tablist" aria-label="Visual sources">
-          {TABS.map(({ key, label }) => <button key={key} type="button" role="tab" id={`visual-tab-${key}`} aria-controls={`visual-panel-${key}`} aria-selected={tab === key} onClick={() => setTab(key)} className={tab === key ? "is-active" : ""}>{label} <span>{selected[key].length}</span></button>)}
+        <div className={c.tabs} role="tablist" aria-label="Visual sources">
+          {TABS.map(({ key, label }) => <button key={key} type="button" role="tab" id={`visual-tab-${key}`} aria-controls={`visual-panel-${key}`} aria-selected={tab === key} onClick={() => setTab(key)} className={paper ? cn("csp-pill", tab === key && "is-active") : tab === key ? "is-active" : ""}>{label} <span>{selected[key].length}</span></button>)}
         </div>
-        <div role="tabpanel" id={`visual-panel-${tab}`} aria-labelledby={`visual-tab-${tab}`} className="cs-visual-panel">
-          <p className="text-sm text-stone-600">{HELP[tab]}</p>
+        <div role="tabpanel" id={`visual-panel-${tab}`} aria-labelledby={`visual-tab-${tab}`} className={c.panel}>
+          <p className={c.help}>{HELP[tab]}</p>
           <ErrorBanner message={error} />
-          {error && <button type="button" className="cs-library-action" disabled={busy} onClick={() => setRetry((value) => value + 1)}>Reload sources</button>}
+          {error && <button type="button" className={c.action} disabled={busy} onClick={() => setRetry((value) => value + 1)}>Reload sources</button>}
           <>
             <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden disabled={busy || loading} onChange={(event) => { upload(Array.from(event.target.files || [])); event.target.value = ""; }} />
-            <button type="button" className={`cs-visual-upload ${dragging ? "is-dragging" : ""}`} disabled={busy || loading}
+            <button type="button" className={`${c.upload} ${dragging ? "is-dragging" : ""}`} disabled={busy || loading}
               onClick={() => fileInput.current?.click()}
               onDragOver={(event) => { event.preventDefault(); if (!busy && !loading) setDragging(true); }}
               onDragLeave={() => setDragging(false)}
@@ -197,36 +218,36 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
               <span>{busy ? "Uploading…" : tab === "examples" ? "Upload brand ads that show your typography and look — handy before any ads are analyzed" : "Drag & drop files here, or click to select files"}</span>
             </button>
           </>
-          {tab === "products" && <div className="cs-visual-scraper">
-            <label htmlFor="visual-product-url">Import from a product page</label>
-            <div className="cs-visual-scraper-row">
-              <input id="visual-product-url" type="url" placeholder="Paste a product-page URL" value={scrapeUrl} disabled={scrapeBusy || busy} onChange={(event) => setScrapeUrl(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); scrape(); } }} />
-              <button type="button" className="cs-library-action" disabled={scrapeBusy || busy || !scrapeUrl.trim()} onClick={scrape}>{scrapeBusy ? "Working…" : "Fetch images"}</button>
+          {tab === "products" && <div className={c.scraper}>
+            <label htmlFor="visual-product-url" className={paper ? "csp-label" : undefined}>Import from a product page</label>
+            <div className={c.scraperRow}>
+              <input id="visual-product-url" type="url" className={paper ? "csp-input" : undefined} placeholder="Paste a product-page URL" value={scrapeUrl} disabled={scrapeBusy || busy} onChange={(event) => setScrapeUrl(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); scrape(); } }} />
+              <button type="button" className={paper ? "csp-btn is-outline" : "cs-library-action"} disabled={scrapeBusy || busy || !scrapeUrl.trim()} onClick={scrape}>{scrapeBusy ? "Working…" : "Fetch images"}</button>
             </div>
-            {scrapeMessage && <p role="status" className="text-xs text-stone-600">{scrapeMessage}</p>}
+            {scrapeMessage && <p role="status" className={c.status}>{scrapeMessage}</p>}
             {scrapedImages.length > 0 && <>
-              <div className="cs-visual-grid">{scrapedImages.map((image) => <label key={image.url} className={`cs-visual-card ${scrapedSelected.includes(image.url) ? "is-selected" : ""}`}>
+              <div className={c.grid}>{scrapedImages.map((image) => <label key={image.url} className={`${c.card} ${scrapedSelected.includes(image.url) ? "is-selected" : ""}`}>
                 <img src={image.url} alt={image.alt || "Product page image"} loading="lazy" referrerPolicy="no-referrer" />
-                <input type="checkbox" className="cs-visual-checkbox" aria-label={`Select ${image.alt || "product page image"}`} checked={scrapedSelected.includes(image.url)} disabled={scrapeBusy || busy} onChange={() => setScrapedSelected((current) => current.includes(image.url) ? current.filter((url) => url !== image.url) : [...current, image.url])} />
+                <input type="checkbox" className={c.checkbox} aria-label={`Select ${image.alt || "product page image"}`} checked={scrapedSelected.includes(image.url)} disabled={scrapeBusy || busy} onChange={() => setScrapedSelected((current) => current.includes(image.url) ? current.filter((url) => url !== image.url) : [...current, image.url])} />
               </label>)}</div>
-              <button type="button" className="cs-library-action self-start" disabled={scrapeBusy || busy || !scrapedSelected.length} onClick={saveScraped}>Save selected images ({scrapedSelected.length})</button>
+              <button type="button" className={c.save} disabled={scrapeBusy || busy || !scrapedSelected.length} onClick={saveScraped}>Save selected images ({scrapedSelected.length})</button>
             </>}
           </div>}
-          {loading ? <p className="py-8 text-center text-sm">Loading visual sources…</p> : sources[tab].length === 0 ? (tab === "examples" ? <p className="py-8 text-center text-sm text-stone-500">No analyzed image ads yet. Upload a few brand ads above, or run Insights analysis for this brand.</p> : null) : <div className="cs-visual-grid">
+          {loading ? <p className={c.loading}>Loading visual sources…</p> : sources[tab].length === 0 ? (tab === "examples" ? <p className={c.empty}>No analyzed image ads yet. Upload a few brand ads above, or run Insights analysis for this brand.</p> : null) : <div className={c.grid}>
             {sources[tab].map((item) => {
               const checked = selected[tab].includes(item.id);
               const name = item.name || item.description || item.fileName || "Untitled image";
               const disabled = busy || loading || (!checked && selected[tab].length >= TABS.find((entry) => entry.key === tab).limit);
-              return <label key={item.id} className={`cs-visual-card ${checked ? "is-selected" : ""} ${disabled ? "is-disabled" : ""}`}>
+              return <label key={item.id} className={`${c.card} ${checked ? "is-selected" : ""} ${disabled ? "is-disabled" : ""}`}>
                 <img src={item.imageUrl} alt={name} loading="lazy" />
-                <input type="checkbox" className="cs-visual-checkbox" aria-label={`Select ${name}`} checked={checked} disabled={disabled} onChange={() => toggle(item.id)} />
-                <span className="cs-visual-name" title={name}>{item.uploaded ? `Uploaded · ${name}` : name}</span>
-                {item.uploaded && <button type="button" className="cs-visual-remove" aria-label={`Remove ${name}`} disabled={busy} onClick={(event) => { event.preventDefault(); removeExample(item.id); }}><X size={12} /></button>}
+                <input type="checkbox" className={c.checkbox} aria-label={`Select ${name}`} checked={checked} disabled={disabled} onChange={() => toggle(item.id)} />
+                <span className={c.name} title={name}>{item.uploaded ? `Uploaded · ${name}` : name}</span>
+                {item.uploaded && <button type="button" className={c.remove} aria-label={`Remove ${name}`} disabled={busy} onClick={(event) => { event.preventDefault(); removeExample(item.id); }}><X size={12} /></button>}
               </label>;
             })}
           </div>}
         </div>
-        <div className="cs-visual-footer"><span>{selected[tab].length} / {TABS.find((item) => item.key === tab).limit} selected</span><button type="button" className="cs-primary-button cs-visual-done" onClick={() => setOpen(false)}>Done</button></div>
+        <div className={c.footer}><span>{selected[tab].length} / {TABS.find((item) => item.key === tab).limit} selected</span><button type="button" className={c.done} onClick={() => setOpen(false)}>Done</button></div>
       </DialogContent>
     </Dialog>
   </>;

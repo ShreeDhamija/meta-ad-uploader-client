@@ -16,6 +16,8 @@ import { humanize } from "../JsonView";
 import { STAGE_LABELS } from "../strategy-map";
 import { MEDIA_LABEL, adHook } from "../competitor-labels";
 import { BrandLogo, CompetitorAdDrawer, TierBadge } from "./CompetitorAds";
+import { usePaperLook } from "../theme";
+import { PaperSection, StatTiles } from "../paper/parts";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const COLUMN_LABELS = { ...STAGE_LABELS, hifi: "Polished", lofi: "Lo-fi", offer: "Has an offer", no_offer: "No offer" };
@@ -33,6 +35,7 @@ export default function CompetitorMatrix({ ctx }) {
   const [selected, setSelected] = useState(null); // { brandId, stage } — stage is the column key
   const [openAdId, setOpenAdId] = useState(null);
   const [scrolled, setScrolled] = useState(false);
+  const paper = usePaperLook();
   const current = useRef(selectedBrandId);
   current.current = selectedBrandId;
 
@@ -70,6 +73,143 @@ export default function CompetitorMatrix({ ctx }) {
   const brand = selected ? data.brands.find((b) => b.brandId === selected.brandId) : null;
   const cell = brand ? brand.cells[selected.stage] || null : null;
   const columnTotals = Object.fromEntries(stages.map((stage) => [stage, data.brands.reduce((n, b) => n + (b.cells[stage]?.count || 0), 0)]));
+  const adDrawer = <CompetitorAdDrawer adId={openAdId} clientId={selectedBrandId} productId={selectedProductId || null} onClose={() => setOpenAdId(null)} onChanged={() => load(selectedBrandId)} />;
+
+  // Paper: headline counts, then the grid on one white card; a cell opens the same panel shell as an ad.
+  if (paper) {
+    const signal = (key) => data.brands.reduce((n, b) => n + stages.reduce((m, stage) => m + (b.cells[stage]?.[key] || 0), 0), 0);
+    const tiles = [
+      ["Tracked brands", data.brands.length],
+      ["Analyzed ads", data.totals.analyzed],
+      ["Proven ads", signal("proven")],
+      ["Winners", signal("scaling")],
+      ["Left out", data.totals.unplaced || 0],
+    ];
+    return (
+      <>
+        <ErrorBanner message={err} />
+        <StatTiles items={tiles} />
+        <div className="csp-sections">
+          <PaperSection
+            id="cs-ov-brands" title={`Brand × ${dimensionLabel.toLowerCase()}`}
+            description={<>
+              {plural(data.totals.analyzed, "analyzed ad")} from {plural(data.brands.length, "tracked brand")}, {shownBy === "awareness" ? "by the awareness stage each ad speaks to" : `by ${dimensionLabel.toLowerCase()}`}.
+              {" "}Only a brand&apos;s top ads are analyzed, so an empty tile means none of its top ads sit there, not that the brand runs nothing there.
+              {" "}Tiers are signals from Meta&apos;s Ad Library; there is no spend or CPA for other brands&apos; ads.
+              {data.totals.unplaced > 0 && ` ${plural(data.totals.unplaced, "ad")} ${UNPLACED_NOTE[shownBy] || "had no value for this"} and ${data.totals.unplaced === 1 ? "is" : "are"} left out.`}
+            </>}
+            actions={dimensions.length > 1 ? (
+              <>
+                {loading && <Loader2 className="csp-ov-spin animate-spin" />}
+                <Select value={by} onValueChange={compareBy}>
+                  <SelectTrigger className="csp-select csp-ov-select" aria-label="Compare brands by"><SelectValue /></SelectTrigger>
+                  <SelectContent className="cs-select-content bg-white">
+                    {dimensions.map((d) => <SelectItem key={d.key} value={d.key}>Brand × {d.label.toLowerCase()}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </>
+            ) : undefined}
+          >
+            <div className="csp-card csp-ov-board">
+              {columns.length === 0 && <p className="csp-muted">None of the analyzed ads has a {dimensionLabel.toLowerCase()} recorded.</p>}
+              <CsScrollArea axis="x" className="csp-ov-scroll" viewportProps={{ onScroll: (event) => setScrolled(event.currentTarget.scrollLeft > 0) }}>
+                <div className={`csp-ov-grid ${scrolled ? "is-scrolled" : ""}`} style={{ "--sm-cols": stages.length, "--sm-split": -1 }}>
+                  <div className="csp-ov-row is-head" aria-hidden="true">
+                    <div className="csp-ov-colhead csp-ov-pin"><span>Brand</span></div>
+                    {stages.map((stage) => (
+                      <div key={stage} className="csp-ov-colhead" title={labelOf[stage]}>
+                        <strong>{labelOf[stage]}</strong>
+                        <span>{plural(columnTotals[stage], "ad")}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {data.brands.map((b) => (
+                    <div key={b.brandId} className="csp-ov-row">
+                      <div className="csp-ov-rowhead csp-ov-pin">
+                        <BrandLogo url={b.logoUrl} name={b.name} size={36} />
+                        <h3>{b.name}</h3>
+                        <p>
+                          {b.analyzedAds > 0 ? `${plural(b.analyzedAds, "analyzed ad")}` : "No analyzed ads yet"}
+                          {b.activeAdCount != null && <><br />{b.activeAdCount.toLocaleString()} running</>}
+                        </p>
+                      </div>
+                      {stages.map((stage) => {
+                        const c = b.cells[stage] || { count: 0, proven: 0, scaling: 0, ads: [] };
+                        const isSelected = selected?.brandId === b.brandId && selected?.stage === stage;
+                        if (c.count === 0) return <div key={stage} className="csp-ov-cell is-empty" data-verdict="none" aria-label={`${b.name}, ${labelOf[stage]}: no analyzed ads`} />;
+                        return (
+                          <button key={stage} type="button" className={`csp-ov-cell ${isSelected ? "is-selected" : ""}`} onClick={() => setSelected({ brandId: b.brandId, stage })}
+                            aria-label={`${b.name}, ${labelOf[stage]}: ${plural(c.count, "ad")}`}>
+                            <span className="csp-ov-cell__num">{plural(c.count, "ad")}</span>
+                            {c.proven > 0 || c.scaling > 0 ? (
+                              <span className="csp-ov-cell__top">
+                                {c.proven > 0 && <span className="csp-tag is-good">{c.proven} proven</span>}
+                                {c.scaling > 0 && <span className="csp-tag is-video">{c.scaling} {c.scaling === 1 ? "winner" : "winners"}</span>}
+                              </span>
+                            ) : <span className="csp-ov-cell__hint">No strong signal yet</span>}
+                            <span className="csp-ov-cell__foot">
+                              <span className="csp-ov-thumbs">
+                                {c.ads.slice(0, 4).map((ad) => <span key={ad.id}>{ad.thumbnailUrl && <img src={ad.thumbnailUrl} alt="" loading="lazy" />}</span>)}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </CsScrollArea>
+            </div>
+          </PaperSection>
+        </div>
+
+        <DialogPrimitive.Root open={Boolean(cell)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="csp-adp-overlay" />
+            <DialogPrimitive.Content className="csp-scope csp-adp csp-ov-panel" aria-describedby={undefined}>
+              {cell && brand && (
+                <div className="csp-ov-detail">
+                  <header className="csp-adp__header">
+                    <div className="csp-adp__bar">
+                      <div className="csp-tagrow"><span className="csp-muted">Brand × {dimensionLabel.toLowerCase()}</span></div>
+                      <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X /></DialogPrimitive.Close>
+                    </div>
+                    <DialogPrimitive.Title className="csp-adp__title">{brand.name} × {labelOf[selected.stage]}</DialogPrimitive.Title>
+                    <span className="csp-factline"><span>{plural(cell.count, "analyzed ad")}{cell.count > cell.ads.length ? `, strongest ${cell.ads.length} shown` : ""}</span></span>
+                  </header>
+                  <CsScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
+                    <div className="csp-adp__body">
+                      <div className="csp-ov-cmlist">
+                        {cell.ads.map((ad) => (
+                          <button key={ad.id} type="button" className="csp-ov-cmitem" onClick={() => setOpenAdId(ad.id)}>
+                            <span className="csp-ov-cmitem__thumb">{ad.thumbnailUrl && <img src={ad.thumbnailUrl} alt="" loading="lazy" />}</span>
+                            <span className="csp-ov-cmitem__main">
+                              <span className="csp-tagrow">
+                                <TierBadge tier={ad.winnerTier} />
+                                <span className="csp-tag">{MEDIA_LABEL[ad.mediaType] || ad.mediaType}</span>
+                                {ad.daysRunning != null && <span className="csp-tag">{ad.daysRunning}d</span>}
+                              </span>
+                              {adHook(ad) && <span className="csp-ov-cmitem__hook">{adHook(ad)}</span>}
+                              <span className="csp-ov-cmitem__meta">{[ad.primaryAngle, ad.conceptClassification, ad.hookStyle && humanize(ad.hookStyle)].filter(Boolean).join(" · ")}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      {cell.count > cell.ads.length && (
+                        <div><button type="button" className="csp-btn is-outline" onClick={() => goTo("inspiration")}>See all of them in Inspiration</button></div>
+                      )}
+                    </div>
+                  </CsScrollArea>
+                </div>
+              )}
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+
+        {adDrawer}
+      </>
+    );
+  }
 
   return (
     <>
@@ -182,7 +322,7 @@ export default function CompetitorMatrix({ ctx }) {
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
-      <CompetitorAdDrawer adId={openAdId} clientId={selectedBrandId} productId={selectedProductId || null} onClose={() => setOpenAdId(null)} onChanged={() => load(selectedBrandId)} />
+      {adDrawer}
     </>
   );
 }

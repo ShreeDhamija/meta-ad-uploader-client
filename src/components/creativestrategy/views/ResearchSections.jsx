@@ -14,6 +14,7 @@ import {
   Users, UserX, Wrench, Zap,
 } from "lucide-react";
 import { humanize } from "../JsonView";
+import { usePaperLook } from "../theme";
 
 // ── Small value helpers ─────────────────────────────────────────────────────
 
@@ -1231,6 +1232,7 @@ export function researchSectionMeta(type, data) {
  * "View Full Details" is clicked.
  */
 export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
+  const paper = usePaperLook();
   const [full, setFull] = useState(false);
   const toggleRef = useRef(null);
   const blocks = sectionBlocks(type, data, { full, renderPersona, guidelines });
@@ -1240,19 +1242,38 @@ export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
   const toggle = () => {
     if (full) {
       // Collapsing a long section would leave the reader far below it.
-      const article = toggleRef.current?.closest(".cs-research-intel");
-      if (article && article.getBoundingClientRect().top < 0) article.scrollIntoView({ block: "start" });
+      // In paper the section card sits under the sticky jump row.
+      const article = toggleRef.current?.closest(".cs-research-intel, .csp-rs-row");
+      if (article && article.getBoundingClientRect().top < (paper ? 150 : 0)) article.scrollIntoView({ block: "start" });
     }
     setFull((current) => !current);
   };
 
+  const layout = (
+    <div className="cs-research-layout">
+      {visible.map((entry) => (
+        <div key={entry.id} className={`cs-research-layout__cell ${entry.wide ? "is-wide" : ""}`}>{entry.node}</div>
+      ))}
+    </div>
+  );
+
+  // Paper: the same blocks, restyled by the csp-rs-prose wrapper (paper/research.css).
+  if (paper) {
+    return (
+      <div className="csp-rs-prose">
+        {layout}
+        {hasMore && (
+          <button ref={toggleRef} type="button" onClick={toggle} className="csp-btn is-quiet is-on csp-rs-btn csp-rs-more" aria-expanded={full}>
+            {full ? <>Hide details <ChevronUp aria-hidden="true" /></> : <>View full details <ChevronDown aria-hidden="true" /></>}
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
-      <div className="cs-research-layout">
-        {visible.map((entry) => (
-          <div key={entry.id} className={`cs-research-layout__cell ${entry.wide ? "is-wide" : ""}`}>{entry.node}</div>
-        ))}
-      </div>
+      {layout}
       {hasMore && (
         <button ref={toggleRef} type="button" onClick={toggle} className="cs-research-details-button" aria-expanded={full}>
           {full ? <>Hide Details <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /></> : <>View Full Details <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></>}

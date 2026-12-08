@@ -8,7 +8,7 @@ import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { ArrowLeft, Box, Brain, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Brain, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2 } from "lucide-react";
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
@@ -18,6 +18,9 @@ import BrandingEditor from "./BrandingEditor";
 import RunBy from "../run-by";
 import { AccountSetupDialog, goalSummary } from "../AccountSetup";
 import { AdScopeControl } from "../AdScopeFields";
+import { usePaperLook } from "../theme";
+import { PaperEmpty, PaperSection, SectionNav } from "../paper/parts";
+import "../paper/products.css";
 
 const CONTEXT_LABELS = {
   features: "Features",
@@ -28,6 +31,22 @@ const CONTEXT_LABELS = {
   customer_avatars: "Customer avatars",
 };
 const CONTEXT_ORDER = ["features", "benefits", "pain_points", "testimonials", "pricing", "customer_avatars"];
+// Paper look: what each context box is for, and the editor's jump links.
+const CONTEXT_HINTS = {
+  features: "What the product is and does.",
+  benefits: "What customers get out of it.",
+  pain_points: "The problems it solves, in the customer's words.",
+  testimonials: "Reviews and quotes worth reusing.",
+  pricing: "Prices, bundles, offers and guarantees.",
+  customer_avatars: "Who buys it and why.",
+};
+const EDIT_SECTIONS = [
+  { id: "cs-pr-ads", label: "Ads" },
+  { id: "cs-pr-packaging", label: "Packaging" },
+  { id: "cs-pr-context", label: "Product context" },
+  { id: "cs-pr-brand", label: "Brand guidelines" },
+  { id: "cs-pr-images", label: "Image library" },
+];
 
 export default function ProductsView({ ctx }) {
   const {
@@ -92,6 +111,274 @@ export default function ProductsView({ ctx }) {
     return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-US");
   };
 
+  const paper = usePaperLook();
+  const accountSetupTitle = goalSummary(ctx.selectedBrand) ? `Optimizing for ${goalSummary(ctx.selectedBrand)}` : "Optimization goal, HIPAA and brand notes for every product in this account";
+  const createdText = created?.started
+    ? "We're now reading the product page, analyzing your ads, running research, and writing your copy library and first weekly strategy. It all runs on its own and takes about 10–15 minutes, so you can leave this page."
+    : "The product was created, but its automatic setup couldn't start. Run each step from its tab when you're ready.";
+  const trackerNote = (
+    <p>
+      <strong>Follow along in the job tracker at the top right.</strong> Every step shows up there as it runs. When a step finishes, click <strong>View results</strong> on it to jump straight to what it made.
+    </p>
+  );
+  const deleteText = <>It disappears from every tab and stops getting weekly updates. Any of its jobs that are still running or waiting are cancelled. Your account&apos;s analyzed ads stay, since other products share them.</>;
+  const deleteLabel = <>{deleting && <Loader2 className="h-4 w-4 animate-spin" />}{deleting ? "Deleting…" : "Delete product"}</>;
+  const backToList = () => { if (!ctx.confirmLeave || ctx.confirmLeave()) setTab("products"); };
+
+  // Shared by both looks: the "Add New Product" button and its popup.
+  const addDialog = (
+    <Dialog open={adding} onOpenChange={(open) => { setAdding(open); setErr(null); if (!open) setCreated(null); }}>
+      <DialogTrigger asChild>
+        <button className="cs-primary-button">
+          <Plus className="h-5 w-5" /> Add New Product
+        </button>
+      </DialogTrigger>
+      <DialogContent
+        disableSlide
+        overlayClassName={paper ? "bg-black/40" : "bg-black/45 backdrop-blur-[1px]"}
+        className={paper ? "csp-scope csp-dialog is-scroll csp-pr-dialog" : "cs-modal cs-modal--scroll data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]"}
+      >
+        <ModalScroll>
+        {created ? (
+          paper ? (
+            <>
+              <DialogHeader className="csp-pr-dialog__head">
+                <span className={`csp-pr-mark ${created.started ? "is-good" : ""}`} aria-hidden="true"><Check /></span>
+                <DialogTitle>{created.name} is set up</DialogTitle>
+                <DialogDescription>{createdText}</DialogDescription>
+              </DialogHeader>
+              {created.started && (
+                <div className="csp-pr-note">
+                  <History aria-hidden="true" />
+                  {trackerNote}
+                </div>
+              )}
+              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Got it</button>
+            </>
+          ) : (
+          <>
+            <DialogHeader className="items-center text-center">
+              <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-6 w-6" /></span>
+              <DialogTitle className="text-2xl font-bold tracking-tight">{created.name} is set up</DialogTitle>
+              <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
+                {createdText}
+              </DialogDescription>
+            </DialogHeader>
+            {created.started && (
+              <div className="cs-setup-tracker-note">
+                <History className="h-5 w-5 shrink-0 text-[#854413]" />
+                {trackerNote}
+              </div>
+            )}
+            <DialogFooter>
+              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Got it</button>
+            </DialogFooter>
+          </>
+          )
+        ) : <>
+        <AddProductForm
+          ctx={ctx}
+          lockedBrandId={selectedBrandId || null}
+          onCreated={(result) => {
+            // Explain where setup runs the first time; always say so if it couldn't start.
+            if ((result.firstProduct && result.started) || !result.started) setCreated(result);
+            else setAdding(false);
+          }}
+          renderHeader={({ onSetupStep, step, needsAccountSetup, brand }) => {
+            const title = onSetupStep ? "One-time account setup" : "Add a new product";
+            const description = onSetupStep
+              ? <>We ask this once. It applies to every product in {brand?.name || "this account"}, and you can change it any time with <strong>Edit account setup</strong> on the Products page.</>
+              : "Add the product details and we’ll use them to build its research, insights, and creative strategy.";
+            if (paper) {
+              return (
+                <DialogHeader className="csp-pr-dialog__head">
+                  {needsAccountSetup && <p className="csp-pr-step">Step {step} of 2</p>}
+                  <DialogTitle>{title}</DialogTitle>
+                  <DialogDescription>{description}</DialogDescription>
+                </DialogHeader>
+              );
+            }
+            return (
+              <DialogHeader className="items-center text-center">
+                {needsAccountSetup && <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Step {step} of 2</p>}
+                <DialogTitle className="text-2xl font-bold tracking-tight">{title}</DialogTitle>
+                <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
+                  {description}
+                </DialogDescription>
+              </DialogHeader>
+            );
+          }}
+        />
+        </>}
+        </ModalScroll>
+      </DialogContent>
+    </Dialog>
+  );
+
+  const deleteDialog = (
+    <Dialog open={confirmDelete} onOpenChange={(open) => { if (!deleting) setConfirmDelete(open); }}>
+      {paper ? (
+        <DialogContent disableSlide overlayClassName="bg-black/40" className="csp-scope csp-dialog csp-pr-dialog is-narrow">
+          <DialogHeader className="csp-pr-dialog__head">
+            <span className="csp-pr-mark is-danger" aria-hidden="true"><Trash2 /></span>
+            <DialogTitle>Delete {selectedProduct?.name || "this product"}?</DialogTitle>
+            <DialogDescription>{deleteText}</DialogDescription>
+          </DialogHeader>
+          <div className="csp-pr-dialog__stack">
+            <button type="button" onClick={removeProduct} disabled={deleting} className="cs-primary-button cs-modal-submit cs-danger-solid w-full">{deleteLabel}</button>
+            <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting} className="csp-btn is-quiet is-large">Keep it</button>
+          </div>
+        </DialogContent>
+      ) : (
+        <DialogContent disableSlide overlayClassName="bg-black/45 backdrop-blur-[1px]" className="cs-modal sm:rounded-[32px]">
+          <DialogHeader className="items-center text-center">
+            <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600"><Trash2 className="h-5 w-5" /></span>
+            <DialogTitle className="text-2xl font-bold tracking-tight">Delete {selectedProduct?.name || "this product"}?</DialogTitle>
+            <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
+              {deleteText}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-2 gap-2 sm:flex-col sm:space-x-0">
+            <button type="button" onClick={removeProduct} disabled={deleting} className="cs-primary-button cs-modal-submit cs-danger-solid w-full">
+              {deleteLabel}
+            </button>
+            <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting} className="cs-onboarding__back w-full">Keep it</button>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+
+  const tabsList = (
+    <TabsList className="sr-only">
+      <TabsTrigger value="products">Products</TabsTrigger>
+      <TabsTrigger value="context">Context</TabsTrigger>
+    </TabsList>
+  );
+
+  // Paper look: white product cards on the canvas, and the editor as titled sections.
+  if (paper) {
+    return (
+      <Tabs value={tab} onValueChange={setTab} className="csp-pr">
+        {tab === "products" && (
+          renderHeaderActions(
+            <>
+              {ctx.selectedBrand && (
+                <button type="button" onClick={() => setSetupOpen(true)} className="csp-btn is-quiet" title={accountSetupTitle}>
+                  <Settings2 aria-hidden="true" /> Edit account setup
+                </button>
+              )}
+              <AccountSetupDialog brand={ctx.selectedBrand} open={setupOpen} onOpenChange={setSetupOpen} onSaved={() => reloadBrands()} />
+              {addDialog}
+            </>
+          )
+        )}
+
+        {tabsList}
+
+        <TabsContent value="products" className="mt-0">
+          {!adding && <ErrorBanner message={err} />}
+
+          {!selectedBrandId ? (
+            <EmptyState icon={Box} title="Select an account to view its products" hint="Choose an account above, or link one from the Summary tab." />
+          ) : productsLoading ? (
+            <ViewLoading label="Loading products…" />
+          ) : products.length === 0 ? (
+            <PaperEmpty
+              icon={Box}
+              title="No products yet"
+              hint="Add your first product and we'll build its research, insights and creative strategy."
+              action={<button type="button" onClick={() => setAdding(true)} className="cs-primary-button"><Plus className="h-5 w-5" /> Create Your First Product</button>}
+            />
+          ) : (
+            <>
+              <p className="csp-pr-count">{products.length} product{products.length === 1 ? "" : "s"}{ctx.selectedBrand?.name ? ` in ${ctx.selectedBrand.name}` : ""}{goalSummary(ctx.selectedBrand) ? ` · optimizing for ${goalSummary(ctx.selectedBrand)}` : ""}</p>
+              <div className="csp-pr-grid">
+                {products.map((p) => {
+                  const active = selectedProductId === p.id;
+                  return (
+                    <article key={p.id} className={`csp-card csp-pr-card ${active ? "is-active" : ""}`}>
+                      <header className="csp-pr-card__head">
+                        <button type="button" onClick={() => setSelectedProductId(p.id)} aria-pressed={active} className="csp-pr-card__name" title={active ? "Selected product" : "Select this product"}>
+                          <span>{p.name}</span>
+                          {active && <span className="csp-tag is-accent"><Check aria-hidden="true" />Selected</span>}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Edit ${p.name}`}
+                          onClick={() => {
+                            setSelectedProductId(p.id);
+                            setTab("context");
+                          }}
+                          className="csp-btn is-outline is-small"
+                        >
+                          <Pencil aria-hidden="true" /> Edit
+                        </button>
+                      </header>
+                      <p className="csp-pr-card__meta">Created {formatDate(p.createdAt || p.created_at)}{" "}<RunBy uid={p.createdBy || p.created_by || null} /></p>
+                      <div className="csp-pr-card__links">
+                        <button type="button" onClick={() => selectAndGo(p.id, "intelligence")} className="csp-pr-link">
+                          <Brain aria-hidden="true" /><span>View insights</span><ArrowRight aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={() => selectAndGo(p.id, "weekly")} className="csp-pr-link">
+                          <Route aria-hidden="true" /><span>Weekly strategy</span><ArrowRight aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={() => selectAndGo(p.id, "generate")} className="csp-pr-link">
+                          <ImageIcon aria-hidden="true" /><span>Generate static ads</span><ArrowRight aria-hidden="true" />
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="context" className="mt-0 csp-pr-edit">
+          <div className="csp-pr-edit__head">
+            <button type="button" onClick={backToList} className="csp-btn is-quiet is-small csp-pr-back">
+              <ArrowLeft aria-hidden="true" /> All products
+            </button>
+            {selectedProduct && (
+              <div className="min-w-0">
+                <h2 className="csp-pr-edit__name">{selectedProduct.name}</h2>
+                {selectedProduct.url && (
+                  <a href={selectedProduct.url} target="_blank" rel="noreferrer" className="csp-pr-edit__url">
+                    <span>{selectedProduct.url}</span><ExternalLink aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="csp-toolbar">
+            <SectionNav items={EDIT_SECTIONS} label="Product sections" />
+          </div>
+          <div className="csp-sections">
+            {selectedProduct && (
+              <PaperSection id="cs-pr-ads" title="Ads for this product" card
+                description="Say which of the account's ads belong to this product. It is applied to every run; run Analysis in Insights to rebuild with a new scope.">
+                <AdScopeControl scope={selectedProduct} onSave={saveProductScope} />
+              </PaperSection>
+            )}
+            {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
+            {!adding && err && <ErrorBanner message={err} />}
+            <ContextEditor
+              productId={selectedProductId}
+              productName={selectedProduct?.name}
+              productUrl={selectedProduct?.url}
+              renderHeaderActions={renderHeaderActions}
+              setUnsavedChanges={ctx.setUnsavedChanges}
+              onDelete={() => setConfirmDelete(true)}
+            />
+            <BrandingEditor clientId={selectedBrandId} productId={selectedProductId} productName={selectedProduct?.name} setUnsavedChanges={ctx.setUnsavedChanges} />
+          </div>
+          {deleteDialog}
+        </TabsContent>
+      </Tabs>
+    );
+  }
+
   return (
     <Tabs value={tab} onValueChange={setTab} className="space-y-7">
       {tab === "products" && (
@@ -99,79 +386,17 @@ export default function ProductsView({ ctx }) {
           <div className="flex items-center gap-3">
           {ctx.selectedBrand && (
             <button type="button" onClick={() => setSetupOpen(true)} className="cs-onboarding__back gap-2"
-              title={goalSummary(ctx.selectedBrand) ? `Optimizing for ${goalSummary(ctx.selectedBrand)}` : "Optimization goal, HIPAA and brand notes for every product in this account"}>
+              title={accountSetupTitle}>
               <Settings2 className="h-4 w-4" /> Edit account setup
             </button>
           )}
           <AccountSetupDialog brand={ctx.selectedBrand} open={setupOpen} onOpenChange={setSetupOpen} onSaved={() => reloadBrands()} />
-          <Dialog open={adding} onOpenChange={(open) => { setAdding(open); setErr(null); if (!open) setCreated(null); }}>
-            <DialogTrigger asChild>
-              <button className="cs-primary-button">
-                <Plus className="h-5 w-5" /> Add New Product
-              </button>
-            </DialogTrigger>
-            <DialogContent
-              disableSlide
-              overlayClassName="bg-black/45 backdrop-blur-[1px]"
-              className="cs-modal cs-modal--scroll data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]"
-            >
-              <ModalScroll>
-              {created ? (
-                <>
-                  <DialogHeader className="items-center text-center">
-                    <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-6 w-6" /></span>
-                    <DialogTitle className="text-2xl font-bold tracking-tight">{created.name} is set up</DialogTitle>
-                    <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
-                      {created.started
-                        ? "We're now reading the product page, analyzing your ads, running research, and writing your copy library and first weekly strategy. It all runs on its own and takes about 10–15 minutes, so you can leave this page."
-                        : "The product was created, but its automatic setup couldn't start. Run each step from its tab when you're ready."}
-                    </DialogDescription>
-                  </DialogHeader>
-                  {created.started && (
-                    <div className="cs-setup-tracker-note">
-                      <History className="h-5 w-5 shrink-0 text-[#854413]" />
-                      <p>
-                        <strong>Follow along in the job tracker at the top right.</strong> Every step shows up there as it runs. When a step finishes, click <strong>View results</strong> on it to jump straight to what it made.
-                      </p>
-                    </div>
-                  )}
-                  <DialogFooter>
-                    <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Got it</button>
-                  </DialogFooter>
-                </>
-              ) : <>
-              <AddProductForm
-                ctx={ctx}
-                lockedBrandId={selectedBrandId || null}
-                onCreated={(result) => {
-                  // Explain where setup runs the first time; always say so if it couldn't start.
-                  if ((result.firstProduct && result.started) || !result.started) setCreated(result);
-                  else setAdding(false);
-                }}
-                renderHeader={({ onSetupStep, step, needsAccountSetup, brand }) => (
-                  <DialogHeader className="items-center text-center">
-                    {needsAccountSetup && <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Step {step} of 2</p>}
-                    <DialogTitle className="text-2xl font-bold tracking-tight">{onSetupStep ? "One-time account setup" : "Add a new product"}</DialogTitle>
-                    <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
-                      {onSetupStep
-                        ? <>We ask this once. It applies to every product in {brand?.name || "this account"}, and you can change it any time with <strong>Edit account setup</strong> on the Products page.</>
-                        : "Add the product details and we’ll use them to build its research, insights, and creative strategy."}
-                    </DialogDescription>
-                  </DialogHeader>
-                )}
-              />
-              </>}
-              </ModalScroll>
-            </DialogContent>
-          </Dialog>
+          {addDialog}
           </div>
         )
       )}
 
-      <TabsList className="sr-only">
-        <TabsTrigger value="products">Products</TabsTrigger>
-        <TabsTrigger value="context">Context</TabsTrigger>
-      </TabsList>
+      {tabsList}
 
       <TabsContent value="products" className="mt-0 space-y-5">
         {!adding && <ErrorBanner message={err} />}
@@ -240,7 +465,7 @@ export default function ProductsView({ ctx }) {
       </TabsContent>
 
       <TabsContent value="context" className="mt-0">
-        <ProductEditorNav onBack={() => { if (!ctx.confirmLeave || ctx.confirmLeave()) setTab("products"); }} />
+        <ProductEditorNav onBack={backToList} />
         {selectedProduct && (
           <div className="mb-5">
             <AdScopeControl scope={selectedProduct} onSave={saveProductScope} note="Applied to every run. Run Analysis in Insights to rebuild with a new scope." />
@@ -256,23 +481,7 @@ export default function ProductsView({ ctx }) {
           setUnsavedChanges={ctx.setUnsavedChanges}
           onDelete={() => setConfirmDelete(true)}
         />
-        <Dialog open={confirmDelete} onOpenChange={(open) => { if (!deleting) setConfirmDelete(open); }}>
-          <DialogContent disableSlide overlayClassName="bg-black/45 backdrop-blur-[1px]" className="cs-modal sm:rounded-[32px]">
-            <DialogHeader className="items-center text-center">
-              <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600"><Trash2 className="h-5 w-5" /></span>
-              <DialogTitle className="text-2xl font-bold tracking-tight">Delete {selectedProduct?.name || "this product"}?</DialogTitle>
-              <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
-                It disappears from every tab and stops getting weekly updates. Any of its jobs that are still running or waiting are cancelled. Your account&apos;s analyzed ads stay, since other products share them.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="mt-2 gap-2 sm:flex-col sm:space-x-0">
-              <button type="button" onClick={removeProduct} disabled={deleting} className="cs-primary-button cs-modal-submit cs-danger-solid w-full">
-                {deleting && <Loader2 className="h-4 w-4 animate-spin" />}{deleting ? "Deleting…" : "Delete product"}
-              </button>
-              <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting} className="cs-onboarding__back w-full">Keep it</button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {deleteDialog}
         <div className="mt-7">
           <BrandingEditor clientId={selectedBrandId} productId={selectedProductId} productName={selectedProduct?.name} setUnsavedChanges={ctx.setUnsavedChanges} />
         </div>
@@ -312,11 +521,32 @@ function PackagingEditor({ product, onSaved }) {
     catch (e) { setError(e.message); }
     finally { setSaving(false); }
   };
+  const paper = usePaperLook();
+  const unchanged = draft.trim() === saved.trim();
+  const packagingPlaceholder = "e.g. White squeeze tube with a matte black flip cap. Logo in dark green. Label reads: “Daily Barrier Cream”, “50 ml”.";
+  if (paper) {
+    return (
+      <PaperSection id="cs-pr-packaging" title="Packaging description" card
+        description="Describe the pack in words: its colour, the cap, the logo colour and the exact lines printed on the label. Static ads use this with your product photo to keep the pack and its label text right.">
+        <label className="csp-field">
+          <span className="csp-label">What the pack looks like</span>
+          <textarea value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={packagingPlaceholder} className="csp-textarea csp-pr-textarea" />
+        </label>
+        <ErrorBanner message={error} />
+        <div className="csp-pr-foot">
+          <span className="csp-hint">{unchanged ? `${draft.length} of 2,000 characters` : "Unsaved changes"}</span>
+          <button type="button" onClick={save} disabled={saving || unchanged} className="csp-btn is-primary">
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </PaperSection>
+    );
+  }
   return (
     <section className="cs-context-card mb-5" style={{ minHeight: 0 }}>
       <div className="flex items-center justify-between gap-4">
         <h3 className="cs-context-title">Packaging description</h3>
-        <button type="button" onClick={save} disabled={saving || draft.trim() === saved.trim()} className="cs-context-save">
+        <button type="button" onClick={save} disabled={saving || unchanged} className="cs-context-save">
           {saving ? "Saving…" : "Save"}
         </button>
       </div>
@@ -327,7 +557,7 @@ function PackagingEditor({ product, onSaved }) {
         value={draft}
         maxLength={2000}
         onChange={(e) => setDraft(e.target.value)}
-        placeholder={"e.g. White squeeze tube with a matte black flip cap. Logo in dark green. Label reads: “Daily Barrier Cream”, “50 ml”."}
+        placeholder={packagingPlaceholder}
         className="cs-context-textarea"
         style={{ minHeight: 96, flex: "none" }}
       />
@@ -397,19 +627,84 @@ function ContextEditor({ productId, productName, productUrl, renderHeaderActions
     }
   };
 
+  const paper = usePaperLook();
+  const runButton = (
+    <button
+      type="button"
+      onClick={ingest}
+      disabled={!productId || !productUrl}
+      className="cs-primary-button"
+      title={productUrl ? "" : "Add a product URL first"}
+    >
+      Run Ingestion
+    </button>
+  );
+  const modelControls = <RunModelControls models={models} operations={RUN_OPERATIONS.ingestion} disabled={["queued", "running"].includes(ingestJob?.status)} />;
+
+  if (paper) {
+    return (
+      <>
+        {renderHeaderActions(
+          <>
+            {productId && (
+              <button type="button" onClick={onDelete} className="csp-btn csp-pr-danger" title="Delete this product">
+                <Trash2 aria-hidden="true" /> Delete product
+              </button>
+            )}
+            {runButton}
+          </>
+        )}
+        <PaperSection id="cs-pr-context" title="Product context"
+          description={`What we know about ${productName || "this product"}. Run Ingestion reads the product page and fills these in, or edit each one by hand.`}>
+          <ErrorBanner message={err} />
+          {!productId ? (
+            <EmptyState icon={Box} title="No product selected" hint="Select a product above to edit its context." />
+          ) : loading ? (
+            <ViewLoading label="Loading context…" />
+          ) : (
+            <>
+              <div className="csp-pr-models">{modelControls}</div>
+              <div className="csp-pr-ctx">
+                {CONTEXT_ORDER.map((type) => {
+                  const dirty = drafts[type] !== (intel[type]?.contentText || "");
+                  const isLarge = type === "customer_avatars" || type === "pain_points";
+                  return (
+                    <section key={type} className={`csp-card csp-pr-ctx__card ${isLarge ? "is-large" : ""}`}>
+                      <header className="csp-pr-ctx__head">
+                        <div className="min-w-0">
+                          <h3>
+                            <label htmlFor={`cs-pr-ctx-${type}`}>{CONTEXT_LABELS[type]}</label>
+                            {intel[type]?.isHumanEdited && <span className="csp-tag">Edited</span>}
+                          </h3>
+                          <p className="csp-hint">{CONTEXT_HINTS[type]}</p>
+                        </div>
+                        <button type="button" onClick={() => save(type)} disabled={savingType === type || !dirty} className="csp-btn is-primary is-small">
+                          {savingType === type ? "Saving…" : "Save"}
+                        </button>
+                      </header>
+                      <textarea
+                        id={`cs-pr-ctx-${type}`}
+                        value={drafts[type] ?? ""}
+                        onChange={(e) => setDrafts((d) => ({ ...d, [type]: e.target.value }))}
+                        placeholder={`${CONTEXT_LABELS[type]} — bullet points, or Run ingestion to auto-fill`}
+                        className="csp-textarea csp-pr-textarea"
+                      />
+                    </section>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </PaperSection>
+      </>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {renderHeaderActions(
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={ingest}
-            disabled={!productId || !productUrl}
-            className="cs-primary-button"
-            title={productUrl ? "" : "Add a product URL first"}
-          >
-            Run Ingestion
-          </button>
+          {runButton}
           {productId && (
             <button type="button" onClick={onDelete} className="cs-danger-button" title="Delete this product">
               <Trash2 className="h-4 w-4" /> Delete Product
@@ -418,7 +713,7 @@ function ContextEditor({ productId, productName, productUrl, renderHeaderActions
         </div>
       )}
 
-      {productId && <RunModelControls models={models} operations={RUN_OPERATIONS.ingestion} disabled={["queued", "running"].includes(ingestJob?.status)} />}
+      {productId && modelControls}
       {!productId ? (
         <EmptyState icon={Box} title="No product selected" hint="Select a product above to edit its context." />
       ) : loading ? (

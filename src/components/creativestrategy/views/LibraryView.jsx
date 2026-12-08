@@ -3,9 +3,9 @@
 // with persona / status / date filters and a "create copy template" mode that
 // saves picked headlines + primary texts as a Copy Template for the brand's
 // Meta ad account (the same store Settings → Copy Templates reads).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Archive, BookOpen, Box, Check, ChevronDown, Copy, FilePlus2, Loader2, Sparkles, X } from "lucide-react";
+import { Archive, BookOpen, Box, Check, ChevronDown, Copy, Cpu, FilePlus2, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { creativeApi } from "@/lib/creativeApi";
@@ -19,6 +19,10 @@ import { RUN_OPERATIONS } from "../run-model-operations";
 import { ViewLoading, EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import "./library.css";
+import "../paper/library.css";
+import { cn } from "@/lib/utils";
+import { usePaperLook } from "../theme";
+import { PaperEmpty, PaperFacts, SectionNav } from "../paper/parts";
 import { RunByNote } from "../run-by";
 import { FactWarnings } from "../FactWarnings";
 
@@ -61,8 +65,40 @@ const itemPersonaKeys = (item) => (item.tags || [])
   .filter((tag) => tag.startsWith("persona:"))
   .map((tag) => personaKey(tag.slice("persona:".length)));
 
+// Paper look: section ids for the jump row, and sentence-case names.
+const sectionId = (key) => `csp-lb-${key}`;
+const PAPER_LABELS = { hook: "Hooks", headline: "Headlines", primary_text: "Primary text" };
+const PAPER_SECTIONS = TYPES.map((type) => ({ id: sectionId(type.key), label: PAPER_LABELS[type.key] }));
+
+/** Two columns of cards, one when the page is narrow. Follows the view's own width. */
+function useColumnCount(ref) {
+  const [count, setCount] = useState(2);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return undefined;
+    const update = () => setCount(element.clientWidth >= 760 ? 2 : 1);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return count;
+}
+
+/** Deal items left to right into `count` columns, so reading order runs across the grid. */
+function intoColumns(items, count) {
+  const columns = Array.from({ length: count }, () => []);
+  items.forEach((item, index) => columns[index % count].push(item));
+  return columns;
+}
+
 export default function LibraryView({ ctx }) {
   const { selectedProductId, selectedBrand, renderHeaderActions } = ctx;
+  const paper = usePaperLook();
+  const rootRef = useRef(null);
+  const columnCount = useColumnCount(rootRef);
+  // Paper only: model choices open from the header instead of sitting on the page.
+  const [showModels, setShowModels] = useState(false);
   const adAccountId = selectedBrand?.metaAdAccountId || null;
   const models = useRunModels(selectedProductId);
   const [items, setItems] = useState([]);
@@ -206,16 +242,24 @@ export default function LibraryView({ ctx }) {
   const cancelTemplate = () => { setTemplateMode(false); setPicked({ headline: [], primary_text: [] }); setNameDialogOpen(false); };
   const pickedTotal = picked.headline.length + picked.primary_text.length;
 
-  return (
-    <div className="space-y-5">
-      {renderHeaderActions(
-        <div className="flex flex-wrap items-center gap-3">
+  const resetFilters = () => { setPersonaFilter("all"); setStatusFilter("all"); setSortOrder("newest"); };
+  const templateTarget = selectedBrand?.metaAdAccountName || selectedBrand?.name || "this ad account";
+
+  // The same header actions in both looks; only the classes differ.
+  const header = renderHeaderActions(
+        <div className={paper ? "csp-lb-actions" : "flex flex-wrap items-center gap-3"}>
+          {paper && selectedProductId && (
+            <button type="button" className={cn("csp-btn is-quiet csp-lb-tall", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
+              <Cpu />
+              AI models
+            </button>
+          )}
           <button
             type="button"
             onClick={templateMode ? cancelTemplate : startTemplate}
             disabled={!selectedProductId || !adAccountId || loading || items.length === 0}
             title={!adAccountId ? "This brand has no Meta ad account to save templates to" : undefined}
-            className="cs-library-template-button"
+            className={paper ? "csp-btn is-outline csp-lb-tall" : "cs-library-template-button"}
           >
             {templateMode ? <X className="h-4 w-4" /> : <FilePlus2 className="h-4 w-4" />}
             {templateMode ? "Cancel template" : "Create new template"}
@@ -234,14 +278,14 @@ export default function LibraryView({ ctx }) {
                 </PopoverTrigger>
               </div>
             </PopoverAnchor>
-            <PopoverContent align="end" sideOffset={6} className="cs-library-split__menu">
-              <p className="cs-library-split__menu-label">What to generate</p>
+            <PopoverContent align="end" sideOffset={6} className={paper ? "csp-scope csp-lb-menu" : "cs-library-split__menu"}>
+              <p className={paper ? "csp-lb-menu__label" : "cs-library-split__menu-label"}>What to generate</p>
               {GENERATE_OPTIONS.map((option) => (
                 <button
                   key={option.key}
                   type="button"
                   onClick={() => { setGenerateKey(option.key); setGenerateMenuOpen(false); }}
-                  className={`cs-library-split__option ${generateKey === option.key ? "is-active" : ""}`}
+                  className={`${paper ? "csp-lb-menu__option" : "cs-library-split__option"} ${generateKey === option.key ? "is-active" : ""}`}
                 >
                   <span>{option.label}</span>
                   {generateKey === option.key && <Check className="h-4 w-4" />}
@@ -249,9 +293,154 @@ export default function LibraryView({ ctx }) {
               ))}
             </PopoverContent>
           </Popover>
-          {lastRun && <RunByNote label="Last generated" at={lastRun.at} uid={lastRun.uid} auto={lastRun.auto} className="w-full text-right text-[11px] text-neutral-500" />}
-        </div>
-      )}
+          {lastRun && <RunByNote label="Last generated" at={lastRun.at} uid={lastRun.uid} auto={lastRun.auto} className={paper ? "csp-lb-runby" : "w-full text-right text-[11px] text-neutral-500"} />}
+        </div>,
+  );
+
+  const dialog = (
+    <TemplateNameDialog
+      open={nameDialogOpen}
+      onOpenChange={setNameDialogOpen}
+      adAccountId={adAccountId}
+      picked={picked}
+      onSaved={(name) => {
+        toast.success(`Template "${name}" saved to Copy Templates for this ad account`);
+        cancelTemplate();
+      }}
+    />
+  );
+
+  // One card, with the same props in both looks.
+  const renderCard = (item, type, selectable) => (
+    <LibraryCard
+      key={item.id}
+      item={item}
+      updating={updating}
+      setStatus={setStatus}
+      personaLabels={personaLabels}
+      selectable={selectable}
+      picked={selectable && isPicked(item)}
+      pickDisabled={selectable && !isPicked(item) && picked[type.key].length >= MAX_PER_TYPE}
+      onTogglePick={() => togglePicked(item)}
+    />
+  );
+
+  if (paper) {
+    const hasItems = Boolean(selectedProductId) && !loading && items.length > 0;
+    return (
+      <div ref={rootRef} className="csp-lb">
+        {header}
+        {selectedProductId && showModels && (
+          <div className="csp-card csp-models csp-lb-models">
+            <RunModelControls models={models} operations={RUN_OPERATIONS.library} disabled={Boolean(jobActive)} />
+          </div>
+        )}
+        <ErrorBanner message={err} />
+
+        {hasItems && (templateMode ? (
+          <div className="csp-toolbar csp-lb-toolbar" role="region" aria-label="Create copy template">
+            <div className="csp-card csp-lb-picker">
+              <div className="min-w-0">
+                <p className="csp-lb-picker__title">Pick up to {MAX_PER_TYPE} headlines and {MAX_PER_TYPE} primary texts</p>
+                <PaperFacts items={[
+                  `Headlines ${picked.headline.length}/${MAX_PER_TYPE}`,
+                  `Primary text ${picked.primary_text.length}/${MAX_PER_TYPE}`,
+                  `Saved to Copy Templates for ${templateTarget}`,
+                ]} />
+              </div>
+              <div className="csp-lb-picker__actions">
+                <button type="button" onClick={cancelTemplate} className="csp-btn is-quiet">Cancel</button>
+                <button type="button" onClick={() => setNameDialogOpen(true)} disabled={pickedTotal === 0} className="cs-primary-button">Save template</button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="csp-toolbar csp-lb-toolbar">
+            <div className="csp-pills" role="group" aria-label="Status">
+              {STATUS_FILTERS.map((option) => (
+                <button key={option.key} type="button" onClick={() => setStatusFilter(option.key)} aria-pressed={statusFilter === option.key} className={cn("csp-pill", statusFilter === option.key && "is-active")}>
+                  {option.label} <span>{statusCounts[option.key] || 0}</span>
+                </button>
+              ))}
+            </div>
+            <div className="csp-lb-toolbar__side">
+              {filtersActive && <button type="button" onClick={resetFilters} className="csp-btn is-quiet is-small">Clear filters</button>}
+              <Select value={personaFilter} onValueChange={setPersonaFilter}>
+                <SelectTrigger className="csp-select csp-lb-select" aria-label="Persona">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="cs-select-content bg-white">
+                  <SelectItem value="all">All personas</SelectItem>
+                  {personaOptions.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={sortOrder} onValueChange={setSortOrder}>
+                <SelectTrigger className="csp-select csp-lb-select" aria-label="Sort by date generated">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="cs-select-content bg-white">
+                  <SelectItem value="newest">Newest first</SelectItem>
+                  <SelectItem value="oldest">Oldest first</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="csp-lb-toolbar__jump">
+              <SectionNav items={PAPER_SECTIONS} label="Copy types" />
+            </div>
+          </div>
+        ))}
+
+        {!selectedProductId ? (
+          <EmptyState icon={Box} title="No product selected" hint="Select a product above to generate and manage copy." className="min-h-[420px]" />
+        ) : loading ? (
+          <ViewLoading label="Loading library…" className="min-h-[420px]" />
+        ) : items.length === 0 ? (
+          <PaperEmpty icon={BookOpen} title="Nothing in the library yet" hint="Generate the library to fill it with hooks, headlines and primary text." />
+        ) : (
+          <div className="csp-lb-groups">
+            {TYPES.map((type) => {
+              const list = grouped[type.key] || [];
+              const selectable = templateMode && TEMPLATE_TYPES.includes(type.key);
+              const hasAny = items.some((item) => item.itemType === type.key);
+              const label = PAPER_LABELS[type.key];
+              return (
+                <section key={type.key} id={sectionId(type.key)} className={cn("csp-lb-group", templateMode && !selectable && "is-dimmed")}>
+                  <header className="csp-lb-group__head">
+                    <h2>
+                      {label}
+                      <span>{list.length}</span>
+                      {selectable && <span className="csp-tag is-accent">{picked[type.key].length}/{MAX_PER_TYPE} picked</span>}
+                    </h2>
+                    <p>{templateMode && !selectable ? "Not part of copy templates" : type.description}</p>
+                  </header>
+                  {list.length === 0 ? (
+                    <div className="csp-lb-none">
+                      <strong>No {label.toLowerCase()} {hasAny ? "match these filters" : "yet"}</strong>
+                      <span>{hasAny ? "Change or clear the filters above." : "Generate the library to add some."}</span>
+                    </div>
+                  ) : (
+                    <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
+                      {intoColumns(list, columnCount).map((column, index) => (
+                        <div key={index} className="csp-masonry__col">
+                          {column.map((item) => renderCard(item, type, selectable))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
+
+        {dialog}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={rootRef} className="space-y-5">
+      {header}
       {selectedProductId && <RunModelControls models={models} operations={RUN_OPERATIONS.library} disabled={Boolean(jobActive)} />}
       <ErrorBanner message={err} />
 
@@ -261,7 +450,7 @@ export default function LibraryView({ ctx }) {
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[#3b170b]">Pick up to {MAX_PER_TYPE} headlines and {MAX_PER_TYPE} primary texts</p>
               <p className="mt-0.5 text-xs text-[#6c3403]/75">
-                Headlines {picked.headline.length}/{MAX_PER_TYPE} · Primary text {picked.primary_text.length}/{MAX_PER_TYPE} — saved to Copy Templates for {selectedBrand?.metaAdAccountName || selectedBrand?.name || "this ad account"}.
+                Headlines {picked.headline.length}/{MAX_PER_TYPE} · Primary text {picked.primary_text.length}/{MAX_PER_TYPE} — saved to Copy Templates for {templateTarget}.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -299,7 +488,7 @@ export default function LibraryView({ ctx }) {
               </SelectContent>
             </Select>
             {filtersActive && (
-              <button type="button" onClick={() => { setPersonaFilter("all"); setStatusFilter("all"); setSortOrder("newest"); }} className="cs-weekly-clear">Clear filters</button>
+              <button type="button" onClick={resetFilters} className="cs-weekly-clear">Clear filters</button>
             )}
           </div>
         )
@@ -338,19 +527,7 @@ export default function LibraryView({ ctx }) {
                       </p>
                     </div>
                   ) : (
-                    list.map((item) => (
-                      <LibraryCard
-                        key={item.id}
-                        item={item}
-                        updating={updating}
-                        setStatus={setStatus}
-                        personaLabels={personaLabels}
-                        selectable={selectable}
-                        picked={selectable && isPicked(item)}
-                        pickDisabled={selectable && !isPicked(item) && picked[type.key].length >= MAX_PER_TYPE}
-                        onTogglePick={() => togglePicked(item)}
-                      />
-                    ))
+                    list.map((item) => renderCard(item, type, selectable))
                   )}
                 </div>
               </section>
@@ -359,16 +536,7 @@ export default function LibraryView({ ctx }) {
         </div>
       )}
 
-      <TemplateNameDialog
-        open={nameDialogOpen}
-        onOpenChange={setNameDialogOpen}
-        adAccountId={adAccountId}
-        picked={picked}
-        onSaved={(name) => {
-          toast.success(`Template "${name}" saved to Copy Templates for this ad account`);
-          cancelTemplate();
-        }}
-      />
+      {dialog}
     </div>
   );
 }
@@ -382,6 +550,68 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
   const copyContent = () => {
     navigator.clipboard?.writeText(item.content).catch(() => {});
   };
+  const paper = usePaperLook();
+
+  if (paper) {
+    const created = item.createdAt ? new Date(item.createdAt) : null;
+    const generated = created && !Number.isNaN(created.getTime()) ? `Generated ${created.toLocaleDateString(undefined, { dateStyle: "medium" })}` : null;
+    return (
+      <article
+        className={cn("csp-card csp-lb-card", item.status === "archived" && "is-archived", selectable && "is-selectable", picked && "is-picked", pickDisabled && "is-pick-disabled")}
+        onClick={selectable && !pickDisabled ? onTogglePick : undefined}
+      >
+        <div className="csp-lb-card__top">
+          {selectable && (
+            <Checkbox
+              checked={picked}
+              disabled={pickDisabled}
+              onCheckedChange={onTogglePick}
+              onClick={(event) => event.stopPropagation()}
+              className="csp-lb-checkbox"
+              aria-label="Add to template"
+            />
+          )}
+          <p className="csp-lb-card__text">{item.content}</p>
+          {!selectable && (
+            <button type="button" onClick={copyContent} className="csp-icon-btn" aria-label="Copy text" title="Copy text">
+              <Copy />
+            </button>
+          )}
+        </div>
+        <FactWarnings flags={item.metadata?.fact_flags} className="csp-lb-warn" />
+
+        <div className="csp-lb-card__meta">
+          {(statusLabel || personas.length > 0) && (
+            <span className="csp-tagrow">
+              {statusLabel && <span className={cn("csp-tag", item.status === "approved" ? "is-good" : "is-outline")}>{statusLabel}</span>}
+              {personas.map((key) => <span key={key} className="csp-tag">{personaLabels.get(key) || prettySlug(key)}</span>)}
+            </span>
+          )}
+          <PaperFacts items={[generated]} />
+        </div>
+
+        {!selectable && (
+          <div className="csp-lb-card__actions">
+            {item.status !== "approved" && (
+              <button type="button" onClick={() => setStatus(item.id, "approved")} disabled={Boolean(updating)} className="csp-btn is-outline is-small">
+                {approving ? <Loader2 className="animate-spin" /> : <Check />} Approve
+              </button>
+            )}
+            {item.status !== "archived" && (
+              <button type="button" onClick={() => setStatus(item.id, "archived")} disabled={Boolean(updating)} className="csp-btn is-quiet is-small">
+                {archiving ? <Loader2 className="animate-spin" /> : <Archive />} Archive
+              </button>
+            )}
+            {item.status && item.status !== "draft" && (
+              <button type="button" onClick={() => setStatus(item.id, "draft")} disabled={Boolean(updating)} className="csp-btn is-quiet is-small csp-lb-card__reset">
+                {resetting ? <Loader2 className="animate-spin" /> : <RotateCcw />} {resetting ? "Resetting…" : "Reset to draft"}
+              </button>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
 
   return (
     <article
@@ -446,6 +676,7 @@ function TemplateNameDialog({ open, onOpenChange, adAccountId, picked, onSaved }
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const paper = usePaperLook();
 
   useEffect(() => {
     if (!open || !adAccountId) return undefined;
@@ -488,6 +719,43 @@ function TemplateNameDialog({ open, onOpenChange, adAccountId, picked, onSaved }
       setSaving(false);
     }
   };
+
+  const summary = `${picked.headline.length} headline${picked.headline.length === 1 ? "" : "s"} and ${picked.primary_text.length} primary text${picked.primary_text.length === 1 ? "" : "s"} will be saved to Copy Templates.`;
+
+  if (paper) {
+    return (
+      <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
+        <DialogContent disableSlide className="csp-scope csp-dialog csp-lb-dialog sm:max-w-md">
+          <div>
+            <DialogTitle>Name your template</DialogTitle>
+            <DialogDescription>{summary}</DialogDescription>
+          </div>
+          <form onSubmit={save} className="csp-lb-dialog__form">
+            <div className="csp-field">
+              <label htmlFor="csp-lb-template-name" className="csp-label">Template name</label>
+              <input
+                id="csp-lb-template-name"
+                autoFocus
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="e.g. Spring launch — headline set"
+                maxLength={120}
+                className="csp-input"
+              />
+              {nameTaken && <p className="csp-hint csp-lb-error">A template with this name already exists for this ad account.</p>}
+              {error && <p className="csp-hint csp-lb-error">{error}</p>}
+            </div>
+            <div className="csp-dialog__actions">
+              <button type="button" onClick={() => onOpenChange(false)} disabled={saving} className="csp-btn is-quiet">Cancel</button>
+              <button type="submit" disabled={!canSave} className="cs-primary-button">
+                {saving ? "Saving…" : "Save template"}
+              </button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>

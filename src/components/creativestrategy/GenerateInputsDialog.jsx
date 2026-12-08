@@ -9,6 +9,8 @@ import PropTypes from "prop-types";
 import { Loader2, Sparkles, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { creativeApi } from "@/lib/creativeApi";
+import { usePaperTheme } from "./theme";
+import "./paper/generate.css";
 
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
@@ -19,6 +21,9 @@ const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").
  * undefined when left empty.
  */
 export default function GenerateInputsDialog({ request, productId, onClose, onConfirm }) {
+  // Opened from the ad panel and from Inspiration, so it follows the look, not the tab.
+  const paper = usePaperTheme();
+  const noteClass = paper ? "csp-hint" : "cs-comp-note";
   const [personas, setPersonas] = useState(null); // null while loading
   const [persona, setPersona] = useState("");
   const [notes, setNotes] = useState("");
@@ -52,39 +57,39 @@ export default function GenerateInputsDialog({ request, productId, onClose, onCo
       <DialogPrimitive.Portal>
         {/* Above the ad drawer (z 51) it is opened from. */}
         <DialogPrimitive.Overlay className="cs-ad-drawer-overlay" style={{ zIndex: 60 }} />
-        <DialogPrimitive.Content className="cs-comp-addmodal" style={{ zIndex: 61 }} aria-describedby={undefined}>
-          <header className="cs-comp-addmodal__head">
+        <DialogPrimitive.Content className={paper ? "cs-comp-addmodal csp-scope csp-gn-ask" : "cs-comp-addmodal"} style={{ zIndex: 61 }} aria-describedby={undefined}>
+          <header className={paper ? "csp-gn-ask__head" : "cs-comp-addmodal__head"}>
             <div className="min-w-0">
-              <DialogPrimitive.Title className="cs-ad-drawer__title">{request?.title || "Generate from this ad"}</DialogPrimitive.Title>
-              <p className="cs-comp-note mt-1">Both are optional. The ad stays the reference either way.</p>
+              <DialogPrimitive.Title className={paper ? undefined : "cs-ad-drawer__title"}>{request?.title || "Generate from this ad"}</DialogPrimitive.Title>
+              <p className={paper ? "csp-hint" : "cs-comp-note mt-1"}>Both are optional. The ad stays the reference either way.</p>
             </div>
-            <DialogPrimitive.Close className="cs-ad-drawer__close" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
+            <DialogPrimitive.Close className={paper ? "csp-icon-btn" : "cs-ad-drawer__close"} aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
           </header>
-          <form onSubmit={submit} className="grid gap-3">
-            <label className="cs-gen-inputs__field">
-              <span>Persona</span>
+          <form onSubmit={submit} className={paper ? undefined : "grid gap-3"}>
+            <label className={paper ? "csp-field" : "cs-gen-inputs__field"}>
+              <span className={paper ? "csp-label" : undefined}>Persona</span>
               {personas === null ? (
-                <span className="cs-comp-note flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" />Loading personas…</span>
+                <span className={`${noteClass} flex items-center gap-1.5`}><Loader2 className="h-3 w-3 animate-spin" />Loading personas…</span>
               ) : (
-                <select className="cs-gen-inputs__select" value={persona} onChange={(event) => setPersona(event.target.value)}>
+                <select className={paper ? "csp-input" : "cs-gen-inputs__select"} value={persona} onChange={(event) => setPersona(event.target.value)}>
                   <option value="">Auto (the writer picks)</option>
                   {personas.map((name) => <option key={name} value={name}>{name}{same(name, sourcePersona) ? " (this ad's persona)" : ""}</option>)}
                 </select>
               )}
-              <span className="cs-comp-note">
+              <span className={noteClass}>
                 {personas?.length === 0 ? "No personas yet for this product. Run Research to pick one here."
                   : fromAd ? "Taken from this ad. Pick another to test the same idea on someone else."
                     : persona ? "The brief will be written for this persona only."
                       : "Leave on Auto and the writer chooses from this product's personas."}
               </span>
             </label>
-            <label className="cs-gen-inputs__field">
-              <span>Notes</span>
-              <textarea autoFocus rows={4} maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} className="cs-generate-textarea w-full"
+            <label className={paper ? "csp-field" : "cs-gen-inputs__field"}>
+              <span className={paper ? "csp-label" : undefined}>Notes</span>
+              <textarea autoFocus rows={4} maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} className={paper ? "csp-textarea" : "cs-generate-textarea w-full"}
                 placeholder="Anything the writer should know: what to keep, what to change, an offer to mention…" />
             </label>
-            <div className="cs-gen-inputs__actions">
-              <button type="button" className="cs-weekly-static-button" onClick={onClose}>Cancel</button>
+            <div className={paper ? "csp-dialog__actions" : "cs-gen-inputs__actions"}>
+              <button type="button" className={paper ? "csp-btn is-quiet" : "cs-weekly-static-button"} onClick={onClose}>Cancel</button>
               <button type="submit" className="cs-primary-button" disabled={personas === null}><Sparkles className="h-4 w-4" />Generate</button>
             </div>
           </form>

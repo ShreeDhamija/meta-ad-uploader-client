@@ -1,0 +1,1518 @@
+/*
+ * Research tab, "paper" look (classes prefixed csp-rs-).
+ *
+ * 1. Page            3. Research rows      5. Audience fit
+ * 2. Persona cards   4. Dialogs            6. Long-form content (csp-rs-prose)
+ *
+ * The persona card, persona dialog, research row and ad comments section are
+ * also shown on the Summary tab, so nothing here depends on the Research page
+ * around them; dialogs carry csp-scope for the tokens.
+ */
+
+/* ── 1. Page ──────────────────────────────────────────────────────────────── */
+.csp-rs-view {
+  min-width: 0;
+}
+
+.csp-rs-btn:not(:disabled) {
+  cursor: pointer;
+}
+
+.csp-rs-measure {
+  max-width: 80ch;
+}
+
+/* Research is out of date: a warm notice with the re-run button. */
+.csp-rs-stale {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  color: #6f3d07;
+  background: #fbf0cc;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.csp-rs-stale > svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.csp-rs-stale strong {
+  font-weight: 600;
+}
+
+/* Add-persona form. */
+.csp-rs-form {
+  display: flex;
+  max-width: 760px;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 16px;
+  padding: 28px;
+  animation: csp-reveal 180ms var(--csp-ease);
+}
+
+.csp-rs-form > .csp-subhead {
+  margin-bottom: 0;
+  font-size: 18px;
+}
+
+/* RunModelControls inside a form: csp-models restyles it, without its own box. */
+.csp-models.csp-rs-models {
+  display: block;
+  margin: 0;
+  padding: 0;
+  animation: none;
+}
+
+/* ── 2. Persona cards ─────────────────────────────────────────────────────── */
+.csp-rs-personas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.csp-rs-persona {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px;
+  color: var(--csp-ink);
+  text-align: left;
+}
+
+.csp-rs-persona > header {
+  display: grid;
+  gap: 10px;
+}
+
+.csp-rs-persona h3 {
+  color: var(--csp-ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.csp-rs-persona__summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--csp-body);
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.csp-rs-persona__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.csp-rs-persona__angles {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  line-height: 1.5;
+  list-style: disc;
+}
+
+.csp-rs-persona__angles li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.csp-rs-persona__angles li::marker {
+  color: var(--csp-ink-45);
+}
+
+.csp-rs-persona__open {
+  align-self: flex-start;
+}
+
+/* ── 3. Research rows ─────────────────────────────────────────────────────── */
+.csp-rs-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.csp-rs-row,
+.csp-rs-anchor {
+  min-width: 0;
+  scroll-margin-top: 84px;
+}
+
+.csp-rs-row__head {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 28px;
+  border: 0;
+  border-radius: var(--csp-radius-lg);
+  color: var(--csp-ink);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.csp-rs-row__head:hover {
+  background: rgba(38, 33, 28, 0.02);
+}
+
+.csp-rs-row__icon {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--csp-ink-60);
+}
+
+.csp-rs-row__icon > img,
+.csp-rs-row__icon > svg {
+  width: 22px;
+  height: 22px;
+}
+
+.csp-rs-row__main {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-rs-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.015em;
+}
+
+.csp-rs-row__star {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: #d99a12;
+}
+
+.csp-rs-row__desc {
+  display: block;
+  max-width: 80ch;
+  margin-top: 6px;
+  color: var(--csp-body);
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-row__main > .csp-factline {
+  margin-top: 6px;
+}
+
+.csp-rs-row__chevron {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--csp-ink-45);
+  transition: transform 200ms var(--csp-ease);
+}
+
+.csp-rs-row.is-open .csp-rs-row__chevron {
+  transform: rotate(180deg);
+}
+
+.csp-rs-row__body {
+  margin: 0 28px;
+  padding: 28px 0 32px;
+  border-top: 1px solid var(--csp-line);
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-rs-more {
+  margin-top: 28px;
+}
+
+/* ── 4. Dialogs (persona, ad comments) ────────────────────────────────────── */
+.csp-dialog.csp-rs-dialog {
+  display: flex;
+  max-height: min(88vh, 920px);
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.csp-rs-dialog__head {
+  display: grid;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 32px 60px 24px 36px;
+  border-bottom: 1px solid var(--csp-line);
+  text-align: left;
+}
+
+.csp-rs-dialog__head > * {
+  margin: 0;
+}
+
+.csp-dialog .csp-rs-dialog__head h2 {
+  font-size: 28px;
+  line-height: 34px;
+  overflow-wrap: anywhere;
+}
+
+.csp-dialog .csp-rs-dialog__lede {
+  max-width: 72ch;
+  color: var(--csp-body);
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-dialog__body {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 32px;
+  overflow-y: auto;
+  padding: 28px 36px 36px;
+  scrollbar-color: rgba(38, 33, 28, 0.2) transparent;
+  scrollbar-width: thin;
+}
+
+.csp-rs-refine {
+  padding-top: 28px;
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-rs-refine__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+  animation: csp-reveal 180ms var(--csp-ease);
+}
+
+/* ── 5. Audience fit ──────────────────────────────────────────────────────── */
+.csp-rs-fitchip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.csp-rs-fit {
+  padding: 24px 28px 26px;
+  border-radius: 20px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-fit > .csp-subhead {
+  margin-bottom: 16px;
+  font-size: 18px;
+}
+
+.csp-rs-fit__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 40px;
+}
+
+.csp-rs-fit__label {
+  margin-bottom: 8px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.csp-rs-fit__value {
+  color: var(--csp-ink);
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-rs-fit__value + .csp-muted {
+  margin-top: 8px;
+}
+
+.csp-rs-fit__status {
+  margin: 12px 0;
+}
+
+.csp-rs-fit strong {
+  color: var(--csp-ink);
+  font-weight: 600;
+}
+
+.csp-rs-fit__delivery {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.csp-rs-fit__mismatch {
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: #6f3d07;
+  background: #fbf0cc;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.csp-rs-bars {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.csp-rs-bars li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--csp-ink-70);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.csp-rs-bars li > span:first-child {
+  width: 72px;
+  flex-shrink: 0;
+}
+
+.csp-rs-bars li > span:last-child {
+  width: 40px;
+  flex-shrink: 0;
+  color: var(--csp-ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.csp-rs-bars__track {
+  height: 6px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(38, 33, 28, 0.08);
+}
+
+.csp-rs-bars__track > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--csp-accent);
+}
+
+/* ── 6. Long-form content ─────────────────────────────────────────────────── */
+/*
+ * The research renderers (ResearchSections.jsx, the persona profile, the ad
+ * comments) keep their classic cs- markup. Wrapped in csp-rs-prose they read
+ * as open, borderless blocks: headings and 15px copy straight on the white
+ * card, repeated items as soft tiles. The :not(#_) only raises specificity so
+ * these rules beat the classic ones whatever order the stylesheets load in.
+ */
+.csp-rs-prose:not(#_) {
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+}
+
+.csp-rs-prose:not(#_) a {
+  color: var(--csp-accent);
+}
+
+.csp-rs-prose:not(#_) .cs-research-muted {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+}
+
+/* Blocks: a small heading and its content, two to a row. */
+.csp-rs-prose:not(#_) .cs-research-layout {
+  gap: 36px 48px;
+  padding-top: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-block {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-block > h4 {
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-block > h4 svg {
+  width: 16px;
+  height: 16px;
+  color: var(--csp-ink-45);
+}
+
+.csp-rs-prose:not(#_) .cs-research-block.is-good > h4 svg { color: #2f7d46; }
+.csp-rs-prose:not(#_) .cs-research-block.is-bad > h4 svg { color: #b43c22; }
+.csp-rs-prose:not(#_) .cs-research-block.is-warn > h4 svg { color: #b86b0c; }
+
+.csp-rs-prose:not(#_) .cs-research-subheading {
+  margin-top: 4px;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.015em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-lead {
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.csp-rs-prose:not(#_) .cs-research-lead p {
+  max-width: 74ch;
+  color: var(--csp-ink);
+  font-size: 19px;
+  font-weight: 450;
+  line-height: 1.5;
+  letter-spacing: -0.015em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-para {
+  max-width: 76ch;
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.csp-rs-prose:not(#_) .cs-research-hint {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-more {
+  margin-top: 8px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+/* Numbers. */
+.csp-rs-prose:not(#_) .cs-research-stats {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats > div {
+  padding: 18px 20px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats dt {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats dd {
+  margin-top: 8px;
+  color: var(--csp-ink);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats > div.is-text dd {
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats small {
+  margin-top: 8px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Callouts and notes. */
+.csp-rs-prose:not(#_) .cs-research-callout {
+  gap: 8px;
+  padding: 18px 20px;
+  border: 0;
+  border-radius: 16px;
+  color: #33264f;
+  background: var(--csp-accent-soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-research-callout > span {
+  color: var(--csp-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-research-callout.is-dark {
+  color: #fff;
+  background: var(--csp-ink);
+  font-size: 16px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-callout.is-dark > span {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.csp-rs-prose:not(#_) .cs-research-note {
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: var(--csp-ink-70);
+  background: var(--csp-tint);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.csp-rs-prose:not(#_) .cs-research-note svg {
+  margin-top: 3px;
+  color: var(--csp-ink-45);
+}
+
+/* Chips and tags: tinted, no outline. */
+.csp-rs-prose:not(#_) .cs-persona-chips {
+  gap: 6px;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-chips span {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-chips.is-good span { color: #166534; background: #dff3e4; }
+.csp-rs-prose:not(#_) .cs-research-chips.is-bad span { color: #9a2c0b; background: #fbe6df; }
+
+.csp-rs-prose:not(#_) .cs-research-tags {
+  gap: 6px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tag {
+  gap: 4px;
+  padding: 2px 10px;
+  border: 0;
+  color: var(--csp-ink-70);
+  background: var(--csp-tint);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tag.is-good { color: #166534; background: #dff3e4; }
+.csp-rs-prose:not(#_) .cs-research-tag.is-warn { color: #8a4b08; background: #fbf0cc; }
+.csp-rs-prose:not(#_) .cs-research-tag.is-bad { color: #9a2c0b; background: #fbe6df; }
+.csp-rs-prose:not(#_) .cs-research-tag.is-brand { color: #4a3470; background: rgba(104, 77, 149, 0.14); }
+
+.csp-rs-prose:not(#_) .cs-persona-modal__number {
+  padding: 2px 10px;
+  border: 0;
+  color: #4a3470;
+  background: rgba(104, 77, 149, 0.14);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Lists. */
+.csp-rs-prose:not(#_) .cs-research-value-list {
+  max-width: 78ch;
+  gap: 8px;
+  padding-left: 20px;
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-research-value-list li::marker {
+  color: var(--csp-ink-45);
+}
+
+.csp-rs-prose:not(#_) .cs-research-value-list strong,
+.csp-rs-prose:not(#_) .cs-research-fields strong {
+  color: var(--csp-ink);
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-why {
+  color: var(--csp-ink-60);
+}
+
+.csp-rs-prose:not(#_) .cs-research-status-list {
+  gap: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-status-list li {
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--csp-line);
+  font-size: 15px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-status-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-research-status-list li > div {
+  color: var(--csp-ink);
+}
+
+.csp-rs-prose:not(#_) .cs-research-status-list p {
+  color: var(--csp-ink-60);
+}
+
+.csp-rs-prose:not(#_) .cs-research-links {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px 24px;
+  font-size: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-links small {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+/* Repeated items: soft tiles instead of outlined boxes. */
+.csp-rs-prose:not(#_) .cs-research-items {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-items.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.csp-rs-prose:not(#_) .cs-research-item {
+  gap: 10px;
+  padding: 18px 20px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-research-item h5 {
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-item__subtitle {
+  margin-top: -2px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-item__body,
+.csp-rs-prose:not(#_) .cs-research-stack,
+.csp-rs-prose:not(#_) .cs-research-fields {
+  gap: 12px;
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-research-field > span {
+  margin-bottom: 4px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tiles p {
+  gap: 12px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--csp-ink-70);
+  background: var(--csp-wash);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tiles p span {
+  color: var(--csp-accent);
+  font-size: 13px;
+  line-height: 22px;
+}
+
+/* Quotes. */
+.csp-rs-prose:not(#_) .cs-research-quotes {
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-quote,
+.csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials .cs-research-quote {
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-research-quote blockquote,
+.csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials .cs-research-quote blockquote {
+  color: var(--csp-ink);
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-quote figcaption {
+  gap: 4px 12px;
+  margin-top: 8px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+/* Lanes (can say / reframe / avoid). */
+.csp-rs-prose:not(#_) .cs-research-lanes {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-lane {
+  padding: 18px 20px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-research-lane h5 {
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-research-lane.is-good { background: #eef7f0; }
+.csp-rs-prose:not(#_) .cs-research-lane.is-good h5 { color: #166534; }
+.csp-rs-prose:not(#_) .cs-research-lane.is-warn { background: #fdf6e1; }
+.csp-rs-prose:not(#_) .cs-research-lane.is-warn h5 { color: #8a4b08; }
+.csp-rs-prose:not(#_) .cs-research-lane.is-bad { background: #fbeeea; }
+.csp-rs-prose:not(#_) .cs-research-lane.is-bad h5 { color: #9a2c0b; }
+
+/* Competitors: one soft panel each, no dark header band. */
+.csp-rs-prose:not(#_) .cs-research-competitors {
+  gap: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor {
+  overflow: visible;
+  border: 0;
+  border-radius: 20px;
+  background: var(--csp-wash);
+  box-shadow: none;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor > header,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header {
+  gap: 8px;
+  padding: 24px 26px 0;
+  color: var(--csp-ink);
+  background: none;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__title {
+  gap: 4px 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__title h5 {
+  color: var(--csp-ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__title a,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange .cs-research-competitor__title a {
+  color: var(--csp-accent);
+  font-size: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor > header > p,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header > p {
+  max-width: 76ch;
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__tags {
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__tags span,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange .cs-research-competitor__tags span {
+  padding: 2px 10px;
+  border: 0;
+  color: var(--csp-ink-70);
+  background: rgba(38, 33, 28, 0.07);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__body {
+  gap: 22px 36px;
+  padding: 22px 26px 26px;
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* What a competitor's customers say. */
+.csp-rs-prose:not(#_) .cs-comp-reviews {
+  gap: 18px;
+  padding: 20px 22px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--csp-ink-70);
+  background: #fff;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaints {
+  gap: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaints > strong {
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint {
+  gap: 6px;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint b {
+  color: var(--csp-ink);
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint + .cs-comp-complaint {
+  padding-top: 14px;
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint blockquote {
+  padding-left: 14px;
+  border-left: 2px solid rgba(38, 33, 28, 0.14);
+  color: var(--csp-ink-70);
+  font-style: normal;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint blockquote a {
+  color: var(--csp-accent);
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint__angle {
+  color: #4a3470;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-tag {
+  padding: 2px 10px;
+  border: 0;
+  color: var(--csp-ink-70);
+  background: var(--csp-tint);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-note {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+/* Tables (persona comparison, evidence). */
+.csp-rs-prose:not(#_) .cs-research-table-wrap {
+  border: 0;
+  border-radius: 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-research-table {
+  color: var(--csp-ink-70);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.csp-rs-prose:not(#_) .cs-research-table th,
+.csp-rs-prose:not(#_) .cs-research-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--csp-line);
+}
+
+.csp-rs-prose:not(#_) .cs-research-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-research-table thead th {
+  color: var(--csp-ink);
+  background: var(--csp-wash);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-research-table th[scope="row"],
+.csp-rs-prose:not(#_) .cs-research-table thead th:first-child {
+  color: var(--csp-ink);
+  background: var(--csp-wash);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: inset -1px 0 0 var(--csp-line);
+}
+
+.csp-rs-prose:not(#_) .cs-research-table__persona {
+  padding: 1px 8px;
+  color: #fff;
+  background: var(--csp-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-research-table .cs-research-value-list {
+  gap: 4px;
+  font-size: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-table .cs-persona-chips span {
+  padding: 2px 10px;
+  font-size: 13px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-cell-pairs li {
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.csp-rs-prose:not(#_) .cs-research-cell-pairs li span + span {
+  color: #166534;
+}
+
+/* Customer avatars and the full persona profile. */
+.csp-rs-prose:not(#_) .cs-research-avatars {
+  gap: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-avatar {
+  gap: 14px;
+  padding: 24px 26px 26px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-research-avatar h5 {
+  color: var(--csp-ink);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-avatar .cs-persona-block {
+  background: none;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-profile {
+  gap: 32px;
+  padding-top: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-research-avatar .cs-persona-profile {
+  padding-top: 8px;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-profile__grid {
+  gap: 32px 48px;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-pairs {
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-pairs li {
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  color: var(--csp-ink-70);
+  background: var(--csp-wash);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-pairs p span {
+  min-width: 72px;
+  margin-right: 10px;
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Fields the renderers do not know by name. */
+.csp-rs-prose:not(#_) .cs-research-details {
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.csp-rs-prose:not(#_) .cs-research-detail-section {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--csp-line);
+}
+
+.csp-rs-prose:not(#_) .cs-research-detail-section:last-child {
+  border-bottom: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-research-detail-section > h4 {
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-research-nested h5 {
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Brand colours and fonts. */
+.csp-rs-prose:not(#_) .cs-brand-kit {
+  gap: 16px;
+}
+
+.csp-rs-prose:not(#_) .cs-brand-kit__colors,
+.csp-rs-prose:not(#_) .cs-brand-kit__fonts {
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-brand-kit__swatch {
+  gap: 12px;
+  padding: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-brand-kit__swatch i {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-brand-kit__swatch strong {
+  color: var(--csp-ink);
+  font-size: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-brand-kit__swatch span,
+.csp-rs-prose:not(#_) .cs-brand-kit__fonts span {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+.csp-rs-prose:not(#_) .cs-brand-kit__fonts > div {
+  gap: 4px;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-brand-kit__fonts strong {
+  color: var(--csp-ink);
+  font-size: 20px;
+}
+
+/* A tile inside a tile turns white so it still reads as a separate piece. */
+.csp-rs-prose:not(#_) :is(.cs-research-item, .cs-research-lane, .cs-research-avatar, .cs-research-competitor, .cs-research-quote, .cs-adc-fold) :is(.cs-research-item, .cs-research-quote, .cs-research-tiles p, .cs-persona-pairs li, .cs-research-stats > div, .cs-research-table-wrap, .cs-brand-kit__swatch) {
+  background: #fff;
+}
+
+.csp-rs-prose:not(#_) .cs-research-item .cs-research-item .cs-research-item {
+  background: var(--csp-wash);
+}
+
+/* Ad comments: totals, folds, the ads that were read, the comment thread. */
+.csp-rs-prose:not(#_) .cs-adc-toolbar {
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 28px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats > div {
+  gap: 8px;
+  padding: 0 24px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats > div:first-child {
+  padding-left: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats > div + div {
+  border-left: 1px solid var(--csp-line);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats dd {
+  color: var(--csp-ink);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats dt {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats small {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold {
+  border: 0;
+  border-radius: 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold > summary {
+  gap: 10px;
+  padding: 16px 20px;
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold > summary small {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold__chevron {
+  color: var(--csp-ink-45);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold__body {
+  padding: 0 20px 20px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-heading {
+  margin: 40px 0 14px;
+  color: var(--csp-ink);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ads {
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ad {
+  gap: 16px;
+  padding: 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ad__body {
+  gap: 8px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ad__body h5 {
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ad__body > .csp-btn {
+  margin-top: 4px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-thumb {
+  width: 88px;
+  height: 110px;
+  border-radius: 12px;
+  color: var(--csp-ink-45);
+  background: rgba(38, 33, 28, 0.07);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-platforms {
+  gap: 4px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-platforms strong {
+  min-width: 78px;
+  color: var(--csp-ink);
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-dialog-head {
+  gap: 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-dialog-head > div:last-child {
+  gap: 8px;
+  align-content: start;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-dialog-head h2 {
+  overflow: visible;
+  color: var(--csp-ink);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-dialog-head h2 + p {
+  color: var(--csp-body);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.csp-rs-dialog__body.csp-rs-prose {
+  gap: 16px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-filters {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-filters button {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(0, 0, 0, 0.07);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-filters button:hover {
+  background: rgba(0, 0, 0, 0.11);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-filters button.is-active {
+  color: #fff;
+  background: rgba(38, 33, 28, 0.92);
+  font-weight: 500;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-filters button:focus-visible {
+  outline: 2px solid var(--csp-accent);
+  outline-offset: 2px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-list {
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment {
+  gap: 12px;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment.is-reply {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: #fff;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment.is-brand {
+  background: var(--csp-accent-soft);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment__main {
+  gap: 6px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment header {
+  gap: 4px 10px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment header strong {
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment p {
+  color: var(--csp-ink);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment a {
+  font-size: 13px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-avatar {
+  width: 34px;
+  height: 34px;
+  color: var(--csp-ink-70);
+  background: rgba(38, 33, 28, 0.1);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ── Narrower windows ─────────────────────────────────────────────────────── */
+@media (max-width: 980px) {
+  .csp-rs-personas,
+  .csp-rs-fit__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-rs-prose:not(#_) .cs-research-layout,
+  .csp-rs-prose:not(#_) .cs-research-competitor__body,
+  .csp-rs-prose:not(#_) .cs-persona-profile__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .csp-rs-stale {
+    flex-wrap: wrap;
+  }
+
+  .csp-rs-row__head {
+    padding: 20px;
+  }
+
+  .csp-rs-row__body {
+    margin: 0 20px;
+    padding: 22px 0 24px;
+  }
+
+  .csp-rs-form,
+  .csp-rs-persona,
+  .csp-rs-fit {
+    padding: 22px 20px;
+  }
+
+  .csp-rs-dialog__head {
+    padding: 26px 52px 20px 22px;
+  }
+
+  .csp-rs-dialog__body {
+    padding: 22px 22px 28px;
+  }
+
+  .csp-rs-prose:not(#_) .cs-research-items,
+  .csp-rs-prose:not(#_) .cs-research-tiles,
+  .csp-rs-prose:not(#_) .cs-research-links,
+  .csp-rs-prose:not(#_) .cs-research-lanes,
+  .csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials,
+  .csp-rs-prose:not(#_) .cs-adc-ads {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-rs-prose:not(#_) .cs-research-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .csp-rs-prose:not(#_) .cs-research-competitor > header,
+  .csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header,
+  .csp-rs-prose:not(#_) .cs-research-competitor__body {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+}
