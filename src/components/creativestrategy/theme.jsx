@@ -24,7 +24,7 @@ export const usePaperLook = () => { const look = useContext(CsLookContext); retu
 export const usePaperTheme = () => useContext(CsLookContext).theme === "paper";
 
 const readTheme = () => {
-  try { return localStorage.getItem(STORAGE_KEY) === "classic" ? "classic" : "paper"; } catch { return "paper"; }
+  try { return localStorage.getItem(STORAGE_KEY) === "paper" ? "paper" : "classic"; } catch { return "classic"; }
 };
 
 /** [theme, setTheme]. Also tags <body> so the page behind the app matches the canvas. */
