@@ -38,6 +38,61 @@ export const STATUSES = [
 ];
 
 export const ANCHOR_LABELS = { iteration: "Iterates on", format_transformation: "Format flip of", big_swing: "Big swing on" };
+
+// The board's two tabs: concepts that trace back to a running ad, and fresh
+// ones with no ad behind them (the latest analysis's gap ideas land here).
+export const CONCEPT_GROUPS = [
+  { key: "ads", title: "Built on your ads", hint: "Iterations, format flips and big swings on ads already running. Each one traces back to a real ad and its results." },
+  { key: "fresh", title: "Fresh concepts to test", hint: "New ideas with no existing ad behind them: gaps found in the latest ad analysis, empty persona × awareness cells and borrowed inspiration. Lower confidence, more upside." },
+];
+const AD_BASED_TIERS = new Set(["iteration", "format_transformation", "big_swing"]);
+/** Which tab a concept type belongs to. */
+export const tierGroupOf = (tier) => (AD_BASED_TIERS.has(tier) ? "ads" : "fresh");
+export const conceptGroupOf = (idea) => (idea.tier ? tierGroupOf(idea.tier) : idea.conceptType === "iteration" ? "ads" : "fresh");
+
+// Weekly runs are scheduled for Monday morning, Sydney time, so a week runs
+// Monday to Sunday there. Manual re-runs join the week they were made in.
+export const WEEK_TIME_ZONE = "Australia/Sydney";
+const DAY_MS = 86_400_000;
+
+/** The Monday (YYYY-MM-DD, in `timeZone`) of the week a date falls in. */
+export function weekStartOf(value, timeZone = WEEK_TIME_ZONE) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(date).map((part) => [part.type, part.value]));
+  const day = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+  return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10);
+}
+
+function weekLabel(key, thisWeek) {
+  if (!key) return { label: "Earlier", date: null };
+  const ago = thisWeek ? Math.round((Date.parse(thisWeek) - Date.parse(key)) / (7 * DAY_MS)) : 0;
+  const label = ago <= 0 ? "This week" : ago === 1 ? "Last week" : `${ago} weeks ago`;
+  const sameYear = thisWeek && key.slice(0, 4) === thisWeek.slice(0, 4);
+  const start = new Date(`${key}T00:00:00Z`).toLocaleDateString(undefined, {
+    timeZone: "UTC", day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }),
+  });
+  return { label, date: `Week of ${start}` };
+}
+
+/**
+ * Concepts split by the week they were written, newest week first, each
+ * labelled against today ("This week", "Last week", "3 weeks ago").
+ * Concepts keep their order inside a week.
+ */
+export function groupByWeek(items, timeZone = WEEK_TIME_ZONE, now = new Date()) {
+  const thisWeek = weekStartOf(now, timeZone);
+  const weeks = new Map();
+  for (const item of items) {
+    const key = weekStartOf(item.createdAt, timeZone);
+    if (!weeks.has(key)) weeks.set(key, []);
+    weeks.get(key).push(item);
+  }
+  return [...weeks.entries()]
+    .sort(([a], [b]) => (a === b ? 0 : !a ? 1 : !b ? -1 : b.localeCompare(a)))
+    .map(([key, list]) => ({ key: key || "earlier", items: list, ...weekLabel(key, thisWeek) }));
+}
 const anchorMoney = (n) => `$${Math.round(Number(n) || 0).toLocaleString()}`;
 
 /**

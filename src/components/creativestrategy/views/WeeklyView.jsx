@@ -9,7 +9,8 @@ import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
 import WeeklyBoard from "../paper/WeeklyBoard";
 import {
-  AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, formatTier, isAnalysisIdea, isUgcShoot, productionKey,
+  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptStatics, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
+  conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tierGroupOf, weekStartOf,
 } from "./weekly-parts";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -23,15 +24,7 @@ import { FactWarnings } from "../FactWarnings";
 const isActive = (job) => job.status == null || job.status === "queued" || job.status === "running";
 
 const ALL_FILTERS = { persona: "all", angle: "all", format: "all", awareness: "all", production: "all" };
-
-// The board's two halves: concepts that trace back to a running ad, and fresh
-// ones with no ad behind them (the latest analysis's gap ideas land here).
-const CONCEPT_GROUPS = [
-  { key: "ads", title: "Built on your ads", hint: "Iterations, format flips and big swings on ads already running. Each one traces back to a real ad and its results." },
-  { key: "fresh", title: "Fresh concepts to test", hint: "New ideas with no existing ad behind them: gaps found in the latest ad analysis, empty persona × awareness cells and borrowed inspiration. Lower confidence, more upside." },
-];
-const AD_BASED_TIERS = new Set(["iteration", "format_transformation", "big_swing"]);
-const conceptGroupOf = (idea) => (idea.tier ? (AD_BASED_TIERS.has(idea.tier) ? "ads" : "fresh") : idea.conceptType === "iteration" ? "ads" : "fresh");
+const IDEA_PAGE = 200;
 
 export default function WeeklyView({ ctx }) {
   const {
@@ -43,10 +36,18 @@ export default function WeeklyView({ ctx }) {
   currentBrand.current = selectedBrandId;
   const loadRequest = useRef(0);
   const [ideas, setIdeas] = useState([]);
+  // How many concepts the board loads (newest first). "Load older concepts"
+  // raises it a page at a time; reloads keep it so older weeks stay put.
+  const ideaLimit = useRef(IDEA_PAGE);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [run, setRun] = useState(null);
   const [schedule, setSchedule] = useState(null);
   const [err, setErr] = useState(null);
   const [tier, setTier] = useState("all");
+  // "ads" or "fresh"; null until the user picks a tab, so the board opens on
+  // whichever tab has concepts.
+  const [group, setGroup] = useState(null);
   const [status, setStatusFilter] = useState("pending");
   const [filters, setFilters] = useState(ALL_FILTERS);
   // The brand's products and the one the board is narrowed to. Concepts are
@@ -82,9 +83,10 @@ export default function WeeklyView({ ctx }) {
     if (!brandId) { setIdeas([]); setRun(null); return; }
     if (!silent) setLoading(true);
     try {
-      const response = await creativeApi.getWeekly(brandId);
+      const response = await creativeApi.getWeekly(brandId, ideaLimit.current);
       if (currentBrand.current !== brandId || request !== loadRequest.current) return;
       setIdeas(response.ideas || []);
+      setHasMore(Boolean(response.hasMore));
       setProducts(response.products || []);
       setRun(response.latestRun || null);
       setSchedule(response.schedule || null);
@@ -99,6 +101,9 @@ export default function WeeklyView({ ctx }) {
     setIdeas([]);
     setProducts([]);
     setProductFilter("all");
+    setGroup(null);
+    ideaLimit.current = IDEA_PAGE;
+    setHasMore(false);
     setRun(null);
     setSchedule(null);
     setErr(null);
@@ -128,6 +133,17 @@ export default function WeeklyView({ ctx }) {
       startWeekly(jobId); models.reset(RUN_OPERATIONS.weekly);
     } catch (error) {
       setErr(error.message);
+    }
+  };
+
+  const loadOlder = async () => {
+    if (!selectedBrandId || loadingMore) return;
+    ideaLimit.current += IDEA_PAGE;
+    setLoadingMore(true);
+    try {
+      await load(selectedBrandId, { silent: true });
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -216,10 +232,6 @@ export default function WeeklyView({ ctx }) {
       : status === "approved" ? idea.status === "approved" || idea.status === "sent_to_inspo"
         : idea.status === "rejected"
   ));
-  const tierCounts = TIERS.reduce((result, item) => {
-    result[item.key] = item.key === "all" ? byStatus.length : byStatus.filter((idea) => idea.tier === item.key).length;
-    return result;
-  }, {});
   const statusCounts = {
     pending: inProduct.filter((idea) => (idea.status ?? "pending") === "pending").length,
     approved: inProduct.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
@@ -234,17 +246,36 @@ export default function WeeklyView({ ctx }) {
     production: [...Object.keys(PRODUCTION_NOTES).filter((key) => inProduct.some((idea) => productionKey(idea.productionNote) === key)),
       ...(inProduct.some(isUgcShoot) ? [UGC_FILTER] : [])],
   };
-  const shown = byStatus.filter((idea) =>
-    (tier === "all" || idea.tier === tier) &&
+  const filtered = byStatus.filter((idea) =>
     (filters.persona === "all" || idea.targetPersona === filters.persona) &&
     (filters.angle === "all" || idea.suggestedAngle === filters.angle) &&
     (filters.format === "all" || idea.format === filters.format) &&
     (filters.awareness === "all" || idea.awarenessStage === filters.awareness) &&
     (filters.production === "all" || (filters.production === UGC_FILTER ? isUgcShoot(idea) : productionKey(idea.productionNote) === filters.production)));
-  const conceptGroups = CONCEPT_GROUPS.map((group) => {
-    const items = shown.filter((idea) => conceptGroupOf(idea) === group.key);
-    return { ...group, items, columns: [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)] };
-  }).filter((group) => group.items.length > 0);
+  // "Built on your ads" / "Fresh concepts" tabs. Counts follow the status and
+  // filters but not the concept type, which lives inside a tab.
+  const conceptTabs = CONCEPT_GROUPS.map((item) => ({ ...item, count: filtered.filter((idea) => conceptGroupOf(idea) === item.key).length }));
+  const activeGroup = group ?? (conceptTabs[0].count || !conceptTabs[1].count ? "ads" : "fresh");
+  const inGroup = filtered.filter((idea) => conceptGroupOf(idea) === activeGroup);
+  const groupTiers = TIERS.filter((item) => item.key === "all" || tierGroupOf(item.key) === activeGroup);
+  const activeTier = groupTiers.some((item) => item.key === tier) ? tier : "all";
+  const tierCounts = groupTiers.reduce((result, item) => {
+    result[item.key] = item.key === "all" ? inGroup.length : inGroup.filter((idea) => idea.tier === item.key).length;
+    return result;
+  }, {});
+  const shown = inGroup.filter((idea) => activeTier === "all" || idea.tier === activeTier);
+  const pickGroup = (key) => { setGroup(key); setTier("all"); };
+  // Each tab's concepts split by the week they were written, newest first.
+  const timeZone = schedule?.timeZone || WEEK_TIME_ZONE;
+  const weeks = groupByWeek(shown, timeZone);
+  // The newest week's review progress (the paper look's summary strip).
+  const latestWeekKey = inProduct.length ? weekStartOf(inProduct.reduce((latest, idea) => (String(idea.createdAt) > String(latest.createdAt) ? idea : latest)).createdAt, timeZone) : null;
+  const latestWeekIdeas = inProduct.filter((idea) => weekStartOf(idea.createdAt, timeZone) === latestWeekKey);
+  const latestWeek = {
+    label: groupByWeek(latestWeekIdeas.slice(0, 1), timeZone)[0]?.label || "This week",
+    total: latestWeekIdeas.length,
+    reviewed: latestWeekIdeas.filter((idea) => (idea.status ?? "pending") !== "pending").length,
+  };
   const lastRunAt = run?.startedAt || run?.completedAt;
   const lastRunDate = lastRunAt ? new Date(lastRunAt) : null;
   const lastRunLabel = lastRunDate && !Number.isNaN(lastRunDate.getTime()) ? lastRunDate.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not run yet";
@@ -263,8 +294,9 @@ export default function WeeklyView({ ctx }) {
       <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
         <WeeklyBoard board={{
           selectedBrandId, selectedProductId, adAccountId, renderHeaderActions, models,
-          ideas, inProduct, shown, conceptGroups, loading, err, jobActive: Boolean(jobActive), weeklyPhase,
-          status, setStatus: setStatusFilter, statusCounts, tier, setTier, tierCounts,
+          ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive: Boolean(jobActive), weeklyPhase,
+          conceptTabs, activeGroup, setGroup: pickGroup, groupTiers, hasMore, loadingMore, loadOlder,
+          status, setStatus: setStatusFilter, statusCounts, tier: activeTier, setTier, tierCounts,
           filters, setFilters, options, filtersActive, clearFilters,
           products, showProductFilter, activeProduct, setProductFilter, unassigned,
           run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
@@ -326,7 +358,6 @@ export default function WeeklyView({ ctx }) {
               <div className="cs-weekly-filters">
                 <div className="cs-weekly-switchers-row">
                   <SegmentedFilter items={STATUSES} value={status} onChange={setStatusFilter} counts={statusCounts} />
-                  <SegmentedFilter items={TIERS} value={tier} onChange={setTier} counts={tierCounts} compact />
                 </div>
                 <div className={`cs-weekly-dropdown-row ${showProductFilter ? "has-product" : ""}`}>
                   {showProductFilter && (
@@ -363,16 +394,44 @@ export default function WeeklyView({ ctx }) {
                 </div>
               </div>
 
+              {/* Built on your ads / Fresh concepts, then the concept types inside the tab. */}
+              <div className="cs-weekly-tabbar">
+              <div className="cs-weekly-tabs" role="tablist" aria-label="Concept source">
+                {conceptTabs.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeGroup === item.key}
+                    onClick={() => pickGroup(item.key)}
+                    className={`cs-weekly-tabs__item ${activeGroup === item.key ? "is-active" : ""}`}
+                  >
+                    {item.title} <span>{item.count}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="cs-weekly-tabs__hint">{conceptTabs.find((item) => item.key === activeGroup)?.hint}</p>
+              <SegmentedFilter items={groupTiers} value={activeTier} onChange={setTier} counts={tierCounts} compact />
+              </div>
+
               {shown.length === 0 ? (
-                <EmptyState icon={MousePointerClick} title="Nothing here" hint={filtersActive ? "No concepts match these filters." : `No ${status} concepts in this tier.`} />
-              ) : conceptGroups.map((group) => (
-                <section key={group.key} className="cs-weekly-group">
-                  <header className="cs-weekly-group__header">
-                    <h2>{group.title} <span>{group.items.length}</span></h2>
-                    <p>{group.hint}</p>
-                  </header>
+                <EmptyState
+                  icon={MousePointerClick}
+                  title="Nothing here"
+                  hint={filtersActive ? "No concepts match these filters."
+                    : inGroup.length ? `No ${STATUSES.find((item) => item.key === status)?.label.toLowerCase()} concepts of this type.`
+                      : `No ${STATUSES.find((item) => item.key === status)?.label.toLowerCase()} concepts in this tab.`}
+                />
+              ) : <div className="cs-weekly-weeks">{weeks.map((week) => (
+                <section key={week.key} className="cs-weekly-week" aria-label={week.date ? `${week.label}, ${week.date}` : week.label}>
+                  <div className="cs-weekly-week__divider">
+                    <h3>{week.label}</h3>
+                    {week.date && <span className="cs-weekly-week__date">{week.date}</span>}
+                    <span className="cs-weekly-week__count">{week.items.length}</span>
+                    <i aria-hidden="true" />
+                  </div>
                   <div className="cs-weekly-grid">
-                    {group.columns.map((column, columnIndex) => (
+                    {[week.items.filter((_, index) => index % 2 === 0), week.items.filter((_, index) => index % 2 === 1)].map((column, columnIndex) => (
                       <div key={columnIndex} className="cs-weekly-grid__column">
                         {column.map((idea) => (
                           <ConceptCard
@@ -395,7 +454,15 @@ export default function WeeklyView({ ctx }) {
                     ))}
                   </div>
                 </section>
-              ))}
+              ))}</div>}
+              {hasMore && (
+                <div className="cs-weekly-more">
+                  <button type="button" onClick={loadOlder} disabled={loadingMore} className="cs-weekly-more__button">
+                    {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {loadingMore ? "Loading…" : "Load older concepts"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>

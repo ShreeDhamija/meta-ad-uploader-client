@@ -169,7 +169,7 @@ export const creativeApi = {
   unstarCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/star?clientId=${encodeURIComponent(clientId)}`, { method: "DELETE" }),
   analyzeCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/analyze`, { method: "POST", body: { clientId } }),
   runWeekly: (clientId, aiSelections) => request("/weekly/run", { method: "POST", body: { clientId, aiSelections } }),
-  getWeekly: (clientId) => request(`/weekly?clientId=${encodeURIComponent(clientId)}`),
+  getWeekly: (clientId, limit) => request(`/weekly?clientId=${encodeURIComponent(clientId)}${limit ? `&limit=${limit}` : ""}`),
   approveIdea: (ideaId) => request(`/weekly/ideas/${encodeURIComponent(ideaId)}/approve`, { method: "POST" }),
   setIdeaStatus: (ideaId, status) => request(`/weekly/ideas/${encodeURIComponent(ideaId)}/status`, { method: "POST", body: { status } }),
   generateBrief: (ideaId, productId, aiSelections) =>

@@ -1167,6 +1167,138 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   letter-spacing: -0.01em;
 }
 
+/* Weekly: "Built on your ads" / "Fresh concepts to test" as tabs on the canvas. */
+.csp-wtabs {
+  margin: 8px 0 14px;
+}
+
+.csp-wtabs__list {
+  display: flex;
+  gap: 28px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--csp-line);
+  scrollbar-width: none;
+}
+
+.csp-wtabs__list::-webkit-scrollbar {
+  display: none;
+}
+
+.csp-wtabs__tab {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 14px;
+  border: 0;
+  color: var(--csp-ink-45);
+  background: transparent;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+/* Drawn with a pseudo-element so the app-wide button focus rule can't recolour it. */
+.csp-wtabs__tab::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: transparent;
+  content: "";
+  transition: background-color 150ms ease;
+}
+
+.csp-wtabs__tab:hover {
+  color: var(--csp-ink-70);
+}
+
+.csp-wtabs__tab.is-active {
+  color: var(--csp-ink);
+}
+
+.csp-wtabs__tab.is-active::after {
+  background: var(--csp-ink);
+}
+
+.csp-wtabs__tab > span {
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: rgba(0, 0, 0, 0.07);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-wtabs__tab:not(.is-active) > span {
+  color: var(--csp-ink-45);
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.csp-wtabs__hint {
+  max-width: 72ch;
+  margin-top: 12px;
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+/* One week of concepts: a dated rule, then its masonry. Newest week first. */
+.csp-wweek + .csp-wweek {
+  margin-top: 44px;
+}
+
+.csp-wweek__rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.csp-wweek__rule h3 {
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.csp-wweek__count {
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--csp-ink-60);
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-wmore {
+  display: flex;
+  justify-content: center;
+  margin-top: 40px;
+}
+
+.csp-wweek__rule > i {
+  flex: 1;
+  height: 1px;
+  margin-left: 4px;
+  background: rgba(38, 33, 28, 0.16);
+}
+
 .csp-masonry {
   display: grid;
   grid-template-columns: repeat(var(--csp-cols, 2), minmax(0, 1fr));
@@ -3207,6 +3339,7 @@ html body #root .creative-strategy button.csp-select:focus {
 .csp-icon-btn,
 .csp-pill,
 .csp-chip,
+.csp-wtabs__tab,
 .csp-check,
 .csp-item__head,
 .csp-adtile.is-button,

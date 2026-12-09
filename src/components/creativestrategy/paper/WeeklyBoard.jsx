@@ -15,7 +15,7 @@ import RunModelControls from "../RunModelControls";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { PaperEmpty } from "./parts";
 import {
-  ANCHOR_LABELS, AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, formatTier, isAnalysisIdea, productionKey,
+  ANCHOR_LABELS, AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, STATUSES, UGC_FILTER, formatTier, isAnalysisIdea, productionKey,
 } from "../views/weekly-parts";
 
 const STATUS_LABELS = { pending: "To review" };
@@ -54,7 +54,8 @@ function intoColumns(items, count) {
 export default function WeeklyBoard({ board }) {
   const {
     selectedBrandId, renderHeaderActions, models,
-    ideas, inProduct, shown, conceptGroups, loading, err, jobActive,
+    ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive,
+    conceptTabs, activeGroup, setGroup, groupTiers,
     status, setStatus, statusCounts, tier, setTier, tierCounts,
     filters, setFilters, options, filtersActive, clearFilters,
     products, showProductFilter, activeProduct, setProductFilter, unassigned,
@@ -75,8 +76,10 @@ export default function WeeklyBoard({ board }) {
 
   const hasIdeas = ideas.length > 0;
   const total = inProduct.length;
-  const reviewed = statusCounts.approved + statusCounts.rejected;
-  const percent = total ? Math.round((reviewed / total) * 100) : 0;
+  // The summary strip covers the newest week only; older weeks sit further down the board.
+  const percent = latestWeek.total ? Math.round((latestWeek.reviewed / latestWeek.total) * 100) : 0;
+  const currentTab = conceptTabs.find((item) => item.key === activeGroup);
+  const otherTab = conceptTabs.find((item) => item.key !== activeGroup);
   const activeFilterCount = Object.values(filters).filter((value) => value !== "all").length + (activeProduct ? 1 : 0);
   const narrowed = filtersActive || tier !== "all";
   const resetNarrowing = () => { clearFilters(); setTier("all"); };
@@ -95,14 +98,16 @@ export default function WeeklyBoard({ board }) {
       return <PaperEmpty icon={Inbox} title="No concepts yet" hint="Run Strategy to write this week's concepts. It needs analyzed ads and completed research for this account." action={runButton} />;
     }
     if (shown.length > 0) {
-      return conceptGroups.map((group) => (
-        <section key={group.key} className="csp-wgroup">
-          <header className="csp-wgroup__head">
-            <h2>{group.title}<span title={`${group.items.length} concept${group.items.length === 1 ? "" : "s"}`}>{group.items.length}</span></h2>
-            {group.hint && <p>{group.hint}</p>}
-          </header>
+      return weeks.map((week) => (
+        <section key={week.key} className="csp-wweek" aria-label={week.date ? `${week.label}, ${week.date}` : week.label}>
+          <div className="csp-wweek__rule">
+            <h3>{week.label}</h3>
+            {week.date && <span>{week.date}</span>}
+            <span className="csp-wweek__count" title={`${week.items.length} concept${week.items.length === 1 ? "" : "s"}`}>{week.items.length}</span>
+            <i aria-hidden="true" />
+          </div>
           <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
-            {intoColumns(group.items, columnCount).map((column, index) => (
+            {intoColumns(week.items, columnCount).map((column, index) => (
               <div key={index} className="csp-masonry__col">
                 {column.map((idea) => (
                   <ConceptCard key={idea.id} idea={idea} open={openCards.has(idea.id)} onToggle={() => toggleCard(idea.id)} board={board} />
@@ -116,8 +121,11 @@ export default function WeeklyBoard({ board }) {
     if (narrowed) {
       return <PaperEmpty icon={SlidersHorizontal} title="Nothing matches" hint="No concepts match these filters." action={<button type="button" className="csp-btn is-outline" onClick={resetNarrowing}><RotateCcw />Clear filters</button>} />;
     }
+    if (otherTab?.count > 0) {
+      return <PaperEmpty icon={Inbox} title="Nothing in this tab" hint={`No ${statusLabel(status).toLowerCase()} concepts under ${currentTab?.title.toLowerCase()}.`} action={<button type="button" className="csp-btn is-outline" onClick={() => setGroup(otherTab.key)}>See {otherTab.title.toLowerCase()}</button>} />;
+    }
     if (status === "pending" && total > 0) {
-      return <PaperEmpty icon={PartyPopper} title="All caught up" hint="Every concept this week has been reviewed. Approved ones are ready for briefs and statics." action={statusCounts.approved > 0 ? <button type="button" className="csp-btn is-outline" onClick={() => setStatus("approved")}>See approved</button> : null} />;
+      return <PaperEmpty icon={PartyPopper} title="All caught up" hint="Every concept has been reviewed. Approved ones are ready for briefs and statics." action={statusCounts.approved > 0 ? <button type="button" className="csp-btn is-outline" onClick={() => setStatus("approved")}>See approved</button> : null} />;
     }
     return <PaperEmpty icon={Inbox} title="Nothing here" hint={`No ${statusLabel(status).toLowerCase()} concepts yet.`} />;
   };
@@ -140,9 +148,9 @@ export default function WeeklyBoard({ board }) {
           {/* The week at a glance: review progress, last and next run, model choices. */}
           <section className="csp-card csp-week" aria-label="This week">
             <div className="csp-week__progress">
-              <p className="csp-eyebrow">This week</p>
-              <p className="csp-week__count">{total ? `${reviewed} out of ${total} reviewed` : "No concepts yet"}</p>
-              <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={total} aria-valuenow={reviewed}>
+              <p className="csp-eyebrow">{latestWeek.total ? latestWeek.label : "This week"}</p>
+              <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : "No concepts yet"}</p>
+              <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={latestWeek.total} aria-valuenow={latestWeek.reviewed}>
                 <span style={{ width: `${percent}%` }} />
               </div>
             </div>
@@ -230,8 +238,29 @@ export default function WeeklyBoard({ board }) {
           )}
 
           {hasIdeas && (
+            <div className="csp-wtabs">
+              <div className="csp-wtabs__list" role="tablist" aria-label="Concept source">
+                {conceptTabs.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeGroup === item.key}
+                    className={cn("csp-wtabs__tab", activeGroup === item.key && "is-active")}
+                    onClick={() => setGroup(item.key)}
+                  >
+                    {item.title}
+                    <span>{item.count}</span>
+                  </button>
+                ))}
+              </div>
+              {currentTab?.hint && <p className="csp-wtabs__hint">{currentTab.hint}</p>}
+            </div>
+          )}
+
+          {hasIdeas && (
             <div className="csp-chips" role="group" aria-label="Concept type">
-              {TIERS.map((item) => (
+              {groupTiers.map((item) => (
                 <button
                   key={item.key}
                   type="button"
@@ -248,6 +277,14 @@ export default function WeeklyBoard({ board }) {
           )}
 
           <div className="csp-weekly__board">{cards()}</div>
+          {hasIdeas && board.hasMore && (
+            <div className="csp-wmore">
+              <button type="button" className="csp-btn is-outline" onClick={board.loadOlder} disabled={board.loadingMore}>
+                {board.loadingMore && <Loader2 className="animate-spin" />}
+                {board.loadingMore ? "Loading…" : "Load older concepts"}
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
