@@ -65,7 +65,7 @@
   flex: 1;
   justify-content: center;
   background: transparent;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .csp-gn-panel__head .csp-pill:hover {
@@ -118,7 +118,7 @@
 .csp-gn-pills .csp-pill {
   height: 36px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* What each image is built from, with the button that changes it. */
@@ -145,7 +145,7 @@
   display: grid;
   grid-template-columns: 62px minmax(0, 1fr);
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -236,14 +236,14 @@
 
 .csp-gn-ref__name {
   color: var(--csp-ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .csp-gn-ref__sub {
   color: var(--csp-ink-60);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.35;
 }
 
@@ -259,7 +259,7 @@
   border-radius: var(--csp-radius-md);
   color: var(--csp-ink);
   background: transparent;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
@@ -299,9 +299,9 @@
 
 .csp-gn-results__head h2 {
   color: var(--csp-ink);
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 32px;
   letter-spacing: -0.02em;
 }
 
@@ -330,7 +330,7 @@
   gap: 8px;
   margin-right: 6px;
   color: var(--csp-ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -422,15 +422,15 @@
   gap: 8px;
   margin-bottom: 12px;
   color: var(--csp-ink);
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 22px;
   letter-spacing: -0.01em;
 }
 
 .csp-gn-day span {
   color: var(--csp-ink-45);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -546,7 +546,7 @@
   gap: 8px;
   color: #fff;
   background: rgba(38, 33, 28, 0.55);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -591,7 +591,7 @@
   color: var(--csp-ink);
   background: transparent;
   box-shadow: none;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   outline: none;
 }
@@ -619,7 +619,7 @@
   gap: 6px;
   margin-right: auto;
   color: var(--csp-ink-60);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.35;
   cursor: pointer;
 }
@@ -664,22 +664,22 @@
 
 .csp-gn-brief__title {
   color: var(--csp-ink);
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 550;
-  line-height: 22px;
+  line-height: 25px;
   letter-spacing: -0.015em;
 }
 
 .csp-gn-brief__line,
 .csp-gn-brief__summary,
 .csp-gn-brief__snippet {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
 .csp-gn-brief__hook {
   color: var(--csp-ink);
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
@@ -708,8 +708,8 @@
   gap: 4px 6px;
   margin-top: 4px;
   color: var(--csp-ink-60);
-  font-size: 12.5px;
-  line-height: 19px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .csp-gn-brief__open {
@@ -755,7 +755,7 @@
   border-radius: 16px;
   color: #3a3631;
   background: rgba(38, 33, 28, 0.045);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.55;
 }
 
@@ -809,12 +809,12 @@
 
 .csp-gn-doc .cs-ugc-doc {
   color: #3a3631;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .csp-gn-doc .cs-ugc-doc h3 {
   color: var(--csp-ink);
-  font-size: 15.5px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -855,7 +855,7 @@
   justify-content: space-between;
   gap: 16px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .csp-gn-visual__foot .cs-primary-button {
@@ -877,7 +877,7 @@
   border-radius: 20px;
   color: var(--csp-ink-70);
   background: rgba(38, 33, 28, 0.03);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.4;
   text-align: center;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
@@ -901,7 +901,7 @@
   justify-content: flex-start;
   gap: 14px;
   padding: 16px 18px;
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
 }
 
@@ -916,7 +916,7 @@
 .csp-gn-drop.is-row strong {
   display: block;
   color: var(--csp-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -983,7 +983,7 @@
   overflow: hidden;
   padding: 10px 12px;
   color: var(--csp-ink-70);
-  font-size: 12.5px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1049,7 +1049,7 @@
   align-items: center;
   gap: 8px;
   padding: 24px 0;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .csp-gn-refdlg__foot {
@@ -1127,7 +1127,7 @@
   display: block;
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1136,12 +1136,12 @@
 .csp-gn-refcard__stats {
   display: block;
   color: var(--csp-ink-60);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .csp-gn-refcard__line {
   color: var(--csp-body);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -1175,15 +1175,15 @@
 
 .csp-gn-ask__head h2 {
   color: var(--csp-ink);
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 30px;
   letter-spacing: -0.03em;
 }
 
 .csp-gn-ask__head h2 + p {
   margin-top: 6px;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .csp-gn-ask form {

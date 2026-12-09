@@ -1,19 +1,22 @@
 // Weekly Strategy in the "paper" look. Same state and actions as the classic
 // board (WeeklyView owns them and passes `board`); only the layout differs:
-// a summary strip for the week, pill filters, then every concept as the
-// classic card (dark heading bar, full reasoning, actions) in a two-column grid.
+// a summary strip for the week, pill filters, then every concept as its own
+// card in a two-column masonry grid (details open inside the card).
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal } from "lucide-react";
+import {
+  Check, ChevronDown, ClipboardList, Cpu, ImagePlus, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, X, Zap,
+} from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { FactWarnings } from "../FactWarnings";
 import RunBy from "../run-by";
 import RunModelControls from "../RunModelControls";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { PaperEmpty } from "./parts";
-import { ConceptCard } from "../views/WeeklyView";
-import "./concepts.css";
-import { PRODUCTION_NOTES, STATUSES, UGC_FILTER } from "../views/weekly-parts";
+import {
+  ANCHOR_LABELS, AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, STATUSES, UGC_FILTER, formatTier, isAnalysisIdea, productionKey,
+} from "../views/weekly-parts";
 
 const STATUS_LABELS = { pending: "To review" };
 const FILTERS = [
@@ -23,6 +26,7 @@ const FILTERS = [
   ["awareness", "Awareness"],
   ["production", "Production"],
 ];
+const capitalize = (text) => { const value = String(text); return value.charAt(0).toUpperCase() + value.slice(1); };
 const productionLabel = (value) => (value === UGC_FILTER ? "UGC (creator shoot)" : PRODUCTION_NOTES[value]?.label ?? value);
 
 /** Two columns of cards, one when the board is narrow. Follows the board's own width. */
@@ -60,8 +64,15 @@ export default function WeeklyBoard({ board }) {
   } = board;
   const rootRef = useRef(null);
   const columnCount = useColumnCount(rootRef);
+  // Cards start collapsed; any number can be open at once.
+  const [openCards, setOpenCards] = useState(() => new Set());
   const [showFilters, setShowFilters] = useState(false);
   const [showModels, setShowModels] = useState(false);
+  const toggleCard = (id) => setOpenCards((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
 
   const hasIdeas = ideas.length > 0;
   const total = inProduct.length;
@@ -95,25 +106,11 @@ export default function WeeklyBoard({ board }) {
             <span className="csp-wweek__count" title={`${week.items.length} concept${week.items.length === 1 ? "" : "s"}`}>{week.items.length}</span>
             <i aria-hidden="true" />
           </div>
-          <div className="csp-masonry csp-concepts" style={{ "--csp-cols": columnCount }}>
+          <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
             {intoColumns(week.items, columnCount).map((column, index) => (
               <div key={index} className="csp-masonry__col">
                 {column.map((idea) => (
-                  <ConceptCard
-                    key={idea.id}
-                    idea={idea}
-                    brief={idea.sourceEvidence?.brief_copy}
-                    briefing={board.briefing}
-                    generatingStatics={board.generatingStatics}
-                    updating={board.updating}
-                    approve={board.approve}
-                    updateStatus={board.updateStatus}
-                    makeBrief={board.makeBrief}
-                    makeStatic={board.makeStatic}
-                    openAnchor={board.openAnchor}
-                    openingAnchor={board.openingAnchor}
-                    adAccountId={board.adAccountId}
-                  />
+                  <ConceptCard key={idea.id} idea={idea} open={openCards.has(idea.id)} onToggle={() => toggleCard(idea.id)} board={board} />
                 ))}
               </div>
             ))}
@@ -294,6 +291,142 @@ export default function WeeklyBoard({ board }) {
   );
 }
 
+/**
+ * One concept, as its own card. Collapsed it is a title, a few lines of
+ * description and a line of facts; the square on the left approves it.
+ * Opening it shows the reasoning, the ad it builds on, and the brief or
+ * statics it has produced.
+ */
+function ConceptCard({ idea, open, onToggle, board }) {
+  const {
+    briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor, openingAnchor, adAccountId,
+  } = board;
+  const brief = idea.sourceEvidence?.brief_copy;
+  const writing = briefing.has(idea.id);
+  const isStatic = idea.format === "static";
+  const statics = idea.statics || [];
+  const generatingStatic = generatingStatics.has(idea.id);
+  const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
+  const rejected = idea.status === "rejected";
+  const archived = idea.status === "archived";
+  const approving = updating === `${idea.id}:approved`;
+  const rejecting = updating === `${idea.id}:rejected`;
+  const resetting = updating === `${idea.id}:pending`;
+  const busy = Boolean(updating);
+  const production = PRODUCTION_NOTES[productionKey(idea.productionNote)];
+  const anchorName = idea.anchorAdId ? (idea.anchorAd?.adName || idea.anchorAdName || "Unnamed ad") : null;
+  const seedName = isAnalysisIdea(idea) ? String(idea.referenceSource).replace(/^seed:\s*/i, "") : null;
+  const facts = [idea.format, idea.awarenessStage, idea.targetPersona, production?.label].filter(Boolean).map(capitalize);
+  const detailId = `csp-concept-${idea.id}`;
+  const checkBusy = approving || (approved && resetting);
+  const toggleApproved = () => (approved ? updateStatus(idea.id, "pending") : approve(idea.id));
+
+  return (
+    <article className={cn("csp-concept", open && "is-open", approved && "is-approved", (rejected || archived) && "is-dismissed")}>
+      <button
+        type="button"
+        className={cn("csp-check", approved && "is-checked", checkBusy && "is-busy")}
+        onClick={toggleApproved}
+        disabled={busy}
+        aria-pressed={approved}
+        aria-label={approved ? `Approved. Move "${idea.title}" back to review` : `Approve "${idea.title}"`}
+        title={approved ? "Approved. Click to move it back to review" : "Approve"}
+      >
+        {checkBusy ? <Loader2 className="animate-spin" /> : <Check strokeWidth={3} />}
+      </button>
+
+      <div className="csp-concept__body">
+        <button type="button" className="csp-concept__summary" onClick={onToggle} aria-expanded={open} aria-controls={detailId}>
+          <span className="csp-concept__title">{idea.title}</span>
+          {idea.conceptDescription && <span className="csp-concept__desc">{idea.conceptDescription}</span>}
+        </button>
+
+        <div className="csp-concept__meta">
+          <span className={`csp-tag tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
+          {facts.length > 0 && <span>{facts.join(" · ")}</span>}
+          {writing ? <span className="csp-flag is-busy"><Loader2 className="animate-spin" />Writing…</span>
+            : brief && <span className="csp-flag"><ClipboardList />{isStatic ? "Brief ready" : "Script ready"}</span>}
+          {generatingStatic ? <span className="csp-flag is-busy"><Loader2 className="animate-spin" />Generating static…</span>
+            : statics.length > 0 && <span className="csp-flag"><ImagePlus />{statics.length} static{statics.length === 1 ? "" : "s"}</span>}
+        </div>
+
+        {!open && (anchorName || seedName) && (
+          <p className="csp-concept__tip">
+            <Zap />
+            <span>{anchorName ? `${ANCHOR_LABELS[idea.tier] || "Built on"} ${anchorName}` : `From an ad analysis gap: ${seedName}`}</span>
+          </p>
+        )}
+      </div>
+
+      <div className="csp-concept__actions">
+        {rejected || archived ? (
+          <button type="button" className="csp-btn is-quiet is-small" onClick={() => updateStatus(idea.id, "pending")} disabled={busy}>
+            {resetting ? <Loader2 className="animate-spin" /> : <RotateCcw />}
+            Restore
+          </button>
+        ) : (
+          <button type="button" className="csp-icon-btn" onClick={() => updateStatus(idea.id, "rejected")} disabled={busy} aria-label={`Dismiss "${idea.title}"`} title="Dismiss">
+            {rejecting ? <Loader2 className="animate-spin" /> : <X />}
+          </button>
+        )}
+        <button type="button" className={cn("csp-icon-btn csp-concept__chevron", open && "is-open")} onClick={onToggle} aria-expanded={open} aria-controls={detailId} aria-label={open ? "Hide details" : "Show details"}>
+          <ChevronDown />
+        </button>
+      </div>
+
+      {open && (
+        <div id={detailId} className="csp-concept__detail">
+          <dl className="csp-why">
+            {idea.suggestedAngle && <div><dt>Angle</dt><dd>{idea.suggestedAngle}</dd></div>}
+            {idea.hypothesis && <div><dt>Hypothesis</dt><dd>{idea.hypothesis}</dd></div>}
+            {idea.whyNow && <div><dt>Why now</dt><dd>{idea.whyNow}</dd></div>}
+            {production && <div><dt>Production</dt><dd>{production.label}. {production.hint}</dd></div>}
+            {seedName && <div><dt>Source</dt><dd>Developed from the ad analysis idea &ldquo;{seedName}&rdquo;.</dd></div>}
+          </dl>
+
+          <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId} />
+
+          <div className="csp-concept__cta">
+            <button type="button" className="csp-btn is-outline" onClick={() => makeBrief(idea.id)} disabled={writing}>
+              {writing ? <Loader2 className="animate-spin" /> : <ClipboardList />}
+              {writing ? "Writing…" : isStatic ? (brief ? "Regenerate brief" : "Generate brief") : (brief ? "Regenerate script" : "Generate script")}
+            </button>
+            {isStatic && (
+              <button type="button" className="csp-btn is-outline" onClick={() => makeStatic(idea.id)} disabled={generatingStatic}>
+                {generatingStatic ? <Loader2 className="animate-spin" /> : <ImagePlus />}
+                {generatingStatic ? "Generating…" : statics.length ? "New static" : "Generate static"}
+              </button>
+            )}
+            <span className="csp-concept__cta-spacer" />
+            {!rejected && (
+              <button type="button" className="csp-btn is-quiet" onClick={() => updateStatus(idea.id, "rejected")} disabled={busy}>
+                {rejecting && <Loader2 className="animate-spin" />}
+                Dismiss
+              </button>
+            )}
+            {(approved || rejected || archived) && (
+              <button type="button" className="csp-btn is-quiet" onClick={() => updateStatus(idea.id, "pending")} disabled={busy}>
+                {resetting && <Loader2 className="animate-spin" />}
+                Move back to review
+              </button>
+            )}
+            {!approved && (
+              <button type="button" className="csp-btn is-accent" onClick={() => approve(idea.id)} disabled={busy}>
+                {approving ? <Loader2 className="animate-spin" /> : <Check />}
+                Approve
+              </button>
+            )}
+          </div>
+
+          {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
+          {brief && <FactWarnings brief={brief} className="csp-concept__warnings" />}
+          {brief && <Brief brief={brief} />}
+        </div>
+      )}
+    </article>
+  );
+}
+
 /** Placeholder cards while concepts load or the strategist is writing them. */
 function BoardSkeleton({ label, columnCount }) {
   return (
@@ -321,4 +454,5 @@ function BoardSkeleton({ label, columnCount }) {
 }
 
 WeeklyBoard.propTypes = { board: PropTypes.object.isRequired };
+ConceptCard.propTypes = { idea: PropTypes.object.isRequired, open: PropTypes.bool.isRequired, onToggle: PropTypes.func.isRequired, board: PropTypes.object.isRequired };
 BoardSkeleton.propTypes = { label: PropTypes.string.isRequired, columnCount: PropTypes.number.isRequired };

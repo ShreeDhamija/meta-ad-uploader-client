@@ -56,7 +56,7 @@ export function PaperClusters({ items, onOpenAd }) {
                   {item.tag && <span className={cn("csp-tag", item.tag.tone && `is-${item.tag.tone}`)} title={item.tag.title}>{item.tag.label}</span>}
                 </span>
                 {item.description && <span className="csp-item__desc">{item.description}</span>}
-                <PaperFacts pills items={(item.pills || []).filter((fact) => share == null || !isShareFact(fact))} />
+                <PaperFacts items={(item.pills || []).filter((fact) => share == null || !isShareFact(fact))} />
               </span>
               {share != null && (
                 <span className="csp-item__share">
@@ -103,7 +103,7 @@ export function PaperHookList({ hooks, onOpenAd }) {
               <span className="csp-hook__index">{index + 1}</span>
               <span className="csp-hook__main">
                 <span className="csp-hook__quote">&ldquo;{hook.hookText}&rdquo;</span>
-                <PaperFacts pills items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook), hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}% hook rate` : null]} />
+                <PaperFacts items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook), hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}% hook rate` : null]} />
               </span>
               <PaperMediaTag mediaType={hook.mediaType} />
               <ChevronRight className="csp-hook__arrow" />
