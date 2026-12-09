@@ -1,0 +1,185 @@
+/*
+ * The look tools popup (paper look, both modes) and the main button colour it
+ * sets. LookTools.jsx puts the choices on <body>: --cs-btn and --cs-btn-on with
+ * data-cs-btn="custom" while a button colour is picked. The highlight colour
+ * and pill style are read in dark-neon.css.
+ */
+
+/* ── 1. The popup ─────────────────────────────────────────────────────────── */
+.csp-tools.csp-tools {
+  display: grid;
+  width: 304px;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid rgba(var(--csp-ink-rgb), 0.08);
+  border-radius: 20px;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 16px 40px rgba(var(--csp-shadow-rgb), 0.18), 0 2px 6px rgba(var(--csp-shadow-rgb), 0.08);
+}
+
+.csp-tools__group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.csp-tools__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.csp-tools__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  color: var(--csp-ink-60);
+  background: none;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csp-tools__reset:hover {
+  color: var(--csp-ink);
+}
+
+.csp-tools__reset svg {
+  width: 12px;
+  height: 12px;
+}
+
+.csp-tools__colour {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The picker: a round well showing the colour; the native input sits over it, unseen. */
+.csp-tools__well {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+}
+
+.csp-tools__well input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.csp-tools__well:focus-within {
+  outline: 2px solid var(--csp-ink);
+  outline-offset: 2px;
+}
+
+.csp-tools__swatches {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.csp-tools__swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.14);
+  cursor: pointer;
+}
+
+.csp-tools__swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--csp-pop), 0 0 0 3.5px var(--csp-ink);
+}
+
+.csp-tools__hex {
+  flex-shrink: 0;
+  color: var(--csp-ink-60);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-tools__hint {
+  margin: 0;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Two-way choice. */
+.csp-tools__seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(var(--csp-shade-rgb), 0.07);
+}
+
+.csp-tools__seg button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-tools__seg button:hover {
+  color: var(--csp-ink);
+}
+
+.csp-tools__seg button[aria-pressed="true"] {
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csp-tools__seg button { transition: none; }
+}
+
+/* ── 2. Main buttons in the picked colour ─────────────────────────────────── */
+/* Same raised build as the black button: lighter towards the bottom, a white top edge, a darker rim. */
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .cs-primary-button.cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button),
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-btn.csp-btn.is-primary {
+  --csp-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(var(--csp-shadow-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.12);
+  border-color: color-mix(in srgb, var(--cs-btn) 80%, #000);
+  color: var(--cs-btn-on);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--cs-btn) 86%, #fff) 0%, var(--cs-btn) 78%);
+  box-shadow: var(--csp-sh);
+}
+
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-btn.csp-btn.is-primary:hover:not(:disabled) {
+  background: linear-gradient(0deg, color-mix(in srgb, var(--cs-btn) 78%, #fff) 0%, color-mix(in srgb, var(--cs-btn) 92%, #fff) 78%);
+}
+
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) :is(.cs-primary-button, .csp-btn.is-primary) svg {
+  color: inherit;
+}

@@ -24,8 +24,10 @@ import "./creative-strategy.css";
 import "./paper/paper.css";
 import "./paper/dark.css";
 import "./paper/dark-neon.css";
+import "./paper/tools.css";
+import LookTools, { useLookTools } from "./paper/LookTools";
 import PaperSidebar from "./paper/PaperSidebar";
-import { BackdropToggle, CsLookContext, DarkToggle, ThemeSwitch, otherTheme, themeLabel, useCsBackdrop, useCsDark, useCsTheme } from "./theme";
+import { CsLookContext, DarkToggle, ThemeSwitch, otherTheme, themeLabel, useCsBackdrop, useCsDark, useCsTheme } from "./theme";
 import { JobsProvider } from "./JobsContext";
 import JobsIndicator from "./JobsIndicator";
 import ComingSoon from "./views/ComingSoon";
@@ -134,6 +136,7 @@ export default function CreativeStrategyLayout() {
   // Dark mode for the paper look only; the moon button in the top bar switches it.
   const [dark, setDark] = useCsDark(theme);
   const [tint, setTint] = useCsBackdrop();
+  const lookTools = useLookTools(theme);
   // A tab can tint the paper canvas (Insights is peach); <body> carries the tab so the page behind matches.
   useEffect(() => {
     document.body.dataset.csTab = activeTab;
@@ -511,7 +514,7 @@ export default function CreativeStrategyLayout() {
     <div className="cs-global-selector-card__status">
       <JobsIndicator resultTabFor={resultTabFor} onOpenResult={openJobResult} />
       {COST_TRACKER_UIDS.has(String(userId)) && <CostTracker clientId={selectedBrandId} />}
-      {theme === "paper" && <BackdropToggle tint={tint} onChange={setTint} />}
+      {theme === "paper" && <LookTools tools={lookTools} dark={dark} tint={tint} onTintChange={setTint} />}
       {theme === "paper" && <DarkToggle dark={dark} onChange={setDark} />}
     </div>
   );

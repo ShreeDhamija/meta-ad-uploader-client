@@ -3,7 +3,7 @@
 // nothing about the data or the tabs depends on it.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Moon, Palette, Sparkles, Sun } from "lucide-react";
+import { Moon, Sparkles, Sun } from "lucide-react";
 
 export const CS_THEMES = [
   { key: "paper", label: "New look" },
@@ -99,16 +99,6 @@ export function useCsBackdrop() {
   }, []);
   return [tint, setTint];
 }
-
-/** The top bar's background button: tinted gradient or the plain canvas. */
-export function BackdropToggle({ tint, onChange }) {
-  return (
-    <button type="button" className="csp-dark-toggle" aria-pressed={tint} aria-label="Tinted background" title={tint ? "Switch to the plain background" : "Switch to the tinted background"} onClick={() => onChange(!tint)}>
-      <Palette aria-hidden="true" />
-    </button>
-  );
-}
-BackdropToggle.propTypes = { tint: PropTypes.bool.isRequired, onChange: PropTypes.func.isRequired };
 
 /** Two-option switch with a sliding thumb. Works in either sidebar. */
 export function ThemeSwitch({ theme, onChange, className = "" }) {
