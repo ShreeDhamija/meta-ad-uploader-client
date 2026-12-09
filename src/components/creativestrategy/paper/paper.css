@@ -3298,10 +3298,17 @@ html body #root .creative-strategy button.csp-select:focus {
   --csp-band-good: #166534;
 }
 
-/* Weekly concept cards: black bands, exactly the primary button's face. */
-.csp-cc {
-  --csp-band-bg: var(--csp-ink);
-  --csp-band-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(38, 33, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+/* Weekly concept cards alternate brown and orange, checkerboard across the columns. Kept at one class of weight so dark mode still wins. */
+:where(.csp-masonry__col:nth-child(odd) > :nth-child(even), .csp-masonry__col:nth-child(even) > :nth-child(odd)).csp-cc,
+:where(.csp-masonry__col:nth-child(odd) > :nth-child(even), .csp-masonry__col:nth-child(even) > :nth-child(odd)) .csp-cc {
+  --csp-band-bg: var(--csp-orange);
+  --csp-band-sh: var(--csp-orange-sh);
+  --csp-band-ink: #30150a;
+  --csp-band-sub: #6c3403;
+  --csp-band-pill-bg: rgba(255, 255, 255, 0.58);
+  --csp-band-pill-ink: #4a2410;
+  --csp-band-pill-ring: rgba(108, 52, 3, 0.16);
+  --csp-band-good: #166534;
 }
 
 /*

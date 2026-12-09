@@ -1,52 +1,14 @@
 /*
- * Dark mode, part two: where the dark look carries colour.
+ * Dark mode, part two: heading bands and their dots.
  *
- * dark.css turns the paper look dark. This file is the one bright colour on
- * top of it: one colour, the orange below unless the look tools (LookTools.jsx)
- * pick another, as filled pills or outline pills, never with a glow. Heading
- * bands are dark grey.
+ * dark.css turns the paper look dark and gives pills, pickers and bars their
+ * dark colours. This file adds two things on top: every heading band goes dark
+ * grey, and headings, scorecards and the chosen tab get a small coloured dot.
  *
- * Loaded after dark.css. Selectors double a class (.csp-tag.csp-tag) where a
- * per-tab stylesheet, loaded later, would otherwise win.
+ * Loaded after dark.css.
  */
 
-/* ── 1. The orange ────────────────────────────────────────────────────────── */
-.creative-strategy[data-cs-dark="true"],
-body[data-cs-dark="true"],
-body[data-cs-dark="true"] .csp-scope {
-  /* The picked highlight colour (look tools), or the default orange. */
-  --csp-neon: var(--cs-pick, #ff9447);
-  --csp-neon-hover: color-mix(in srgb, var(--csp-neon) 84%, #fff);
-  /* Text on the colour: dark or white, whichever reads. */
-  --csp-neon-on: var(--cs-pick-on, #16130f);
-
-  /* Pills and chosen pickers: filled unless the look tools say outline. */
-  --csp-pill-bg: var(--csp-neon);
-  --csp-pill-bg-hover: var(--csp-neon-hover);
-  --csp-pill-ink: var(--csp-neon-on);
-  --csp-pill-ring: transparent;
-
-  /* The accent (links, focus rings, selected states) is the same orange, not purple. */
-  --csp-accent: var(--csp-neon);
-  --csp-accent-hover: var(--csp-neon-hover);
-  --csp-accent-rgb: var(--cs-pick-rgb, 255, 148, 71);
-  --csp-accent-soft: rgba(var(--csp-accent-rgb), 0.16);
-  --csp-accent-ink: color-mix(in srgb, var(--csp-neon) 78%, #fff);
-  --csp-accent-deep: color-mix(in srgb, var(--csp-neon) 62%, #fff);
-  --csp-on-accent: var(--csp-neon-on);
-}
-
-/* Outline pills: the colour as a hairline and as the text. */
-body[data-cs-pills="outline"] .creative-strategy[data-cs-dark="true"],
-body[data-cs-dark="true"][data-cs-pills="outline"],
-body[data-cs-dark="true"][data-cs-pills="outline"] .csp-scope {
-  --csp-pill-bg: transparent;
-  --csp-pill-bg-hover: rgba(var(--csp-accent-rgb), 0.14);
-  --csp-pill-ink: var(--csp-neon);
-  --csp-pill-ring: var(--csp-neon);
-}
-
-/* ── 2. Heading bands: dark grey, still raised ────────────────────────────── */
+/* ── 1. Heading bands: dark grey, still raised ────────────────────────────── */
 [data-cs-dark="true"] .csp-band-brown,
 [data-cs-dark="true"] .csp-band-orange,
 [data-cs-dark="true"] .csp-cc,
@@ -63,21 +25,10 @@ body[data-cs-dark="true"][data-cs-pills="outline"] .csp-scope {
   --csp-band-sh: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(245, 239, 230, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --csp-band-ink: #f3ede4;
   --csp-band-sub: rgba(245, 239, 230, 0.7);
-  --csp-band-pill-bg: var(--csp-pill-bg);
-  --csp-band-pill-ink: var(--csp-pill-ink);
-  --csp-band-pill-ring: var(--csp-pill-ring);
-  --csp-band-good: var(--csp-pill-ink);
-}
-
-/* The selected product: an orange outline in place of the brown one. */
-[data-cs-dark="true"] .csp-pr-card.is-active,
-[data-cs-dark="true"] .csp-pr-card.is-active:hover {
-  box-shadow: 0 0 0 1.5px var(--csp-neon);
-}
-
-[data-cs-dark="true"] .csp-pr-card.is-active .csp-pr-star {
-  color: var(--csp-neon);
-  fill: var(--csp-neon);
+  --csp-band-pill-bg: rgba(245, 239, 230, 0.12);
+  --csp-band-pill-ink: #f3ede4;
+  --csp-band-pill-ring: rgba(245, 239, 230, 0.14);
+  --csp-band-good: #8fe3ae;
 }
 
 /* The competitor card in the Inspiration research popup: its orange header goes grey too. */
@@ -91,147 +42,61 @@ body[data-cs-dark="true"][data-cs-pills="outline"] .csp-scope {
 }
 
 [data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor.is-orange .cs-research-competitor__tags span {
-  color: var(--csp-pill-ink);
-  background: var(--csp-pill-bg);
-  box-shadow: inset 0 0 0 1px var(--csp-pill-ring);
+  color: #f3ede4;
+  background: rgba(245, 239, 230, 0.12);
 }
 
-/* ── 3. Pills: filled orange, dark text ───────────────────────────────────── */
-[data-cs-dark="true"] .csp-tag.csp-tag,
-[data-cs-dark="true"] .csp-lb-col__count.csp-lb-col__count,
-[data-cs-dark="true"] .csp-section .cs-intel-metric-pills > span,
-[data-cs-dark="true"] .csp-section .cs-intel-angle-pill,
-[data-cs-dark="true"] .csp-section .cs-intel-angle-pill.is-proven {
-  border-color: transparent;
-  color: var(--csp-pill-ink);
-  background: var(--csp-pill-bg);
-  box-shadow: inset 0 0 0 1px var(--csp-pill-ring);
-  font-weight: 600;
+/* ── 2. Dots ──────────────────────────────────────────────────────────────── */
+/* Six colours, handed out by position so neighbours differ. */
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 1) { --csp-dot: #ff9447; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 2) { --csp-dot: #ff6fae; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 3) { --csp-dot: #ffd23f; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 4) { --csp-dot: #b48cff; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 5) { --csp-dot: #4fd6c0; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n) { --csp-dot: #6fb1ff; }
+
+/* The second column of concept cards starts three colours on, so a row never matches. */
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 1) { --csp-dot: #b48cff; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 2) { --csp-dot: #4fd6c0; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 3) { --csp-dot: #6fb1ff; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 4) { --csp-dot: #ff9447; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 5) { --csp-dot: #ff6fae; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n) { --csp-dot: #ffd23f; }
+
+/* Section headings, band headings, scorecard labels, and the chosen tab or filter. */
+[data-cs-dark="true"] .csp-section__head h2::before,
+[data-cs-dark="true"] .csp-rs-persona__head h3::before,
+[data-cs-dark="true"] .csp-cc__head h3::before,
+[data-cs-dark="true"] .csp-lb-col__title::before,
+[data-cs-dark="true"] .csp-stat dt::before,
+[data-cs-dark="true"] .csp-wtabs__tab.is-active::before,
+[data-cs-dark="true"] .csp-pill.is-active::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: var(--csp-dot, #ff9447);
+  content: "";
+  vertical-align: middle;
+  transform: translateY(-1px);
 }
 
-[data-cs-dark="true"] .csp-tag.csp-tag svg {
-  color: inherit;
+/* These sit in a row that already has a gap. */
+[data-cs-dark="true"] .csp-lb-col__title::before,
+[data-cs-dark="true"] .csp-wtabs__tab.is-active::before,
+[data-cs-dark="true"] .csp-pill.is-active::before {
+  margin-right: 0;
+  transform: none;
 }
 
-[data-cs-dark="true"] .csp-section .cs-intel-angle-pill.is-openable:hover,
-[data-cs-dark="true"] .csp-section .cs-intel-angle-pill.is-proven:hover {
-  background: var(--csp-pill-bg-hover);
-}
-
-/* ── 4. Pickers at the top of a tab ───────────────────────────────────────── */
-/* Jump chips: the open section is the orange pill. */
-[data-cs-dark="true"] .csp-chip.csp-chip.is-active {
-  --csp-sh: none;
-  color: var(--csp-pill-ink);
-  background: var(--csp-pill-bg);
-  box-shadow: inset 0 0 0 1px var(--csp-pill-ring);
-}
-
-[data-cs-dark="true"] .csp-chip.csp-chip.is-active > span {
-  color: color-mix(in srgb, var(--csp-pill-ink) 70%, transparent);
-}
-
-[data-cs-dark="true"] .csp-chip.csp-chip > i {
-  background: var(--csp-neon);
-}
-
+/* Jump chips already carry a dot; the chosen one takes its colour. */
 [data-cs-dark="true"] .csp-chip.csp-chip.is-active > i {
-  background: var(--csp-pill-ink);
+  background: var(--csp-dot, #ff9447);
 }
 
-/* Filter pills: grey until chosen, then orange. */
-[data-cs-dark="true"] .csp-pill.csp-pill.is-active {
-  color: var(--csp-pill-ink);
-  background: var(--csp-pill-bg);
-  box-shadow: inset 0 0 0 1px var(--csp-pill-ring);
-}
-
-[data-cs-dark="true"] .csp-pill.csp-pill.is-active > span {
-  color: color-mix(in srgb, var(--csp-pill-ink) 70%, transparent);
-}
-
-/* Weekly tabs: an orange underline. */
-[data-cs-dark="true"] .csp-wtabs__tab.is-active::after {
-  background: var(--csp-neon);
-}
-
-/* The classic switcher inside paper sections. */
-html body #root .creative-strategy[data-cs-dark="true"] .csp-section button.cs-weekly-switcher__item.is-active {
-  color: var(--csp-pill-ink);
-  background: var(--csp-pill-bg);
-  box-shadow: inset 0 0 0 1px var(--csp-pill-ring) !important;
-}
-
-/* The filter and settings toggles, while their panel is open. */
-[data-cs-dark="true"] .csp-toolbar .csp-btn.is-quiet.is-on,
-[data-cs-dark="true"] .csp-header__actions .csp-btn.is-quiet.is-on {
-  color: var(--csp-pill-ink);
-  background: var(--csp-pill-bg);
-  box-shadow: inset 0 0 0 1px var(--csp-pill-ring);
-}
-
-[data-cs-dark="true"] .csp-toolbar .csp-btn.is-quiet.is-on svg,
-[data-cs-dark="true"] .csp-header__actions .csp-btn.is-quiet.is-on svg {
-  color: inherit;
-}
-
-/* ── 5. Bars ──────────────────────────────────────────────────────────────── */
-[data-cs-dark="true"] .csp-meter,
-[data-cs-dark="true"] .csp-section .cs-intel-spend-bar {
-  background: rgba(245, 239, 230, 0.1);
-}
-
-[data-cs-dark="true"] .csp-meter > i,
-[data-cs-dark="true"] .csp-section .cs-intel-spend-bar > div,
-[data-cs-dark="true"] .csp-progress__bar > span {
-  background: var(--csp-neon);
-  box-shadow: none;
-}
-
-/* Funnel balance: the one orange at three strengths, so the stages still differ. */
-[data-cs-dark="true"] .csp-section .cs-intel-funnel-bar > .is-tof { background: var(--csp-neon); }
-[data-cs-dark="true"] .csp-section .cs-intel-funnel-bar > .is-mof { background: color-mix(in srgb, var(--csp-neon) 62%, #2a2724); }
-[data-cs-dark="true"] .csp-section .cs-intel-funnel-bar > .is-bof { background: color-mix(in srgb, var(--csp-neon) 34%, #2a2724); }
-[data-cs-dark="true"] .csp-section .cs-intel-funnel-bar > .is-unclassified { background: rgba(245, 239, 230, 0.22); }
-
-[data-cs-dark="true"] .csp-section .cs-intel-funnel-segment:is(.is-tof, .is-mof, .is-bof, .is-unclassified) {
-  background: rgba(245, 239, 230, 0.06);
-}
-
-/* ── 6. Whatever is open ──────────────────────────────────────────────────── */
-/* An opened insight or research row: a thin orange outline, no glow. */
-[data-cs-dark="true"] .csp-item.is-open {
-  border-top-color: transparent;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 1px var(--csp-neon);
-}
-
-[data-cs-dark="true"] .csp-item.is-open + .csp-item {
-  border-top-color: transparent;
-}
-
-[data-cs-dark="true"] .csp-item.is-open > .csp-item__head {
-  background: transparent;
-}
-
-[data-cs-dark="true"] .csp-card.csp-rs-row.is-open {
-  box-shadow: 0 0 0 1px var(--csp-neon);
-}
-
-[data-cs-dark="true"] .csp-rs-row.is-open .csp-rs-row__icon {
-  color: var(--csp-neon);
-}
-
-/* ── 7. Pills that stay grey ──────────────────────────────────────────────── */
-/* A persona's angles sit in a grey inset on grey pills: light text, not the pill ink. */
-[data-cs-dark="true"] .csp-rs-persona__inset .csp-tag.csp-tag.is-plain {
-  color: var(--csp-ink);
-  background: var(--csp-raised);
-  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.1);
-  font-weight: 500;
-}
-
-/* An opened research row keeps its fact pills in the highlight colour. */
-[data-cs-dark="true"] .csp-rs-row.is-open .csp-rs-row__facts .csp-tag.csp-tag.is-plain {
-  background: var(--csp-pill-bg);
+/* Research rows start with an icon, so the icon takes the colour instead of a second mark. */
+[data-cs-dark="true"] .csp-rs-row .csp-rs-row__icon {
+  color: var(--csp-dot, #ff9447);
 }

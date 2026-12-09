@@ -514,7 +514,7 @@ export default function CreativeStrategyLayout() {
     <div className="cs-global-selector-card__status">
       <JobsIndicator resultTabFor={resultTabFor} onOpenResult={openJobResult} />
       {COST_TRACKER_UIDS.has(String(userId)) && <CostTracker clientId={selectedBrandId} />}
-      {theme === "paper" && <LookTools tools={lookTools} dark={dark} tint={tint} onTintChange={setTint} />}
+      {theme === "paper" && <LookTools tools={lookTools} tint={tint} onTintChange={setTint} />}
       {theme === "paper" && <DarkToggle dark={dark} onChange={setDark} />}
     </div>
   );

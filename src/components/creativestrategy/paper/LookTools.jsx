@@ -1,16 +1,14 @@
-// The paper look's small tools popup in the top bar: the highlight colour, pill
-// style, main button colour and the tinted background. Every choice is per
+// The paper look's small tools popup in the top bar: the main button colour and
+// the tinted background. Every choice is per
 // browser, applies at once, and never touches the classic look.
 import { useCallback, useLayoutEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Palette, RotateCcw } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-export const DEFAULT_HIGHLIGHT = "#ff9447";
-const HIGHLIGHT_PRESETS = ["#ff9447", "#ff7a1a", "#ff6a00", "#ff5a1f", "#ff4d00", "#ffa200"];
 const BUTTON_PRESETS = ["#ff6a00", "#ff5a1f", "#ff7a1a", "#ffa200", "#ff3d7f", "#c6ff3d"];
 
-const KEYS = { highlight: "cs-highlight", pills: "cs-pills", button: "cs-button" };
+const BUTTON_KEY = "cs-button";
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const read = (key) => { try { return localStorage.getItem(key) || ""; } catch { return ""; } };
@@ -36,51 +34,35 @@ const textOn = (hex) => {
 };
 
 /**
- * The look tools' choices, applied to <body> as CSS variables and data
+ * The look tools' button colour, applied to <body> as CSS variables and data
  * attributes so popups rendered outside the app root follow too. Only applied
  * while the look is paper. `button` is "" for the original black button.
  */
 export function useLookTools(theme) {
-  const [highlight, setHighlightState] = useState(() => (HEX.test(read(KEYS.highlight)) ? read(KEYS.highlight) : DEFAULT_HIGHLIGHT));
-  const [outline, setOutlineState] = useState(() => read(KEYS.pills) === "outline");
-  const [button, setButtonState] = useState(() => (HEX.test(read(KEYS.button)) ? read(KEYS.button) : ""));
+  const [button, setButtonState] = useState(() => (HEX.test(read(BUTTON_KEY)) ? read(BUTTON_KEY) : ""));
 
-  const setHighlight = useCallback((next) => {
-    const value = HEX.test(next || "") ? next.toLowerCase() : DEFAULT_HIGHLIGHT;
-    setHighlightState(value);
-    write(KEYS.highlight, value === DEFAULT_HIGHLIGHT ? "" : value);
-  }, []);
-  const setOutline = useCallback((next) => {
-    setOutlineState(!!next);
-    write(KEYS.pills, next ? "outline" : "");
-  }, []);
   const setButton = useCallback((next) => {
     const value = HEX.test(next || "") ? next.toLowerCase() : "";
     setButtonState(value);
-    write(KEYS.button, value);
+    write(BUTTON_KEY, value);
   }, []);
 
   const paper = theme === "paper";
   useLayoutEffect(() => {
     if (!paper) return undefined;
     const { style, dataset } = document.body;
-    style.setProperty("--cs-pick", highlight);
-    style.setProperty("--cs-pick-rgb", rgbOf(highlight).join(", "));
-    style.setProperty("--cs-pick-on", textOn(highlight));
-    if (outline) dataset.csPills = "outline";
-    if (button) {
-      dataset.csBtn = "custom";
-      style.setProperty("--cs-btn", button);
-      style.setProperty("--cs-btn-on", textOn(button));
-    }
+    if (!button) return undefined;
+    dataset.csBtn = "custom";
+    style.setProperty("--cs-btn", button);
+    style.setProperty("--cs-btn-on", textOn(button));
     return () => {
-      ["--cs-pick", "--cs-pick-rgb", "--cs-pick-on", "--cs-btn", "--cs-btn-on"].forEach((name) => style.removeProperty(name));
-      delete dataset.csPills;
+      style.removeProperty("--cs-btn");
+      style.removeProperty("--cs-btn-on");
       delete dataset.csBtn;
     };
-  }, [paper, highlight, outline, button]);
+  }, [paper, button]);
 
-  return { highlight, setHighlight, outline, setOutline, button, setButton };
+  return { button, setButton };
 }
 
 function ColourRow({ label, hint, value, fallback, presets, isDefault, onChange, onReset, resetLabel }) {
@@ -142,7 +124,7 @@ Choice.propTypes = {
 };
 
 /** The top bar's palette button and its popup. */
-export default function LookTools({ tools, dark, tint, onTintChange }) {
+export default function LookTools({ tools, tint, onTintChange }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -151,23 +133,6 @@ export default function LookTools({ tools, dark, tint, onTintChange }) {
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="csp-scope csp-tools">
-        <ColourRow
-          label="Highlight colour"
-          hint={dark ? "Pills, tab switchers, bars and links." : "Shows in dark mode: pills, tab switchers, bars and links."}
-          value={tools.highlight}
-          fallback={DEFAULT_HIGHLIGHT}
-          presets={HIGHLIGHT_PRESETS}
-          isDefault={tools.highlight === DEFAULT_HIGHLIGHT}
-          onChange={tools.setHighlight}
-          onReset={() => tools.setHighlight(DEFAULT_HIGHLIGHT)}
-          resetLabel="Reset"
-        />
-        <Choice
-          label="Pills"
-          options={[{ label: "Filled", value: false }, { label: "Outline", value: true }]}
-          value={tools.outline}
-          onChange={tools.setOutline}
-        />
         <ColourRow
           label="Main buttons"
           hint="Text and shadows adjust to the colour."
@@ -191,14 +156,9 @@ export default function LookTools({ tools, dark, tint, onTintChange }) {
 }
 LookTools.propTypes = {
   tools: PropTypes.shape({
-    highlight: PropTypes.string.isRequired,
-    setHighlight: PropTypes.func.isRequired,
-    outline: PropTypes.bool.isRequired,
-    setOutline: PropTypes.func.isRequired,
     button: PropTypes.string.isRequired,
     setButton: PropTypes.func.isRequired,
   }).isRequired,
-  dark: PropTypes.bool.isRequired,
   tint: PropTypes.bool.isRequired,
   onTintChange: PropTypes.func.isRequired,
 };

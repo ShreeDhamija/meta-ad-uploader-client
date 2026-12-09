@@ -1,8 +1,7 @@
 /*
  * The look tools popup (paper look, both modes) and the main button colour it
  * sets. LookTools.jsx puts the choices on <body>: --cs-btn and --cs-btn-on with
- * data-cs-btn="custom" while a button colour is picked. The highlight colour
- * and pill style are read in dark-neon.css.
+ * data-cs-btn="custom" while a button colour is picked.
  */
 
 /* ── 1. The popup ─────────────────────────────────────────────────────────── */
@@ -168,7 +167,8 @@
 /* ── 2. Main buttons in the picked colour ─────────────────────────────────── */
 /* Same raised build as the black button: lighter towards the bottom, a white top edge, a darker rim. */
 body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .cs-primary-button.cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button),
-body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-btn.csp-btn.is-primary {
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-btn.csp-btn.is-primary,
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-rs-persona .csp-btn.csp-btn.is-raised {
   --csp-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(var(--csp-shadow-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.12);
   border-color: color-mix(in srgb, var(--cs-btn) 80%, #000);
   color: var(--cs-btn-on);
@@ -176,10 +176,11 @@ body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-btn.csp-btn.is-primar
   box-shadow: var(--csp-sh);
 }
 
-body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-btn.csp-btn.is-primary:hover:not(:disabled) {
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-btn.csp-btn.is-primary:hover:not(:disabled),
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) .csp-rs-persona .csp-btn.csp-btn.is-raised:hover:not(:disabled) {
   background: linear-gradient(0deg, color-mix(in srgb, var(--cs-btn) 78%, #fff) 0%, color-mix(in srgb, var(--cs-btn) 92%, #fff) 78%);
 }
 
-body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) :is(.cs-primary-button, .csp-btn.is-primary) svg {
+body[data-cs-btn="custom"] :is(.csp-root, .csp-scope) :is(.cs-primary-button, .csp-btn.is-primary, .csp-rs-persona .csp-btn.is-raised) svg {
   color: inherit;
 }
