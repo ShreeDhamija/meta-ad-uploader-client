@@ -1751,6 +1751,7 @@ export default function TikTokAdCreationForm({
   // reads the absolutely latest values — not stale useCallback closure values.
   formStateRef.current = {
     campaigns,
+    identities,
     updateExistingAds,
     selectedExistingAds,
     adName,
@@ -1928,6 +1929,15 @@ export default function TikTokAdCreationForm({
       newAdGroupName: variantState.newAdGroupName || "",
       excludedAdGroupPlacements: [...(variantState.excludedAdGroupPlacements || [])],
       selectedIdentity: variantState.selectedIdentity || "",
+      // The identity's type and Business Center are saved with the job: when it runs, the page's
+      // identity list may be loading or refreshed and no longer contain it.
+      ...(() => {
+        const identity = (s.identities || []).find((i) => i.identity_id === variantState.selectedIdentity);
+        return {
+          selectedIdentityType: identity?.identity_type || null,
+          selectedIdentityAuthorizedBcId: identity?.identity_authorized_bc_id || "",
+        };
+      })(),
       launchPaused: Boolean(variantState.launchPaused),
       imageAdMusicId: s.imageAdMusic?.music_id || null,
 
@@ -2158,6 +2168,8 @@ export default function TikTokAdCreationForm({
       newAdGroupName,
       excludedAdGroupPlacements,
       selectedIdentity,
+      selectedIdentityType: jobIdentityType = null,
+      selectedIdentityAuthorizedBcId: jobIdentityAuthorizedBcId = "",
       launchPaused,
       imageAdMusicId: jobImageAdMusicId = null,
       adNameFormulaV2: jobAdNameFormula,
@@ -2459,8 +2471,15 @@ export default function TikTokAdCreationForm({
       // Stage 2: Compilation & bulk ad group submission
       setProgressMessage("Compiling ad groups payload... ");
 
-      const selectedIdentityObj = identities.find((i) => i.identity_id === selectedIdentity);
+      // Prefer the identity as saved with the job; the current list only covers jobs queued before that existed.
+      const selectedIdentityObj = jobIdentityType
+        ? { identity_id: selectedIdentity, identity_type: jobIdentityType, identity_authorized_bc_id: jobIdentityAuthorizedBcId }
+        : identities.find((i) => i.identity_id === selectedIdentity);
       const isCustomized = !selectedIdentity || selectedIdentity === "CUSTOMIZED_USER";
+      // Guessing the type sends a Business Center account as TT_USER, which TikTok rejects (40002).
+      if (adType !== "SPARK" && !isCustomized && !selectedIdentityObj?.identity_type) {
+        throw new Error("Couldn't confirm the selected TikTok identity. Reselect the identity and launch again.");
+      }
       const finalUrl = urlMode === "WEBSITE" ? applyUtmsToUrl(landingUrl, advertiserPrefs?.defaultUTMs || []) : landingUrl;
 
       let adGroupIdsToSubmit = [...selectedAdGroup];
@@ -2498,8 +2517,9 @@ export default function TikTokAdCreationForm({
             campaign_id: selectedCampaign[0],
             campaignName: campaigns.find((c) => c.campaign_id === selectedCampaign[0])?.campaign_name || sourceAg.campaignName,
             ad_count: 0,
-            operation_status: "DISABLE",
-            secondary_status: "DISABLE",
+            // The server copies the source ad group's status.
+            operation_status: dupData.operation_status || "DISABLE",
+            secondary_status: dupData.operation_status || "DISABLE",
             // Mirrors the server: exclusions or an automatic source make the copy manual placement
             ...((excludedAdGroupPlacements?.length > 0 || sourceAg.placement_type === "PLACEMENT_TYPE_AUTOMATIC") && {
               placement_type: "PLACEMENT_TYPE_NORMAL",
@@ -2528,7 +2548,7 @@ export default function TikTokAdCreationForm({
 
         const currentIdentityId = adType === "SPARK" ? item.file.identityId : isCustomized ? undefined : selectedIdentity;
         const currentIdentityType =
-          adType === "SPARK" ? item.file.identityType : isCustomized ? "CUSTOMIZED_USER" : selectedIdentityObj?.identity_type || "TT_USER";
+          adType === "SPARK" ? item.file.identityType : isCustomized ? "CUSTOMIZED_USER" : selectedIdentityObj.identity_type;
         const currentIdentityAuthorizedBcId =
           adType === "SPARK" ? item.file.identityAuthorizedBcId : isCustomized ? undefined : selectedIdentityObj?.identity_authorized_bc_id || "";
 
