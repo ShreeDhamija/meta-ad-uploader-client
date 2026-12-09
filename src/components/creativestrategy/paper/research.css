@@ -3,6 +3,7 @@
  *
  * 1. Page            3. Research rows      5. Audience fit
  * 2. Persona cards   4. Dialogs            6. Long-form content (csp-rs-prose)
+ * 7. Clearer parts, smaller type (overrides for 4 to 6)
  *
  * The persona card, persona dialog, research row and ad comments section are
  * also shown on the Summary tab, so nothing here depends on the Research page
@@ -32,7 +33,7 @@
   border-radius: 16px;
   color: #6f3d07;
   background: #fbf0cc;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -59,7 +60,7 @@
 
 .csp-rs-form > .csp-subhead {
   margin-bottom: 0;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 /* RunModelControls inside a form: csp-models restyles it, without its own box. */
@@ -71,62 +72,132 @@
 }
 
 /* ── 2. Persona cards ─────────────────────────────────────────────────────── */
+/* A sibling of the weekly concept card (csp-cc): tinted heading, labelled parts, actions. */
 .csp-rs-personas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
+  gap: 14px;
+  align-items: stretch;
 }
 
 .csp-rs-persona {
+  --csp-rs-tint: #f1edfb;
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
-  padding: 28px;
+  overflow: hidden;
+  border-radius: 20px;
   color: var(--csp-ink);
+  background: var(--csp-surface, #fff);
+  box-shadow: var(--csp-card-sh);
   text-align: left;
 }
 
-.csp-rs-persona > header {
-  display: grid;
-  gap: 10px;
+/* Every other card takes the second pastel. */
+.csp-rs-persona.is-alt {
+  --csp-rs-tint: #edf2fc;
 }
 
-.csp-rs-persona h3 {
+.csp-rs-persona__head {
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px 13px;
+  border-bottom: 1px solid rgba(38, 33, 28, 0.07);
+  background: var(--csp-rs-tint);
+}
+
+.csp-rs-persona__head h3 {
   color: var(--csp-ink);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 28px;
-  letter-spacing: -0.02em;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
+}
+
+/* Neutral pills turn white on the tint. */
+.csp-rs-persona__head .csp-tag.is-plain,
+.csp-rs-persona__head .csp-tag:not([class*="is-"]) {
+  color: var(--csp-ink-70);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+}
+
+.csp-rs-persona__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px 16px;
+}
+
+.csp-rs-persona__part {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.csp-rs-persona__part > h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--csp-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 17px;
+}
+
+/* How many angles, beside the label. */
+.csp-rs-persona__part > h4 > span {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .csp-rs-persona__summary {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--csp-body);
-  font-size: 16px;
+  color: var(--csp-ink-70);
+  font-size: 13px;
   line-height: 1.5;
-  letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
 
-.csp-rs-persona__facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
+.csp-rs-persona__part > .csp-tagrow {
+  margin-top: 2px;
+}
+
+/* The angles sit in a soft inset block, like a concept's reasoning. */
+.csp-rs-persona__inset {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-persona__inset .csp-tag.is-plain {
+  background: #fff;
+}
+
+.csp-rs-persona__inset .csp-muted {
+  font-size: 12.5px;
 }
 
 .csp-rs-persona__angles {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   margin: 0;
-  padding-left: 20px;
+  padding-left: 17px;
   color: var(--csp-ink-70);
-  font-size: 15px;
+  font-size: 12.5px;
   line-height: 1.5;
   list-style: disc;
 }
@@ -137,18 +208,25 @@
 }
 
 .csp-rs-persona__angles li::marker {
-  color: var(--csp-ink-45);
+  color: var(--csp-accent);
 }
 
-.csp-rs-persona__open {
-  align-self: flex-start;
+/* Pushed to the bottom so cards in a row line their buttons up. */
+.csp-rs-persona__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(38, 33, 28, 0.08);
 }
 
 /* ── 3. Research rows ─────────────────────────────────────────────────────── */
 .csp-rs-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 10px;
 }
 
 .csp-rs-row,
@@ -157,14 +235,19 @@
   scroll-margin-top: 84px;
 }
 
+.csp-card.csp-rs-row {
+  overflow: hidden;
+  border-radius: 18px;
+}
+
 .csp-rs-row__head {
   display: flex;
   width: 100%;
   align-items: flex-start;
-  gap: 16px;
-  padding: 24px 28px;
+  gap: 12px;
+  padding: 14px 18px;
   border: 0;
-  border-radius: var(--csp-radius-lg);
+  border-radius: 0;
   color: var(--csp-ink);
   background: transparent;
   text-align: left;
@@ -173,23 +256,43 @@
 }
 
 .csp-rs-row__head:hover {
-  background: rgba(38, 33, 28, 0.02);
+  background: rgba(38, 33, 28, 0.025);
+}
+
+/* Open: the heading becomes a tinted band over the body. */
+.csp-rs-row.is-open > .csp-rs-row__head {
+  --csp-bc: rgba(38, 33, 28, 0.07);
+  border-bottom: 1px solid var(--csp-bc);
+  background: var(--csp-wash);
+}
+
+/* The card clips, so the focus ring sits inside. */
+.csp-rs-row__head:focus-visible {
+  outline: 2px solid var(--csp-accent);
+  outline-offset: -2px !important;
 }
 
 .csp-rs-row__icon {
   display: inline-flex;
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  color: var(--csp-ink-60);
+  border-radius: 10px;
+  color: var(--csp-accent);
+  background: var(--csp-accent-soft);
+}
+
+.csp-rs-row.is-open .csp-rs-row__icon {
+  background: #fff;
+  box-shadow: var(--csp-card-ring);
 }
 
 .csp-rs-row__icon > img,
 .csp-rs-row__icon > svg {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
 }
 
 .csp-rs-row__main {
@@ -202,40 +305,61 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 4px 8px;
   color: var(--csp-ink);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 26px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
   letter-spacing: -0.015em;
 }
 
 .csp-rs-row__star {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
   color: #d99a12;
 }
 
 .csp-rs-row__desc {
   display: block;
-  max-width: 80ch;
-  margin-top: 6px;
-  color: var(--csp-body);
-  font-size: 15px;
+  max-width: 84ch;
+  margin-top: 3px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  font-weight: 400;
   line-height: 1.45;
-  letter-spacing: -0.01em;
 }
 
-.csp-rs-row__main > .csp-factline {
-  margin-top: 6px;
+/* Counts as pills, then when it last ran. */
+.csp-rs-row__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.csp-rs-row__facts .csp-tag {
+  white-space: normal;
+}
+
+.csp-rs-row.is-open .csp-rs-row__facts .csp-tag.is-plain {
+  background: #fff;
+}
+
+.csp-rs-row__when {
+  margin-left: 4px;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
 }
 
 .csp-rs-row__chevron {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  margin-top: 3px;
+  margin-top: 8px;
   color: var(--csp-ink-45);
   transition: transform 200ms var(--csp-ease);
 }
@@ -245,14 +369,12 @@
 }
 
 .csp-rs-row__body {
-  margin: 0 28px;
-  padding: 28px 0 32px;
-  border-top: 1px solid var(--csp-line);
+  padding: 18px 18px 20px;
   animation: csp-reveal 200ms var(--csp-ease);
 }
 
 .csp-rs-more {
-  margin-top: 28px;
+  margin-top: 18px;
 }
 
 /* ── 4. Dialogs (persona, ad comments) ────────────────────────────────────── */
@@ -279,15 +401,15 @@
 }
 
 .csp-dialog .csp-rs-dialog__head h2 {
-  font-size: 28px;
-  line-height: 34px;
+  font-size: 23px;
+  line-height: 31px;
   overflow-wrap: anywhere;
 }
 
 .csp-dialog .csp-rs-dialog__lede {
   max-width: 72ch;
   color: var(--csp-body);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   letter-spacing: -0.01em;
 }
@@ -334,7 +456,7 @@
 
 .csp-rs-fit > .csp-subhead {
   margin-bottom: 16px;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .csp-rs-fit__cols {
@@ -346,14 +468,14 @@
 .csp-rs-fit__label {
   margin-bottom: 8px;
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
 }
 
 .csp-rs-fit__value {
   color: var(--csp-ink);
-  font-size: 38px;
+  font-size: 30px;
   font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.03em;
@@ -384,7 +506,7 @@
   border-radius: 12px;
   color: #6f3d07;
   background: #fbf0cc;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -401,8 +523,8 @@
   align-items: center;
   gap: 12px;
   color: var(--csp-ink-70);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .csp-rs-bars li > span:first-child {
@@ -443,7 +565,7 @@
  */
 .csp-rs-prose:not(#_) {
   color: var(--csp-ink-70);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
   letter-spacing: -0.005em;
 }
@@ -454,7 +576,7 @@
 
 .csp-rs-prose:not(#_) .cs-research-muted {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 /* Blocks: a small heading and its content, two to a row. */
@@ -475,9 +597,9 @@
   gap: 8px;
   margin-bottom: 12px;
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 20px;
   letter-spacing: -0.01em;
 }
 
@@ -494,9 +616,9 @@
 .csp-rs-prose:not(#_) .cs-research-subheading {
   margin-top: 4px;
   color: var(--csp-ink);
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 23px;
   letter-spacing: -0.015em;
 }
 
@@ -511,7 +633,7 @@
 .csp-rs-prose:not(#_) .cs-research-lead p {
   max-width: 74ch;
   color: var(--csp-ink);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 450;
   line-height: 1.5;
   letter-spacing: -0.015em;
@@ -520,19 +642,19 @@
 .csp-rs-prose:not(#_) .cs-research-para {
   max-width: 76ch;
   color: var(--csp-ink-70);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
 .csp-rs-prose:not(#_) .cs-research-hint {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-more {
   margin-top: 8px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Numbers. */
@@ -550,22 +672,22 @@
 
 .csp-rs-prose:not(#_) .cs-research-stats dt {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-stats dd {
   margin-top: 8px;
   color: var(--csp-ink);
-  font-size: 28px;
+  font-size: 23px;
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.025em;
 }
 
 .csp-rs-prose:not(#_) .cs-research-stats > div.is-text dd {
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
@@ -573,7 +695,7 @@
 .csp-rs-prose:not(#_) .cs-research-stats small {
   margin-top: 8px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
@@ -585,20 +707,20 @@
   border-radius: 16px;
   color: #33264f;
   background: var(--csp-accent-soft);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
 .csp-rs-prose:not(#_) .cs-research-callout > span {
   color: var(--csp-accent);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 .csp-rs-prose:not(#_) .cs-research-callout.is-dark {
   color: #fff;
   background: var(--csp-ink);
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-callout.is-dark > span {
@@ -611,7 +733,7 @@
   border-radius: 12px;
   color: var(--csp-ink-70);
   background: var(--csp-tint);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -631,9 +753,9 @@
   border-radius: 999px;
   color: var(--csp-ink);
   background: var(--csp-tint);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-chips.is-good span { color: #166534; background: #dff3e4; }
@@ -649,9 +771,9 @@
   border: 0;
   color: var(--csp-ink-70);
   background: var(--csp-tint);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-tag.is-good { color: #166534; background: #dff3e4; }
@@ -665,8 +787,8 @@
   color: #4a3470;
   background: rgba(104, 77, 149, 0.14);
   font-family: inherit;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 12.5px;
+  line-height: 18px;
 }
 
 /* Lists. */
@@ -675,7 +797,7 @@
   gap: 8px;
   padding-left: 20px;
   color: var(--csp-ink-70);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
@@ -701,7 +823,7 @@
   gap: 4px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--csp-line);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-status-list li:last-child {
@@ -720,12 +842,12 @@
 .csp-rs-prose:not(#_) .cs-research-links {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 10px 24px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-links small {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Repeated items: soft tiles instead of outlined boxes. */
@@ -748,7 +870,7 @@
 
 .csp-rs-prose:not(#_) .cs-research-item h5 {
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -757,7 +879,7 @@
 .csp-rs-prose:not(#_) .cs-research-item__subtitle {
   margin-top: -2px;
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-item__body,
@@ -765,14 +887,14 @@
 .csp-rs-prose:not(#_) .cs-research-fields {
   gap: 12px;
   color: var(--csp-ink-70);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
 .csp-rs-prose:not(#_) .cs-research-field > span {
   margin-bottom: 4px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 18px;
 }
@@ -789,14 +911,14 @@
   border-radius: 14px;
   color: var(--csp-ink-70);
   background: var(--csp-wash);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
 .csp-rs-prose:not(#_) .cs-research-tiles p span {
   color: var(--csp-accent);
-  font-size: 13px;
-  line-height: 22px;
+  font-size: 12.5px;
+  line-height: 20px;
 }
 
 /* Quotes. */
@@ -820,7 +942,7 @@
 .csp-rs-prose:not(#_) .cs-research-quote blockquote,
 .csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials .cs-research-quote blockquote {
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   letter-spacing: -0.01em;
 }
@@ -829,7 +951,7 @@
   gap: 4px 12px;
   margin-top: 8px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Lanes (can say / reframe / avoid). */
@@ -849,7 +971,7 @@
   gap: 8px;
   margin-bottom: 12px;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -887,23 +1009,23 @@
 
 .csp-rs-prose:not(#_) .cs-research-competitor__title h5 {
   color: var(--csp-ink);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 25px;
   letter-spacing: -0.02em;
 }
 
 .csp-rs-prose:not(#_) .cs-research-competitor__title a,
 .csp-rs-prose:not(#_) .cs-research-competitor.is-orange .cs-research-competitor__title a {
   color: var(--csp-accent);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-competitor > header > p,
 .csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header > p {
   max-width: 76ch;
   color: var(--csp-ink-70);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -918,16 +1040,16 @@
   border: 0;
   color: var(--csp-ink-70);
   background: rgba(38, 33, 28, 0.07);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-competitor__body {
   gap: 22px 36px;
   padding: 22px 26px 26px;
   color: var(--csp-ink-70);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
@@ -939,7 +1061,7 @@
   border-radius: 16px;
   color: var(--csp-ink-70);
   background: #fff;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
@@ -949,7 +1071,7 @@
 
 .csp-rs-prose:not(#_) .cs-comp-complaints > strong {
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -994,7 +1116,7 @@
 
 .csp-rs-prose:not(#_) .cs-comp-note {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Tables (persona comparison, evidence). */
@@ -1006,7 +1128,7 @@
 
 .csp-rs-prose:not(#_) .cs-research-table {
   color: var(--csp-ink-70);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -1023,7 +1145,7 @@
 .csp-rs-prose:not(#_) .cs-research-table thead th {
   color: var(--csp-ink);
   background: var(--csp-wash);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1031,7 +1153,7 @@
 .csp-rs-prose:not(#_) .cs-research-table thead th:first-child {
   color: var(--csp-ink);
   background: var(--csp-wash);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   box-shadow: inset -1px 0 0 var(--csp-line);
 }
@@ -1046,12 +1168,12 @@
 
 .csp-rs-prose:not(#_) .cs-research-table .cs-research-value-list {
   gap: 4px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-table .cs-persona-chips span {
   padding: 2px 10px;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-rs-prose:not(#_) .cs-research-cell-pairs li {
@@ -1080,7 +1202,7 @@
 
 .csp-rs-prose:not(#_) .cs-research-avatar h5 {
   color: var(--csp-ink);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
@@ -1112,7 +1234,7 @@
   border-radius: 14px;
   color: var(--csp-ink-70);
   background: var(--csp-wash);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
@@ -1120,14 +1242,14 @@
   min-width: 72px;
   margin-right: 10px;
   color: var(--csp-ink);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 /* Fields the renderers do not know by name. */
 .csp-rs-prose:not(#_) .cs-research-details {
   color: var(--csp-ink-70);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -1142,13 +1264,13 @@
 
 .csp-rs-prose:not(#_) .cs-research-detail-section > h4 {
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .csp-rs-prose:not(#_) .cs-research-nested h5 {
   color: var(--csp-ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1178,13 +1300,13 @@
 
 .csp-rs-prose:not(#_) .cs-brand-kit__swatch strong {
   color: var(--csp-ink);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-rs-prose:not(#_) .cs-brand-kit__swatch span,
 .csp-rs-prose:not(#_) .cs-brand-kit__fonts span {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-rs-prose:not(#_) .cs-brand-kit__fonts > div {
@@ -1197,7 +1319,7 @@
 
 .csp-rs-prose:not(#_) .cs-brand-kit__fonts strong {
   color: var(--csp-ink);
-  font-size: 20px;
+  font-size: 17px;
 }
 
 /* A tile inside a tile turns white so it still reads as a separate piece. */
@@ -1215,7 +1337,7 @@
   gap: 16px;
   margin-bottom: 28px;
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-stats > div {
@@ -1233,19 +1355,19 @@
 
 .csp-rs-prose:not(#_) .cs-adc-stats dd {
   color: var(--csp-ink);
-  font-size: 28px;
+  font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.025em;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-stats dt {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-stats small {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-fold {
@@ -1258,14 +1380,14 @@
   gap: 10px;
   padding: 16px 20px;
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-fold > summary small {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-fold__chevron {
@@ -1279,7 +1401,7 @@
 .csp-rs-prose:not(#_) .cs-adc-heading {
   margin: 40px 0 14px;
   color: var(--csp-ink);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
@@ -1303,9 +1425,9 @@
 
 .csp-rs-prose:not(#_) .cs-adc-ad__body h5 {
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-ad__body > .csp-btn {
@@ -1323,8 +1445,8 @@
 .csp-rs-prose:not(#_) .cs-adc-platforms {
   gap: 4px;
   color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-platforms strong {
@@ -1345,9 +1467,9 @@
 .csp-rs-prose:not(#_) .cs-adc-dialog-head h2 {
   overflow: visible;
   color: var(--csp-ink);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 25px;
   letter-spacing: -0.02em;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1355,7 +1477,7 @@
 
 .csp-rs-prose:not(#_) .cs-adc-dialog-head h2 + p {
   color: var(--csp-body);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -1376,7 +1498,7 @@
   border-radius: 999px;
   color: var(--csp-ink);
   background: rgba(0, 0, 0, 0.07);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
@@ -1426,23 +1548,23 @@
 .csp-rs-prose:not(#_) .cs-adc-comment header {
   gap: 4px 10px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-comment header strong {
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-comment p {
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-comment a {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-avatar {
@@ -1450,8 +1572,612 @@
   height: 34px;
   color: var(--csp-ink-70);
   background: rgba(38, 33, 28, 0.1);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+}
+
+/* ── 7. Clearer parts, smaller type ───────────────────────────────────────── */
+/*
+ * Later than the sections above, so these win: bold labels over smaller text,
+ * facts as pills, tinted heading bands and the shared card shadow.
+ */
+
+/* Dialogs: a tinted heading band with the title and its pills. */
+.csp-rs-dialog__head {
+  gap: 8px;
+  padding: 18px 56px 16px 24px;
+  border-bottom-color: rgba(38, 33, 28, 0.07);
+  background: #f1edfb;
+}
+
+.csp-rs-dialog__head.csp-rs-prose {
+  background: var(--csp-wash);
+}
+
+.csp-dialog .csp-rs-dialog__head h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 25px;
+  letter-spacing: -0.02em;
+}
+
+.csp-dialog .csp-rs-dialog__lede {
+  max-width: 80ch;
+  color: var(--csp-ink-70);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.csp-rs-dialog__head .csp-tag.is-plain {
+  background: #fff;
+}
+
+.csp-rs-dialog__body {
+  gap: 20px;
+  padding: 18px 24px 24px;
+}
+
+.csp-rs-refine {
+  padding-top: 16px;
+}
+
+.csp-rs-refine__form {
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* Audience fit: pills flow with the card's other pills; the block is an inset panel. */
+.csp-rs-fitchip {
+  display: contents;
+}
+
+.csp-rs-fit {
+  padding: 16px 18px 18px;
+  border-radius: 16px;
+}
+
+.csp-rs-fit > .csp-subhead {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.csp-rs-fit__cols {
+  gap: 16px 28px;
+}
+
+.csp-rs-fit__label {
+  margin-bottom: 6px;
+  color: var(--csp-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.csp-rs-fit__value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.csp-rs-fit .csp-muted,
+.csp-rs-fit .csp-hint {
+  font-size: 12.5px;
+}
+
+.csp-rs-fit__status {
+  margin: 10px 0;
+}
+
+.csp-rs-fit__delivery {
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.csp-rs-fit__mismatch {
+  padding: 8px 12px;
+  font-size: 12.5px;
+}
+
+.csp-rs-bars {
+  gap: 6px;
+}
+
+.csp-rs-bars li {
+  font-size: 12.5px;
+}
+
+/* Page furniture. */
+.csp-rs-stale {
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 13px;
+  box-shadow: inset 0 0 0 1px rgba(138, 75, 8, 0.14);
+}
+
+.csp-rs-stale strong {
+  font-weight: 700;
+}
+
+.csp-rs-form {
+  gap: 14px;
+  padding: 18px;
+}
+
+.csp-rs-form > .csp-subhead {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Long-form content: one step smaller, labels bold. */
+.csp-rs-prose:not(#_) {
+  font-size: 13px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-layout {
+  gap: 22px 32px;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-block > h4 {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-block > h4 svg {
+  width: 14px;
+  height: 14px;
+  color: var(--csp-accent);
+}
+
+.csp-rs-prose:not(#_) .cs-research-subheading {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-lead p {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.csp-rs-prose:not(#_) .cs-research-para,
+.csp-rs-prose:not(#_) .cs-research-value-list,
+.csp-rs-prose:not(#_) .cs-research-status-list li,
+.csp-rs-prose:not(#_) .cs-research-item__body,
+.csp-rs-prose:not(#_) .cs-research-stack,
+.csp-rs-prose:not(#_) .cs-research-fields,
+.csp-rs-prose:not(#_) .cs-research-tiles p,
+.csp-rs-prose:not(#_) .cs-research-callout {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.csp-rs-prose:not(#_) .cs-research-value-list {
+  gap: 5px;
+  padding-left: 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-value-list strong,
+.csp-rs-prose:not(#_) .cs-research-fields strong,
+.csp-rs-prose:not(#_) .cs-research-status-list li > div {
+  font-weight: 700;
+}
+
+/* Numbers: bold value over a small label. */
+.csp-rs-prose:not(#_) .cs-research-stats > div {
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.06);
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats dt {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats dd {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats > div.is-text dd {
+  font-size: 13.5px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-stats small {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-callout {
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-callout > span {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-research-callout.is-dark {
+  font-size: 13.5px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-note {
+  padding: 9px 12px;
+  font-size: 12.5px;
+}
+
+/* Pills for facts: neutral with a hairline, tones keep their colour. */
+.csp-rs-prose:not(#_) .cs-persona-chips span {
+  padding: 2px 10px;
+  color: var(--csp-ink-70);
+  background: var(--csp-wash);
+  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+  font-size: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-chips.is-good span,
+.csp-rs-prose:not(#_) .cs-research-chips.is-bad span {
+  box-shadow: none;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tag {
+  padding: 1px 9px;
+  font-size: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tag.is-neutral {
+  background: var(--csp-wash);
+  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+}
+
+/* Repeated items: bold title over smaller text. */
+.csp-rs-prose:not(#_) .cs-research-items {
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-item {
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-item h5 {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-research-item__subtitle {
+  font-size: 12.5px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-item__body,
+.csp-rs-prose:not(#_) .cs-research-stack,
+.csp-rs-prose:not(#_) .cs-research-fields {
+  gap: 8px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-field > span {
+  margin-bottom: 3px;
+  color: var(--csp-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tiles p {
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-tiles p span {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-research-quote,
+.csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials .cs-research-quote {
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-quote blockquote,
+.csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials .cs-research-quote blockquote {
+  font-size: 13.5px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-quote figcaption {
+  font-size: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-lane {
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-lane h5 {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Competitors: a white card each, with a tinted heading band (two pastels in turn). */
+.csp-rs-prose:not(#_) .cs-research-competitors {
+  gap: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor {
+  --csp-rs-tint: #e4f6f1;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--csp-card-sh);
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange {
+  --csp-rs-tint: #fcf5dd;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor > header,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header {
+  gap: 6px;
+  padding: 13px 18px 12px;
+  border-bottom: 1px solid rgba(38, 33, 28, 0.07);
+  background: var(--csp-rs-tint);
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__title h5 {
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.015em;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__title a,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange .cs-research-competitor__title a {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor > header > p,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header > p {
+  font-size: 13px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__tags {
+  margin-top: 2px;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__tags span,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange .cs-research-competitor__tags span {
+  padding: 1px 9px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor__body {
+  gap: 14px 28px;
+  padding: 14px 18px 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* What their customers say: an inset block with bold group labels. */
+.csp-rs-prose:not(#_) .cs-comp-reviews {
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--csp-wash);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaints {
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaints > strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint b {
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint + .cs-comp-complaint {
+  padding-top: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-complaint blockquote {
+  padding-left: 12px;
+  border-left-color: rgba(104, 77, 149, 0.3);
+}
+
+.csp-rs-prose:not(#_) .cs-comp-tag {
+  padding: 1px 9px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+  font-weight: 500;
+}
+
+.csp-rs-prose:not(#_) .cs-comp-note {
+  font-size: 12px;
+}
+
+/* Customer avatars and the persona profile. */
+.csp-rs-prose:not(#_) .cs-research-avatar h5 {
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-pairs p span {
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-research-detail-section > h4,
+.csp-rs-prose:not(#_) .cs-research-nested h5 {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Ad comments: bold subheadings over smaller text; each ad is a small raised card. */
+.csp-rs-prose:not(#_) .cs-adc-toolbar {
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats > div {
+  padding: 0 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats > div:first-child {
+  padding-left: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats dd {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats dt {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats small {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold {
+  border-radius: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold > summary {
+  padding: 11px 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold > summary small {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-fold__body {
+  padding: 0 14px 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-heading {
+  margin: 22px 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ads {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ad {
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--csp-card-sh);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ad__body {
+  gap: 6px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-ad__body h5 {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-thumb {
+  width: 76px;
+  height: 96px;
+  border-radius: 10px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-platforms {
+  font-size: 12.5px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-platforms strong {
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-dialog-head {
+  gap: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-dialog-head h2 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 23px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-dialog-head h2 + p {
+  font-size: 13px;
+}
+
+.csp-rs-dialog__body.csp-rs-prose {
+  gap: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-filters button {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-list {
+  gap: 8px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment {
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment.is-reply {
+  margin-top: 8px;
+  padding: 9px 12px;
+  box-shadow: var(--csp-card-ring);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment header {
+  font-size: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment header strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-comment a {
+  font-size: 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
@@ -1474,26 +2200,19 @@
   }
 
   .csp-rs-row__head {
-    padding: 20px;
+    padding: 14px;
   }
 
   .csp-rs-row__body {
-    margin: 0 20px;
-    padding: 22px 0 24px;
-  }
-
-  .csp-rs-form,
-  .csp-rs-persona,
-  .csp-rs-fit {
-    padding: 22px 20px;
+    padding: 16px 14px 18px;
   }
 
   .csp-rs-dialog__head {
-    padding: 26px 52px 20px 22px;
+    padding: 16px 52px 14px 18px;
   }
 
   .csp-rs-dialog__body {
-    padding: 22px 22px 28px;
+    padding: 16px 18px 20px;
   }
 
   .csp-rs-prose:not(#_) .cs-research-items,
@@ -1512,7 +2231,7 @@
   .csp-rs-prose:not(#_) .cs-research-competitor > header,
   .csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header,
   .csp-rs-prose:not(#_) .cs-research-competitor__body {
-    padding-right: 18px;
-    padding-left: 18px;
+    padding-right: 14px;
+    padding-left: 14px;
   }
 }

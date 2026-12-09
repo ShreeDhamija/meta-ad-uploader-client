@@ -34,6 +34,18 @@ export function PaperAdTile({ ad, onOpen }) {
 }
 PaperAdTile.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func };
 
+/** A row's facts as small pills ("Driver: relief", "4 ads", "High saturation risk"). */
+function PaperPills({ items }) {
+  const visible = items.filter(Boolean);
+  if (!visible.length) return null;
+  return (
+    <span className="csp-item__tags">
+      {visible.map((item, index) => <span key={`${item}-${index}`} className={cn("csp-tag", /high saturation/i.test(item) ? "is-hot" : /^driver:/i.test(item) ? "is-accent" : "is-plain")}>{item}</span>)}
+    </span>
+  );
+}
+PaperPills.propTypes = { items: PropTypes.array.isRequired };
+
 /**
  * Expandable rows in one card. Each item: { title, description, tag, thumbAd,
  * pills, sharePct, shareLabel, details, ads, adsTitle }. Opening a row shows
@@ -56,7 +68,7 @@ export function PaperClusters({ items, onOpenAd }) {
                   {item.tag && <span className={cn("csp-tag", item.tag.tone && `is-${item.tag.tone}`)} title={item.tag.title}>{item.tag.label}</span>}
                 </span>
                 {item.description && <span className="csp-item__desc">{item.description}</span>}
-                <PaperFacts items={(item.pills || []).filter((fact) => share == null || !isShareFact(fact))} />
+                <PaperPills items={(item.pills || []).filter((fact) => share == null || !isShareFact(fact))} />
               </span>
               {share != null && (
                 <span className="csp-item__share">

@@ -19,6 +19,7 @@ import AdCommentsSection from "./AdCommentsSection";
 import AdDetailDrawer, { computeAccountAverages } from "./AdDetailDrawer";
 import { PersonaCard, PersonaDialog, ResearchIntelRow } from "./ResearchView";
 import { ConceptCard } from "./WeeklyView";
+import PaperConceptCard from "../paper/ConceptCard";
 import { LibraryCard } from "./LibraryView";
 import { GenerationGrid, TextResultsGrid, toTextEntries, useGenerationHistory, versionsOf } from "./GenerateView";
 import { Section, TopPerformers } from "./InsightsPerformance";
@@ -332,9 +333,10 @@ function SummaryBody({ ctx }) {
   const untestedRows = untested ? [["Hook styles", untested.hooks], ["Formats", untested.formats]].filter(([, values]) => values.length) : [];
   const untestedEmpty = !untested || (!untested.hooks.length && !untested.formats.length);
   const untestedNote = untested ? "Every hook style and format on the list has been tried." : "Run Insights to see which hook styles and formats this product hasn't tried.";
+  const ConceptCardForLook = paper ? PaperConceptCard : ConceptCard;
   // Two columns, filled left to right.
   const conceptColumns = [concepts.filter((_, i) => i % 2 === 0), concepts.filter((_, i) => i % 2 === 1)].map((column) => column.map((idea) => (
-    <ConceptCard
+    <ConceptCardForLook
       key={idea.id}
       idea={idea}
       brief={idea.sourceEvidence?.brief_copy}

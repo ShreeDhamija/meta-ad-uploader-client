@@ -1,6 +1,6 @@
 /*
  * Library in the "paper" look: header actions, a pinned filter row, then
- * hooks, headlines and primary text as groups of white cards in a masonry.
+ * hooks, headlines and primary text as three columns of white cards.
  * Everything is prefixed csp-lb-; shared pieces come from paper.css.
  */
 
@@ -40,7 +40,7 @@
 .csp-lb-menu__label {
   padding: 8px 12px 6px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -56,7 +56,7 @@
   border-radius: 12px;
   color: var(--csp-ink);
   background: transparent;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: -0.01em;
   text-align: left;
@@ -99,9 +99,9 @@
   margin: 0 0 12px;
 }
 
-/* ── Pinned row: status pills, persona and sort, then the jump chips ──────── */
+/* ── Pinned row: status pills, then persona and sort ──────────────────────── */
 .csp-lb-toolbar {
-  gap: 10px 12px;
+  gap: 8px 12px;
 }
 
 .csp-lb-toolbar__side {
@@ -119,49 +119,49 @@
 
 .csp-lb-toolbar .csp-select.csp-lb-select {
   --csp-bc: transparent;
+  --csp-sh: var(--csp-raise);
   width: auto;
-  min-width: 172px;
-  max-width: 280px;
-  height: 40px;
+  min-width: 160px;
+  max-width: 260px;
+  height: 36px;
   gap: 8px;
-  padding: 0 14px 0 16px;
+  padding: 0 12px 0 14px;
   border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--csp-sh);
+  font-size: 13px;
   cursor: pointer;
 }
 
 .csp-lb-toolbar .csp-select.csp-lb-select:hover,
 .csp-lb-toolbar .csp-select.csp-lb-select[data-state="open"] {
-  --csp-bc: rgba(0, 0, 0, 0.16);
-}
-
-.csp-lb-toolbar__jump {
-  display: flex;
-  min-width: 0;
-  flex-basis: 100%;
+  --csp-sh: var(--csp-raise-hover);
 }
 
 /* Template picking: the pinned row becomes one card with the count and Save. */
-.csp-lb-picker {
+.csp-card.csp-lb-picker {
   display: flex;
   width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 24px;
-  padding: 18px 20px 18px 24px;
-  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4);
+  gap: 10px 24px;
+  padding: 12px 14px 12px 18px;
+  border-radius: 18px;
+  background: #f6f3fc;
+  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1.5px rgba(104, 77, 149, 0.4);
 }
 
 .csp-lb-picker__title {
   color: var(--csp-ink);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 24px;
-  letter-spacing: -0.02em;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: -0.015em;
 }
 
 .csp-lb-picker .csp-factline {
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .csp-lb-picker__actions {
@@ -173,118 +173,165 @@
 }
 
 .csp-lb-picker__actions .csp-btn {
-  height: 44px;
+  height: 40px;
   cursor: pointer;
 }
 
-/* ── Groups: a heading on the canvas, then the cards ──────────────────────── */
-.csp-lb-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 52px;
-  margin-top: 20px;
+/* ── Board: hooks, headlines and primary text side by side ────────────────── */
+.csp-lb-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-top: 12px;
 }
 
-.csp-lb-group {
+.csp-lb-board[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 24px;
+}
+
+.csp-lb-board[data-cols="1"] {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 24px;
+}
+
+.csp-lb-col {
+  --csp-lb-tint: var(--csp-wash);
   min-width: 0;
-  scroll-margin-top: 136px;
   transition: opacity 200ms ease;
 }
 
-.csp-lb-group.is-dimmed {
+.csp-lb-col.is-hook { --csp-lb-tint: #edf2fc; }
+.csp-lb-col.is-headline { --csp-lb-tint: #f1edfb; }
+.csp-lb-col.is-primary_text { --csp-lb-tint: #e4f6f1; }
+
+.csp-lb-col.is-dimmed {
   opacity: 0.45;
 }
 
-.csp-lb-group__head {
-  margin-bottom: 16px;
+/* Two columns: primary text takes the full row under the other two. */
+.csp-lb-board[data-cols="2"] .csp-lb-col.is-primary_text {
+  grid-column: 1 / -1;
 }
 
-.csp-lb-group__head h2 {
+/* Column heading: a soft tinted band with the name, count and a line about it. */
+.csp-lb-col__head {
+  padding: 11px 16px 12px;
+  border-radius: 16px;
+  background: var(--csp-lb-tint);
+  box-shadow: var(--csp-card-ring);
+}
+
+.csp-lb-col__title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  color: var(--csp-ink);
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 34px;
-  letter-spacing: -0.025em;
+  gap: 6px 8px;
 }
 
-.csp-lb-group__head h2 > span:not(.csp-tag) {
-  padding: 0 10px;
+.csp-lb-col__title h2 {
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+}
+
+.csp-lb-col__count {
+  min-width: 26px;
+  padding: 0 8px;
   border-radius: 999px;
   color: var(--csp-ink-70);
-  background: rgba(0, 0, 0, 0.07);
-  font-size: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+  font-size: 12px;
   font-weight: 600;
-  line-height: 24px;
-  letter-spacing: 0;
+  line-height: 20px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.csp-lb-group__head h2 > .csp-tag {
-  letter-spacing: 0;
-}
-
-.csp-lb-group__head p {
-  max-width: 72ch;
-  margin-top: 4px;
+.csp-lb-col__head p {
+  margin-top: 2px;
   color: var(--csp-ink-60);
-  font-size: 16px;
+  font-size: 12.5px;
   line-height: 1.4;
-  letter-spacing: -0.01em;
 }
 
-/* A group with nothing to show. */
+.csp-lb-col__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.csp-lb-board[data-cols="2"] .csp-lb-col.is-primary_text .csp-lb-col__list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+/* A column with nothing to show. */
 .csp-lb-none {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 24px 28px;
-  border-radius: var(--csp-radius-lg);
-  background: rgba(0, 0, 0, 0.05);
+  gap: 3px;
+  margin-top: 10px;
+  padding: 16px 18px;
+  border: 1px dashed rgba(38, 33, 28, 0.16);
+  border-radius: 16px;
 }
 
 .csp-lb-none strong {
   color: var(--csp-ink);
-  font-size: 17px;
+  font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .csp-lb-none span {
   color: var(--csp-ink-60);
-  font-size: 15px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
 /* ── One piece of copy (also shown on the Summary tab) ────────────────────── */
-.csp-lb-card {
+.csp-card.csp-lb-card {
   min-width: 0;
-  padding: 22px 16px 20px 24px;
+  padding: 14px 16px 12px;
+  border-radius: 18px;
   text-align: left;
-  transition: box-shadow 200ms ease, opacity 200ms ease;
+  box-shadow: var(--csp-card-sh);
+  transition: box-shadow 200ms ease, opacity 200ms ease, background-color 200ms ease;
 }
 
-.csp-lb-card:hover {
-  box-shadow: 0 10px 28px rgba(38, 33, 28, 0.07);
+/* Approved keeps a green edge; archived goes quiet. */
+.csp-card.csp-lb-card.is-approved {
+  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1.5px rgba(28, 138, 76, 0.45);
+}
+
+.csp-card.csp-lb-card.is-archived {
+  background: rgba(255, 255, 255, 0.62);
 }
 
 .csp-lb-card__top {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
+}
+
+.csp-lb-card__copy {
+  min-width: 0;
+  flex: 1;
 }
 
 .csp-lb-card__text {
   min-width: 0;
-  flex: 1;
-  padding-right: 8px;
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 13.5px;
   line-height: 1.5;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -293,31 +340,82 @@
   color: var(--csp-ink-60);
 }
 
-.csp-lb-card__top > .csp-icon-btn {
-  margin-top: -4px;
+/* Long copy is cut short in the library columns only; the Summary tab has its own cut. */
+.csp-lb-col .csp-lb-card__text.is-clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 7;
+  line-clamp: 7;
+}
+
+.csp-lb-card__more {
+  --csp-bc: transparent;
+  --csp-sh: none;
+  display: none;
+  align-items: center;
+  gap: 3px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--csp-accent);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
   cursor: pointer;
 }
 
+.csp-lb-col .csp-lb-card__more {
+  display: inline-flex;
+}
+
+.csp-lb-card__more:hover {
+  text-decoration: underline;
+}
+
+.csp-lb-card__more:focus-visible {
+  outline: 2px solid var(--csp-accent);
+  outline-offset: 3px;
+}
+
+.csp-lb-card__more svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 150ms ease;
+}
+
+.csp-lb-card__more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* Status and persona pills, then when it was generated. */
 .csp-lb-card__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 16px;
-  padding-right: 8px;
+  gap: 6px 10px;
+  margin-top: 10px;
 }
 
 .csp-lb-card__meta:empty {
   display: none;
 }
 
+.csp-lb-card__meta .csp-factline {
+  font-size: 12px;
+}
+
+/* Actions sit under a hairline, apart from the copy itself. */
 .csp-lb-card__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: 16px 0 0 -2px;
-  padding-right: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(38, 33, 28, 0.08);
 }
 
 .csp-lb-card__actions .csp-btn {
@@ -328,48 +426,63 @@
   cursor: not-allowed;
 }
 
+.csp-lb-card__actions .csp-lb-card__copybtn {
+  width: 30px;
+  height: 30px;
+  color: var(--csp-ink-60);
+  cursor: pointer;
+}
+
+.csp-lb-card__actions .csp-lb-card__copybtn svg {
+  width: 16px;
+  height: 16px;
+}
+
 .csp-lb-card__actions .csp-lb-card__reset {
   margin-left: auto;
 }
 
 /* The shared fact-check note, softened to sit inside a paper card. */
 .csp-lb-card .csp-lb-warn {
-  margin: 14px 8px 0 0;
-  padding: 10px 14px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--csp-radius-md);
   color: #8a4b08;
   background: #fbf0cc;
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
 /* Picking copy for a template: the whole card is the target. */
-.csp-lb-card.is-selectable {
-  padding-right: 24px;
+.csp-card.csp-lb-card.is-selectable {
+  padding-bottom: 14px;
   cursor: pointer;
 }
 
-.csp-lb-card.is-picked,
-.csp-lb-card.is-picked:hover {
-  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.55);
+.csp-card.csp-lb-card.is-selectable:hover {
+  box-shadow: var(--csp-raise-hover);
 }
 
-.csp-lb-card.is-pick-disabled {
+.csp-card.csp-lb-card.is-picked,
+.csp-card.csp-lb-card.is-picked:hover {
+  background: #faf8fe;
+  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1.5px rgba(104, 77, 149, 0.6);
+}
+
+.csp-card.csp-lb-card.is-pick-disabled,
+.csp-card.csp-lb-card.is-pick-disabled:hover {
   opacity: 0.5;
+  box-shadow: var(--csp-card-sh);
   cursor: not-allowed;
-}
-
-.csp-lb-card.is-pick-disabled:hover {
-  box-shadow: none;
 }
 
 .csp-lb-checkbox {
   --csp-bc: var(--csp-accent);
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
-  margin-top: 1px;
+  margin-top: 0;
   border: 2px solid var(--csp-bc);
   border-radius: var(--csp-radius-sm);
   color: #fff;
@@ -393,8 +506,8 @@
 }
 
 .csp-lb-checkbox svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 
 /* ── Name-your-template dialog ────────────────────────────────────────────── */
@@ -420,10 +533,5 @@
   .csp-lb-toolbar__side {
     margin-left: 0;
     justify-content: flex-start;
-  }
-
-  .csp-lb-group__head h2 {
-    font-size: 24px;
-    line-height: 30px;
   }
 }

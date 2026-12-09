@@ -1263,7 +1263,7 @@ export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
       <div className="csp-rs-prose">
         {layout}
         {hasMore && (
-          <button ref={toggleRef} type="button" onClick={toggle} className="csp-btn is-quiet is-on csp-rs-btn csp-rs-more" aria-expanded={full}>
+          <button ref={toggleRef} type="button" onClick={toggle} className="csp-btn is-raised csp-rs-btn csp-rs-more" aria-expanded={full}>
             {full ? <>Hide details <ChevronUp aria-hidden="true" /></> : <>View full details <ChevronDown aria-hidden="true" /></>}
           </button>
         )}

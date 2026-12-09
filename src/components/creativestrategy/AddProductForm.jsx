@@ -188,7 +188,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
             <ErrorBanner message={err} />
             <div className="csp-pr-form__actions">
               {onSetupStep && (
-                <button type="button" disabled={creating} onClick={() => { setErr(null); setStep(1); }} className="csp-btn is-quiet is-large">
+                <button type="button" disabled={creating} onClick={() => { setErr(null); setStep(1); }} className="csp-btn is-raised is-large">
                   <ArrowLeft aria-hidden="true" /> Back
                 </button>
               )}

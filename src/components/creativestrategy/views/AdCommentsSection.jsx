@@ -74,7 +74,7 @@ export default function AdCommentsSection({ productId }) {
             <dt>Comments <small>({PLATFORMS.map((platform) => `${PLATFORM_LABEL[platform]} ${readOn(platform).toLocaleString()}`).join(", ")})</small></dt>
           </div>
         </dl>
-        <button type="button" onClick={refresh} disabled={running} className={paper ? "csp-btn is-outline csp-rs-btn" : "cs-research-add-button"}>
+        <button type="button" onClick={refresh} disabled={running} className={paper ? "csp-btn is-raised csp-rs-btn" : "cs-research-add-button"}>
           {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
           {running ? "Reading comments…" : ads.length ? "Refresh comments" : "Read ad comments"}
         </button>
@@ -104,7 +104,13 @@ export default function AdCommentsSection({ productId }) {
         icon={<MessageCircle />}
         title="Ad comments"
         description={lead}
-        facts={data?.updatedAt && <span className="csp-factline"><span>Last run {formatDate(data.updatedAt)}</span></span>}
+        facts={(ads.length > 0 || data?.updatedAt) && (
+          <span className="csp-rs-row__facts">
+            {ads.length > 0 && <span className="csp-tag is-plain">{plural(ads.length, "ad")} read</span>}
+            {ads.length > 0 && <span className="csp-tag is-plain">{plural(read, "comment")}</span>}
+            {data?.updatedAt && <span className="csp-rs-row__when">Last run {formatDate(data.updatedAt)}</span>}
+          </span>
+        )}
       >
         <div className="csp-rs-prose">{body}</div>
       </ResearchRow>
@@ -171,7 +177,7 @@ function AdCard({ ad, onOpen }) {
         <ul className="cs-adc-platforms">
           {PLATFORMS.map((platform) => <PlatformLine key={platform} platform={platform} thread={ad.platforms?.[platform]} />)}
         </ul>
-        <button type="button" onClick={onOpen} disabled={!ad.fetched} className={paper ? "csp-btn is-outline is-small csp-rs-btn" : "cs-research-add-button"}>
+        <button type="button" onClick={onOpen} disabled={!ad.fetched} className={paper ? "csp-btn is-raised is-small csp-rs-btn" : "cs-research-add-button"}>
           {ad.fetched ? `View ${plural(ad.fetched, "comment")}` : "No comments read"}
         </button>
       </div>

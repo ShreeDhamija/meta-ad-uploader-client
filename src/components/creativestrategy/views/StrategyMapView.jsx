@@ -22,7 +22,7 @@ import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
 import { verdictHint } from "../strategy-map";
 import PromoPill from "../PromoPill";
 import { usePaperLook } from "../theme";
-import { PaperFacts, PaperSection, StatTiles } from "../paper/parts";
+import { PaperFacts, PaperSection } from "../paper/parts";
 import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, columnAxisFor, VERDICTS, briefNotes, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
@@ -285,19 +285,10 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 
   if (paper) {
     const axisLabel = COLUMN_AXES.find((a) => a.key === axis)?.label.toLowerCase() || "tag";
-    const tiles = [
-      ["Creatives on the map", map.totals.creatives],
-      ["Combinations in use", `${grid.kpis.inUse} of ${grid.kpis.cells}`],
-      ["Never touched", grid.kpis.untouched],
-      ["Ideas queued", grid.kpis.ideas],
-      [`Average ${KPI_LABEL[kpi]}`, baseline ? formatKpi(kpi, baseline) : "—"],
-    ];
     return (
       <AdMediaProvider productId={selectedProductId} key={selectedProductId}>
         <div className="csp-ov-map">
           <ErrorBanner message={err} />
-          <StatTiles items={tiles} />
-
           <div className="csp-toolbar">
             {scopeSwitch}
             <div className="csp-ov-controls">

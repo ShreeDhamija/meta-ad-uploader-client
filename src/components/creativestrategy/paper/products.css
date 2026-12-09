@@ -11,69 +11,80 @@
 
 /* ── 1. Product list ──────────────────────────────────────────────────────── */
 .csp-pr-count {
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   color: var(--csp-ink-60);
-  font-size: 15px;
+  font-size: 13px;
   line-height: 1.4;
-  letter-spacing: -0.01em;
 }
 
+/* Cards keep a steady width instead of stretching across the page. */
 .csp-pr-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 380px));
   align-items: start;
-  gap: 16px;
+  gap: 18px;
 }
 
+/* Product card: tinted heading band, three shortcuts, created line. */
 .csp-pr-card {
+  --csp-pr-band: var(--csp-wash);
   display: flex;
   min-width: 0;
   flex-direction: column;
-  padding: 24px 12px 12px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--csp-surface);
+  box-shadow: var(--csp-card-sh);
   transition: box-shadow 200ms ease;
 }
 
 .csp-pr-card:hover {
-  box-shadow: 0 10px 28px rgba(38, 33, 28, 0.07);
+  box-shadow: 0 6px 18px rgba(38, 33, 28, 0.1), 0 0 0 1px rgba(38, 33, 28, 0.07);
 }
 
-/* The product the other tabs are working on. */
+/* The product the other tabs are working on: purple band and ring. */
 .csp-pr-card.is-active {
-  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4);
+  --csp-pr-band: var(--csp-accent-soft);
+  box-shadow: 0 2px 6px rgba(104, 77, 149, 0.16), 0 0 0 2px var(--csp-accent);
 }
 
 .csp-pr-card.is-active:hover {
-  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4), 0 10px 28px rgba(38, 33, 28, 0.07);
+  box-shadow: 0 8px 20px rgba(104, 77, 149, 0.2), 0 0 0 2px var(--csp-accent);
 }
 
 .csp-pr-card__head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid rgba(38, 33, 28, 0.07);
+  background: var(--csp-pr-band);
 }
 
+/* Star + name: click to make this the selected product. */
 .csp-pr-card__name {
   display: flex;
   min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
   border: 0;
+  border-radius: 8px;
   color: var(--csp-ink);
   background: transparent;
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 30px;
-  letter-spacing: -0.025em;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.015em;
   text-align: left;
   cursor: pointer;
 }
 
-.csp-pr-card__name > span:first-child {
+.csp-pr-card__name > span {
   display: -webkit-box;
+  min-width: 0;
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -81,80 +92,110 @@
   line-clamp: 2;
 }
 
-.csp-pr-card__name:hover > span:first-child {
+.csp-pr-card__name:focus-visible {
+  outline: 2px solid var(--csp-accent);
+  outline-offset: 3px;
+}
+
+.csp-pr-star {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+  transition: color 150ms ease, transform 200ms var(--csp-ease);
+}
+
+.csp-pr-card__name:hover .csp-pr-star {
   color: var(--csp-accent);
+  transform: scale(1.1);
 }
 
-.csp-pr-card__name .csp-tag {
-  letter-spacing: 0;
-}
-
-.csp-pr-card__meta {
-  margin-top: 8px;
-  padding: 0 12px;
-  color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+.csp-pr-card.is-active .csp-pr-star {
+  color: var(--csp-accent);
+  fill: var(--csp-accent);
 }
 
 .csp-pr-card__links {
   display: grid;
-  gap: 2px;
-  margin-top: 20px;
-  padding-top: 8px;
-  border-top: 1px solid var(--csp-line);
+  gap: 8px;
+  padding: 14px;
 }
 
-/* Where a product leads: a quiet full-width row with an arrow. */
-.csp-pr-link {
+/* Where a product leads: a raised full-width button with an arrow. */
+.csp-pr-go {
+  --csp-bc: transparent;
+  --csp-sh: var(--csp-raise);
   display: flex;
   width: 100%;
-  height: 48px;
+  height: 44px;
   align-items: center;
-  gap: 12px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--csp-radius-md);
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--csp-bc);
+  border-radius: 14px;
   color: var(--csp-ink);
-  background: transparent;
-  font-size: 16px;
-  font-weight: 500;
+  background: #fff;
+  box-shadow: var(--csp-sh);
+  font-size: 13.5px;
+  font-weight: 600;
   letter-spacing: -0.01em;
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition: box-shadow 150ms ease, transform 150ms ease;
 }
 
-.csp-pr-link > span {
+.csp-pr-go > span {
   min-width: 0;
   flex: 1;
 }
 
-.csp-pr-link svg {
-  width: 18px;
-  height: 18px;
+.csp-pr-go svg {
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
+  color: var(--csp-accent);
+}
+
+.csp-pr-go svg:last-child {
+  width: 16px;
+  height: 16px;
   color: var(--csp-ink-45);
   transition: transform 200ms var(--csp-ease), color 150ms ease;
 }
 
-.csp-pr-link:hover {
-  background: var(--csp-wash);
+.csp-pr-go:hover {
+  --csp-sh: var(--csp-raise-hover);
+  transform: translateY(-1px);
 }
 
-.csp-pr-link:hover svg {
+.csp-pr-go:hover svg:last-child {
   color: var(--csp-accent);
+  transform: translateX(3px);
 }
 
-.csp-pr-link:hover svg:last-child {
-  transform: translateX(3px);
+.csp-pr-go:active {
+  transform: none;
+}
+
+.csp-pr-go:focus-visible {
+  outline: 2px solid var(--csp-accent);
+  outline-offset: 2px;
+}
+
+.csp-pr-card__meta {
+  margin: 0 14px;
+  padding: 10px 2px 12px;
+  border-top: 1px solid var(--csp-line);
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 17px;
 }
 
 /* ── 2. Product editor ────────────────────────────────────────────────────── */
 .csp-pr-edit__head {
   display: grid;
   justify-items: start;
-  gap: 14px;
+  gap: 10px;
 }
 
 .csp-pr-back {
@@ -163,9 +204,9 @@
 
 .csp-pr-edit__name {
   color: var(--csp-ink);
-  font-size: 34px;
-  font-weight: 600;
-  line-height: 40px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 29px;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
@@ -177,8 +218,8 @@
   gap: 6px;
   margin-top: 6px;
   color: var(--csp-accent);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 14px;
+  line-height: 20px;
   text-decoration: underline;
   text-decoration-color: rgba(104, 77, 149, 0.3);
   text-underline-offset: 4px;
@@ -215,31 +256,34 @@
   margin: 16px 0 0;
 }
 
-/* Delete sits next to the run button: quiet until hovered. */
-.csp-btn.csp-pr-danger {
-  color: #b42318;
-}
-
-.csp-btn.csp-pr-danger:hover:not(:disabled) {
-  background: rgba(194, 65, 12, 0.1);
-}
-
 /* The ad filter button, as in Insights' settings card. */
 .csp-pr-edit .cs-monthly-filter-button {
-  height: 44px;
+  height: 38px;
   gap: 8px;
-  padding: 0 18px;
+  padding: 0 16px;
   border: 0;
   border-radius: 999px;
   color: var(--csp-ink);
-  background: rgba(0, 0, 0, 0.07);
-  font-size: 15px;
+  background: #fff;
+  box-shadow: var(--csp-raise);
+  font-size: 13.5px;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition: box-shadow 150ms ease;
 }
 
 .csp-pr-edit .cs-monthly-filter-button:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.11);
+  background: #fff;
+  box-shadow: var(--csp-raise-hover);
+}
+
+/* The app greys every focused button; keep the raised look. */
+html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:focus {
+  border-color: transparent !important;
+  box-shadow: var(--csp-raise) !important;
+}
+
+.csp-pr-edit .cs-monthly-filter-button svg {
+  color: var(--csp-accent);
 }
 
 .csp-pr-edit .cs-monthly-filter-button strong {
@@ -275,13 +319,13 @@
 
 .csp-pr-models .cs-run-models > summary {
   padding: 13px 16px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
 .csp-pr-models .cs-run-models > summary > span:last-child {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-section > .csp-pr-models {
@@ -304,8 +348,8 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px;
+  gap: 12px;
+  padding: 18px;
 }
 
 .csp-pr-ctx__card.is-large {
@@ -335,14 +379,14 @@
   align-items: center;
   gap: 8px;
   color: var(--csp-ink);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 26px;
-  letter-spacing: -0.02em;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.015em;
 }
 
 .csp-pr-ctx__head .csp-hint {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 /* ── 3. Popups ────────────────────────────────────────────────────────────── */
@@ -376,9 +420,9 @@
   border-radius: 999px;
   color: #4a3470;
   background: var(--csp-accent-soft);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .csp-pr-mark {
@@ -409,7 +453,7 @@
   border-radius: 16px;
   color: #3f2f60;
   background: rgba(104, 77, 149, 0.1);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -484,7 +528,7 @@
   padding: 9px 10px;
   border-radius: 10px;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -503,7 +547,7 @@
 /* ── 4. Forms inside popups ───────────────────────────────────────────────── */
 .csp-pr-form {
   display: grid;
-  gap: 22px;
+  gap: 18px;
 }
 
 .csp-pr-form > .csp-banner {
@@ -527,6 +571,16 @@
 
 .csp-input.csp-pr-invalid {
   --csp-bc: #d9512c;
+}
+
+/* Bold labels over quiet hints, in the tab and in its popups. */
+.csp-pr .csp-label,
+.csp-pr-form .csp-label,
+.csp-pr-setup .csp-label,
+.csp-pr-scope .csp-label,
+.csp-pr-guide .csp-label,
+.csp-pr-add .csp-label {
+  font-weight: 700;
 }
 
 .csp-pr-soft {
@@ -580,26 +634,26 @@
 .csp-pr-url .cs-url-options__label {
   padding: 8px 10px 4px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .csp-pr-url .cs-url-options__loading {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-url .cs-url-options__item {
   padding: 9px 10px;
   border-radius: 10px;
   color: var(--csp-ink-70);
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
 }
 
 .csp-pr-url .cs-url-options__item strong {
   color: var(--csp-ink);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-url .cs-url-options__item.is-active {
@@ -622,8 +676,8 @@
   gap: 10px;
   padding: 14px 16px;
   color: var(--csp-ink);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 700;
   list-style: none;
   cursor: pointer;
 }
@@ -685,9 +739,9 @@
   border-radius: 999px;
   color: #4a3470;
   background: rgba(104, 77, 149, 0.14);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 18px;
   cursor: pointer;
   transition: background-color 150ms ease;
 }
@@ -713,7 +767,7 @@
   top: 50%;
   left: 14px;
   color: var(--csp-ink-45);
-  font-size: 15px;
+  font-size: 14px;
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -734,8 +788,8 @@
 
 .csp-pr-group {
   display: grid;
-  gap: 18px;
-  padding: 18px 20px 20px;
+  gap: 14px;
+  padding: 14px 16px 16px;
   border-radius: 18px;
   background: rgba(38, 33, 28, 0.045);
 }
@@ -785,7 +839,7 @@
   color: var(--csp-ink-60);
   background: transparent;
   box-shadow: var(--csp-sh);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
@@ -855,7 +909,7 @@
 
 .csp-pr-event strong {
   display: block;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -863,7 +917,7 @@
   display: block;
   margin-top: 2px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-pr-event:hover:not(:disabled) {
@@ -914,8 +968,8 @@
 .csp-pr-guide {
   display: grid;
   min-width: 0;
-  gap: 20px;
-  padding: 28px;
+  gap: 14px;
+  padding: 18px;
 }
 
 .csp-pr-guide.is-wide {
@@ -924,15 +978,15 @@
 
 .csp-pr-guide > header h3 {
   color: var(--csp-ink);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 26px;
-  letter-spacing: -0.02em;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.015em;
 }
 
 .csp-pr-guide > header .csp-hint {
-  margin-top: 4px;
-  font-size: 14px;
+  margin-top: 2px;
+  font-size: 12.5px;
 }
 
 .csp-pr-colors {
@@ -945,8 +999,8 @@
 .csp-pr-palette {
   display: grid;
   gap: 8px;
-  padding: 18px;
-  border-radius: 18px;
+  padding: 14px;
+  border-radius: 16px;
   background: var(--csp-wash);
 }
 
@@ -961,7 +1015,7 @@
 .csp-pr-none {
   padding: 16px 0;
   color: var(--csp-ink-45);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-color {
@@ -972,6 +1026,7 @@
   padding: 8px 6px 8px 8px;
   border-radius: 14px;
   background: #fff;
+  box-shadow: var(--csp-card-ring);
 }
 
 .csp-pr-swatch {
@@ -1005,7 +1060,7 @@
   border-radius: 4px;
   color: var(--csp-ink-60);
   background: transparent;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 18px;
   outline: none;
 }
@@ -1020,15 +1075,15 @@
 
 .csp-pr-bare.is-strong {
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .csp-pr-bare.is-quote {
   flex: 1;
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.45;
   resize: none;
 }
@@ -1038,8 +1093,8 @@
   padding-top: 10px;
   border-top: 1px solid var(--csp-line);
   border-radius: 0;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .csp-input.csp-pr-hex {
@@ -1047,7 +1102,7 @@
   min-height: 36px;
   padding: 0 10px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-icon-btn.csp-pr-remove svg {
@@ -1092,9 +1147,9 @@
 
 .csp-pr-quote__mark {
   color: var(--csp-accent);
-  font-size: 30px;
+  font-size: 24px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 25px;
 }
 
 /* The unsaved-changes bar that floats over the page. */
@@ -1112,7 +1167,7 @@
 .csp-pr-savebar .cs-floating-save__text {
   margin-right: 8px;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .csp-pr-savebar .cs-floating-save__text.is-saved {
@@ -1122,13 +1177,14 @@
 /* ── 6. Image library ─────────────────────────────────────────────────────── */
 .csp-pr-images {
   display: grid;
-  gap: 24px;
+  gap: 18px;
 }
 
 .csp-pr-add {
   display: grid;
-  gap: 20px;
-  padding: 28px;
+  gap: 16px;
+  padding: 18px;
+  box-shadow: var(--csp-card-sh);
 }
 
 .csp-pr-add__head {
@@ -1145,7 +1201,7 @@
 }
 
 .csp-pr-pill {
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -1158,7 +1214,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 40px 20px;
+  padding: 28px 20px;
   border-radius: 18px;
   color: var(--csp-ink-60);
   background: var(--csp-wash);
@@ -1189,13 +1245,13 @@
 
 .csp-pr-drop strong {
   color: var(--csp-ink);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .csp-pr-drop span {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-inlineform {
@@ -1224,29 +1280,29 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  padding: 20px;
-  border-radius: 18px;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
   background: var(--csp-wash);
 }
 
 .csp-pr-choice strong {
   color: var(--csp-ink);
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .csp-pr-choice p {
   margin-top: 4px;
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
 .csp-pr-notice {
   color: #166534;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -1355,7 +1411,7 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
   padding: 12px 14px;
   border-top: 0;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
@@ -1374,8 +1430,8 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
   }
 
   .csp-pr-edit__name {
-    font-size: 28px;
-    line-height: 34px;
+    font-size: 23px;
+    line-height: 31px;
   }
 
   .csp-pr-font {
@@ -1403,8 +1459,14 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
     animation: none;
   }
 
-  .csp-pr-link svg,
+  .csp-pr-go,
+  .csp-pr-go svg,
+  .csp-pr-star,
   .csp-pr-more__chevron {
     transition: none;
+  }
+
+  .csp-pr-go:hover {
+    transform: none;
   }
 }

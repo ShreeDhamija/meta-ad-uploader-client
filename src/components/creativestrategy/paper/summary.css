@@ -35,7 +35,7 @@
   border-radius: 20px;
   color: var(--csp-ink-60);
   background: rgba(0, 0, 0, 0.05);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
   letter-spacing: -0.01em;
 }
@@ -90,313 +90,11 @@
 
 .csp-sm-untested .csp-tag {
   padding: 4px 12px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
-/* ── 4. Weekly concepts: the classic card, on paper ───────────────────────── */
-.csp-sm-concepts .cs-weekly-card {
-  padding: 26px 28px 28px;
-  overflow: visible;
-  border: 0;
-  border-radius: var(--csp-radius-lg);
-  color: var(--csp-ink);
-  background: var(--csp-surface);
-  box-shadow: none;
-}
-
-.csp-sm-concepts .cs-weekly-card__header {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  color: var(--csp-ink);
-  background: transparent;
-  box-shadow: none;
-}
-
-.csp-sm-concepts .cs-weekly-card__header h3 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 26px;
-  letter-spacing: -0.015em;
-}
-
-.csp-sm-concepts .cs-weekly-card__header > div {
-  margin-top: 12px;
-  gap: 6px;
-}
-
-.csp-sm-concepts .cs-weekly-card__body {
-  padding: 16px 0 0;
-}
-
-.csp-sm-concepts .cs-weekly-card__body > p {
-  margin-top: 12px;
-  color: var(--csp-body);
-  font-size: 15px;
-  line-height: 1.45;
-  letter-spacing: -0.01em;
-}
-
-.csp-sm-concepts .cs-weekly-card__body > p:first-child {
-  margin-top: 0;
-}
-
-.csp-sm-concepts .cs-weekly-card__body > p strong {
-  color: var(--csp-ink);
-  font-weight: 600;
-}
-
-.csp-sm-concepts .cs-weekly-card__body > p span {
-  color: #3a3631;
-  text-decoration: none;
-}
-
-/* The row of facts under the text (format, stage, persona, production). */
-.csp-sm-concepts .cs-weekly-card__body > div.mt-4 {
-  margin-top: 18px;
-  gap: 6px;
-}
-
-.csp-sm-concepts .cs-weekly-pill {
-  min-width: 0;
-  min-height: 0;
-  padding: 2px 10px;
-  border: 0;
-  box-shadow: none;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-}
-
-.csp-sm-concepts .cs-weekly-pill:not(.is-tier):not(.is-production):not(.is-status) {
-  color: var(--csp-ink-70);
-  background: var(--csp-tint);
-}
-
-.csp-sm-concepts .cs-weekly-pill.is-tier.tier-iteration { color: #1e40af; background: #e3ecfb; }
-.csp-sm-concepts .cs-weekly-pill.is-tier.tier-format_transformation { color: #5b21b6; background: #ece7fa; }
-.csp-sm-concepts .cs-weekly-pill.is-tier.tier-inspired { color: #9d174d; background: #fbe6f0; }
-.csp-sm-concepts .cs-weekly-pill.is-tier.tier-big_swing { color: #8a4b08; background: #fbf0cc; }
-.csp-sm-concepts .cs-weekly-pill.is-tier.tier-net_new { color: #115e59; background: #d5f3ec; }
-
-.csp-sm-concepts .cs-weekly-pill.is-status {
-  color: var(--csp-ink-60);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.2);
-}
-
-.csp-sm-concepts .cs-weekly-pill.is-status.is-approved {
-  color: #166534;
-  background: #dff3e4;
-  box-shadow: none;
-  font-weight: 600;
-}
-
-.csp-sm-concepts .cs-weekly-pill.is-production.is-edit_only { color: #166534; background: #dff3e4; }
-.csp-sm-concepts .cs-weekly-pill.is-production.is-partial_reshoot { color: #235b87; background: #e5f1fb; }
-.csp-sm-concepts .cs-weekly-pill.is-production.is-new_shoot { color: #8a4b08; background: #fbf0cc; }
-
-/* The ad a concept builds on. */
-.csp-sm-concepts .cs-weekly-anchor {
-  margin-top: 20px;
-  padding: 10px 12px;
-  border-color: var(--csp-line);
-  border-radius: 14px;
-  color: var(--csp-ink);
-}
-
-.csp-sm-concepts .cs-weekly-anchor.is-link:hover {
-  border-color: var(--csp-accent);
-  background: var(--csp-accent-soft);
-}
-
-.csp-sm-concepts .cs-weekly-anchor__thumb {
-  width: 44px;
-  height: 44px;
-  background: var(--csp-wash);
-}
-
-.csp-sm-concepts .cs-weekly-anchor__thumb.is-empty,
-.csp-sm-concepts .cs-weekly-anchor__external {
-  color: var(--csp-ink-45);
-}
-
-.csp-sm-concepts .cs-weekly-anchor__external:hover {
-  color: var(--csp-ink);
-  background: var(--csp-tint);
-}
-
-.csp-sm-concepts .cs-weekly-anchor__label,
-.csp-sm-concepts .cs-weekly-anchor__meta {
-  color: var(--csp-ink-60);
-  font-size: 13px;
-}
-
-.csp-sm-concepts .cs-weekly-anchor__name {
-  font-size: 15px;
-}
-
-/* Actions: generate on the left, the decision on the right. */
-.csp-sm-concepts .cs-weekly-card__body > .flex.items-center {
-  margin-top: 20px;
-  gap: 8px;
-}
-
-.csp-sm-concepts .cs-weekly-card__body > .flex.items-center > .flex {
-  gap: 6px;
-}
-
-.csp-sm-concepts .cs-weekly-brief-button,
-.csp-sm-concepts .cs-weekly-static-button,
-.csp-sm-concepts .cs-weekly-decision {
-  --csp-bc: transparent;
-  height: 40px;
-  gap: 8px;
-  padding: 0 16px;
-  border: 1px solid var(--csp-bc);
-  border-radius: var(--csp-radius-md);
-  box-shadow: none;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease, transform 150ms ease;
-}
-
-.csp-sm-concepts .cs-weekly-brief-button:active:not(:disabled),
-.csp-sm-concepts .cs-weekly-static-button:active:not(:disabled),
-.csp-sm-concepts .cs-weekly-decision:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.csp-sm-concepts .cs-weekly-brief-button:disabled,
-.csp-sm-concepts .cs-weekly-static-button:disabled,
-.csp-sm-concepts .cs-weekly-decision:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.csp-sm-concepts .cs-weekly-brief-button,
-.csp-sm-concepts .cs-weekly-static-button {
-  --csp-bc: var(--csp-accent);
-  color: var(--csp-accent);
-  background: transparent;
-}
-
-.csp-sm-concepts .cs-weekly-brief-button:hover:not(:disabled),
-.csp-sm-concepts .cs-weekly-static-button:hover:not(:disabled) {
-  background: var(--csp-accent-soft);
-}
-
-.csp-sm-concepts .cs-weekly-decision svg,
-.csp-sm-concepts .cs-weekly-decision.is-approve svg,
-.csp-sm-concepts .cs-weekly-decision.is-dismiss svg {
-  color: currentColor;
-}
-
-.csp-sm-concepts .cs-weekly-decision.is-approve {
-  color: #fff;
-  background: var(--csp-accent);
-}
-
-.csp-sm-concepts .cs-weekly-decision.is-approve:hover:not(:disabled) {
-  background: var(--csp-accent-hover);
-}
-
-.csp-sm-concepts .cs-weekly-decision.is-dismiss {
-  padding: 0 12px;
-  color: var(--csp-ink-70);
-  background: transparent;
-}
-
-.csp-sm-concepts .cs-weekly-decision.is-dismiss:hover:not(:disabled) {
-  color: var(--csp-ink);
-  background: var(--csp-tint);
-}
-
-.csp-sm-concepts .cs-weekly-reset {
-  height: 40px;
-  padding: 0 12px;
-  border-radius: var(--csp-radius-md);
-  color: var(--csp-ink-70);
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
-}
-
-.csp-sm-concepts .cs-weekly-reset:hover:not(:disabled) {
-  color: var(--csp-ink);
-  background: var(--csp-tint);
-  text-decoration: none;
-}
-
-/* These buttons are the classic ones, so the app's focus reset reaches them: keep their own border and show a ring. */
-html body #root .creative-strategy .csp-sm-concepts .cs-weekly-card button:focus,
-html body #root .creative-strategy .csp-sm-concepts .cs-weekly-card button:focus-visible {
-  border-color: var(--csp-bc, transparent) !important;
-  box-shadow: none !important;
-}
-
-html body #root .creative-strategy .csp-sm-concepts .cs-weekly-card button.cs-weekly-anchor:focus {
-  border-color: var(--csp-line) !important;
-}
-
-html body #root .creative-strategy .csp-sm-concepts .cs-weekly-card button:focus-visible {
-  outline: 2px solid var(--csp-accent) !important;
-  outline-offset: 2px;
-}
-
-/* Statics, fact warnings and the brief made from a concept. */
-.csp-sm-concepts .cs-weekly-statics {
-  margin-top: 20px;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 12px;
-}
-
-.csp-sm-concepts .cs-weekly-static {
-  border-color: var(--csp-line);
-  border-radius: var(--csp-radius-md);
-  color: var(--csp-ink-60);
-  background: var(--csp-wash);
-  font-size: 13px;
-}
-
-.csp-sm-concepts .cs-weekly-statics-note {
-  margin-top: 8px;
-  color: var(--csp-ink-60);
-  font-size: 13px;
-}
-
-.csp-sm-concepts .cs-weekly-card [role="note"] {
-  margin: 20px 0 0;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: var(--csp-radius-md);
-  color: #8a4b08;
-  background: #fbf0cc;
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-
-.csp-sm-concepts .cs-weekly-brief-result {
-  gap: 16px;
-  margin-top: 20px;
-  padding: 20px 22px;
-  border: 0;
-  border-radius: 16px;
-  color: #3a3631;
-  background: var(--csp-wash);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.csp-sm-concepts .cs-weekly-brief-result p.font-semibold {
-  margin-bottom: 4px;
-  color: var(--csp-ink);
-}
+/* ── 4. Weekly concepts use the shared paper card (paper/ConceptCard.jsx). ── */
 
 /* ── 5. Library copy: one card at a time, per kind ────────────────────────── */
 .csp-sm-copy {
@@ -423,9 +121,9 @@ html body #root .creative-strategy .csp-sm-concepts .cs-weekly-card button:focus
 
 .csp-sm-copy__head h3 {
   color: var(--csp-ink);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 24px;
+  line-height: 22px;
   letter-spacing: -0.015em;
 }
 
@@ -480,13 +178,13 @@ html body #root .creative-strategy .csp-sm-concepts .cs-weekly-card button:focus
 }
 
 .csp-sm-sub .csp-section__head h2 {
-  font-size: 22px;
-  line-height: 28px;
+  font-size: 19px;
+  line-height: 25px;
   letter-spacing: -0.02em;
 }
 
 .csp-sm-sub .csp-section__head p {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 /* One competitor ad in the scrolling strip. */

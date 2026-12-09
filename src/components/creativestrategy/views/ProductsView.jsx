@@ -227,7 +227,7 @@ export default function ProductsView({ ctx }) {
           </DialogHeader>
           <div className="csp-pr-dialog__stack">
             <button type="button" onClick={removeProduct} disabled={deleting} className="cs-primary-button cs-modal-submit cs-danger-solid w-full">{deleteLabel}</button>
-            <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting} className="csp-btn is-quiet is-large">Keep it</button>
+            <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting} className="csp-btn is-raised is-large">Keep it</button>
           </div>
         </DialogContent>
       ) : (
@@ -265,7 +265,7 @@ export default function ProductsView({ ctx }) {
           renderHeaderActions(
             <>
               {ctx.selectedBrand && (
-                <button type="button" onClick={() => setSetupOpen(true)} className="csp-btn is-quiet" title={accountSetupTitle}>
+                <button type="button" onClick={() => setSetupOpen(true)} className="csp-btn is-raised" title={accountSetupTitle}>
                   <Settings2 aria-hidden="true" /> Edit account setup
                 </button>
               )}
@@ -298,11 +298,11 @@ export default function ProductsView({ ctx }) {
                 {products.map((p) => {
                   const active = selectedProductId === p.id;
                   return (
-                    <article key={p.id} className={`csp-card csp-pr-card ${active ? "is-active" : ""}`}>
+                    <article key={p.id} className={`csp-pr-card ${active ? "is-active" : ""}`}>
                       <header className="csp-pr-card__head">
                         <button type="button" onClick={() => setSelectedProductId(p.id)} aria-pressed={active} className="csp-pr-card__name" title={active ? "Selected product" : "Select this product"}>
+                          <Star className="csp-pr-star" aria-hidden="true" />
                           <span>{p.name}</span>
-                          {active && <span className="csp-tag is-accent"><Check aria-hidden="true" />Selected</span>}
                         </button>
                         <button
                           type="button"
@@ -311,23 +311,23 @@ export default function ProductsView({ ctx }) {
                             setSelectedProductId(p.id);
                             setTab("context");
                           }}
-                          className="csp-btn is-outline is-small"
+                          className="csp-btn is-raised is-small"
                         >
                           <Pencil aria-hidden="true" /> Edit
                         </button>
                       </header>
-                      <p className="csp-pr-card__meta">Created {formatDate(p.createdAt || p.created_at)}{" "}<RunBy uid={p.createdBy || p.created_by || null} /></p>
                       <div className="csp-pr-card__links">
-                        <button type="button" onClick={() => selectAndGo(p.id, "intelligence")} className="csp-pr-link">
+                        <button type="button" onClick={() => selectAndGo(p.id, "intelligence")} className="csp-pr-go">
                           <Brain aria-hidden="true" /><span>View insights</span><ArrowRight aria-hidden="true" />
                         </button>
-                        <button type="button" onClick={() => selectAndGo(p.id, "weekly")} className="csp-pr-link">
+                        <button type="button" onClick={() => selectAndGo(p.id, "weekly")} className="csp-pr-go">
                           <Route aria-hidden="true" /><span>Weekly strategy</span><ArrowRight aria-hidden="true" />
                         </button>
-                        <button type="button" onClick={() => selectAndGo(p.id, "generate")} className="csp-pr-link">
+                        <button type="button" onClick={() => selectAndGo(p.id, "generate")} className="csp-pr-go">
                           <ImageIcon aria-hidden="true" /><span>Generate static ads</span><ArrowRight aria-hidden="true" />
                         </button>
                       </div>
+                      <p className="csp-pr-card__meta">Created {formatDate(p.createdAt || p.created_at)}{" "}<RunBy uid={p.createdBy || p.created_by || null} /></p>
                     </article>
                   );
                 })}
@@ -655,7 +655,7 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
         {renderHeaderActions(
           <>
             {productId && (
-              <button type="button" onClick={onDelete} className="csp-btn csp-pr-danger" title="Delete this product">
+              <button type="button" onClick={onDelete} className="csp-btn is-raised is-bad" title="Delete this product">
                 <Trash2 aria-hidden="true" /> Delete product
               </button>
             )}
@@ -912,7 +912,7 @@ function TestimonialsCard({ productId, clientId, text, savedText, edited, onText
   const shown = summary?.sample || [];
   const label = paper ? "csp-label" : "cs-brand-label";
   const importButton = (
-    <label className={`${paper ? "csp-btn is-small" : "cs-brand-secondary is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}
+    <label className={`${paper ? "csp-btn is-raised is-small" : "cs-brand-secondary is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}
       title="A CSV export from Judge.me, Yotpo, Okendo, Loox, Stamped, Trustpilot or Google Play Console">
       {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
       {busy === "import" ? "Importing…" : count ? "Replace reviews CSV" : "Import reviews CSV"}
@@ -950,7 +950,7 @@ function TestimonialsCard({ productId, clientId, text, savedText, edited, onText
             </ul>
             <div className="flex flex-wrap items-center gap-3">
               {count > shown.length && <span className="text-xs text-neutral-500">and {(count - shown.length).toLocaleString()} more</span>}
-              <button type="button" onClick={reviews.remove} disabled={Boolean(busy)} className={paper ? "csp-btn is-quiet is-small" : "cs-brand-secondary is-small"}>
+              <button type="button" onClick={reviews.remove} disabled={Boolean(busy)} className={paper ? "csp-btn is-raised is-bad is-small" : "cs-brand-secondary is-small"}>
                 {busy === "remove" ? "Removing…" : "Remove imported reviews"}
               </button>
             </div>

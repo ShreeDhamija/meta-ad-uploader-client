@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
   AlertTriangle, BadgeCheck, Box, Compass, FileSearch, Flame, Heart, Loader2, Plus, Settings2, Smile, Sparkles,
-  Star, Target, TrendingUp, Trophy, Zap,
+  Star, Target, TrendingUp, Trophy, UserRound, Zap,
 } from "lucide-react";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
@@ -502,14 +502,21 @@ function personaBadges(persona) {
   return badges;
 }
 
-function adEvidenceLine(evidence) {
-  if (!evidence) return null;
+/** What the ad audit saw of a persona, one short fact each. */
+function adEvidenceParts(evidence) {
+  if (!evidence) return [];
   const count = evidence.ad_count ?? evidence.ad_names?.length ?? 0;
   const parts = [`Seen in ${count} ad${count === 1 ? "" : "s"}`];
   if (evidence.total_spend) parts.push(`$${Math.round(evidence.total_spend).toLocaleString()} spend`);
   if (evidence.last_seen_at) parts.push(`last audit ${new Date(evidence.last_seen_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`);
-  return parts.join(" · ");
+  return parts;
 }
+
+function adEvidenceLine(evidence) {
+  return evidence ? adEvidenceParts(evidence).join(" · ") : null;
+}
+
+const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
 
 export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false }) {
   const paper = usePaperLook();
@@ -518,39 +525,48 @@ export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false
   const summary = typeof persona.description === "string" ? persona.description.trim() : "";
   const evidence = adEvidenceLine(persona.ad_evidence);
 
-  // Paper: a plain white card; works on any canvas (Research and Summary).
+  // Paper: a tinted heading band, then labelled parts; works on any canvas (Research and Summary).
   if (paper) {
     const badges = personaBadges(persona);
+    const facts = adEvidenceParts(persona.ad_evidence);
     return (
-      <article className="csp-card csp-rs-persona">
-        <header>
+      <article className={cn("csp-rs-persona", orange && "is-alt")}>
+        <header className="csp-rs-persona__head">
           <h3>{name}</h3>
-          {badges.length > 0 && (
-            <div className="csp-tagrow">
-              {badges.map((badge) => (
-                <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check && "is-good")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
-              ))}
-            </div>
-          )}
-        </header>
-        {summary && <p className="csp-rs-persona__summary">{summary}</p>}
-        {(evidence || fit?.mapped) && (
-          <div className="csp-rs-persona__facts">
-            {evidence && <span className="csp-muted">{evidence}</span>}
+          <div className="csp-tagrow">
+            {index != null && <span className="csp-tag is-plain">Persona {index + 1}</span>}
+            {badges.map((badge) => (
+              <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check ? "is-good" : "is-plain")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
+            ))}
             <AudienceFitChip fit={fit} persona={persona} />
           </div>
-        )}
-        <div>
-          <h4 className="csp-subhead">Angles</h4>
-          {angles.length > 0 ? (
-            chips
-              ? <div className="csp-tagrow">{angles.map((angle, angleIndex) => <span key={angleIndex} className="csp-tag">{angle}</span>)}</div>
-              : <ul className="csp-rs-persona__angles">{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
-          ) : (
-            <p className="csp-muted">No angles captured for this persona yet.</p>
+        </header>
+        <div className="csp-rs-persona__body">
+          {(summary || facts.length > 0) && (
+            <section className="csp-rs-persona__part">
+              <h4>Summary</h4>
+              {summary && <p className="csp-rs-persona__summary">{summary}</p>}
+              {facts.length > 0 && (
+                <div className="csp-tagrow">
+                  {facts.map((fact) => <span key={fact} className="csp-tag is-plain">{capitalize(fact)}</span>)}
+                </div>
+              )}
+            </section>
           )}
+          <section className="csp-rs-persona__part csp-rs-persona__inset">
+            <h4>Angles{angles.length > 0 && <span>{angles.length}</span>}</h4>
+            {angles.length > 0 ? (
+              chips
+                ? <div className="csp-tagrow">{angles.map((angle, angleIndex) => <span key={angleIndex} className="csp-tag is-plain">{angle}</span>)}</div>
+                : <ul className="csp-rs-persona__angles">{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
+            ) : (
+              <p className="csp-muted">No angles captured for this persona yet.</p>
+            )}
+          </section>
+          <div className="csp-rs-persona__actions csp-rs-persona__open">
+            <button type="button" onClick={onOpen} className="csp-btn is-raised csp-rs-btn"><UserRound aria-hidden="true" />View full persona</button>
+          </div>
         </div>
-        <button type="button" onClick={onOpen} className="csp-btn is-outline csp-rs-btn csp-rs-persona__open">View full persona</button>
       </article>
     );
   }
@@ -602,29 +618,34 @@ export function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, mo
   // Paper: a white dialog (fade only) with the profile as open, readable blocks.
   if (paper) {
     const badges = persona ? personaBadges(persona) : [];
+    const facts = adEvidenceParts(persona?.ad_evidence);
     return (
       <Dialog open={Boolean(persona)} onOpenChange={onOpenChange}>
         <DialogContent disableSlide overlayClassName="bg-black/35 backdrop-blur-[1px]" className="csp-scope csp-dialog csp-rs-dialog sm:max-w-[920px]">
           <DialogHeader className="csp-rs-dialog__head">
             {(index != null || badges.length > 0) && (
               <div className="csp-tagrow">
-                {index != null && <span className="csp-tag is-accent">P{index + 1}</span>}
+                {index != null && <span className="csp-tag is-accent">Persona {index + 1}</span>}
                 {badges.map((badge) => (
-                  <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check && "is-good")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
+                  <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check ? "is-good" : "is-plain")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
                 ))}
               </div>
             )}
             <DialogTitle>{name}</DialogTitle>
             <DialogDescription className="csp-rs-dialog__lede">{description || "Complete persona research profile"}</DialogDescription>
-            {evidence && <p className="csp-muted">{evidence}</p>}
+            {facts.length > 0 && (
+              <div className="csp-tagrow">
+                {facts.map((fact) => <span key={fact} className="csp-tag is-plain">{capitalize(fact)}</span>)}
+              </div>
+            )}
           </DialogHeader>
           {persona && (
             <div className="csp-rs-dialog__body">
               <AudienceFitBlock fit={fit} persona={persona} />
               <PersonaProfile persona={persona} />
               <div className="csp-rs-refine">
-                <button type="button" onClick={() => setRefining((current) => !current)} className={cn("csp-btn csp-rs-btn", refining ? "is-quiet is-on" : "is-outline")} aria-expanded={refining}>
-                  {refining ? "Cancel refine" : "Refine persona"}
+                <button type="button" onClick={() => setRefining((current) => !current)} className={cn("csp-btn csp-rs-btn", refining ? "is-quiet is-on" : "is-raised")} aria-expanded={refining}>
+                  {refining ? "Cancel refine" : <><Sparkles aria-hidden="true" />Refine persona</>}
                 </button>
                 {refining && (
                   <div className="csp-rs-refine__form">
@@ -853,9 +874,9 @@ export function ResearchIntelRow({ type, title, data, icon, starred = false, gui
         title={title}
         mark={starred && <Star className="csp-rs-row__star" fill="currentColor" aria-label="Recommended" />}
         facts={(descriptors.length > 0 || lastRun) && (
-          <span className="csp-factline">
-            {descriptors.map((item, itemIndex) => <span key={`${item}-${itemIndex}`}>{item}</span>)}
-            {lastRun && <span>Last run {formatDate(lastRun)}{runBy && <>{" "}<RunBy uid={runBy.uid} auto={runBy.auto} /></>}</span>}
+          <span className="csp-rs-row__facts">
+            {descriptors.map((item, itemIndex) => <span className="csp-tag is-plain" key={`${item}-${itemIndex}`}>{item}</span>)}
+            {lastRun && <span className="csp-rs-row__when">Last run {formatDate(lastRun)}{runBy && <>{" "}<RunBy uid={runBy.uid} auto={runBy.auto} /></>}</span>}
           </span>
         )}
       >

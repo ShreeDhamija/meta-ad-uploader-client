@@ -17,7 +17,7 @@ import { STAGE_LABELS } from "../strategy-map";
 import { MEDIA_LABEL, adHook } from "../competitor-labels";
 import { BrandLogo, CompetitorAdDrawer, TierBadge } from "./CompetitorAds";
 import { usePaperLook } from "../theme";
-import { PaperSection, StatTiles } from "../paper/parts";
+import { PaperSection } from "../paper/parts";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const COLUMN_LABELS = { ...STAGE_LABELS, hifi: "Polished", lofi: "Lo-fi", offer: "Has an offer", no_offer: "No offer" };
@@ -75,20 +75,11 @@ export default function CompetitorMatrix({ ctx }) {
   const columnTotals = Object.fromEntries(stages.map((stage) => [stage, data.brands.reduce((n, b) => n + (b.cells[stage]?.count || 0), 0)]));
   const adDrawer = <CompetitorAdDrawer adId={openAdId} clientId={selectedBrandId} productId={selectedProductId || null} onClose={() => setOpenAdId(null)} onChanged={() => load(selectedBrandId)} />;
 
-  // Paper: headline counts, then the grid on one white card; a cell opens the same panel shell as an ad.
+  // Paper: the grid on one white card; a cell opens the same panel shell as an ad.
   if (paper) {
-    const signal = (key) => data.brands.reduce((n, b) => n + stages.reduce((m, stage) => m + (b.cells[stage]?.[key] || 0), 0), 0);
-    const tiles = [
-      ["Tracked brands", data.brands.length],
-      ["Analyzed ads", data.totals.analyzed],
-      ["Proven ads", signal("proven")],
-      ["Winners", signal("scaling")],
-      ["Left out", data.totals.unplaced || 0],
-    ];
     return (
       <>
         <ErrorBanner message={err} />
-        <StatTiles items={tiles} />
         <div className="csp-sections">
           <PaperSection
             id="cs-ov-brands" title={`Brand × ${dimensionLabel.toLowerCase()}`}

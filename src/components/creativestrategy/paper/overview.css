@@ -129,9 +129,9 @@
 .csp-ov-colhead strong {
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -139,7 +139,7 @@
 
 .csp-ov-colhead span {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -159,9 +159,9 @@
 
 .csp-ov-rowhead h3 {
   color: var(--csp-ink);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 20px;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
@@ -169,7 +169,7 @@
 .csp-ov-rowhead p {
   margin-top: auto;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
@@ -246,16 +246,16 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-cell__num {
   color: var(--csp-ink);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 23px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .csp-ov-cell__stat,
 .csp-ov-cell__hint {
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
@@ -274,7 +274,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   align-items: center;
   gap: 4px;
   color: var(--csp-accent);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -340,16 +340,16 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-facts dt {
   color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .csp-ov-facts dd {
   margin: 4px 0 0;
   color: var(--csp-ink);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 25px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -370,15 +370,15 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-persona h3 {
   color: var(--csp-ink);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 25px;
+  line-height: 22px;
   letter-spacing: -0.015em;
 }
 
 .csp-ov-persona p {
   color: var(--csp-body);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -427,20 +427,20 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-suggest strong {
   color: #4a3470;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 18px;
 }
 
 .csp-ov-suggest p {
   color: #3a3631;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
 .csp-ov-suggest p.csp-muted {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-ov-angle,
@@ -459,17 +459,17 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-angle h4,
 .csp-ov-idea h4 {
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 20px;
   letter-spacing: -0.01em;
 }
 
 .csp-ov-idea > p {
   margin-top: -6px;
   color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .csp-ov-idea > p::first-letter {
@@ -563,9 +563,9 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   border: 0;
   color: var(--csp-ink);
   background: transparent;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -582,7 +582,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   display: -webkit-box;
   overflow: hidden;
   color: var(--csp-body);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.4;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -609,7 +609,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   border-top: 1px solid var(--csp-line);
   color: var(--csp-ink-70);
   background: transparent;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -653,7 +653,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   align-items: center;
   gap: 12px;
   padding: 9px 0;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-ov-variants li + li {
@@ -670,7 +670,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   border-radius: 8px;
   color: var(--csp-ink-60);
   background: rgba(38, 33, 28, 0.08);
-  font-size: 13px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -703,7 +703,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-variants small {
   display: block;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -761,9 +761,9 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   display: -webkit-box;
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -772,7 +772,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-cmitem__meta {
   overflow: hidden;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -801,7 +801,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 }
 
 .csp-ov-meta .csp-factline {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .csp-ov-meta .is-warn {
@@ -819,7 +819,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-legend.is-chart {
   gap: 6px 18px;
   color: var(--csp-ink-70);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-ov-legend.is-chart > span {
@@ -862,19 +862,19 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   width: 22px;
   flex-shrink: 0;
   color: var(--csp-ink-45);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .csp-ov-rank .csp-item__title {
-  font-size: 17px;
-  line-height: 22px;
+  font-size: 15px;
+  line-height: 20px;
 }
 
 .csp-ov-rank .csp-item__desc {
   margin-top: 2px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-ov-rank .csp-item__detail {
@@ -895,7 +895,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-rank .csp-item__detail p {
   margin-top: 2px;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -922,7 +922,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-summary__lead {
   max-width: 80ch;
   color: var(--csp-ink);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -947,7 +947,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   margin: 0;
   padding-left: 18px;
   color: #3a3631;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
   list-style: disc;
 }
@@ -997,9 +997,9 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-concept__body h3 {
   margin-top: -6px;
   color: var(--csp-ink);
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 23px;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
@@ -1011,9 +1011,9 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   align-items: center;
   gap: 4px 8px;
   color: var(--csp-tip);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .csp-ov-concept__winner svg {
@@ -1037,7 +1037,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   align-items: center;
   gap: 6px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-ov-siblings button {
@@ -1066,7 +1066,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-concept__stats dt {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 18px;
   white-space: nowrap;
 }
@@ -1074,9 +1074,9 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-concept__stats dd {
   margin: 2px 0 0;
   color: var(--csp-ink);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 25px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -1115,7 +1115,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   align-items: center;
   gap: 8px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1153,7 +1153,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-pop .is-error {
   color: #9a2c0b;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-ov-tip {
@@ -1163,14 +1163,14 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   color: var(--csp-ink);
   background: #fff;
   box-shadow: 0 8px 24px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.07);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .csp-dialog.csp-ov-preview h2 {
   padding-right: 24px;
-  font-size: 18px;
-  line-height: 24px;
+  font-size: 16px;
+  line-height: 22px;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }

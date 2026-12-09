@@ -145,7 +145,7 @@ export function AdScopeControl({ scope, busy = false, onSave, note }) {
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
             </button>
             {summary && (
-              <button type="button" disabled={saving} onClick={() => save(EMPTY_AD_SCOPE)} className={paper ? "csp-btn is-quiet" : "text-xs text-neutral-600 hover:text-neutral-900"}>
+              <button type="button" disabled={saving} onClick={() => save(EMPTY_AD_SCOPE)} className={paper ? "csp-btn is-raised" : "text-xs text-neutral-600 hover:text-neutral-900"}>
                 Use all ads
               </button>
             )}

@@ -40,7 +40,7 @@ export function AudienceFitChip({ fit, persona }) {
     return (
       <span className="csp-rs-fitchip">
         <span title={status.title} className={`csp-tag ${status.tag}`}>{status.label}</span>
-        {row.ads > 0 && <span className="csp-muted">{pct(row.spendShare)} of ad spend</span>}
+        {row.ads > 0 && <span className="csp-tag is-plain">{pct(row.spendShare)} of ad spend</span>}
       </span>
     );
   }

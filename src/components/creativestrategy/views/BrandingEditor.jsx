@@ -191,7 +191,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
               : <span className="px-2 text-center text-xs text-neutral-500">{logoSrc ? "This logo can't be loaded. Upload the file instead." : "No logo yet"}</span>}
           </div>
           <div className="flex min-w-0 flex-col gap-2">
-            <label className={`${paper ? "csp-btn" : "cs-brand-secondary is-small"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
+            <label className={`${paper ? "csp-btn is-raised" : "cs-brand-secondary is-small"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
               {logoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
               {logoBusy ? "Uploading…" : g.logoUrl ? "Replace logo" : "Upload logo"}
               <input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onChange={uploadLogo} className="sr-only" disabled={logoBusy} />
@@ -220,7 +220,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       ) : (
         <>
           <span className="cs-floating-save__text"><i aria-hidden="true" />Unsaved brand guideline changes</span>
-          <button type="button" onClick={() => setG(loadedGuidelines)} disabled={saving} className={paper ? "csp-btn is-quiet" : "cs-brand-secondary is-small"}>Discard</button>
+          <button type="button" onClick={() => setG(loadedGuidelines)} disabled={saving} className={paper ? "csp-btn is-raised" : "cs-brand-secondary is-small"}>Discard</button>
           <button type="button" onClick={save} disabled={saving} className="cs-primary-button !h-10 !min-h-10 !rounded-[14px] !px-4 !text-[13px]">
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? "Saving…" : "Save guidelines"}
           </button>
@@ -870,7 +870,7 @@ function BrandFontUpload({ clientId, font, onChange }) {
         <span>My licence for this font allows uploading it to a web service, or it&apos;s a free font (for example from Google Fonts). Without this, only a picture of the letters is uploaded and the font file stays on your computer.</span>
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <label className={`${paper ? "csp-btn" : "cs-brand-secondary is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
+        <label className={`${paper ? "csp-btn is-raised" : "cs-brand-secondary is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
           {busy ? "Uploading…" : has ? "Replace font" : "Upload font"}
           <input type="file" accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onFile} className="sr-only" disabled={busy} />

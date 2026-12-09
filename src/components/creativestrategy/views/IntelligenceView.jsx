@@ -648,6 +648,7 @@ export function TopHooksSection({ hooks, onOpenAd }) {
 TopHooksSection.propTypes = { hooks: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
 
 function MessagingThemesSection({ themes, ads, onOpenAd }) {
+  const paper = usePaperLook();
   const kpi = useKpi();
   if (!Array.isArray(themes) || !themes.length) return null;
   const enriched = themes.map((theme) => {
@@ -674,7 +675,9 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
     id="cs-in-themes"
     title="Messaging themes"
     tone="orange"
-    description={`The core desire or problem each ad leads with, like "saves you time" or "finally sleep through the night". Every ad is placed in exactly one theme, so you can see where your spend is concentrated and which messages pay off. Proven themes have 3+ ads, a real share of spend and ${kpi === "roas" ? "a ROAS at or above your average" : "a CPA at or below your average"}. ${enriched.length} theme${enriched.length === 1 ? "" : "s"} detected.`}
+    description={paper
+      ? `The core desire or problem each ad leads with. Each ad sits in one theme; proven themes have 3+ ads, real spend and ${kpi === "roas" ? "ROAS at or above" : "CPA at or below"} your average.`
+      : `The core desire or problem each ad leads with, like "saves you time" or "finally sleep through the night". Every ad is placed in exactly one theme, so you can see where your spend is concentrated and which messages pay off. Proven themes have 3+ ads, a real share of spend and ${kpi === "roas" ? "a ROAS at or above your average" : "a CPA at or below your average"}. ${enriched.length} theme${enriched.length === 1 ? "" : "s"} detected.`}
   >
     <ExpandableClusters items={items} onOpenAd={onOpenAd} />
   </InsightSection>;
@@ -691,7 +694,8 @@ function FunnelBalanceSection({ ads }) {
   const activeStages = stages.filter((stage) => buckets[stage].spend > 0);
   const colors = { TOF: "is-tof", MOF: "is-mof", BOF: "is-bof", Unclassified: "is-unclassified" };
   const note = `Estimated stages from current CPM and frequency relative to this account. ${KPI_LABEL[kpi]} is reported as performance, not used to decide audience stage. This does not measure Meta targeting. Missing or conflicting CPM/frequency signals remain unclassified; percentages include all spending ads.`;
-  return <InsightSection id="cs-in-funnel" title="Funnel balance" card description={paper ? note : undefined}>
+  const shortNote = "Stages are estimated from each ad's CPM and frequency, not from Meta targeting. Ads with unclear signals stay unclassified.";
+  return <InsightSection id="cs-in-funnel" title="Funnel balance" card description={paper ? shortNote : undefined}>
     {!paper && <p className="mb-3 text-xs text-neutral-400">{note}</p>}
     <div className="cs-intel-funnel-bar">{activeStages.map((stage) => <div key={stage} className={colors[stage]} style={{ width: `${(buckets[stage].spend / total) * 100}%` }} />)}</div>
     <div className="cs-intel-funnel-breakdown">{activeStages.map((stage) => {

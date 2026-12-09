@@ -22,7 +22,7 @@ import "./library.css";
 import "../paper/library.css";
 import { cn } from "@/lib/utils";
 import { usePaperLook } from "../theme";
-import { PaperEmpty, PaperFacts, SectionNav } from "../paper/parts";
+import { PaperEmpty, PaperFacts } from "../paper/parts";
 import { RunByNote } from "../run-by";
 import { FactWarnings } from "../FactWarnings";
 
@@ -65,31 +65,23 @@ const itemPersonaKeys = (item) => (item.tags || [])
   .filter((tag) => tag.startsWith("persona:"))
   .map((tag) => personaKey(tag.slice("persona:".length)));
 
-// Paper look: section ids for the jump row, and sentence-case names.
-const sectionId = (key) => `csp-lb-${key}`;
+// Paper look: sentence-case names, and when long copy gets a "Show more".
 const PAPER_LABELS = { hook: "Hooks", headline: "Headlines", primary_text: "Primary text" };
-const PAPER_SECTIONS = TYPES.map((type) => ({ id: sectionId(type.key), label: PAPER_LABELS[type.key] }));
+const LONG_COPY = 320;
 
-/** Two columns of cards, one when the page is narrow. Follows the view's own width. */
+/** Paper board: three columns, two then one as the view narrows. Follows the view's own width. */
 function useColumnCount(ref) {
-  const [count, setCount] = useState(2);
+  const [count, setCount] = useState(3);
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || typeof ResizeObserver === "undefined") return undefined;
-    const update = () => setCount(element.clientWidth >= 760 ? 2 : 1);
+    const update = () => setCount(element.clientWidth >= 1000 ? 3 : element.clientWidth >= 640 ? 2 : 1);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
   }, [ref]);
   return count;
-}
-
-/** Deal items left to right into `count` columns, so reading order runs across the grid. */
-function intoColumns(items, count) {
-  const columns = Array.from({ length: count }, () => []);
-  items.forEach((item, index) => columns[index % count].push(item));
-  return columns;
 }
 
 export default function LibraryView({ ctx }) {
@@ -384,9 +376,6 @@ export default function LibraryView({ ctx }) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="csp-lb-toolbar__jump">
-              <SectionNav items={PAPER_SECTIONS} label="Copy types" />
-            </div>
           </div>
         ))}
 
@@ -397,20 +386,20 @@ export default function LibraryView({ ctx }) {
         ) : items.length === 0 ? (
           <PaperEmpty icon={BookOpen} title="Nothing in the library yet" hint="Generate the library to fill it with hooks, headlines and primary text." />
         ) : (
-          <div className="csp-lb-groups">
+          <div className="csp-lb-board" data-cols={columnCount}>
             {TYPES.map((type) => {
               const list = grouped[type.key] || [];
               const selectable = templateMode && TEMPLATE_TYPES.includes(type.key);
               const hasAny = items.some((item) => item.itemType === type.key);
               const label = PAPER_LABELS[type.key];
               return (
-                <section key={type.key} id={sectionId(type.key)} className={cn("csp-lb-group", templateMode && !selectable && "is-dimmed")}>
-                  <header className="csp-lb-group__head">
-                    <h2>
-                      {label}
-                      <span>{list.length}</span>
+                <section key={type.key} aria-label={label} className={cn("csp-lb-col", `is-${type.key}`, templateMode && !selectable && "is-dimmed")}>
+                  <header className="csp-lb-col__head">
+                    <div className="csp-lb-col__title">
+                      <h2>{label}</h2>
+                      <span className="csp-lb-col__count">{list.length}</span>
                       {selectable && <span className="csp-tag is-accent">{picked[type.key].length}/{MAX_PER_TYPE} picked</span>}
-                    </h2>
+                    </div>
                     <p>{templateMode && !selectable ? "Not part of copy templates" : type.description}</p>
                   </header>
                   {list.length === 0 ? (
@@ -419,12 +408,8 @@ export default function LibraryView({ ctx }) {
                       <span>{hasAny ? "Change or clear the filters above." : "Generate the library to add some."}</span>
                     </div>
                   ) : (
-                    <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
-                      {intoColumns(list, columnCount).map((column, index) => (
-                        <div key={index} className="csp-masonry__col">
-                          {column.map((item) => renderCard(item, type, selectable))}
-                        </div>
-                      ))}
+                    <div className="csp-lb-col__list">
+                      {list.map((item) => renderCard(item, type, selectable))}
                     </div>
                   )}
                 </section>
@@ -542,6 +527,8 @@ export default function LibraryView({ ctx }) {
 }
 
 export function LibraryCard({ item, updating, setStatus, personaLabels, selectable, picked, pickDisabled, onTogglePick }) {
+  // Paper only: long copy opened in full.
+  const [expanded, setExpanded] = useState(false);
   const personas = [...new Set(itemPersonaKeys(item))];
   const approving = updating === `${item.id}:approved`;
   const archiving = updating === `${item.id}:archived`;
@@ -555,9 +542,11 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
   if (paper) {
     const created = item.createdAt ? new Date(item.createdAt) : null;
     const generated = created && !Number.isNaN(created.getTime()) ? `Generated ${created.toLocaleDateString(undefined, { dateStyle: "medium" })}` : null;
+    // Long copy is cut short inside the library columns, with a toggle to read it all.
+    const long = String(item.content || "").length > LONG_COPY;
     return (
       <article
-        className={cn("csp-card csp-lb-card", item.status === "archived" && "is-archived", selectable && "is-selectable", picked && "is-picked", pickDisabled && "is-pick-disabled")}
+        className={cn("csp-card csp-lb-card", item.status === "approved" && "is-approved", item.status === "archived" && "is-archived", selectable && "is-selectable", picked && "is-picked", pickDisabled && "is-pick-disabled")}
         onClick={selectable && !pickDisabled ? onTogglePick : undefined}
       >
         <div className="csp-lb-card__top">
@@ -571,20 +560,33 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
               aria-label="Add to template"
             />
           )}
-          <p className="csp-lb-card__text">{item.content}</p>
-          {!selectable && (
-            <button type="button" onClick={copyContent} className="csp-icon-btn" aria-label="Copy text" title="Copy text">
-              <Copy />
-            </button>
-          )}
+          <div className="csp-lb-card__copy">
+            <p className={cn("csp-lb-card__text", long && !expanded && "is-clamped")}>{item.content}</p>
+            {long && (
+              <button
+                type="button"
+                className="csp-lb-card__more"
+                aria-expanded={expanded}
+                onClick={(event) => { event.stopPropagation(); setExpanded((value) => !value); }}
+              >
+                {expanded ? "Show less" : "Show more"}
+                <ChevronDown />
+              </button>
+            )}
+          </div>
         </div>
         <FactWarnings flags={item.metadata?.fact_flags} className="csp-lb-warn" />
 
         <div className="csp-lb-card__meta">
           {(statusLabel || personas.length > 0) && (
             <span className="csp-tagrow">
-              {statusLabel && <span className={cn("csp-tag", item.status === "approved" ? "is-good" : "is-outline")}>{statusLabel}</span>}
-              {personas.map((key) => <span key={key} className="csp-tag">{personaLabels.get(key) || prettySlug(key)}</span>)}
+              {statusLabel && (
+                <span className={cn("csp-tag", item.status === "approved" ? "is-good" : "is-outline")}>
+                  {item.status === "approved" ? <Check /> : <Archive />}
+                  {statusLabel}
+                </span>
+              )}
+              {personas.map((key) => <span key={key} className="csp-tag is-plain">{personaLabels.get(key) || prettySlug(key)}</span>)}
             </span>
           )}
           <PaperFacts items={[generated]} />
@@ -593,17 +595,20 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
         {!selectable && (
           <div className="csp-lb-card__actions">
             {item.status !== "approved" && (
-              <button type="button" onClick={() => setStatus(item.id, "approved")} disabled={Boolean(updating)} className="csp-btn is-outline is-small">
+              <button type="button" onClick={() => setStatus(item.id, "approved")} disabled={Boolean(updating)} className="csp-btn is-raised is-good is-small">
                 {approving ? <Loader2 className="animate-spin" /> : <Check />} Approve
               </button>
             )}
             {item.status !== "archived" && (
-              <button type="button" onClick={() => setStatus(item.id, "archived")} disabled={Boolean(updating)} className="csp-btn is-quiet is-small">
+              <button type="button" onClick={() => setStatus(item.id, "archived")} disabled={Boolean(updating)} className="csp-btn is-raised is-small">
                 {archiving ? <Loader2 className="animate-spin" /> : <Archive />} Archive
               </button>
             )}
+            <button type="button" onClick={copyContent} className="csp-icon-btn csp-lb-card__copybtn" aria-label="Copy text" title="Copy text">
+              <Copy />
+            </button>
             {item.status && item.status !== "draft" && (
-              <button type="button" onClick={() => setStatus(item.id, "draft")} disabled={Boolean(updating)} className="csp-btn is-quiet is-small csp-lb-card__reset">
+              <button type="button" onClick={() => setStatus(item.id, "draft")} disabled={Boolean(updating)} className="csp-btn is-raised is-small csp-lb-card__reset">
                 {resetting ? <Loader2 className="animate-spin" /> : <RotateCcw />} {resetting ? "Resetting…" : "Reset to draft"}
               </button>
             )}
