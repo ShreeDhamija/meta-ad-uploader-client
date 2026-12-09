@@ -16,10 +16,10 @@
 /* .csp-scope carries the same tokens to panels rendered outside the app root. */
 .creative-strategy,
 .csp-scope {
-  --csp-canvas: #f0ead8;
+  --csp-canvas: #f4f3ee;
   --csp-surface: #ffffff;
-  --csp-panel: #fbf9f3;
-  --csp-wash: #f7f4ea;
+  --csp-panel: #fcfbf9;
+  --csp-wash: #f8f7f3;
   --csp-ink: #26211c;
   --csp-ink-70: rgba(38, 33, 28, 0.7);
   --csp-ink-60: rgba(38, 33, 28, 0.6);
@@ -38,6 +38,23 @@
   --csp-radius-md: 12px;
   --csp-radius-lg: 24px;
   --csp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Depth and colour borrowed from the classic look: a hairline border and soft
+     shadow on every card, warm trays around sections, dark brown heading bars,
+     peach and green accents for actions. */
+  --csp-card-shadow: 0 1px 2px rgba(38, 33, 28, 0.08), 0 0 0 1px rgba(38, 33, 28, 0.08);
+  --csp-card-shadow-hover: 0 6px 18px rgba(38, 33, 28, 0.09), 0 0 0 1px rgba(38, 33, 28, 0.12);
+  --csp-box-shadow: 0 2px 6px rgba(38, 33, 28, 0.05), 0 0 0 1px rgba(38, 33, 28, 0.09);
+  --csp-tray: #f9f3eb;
+  --csp-heading: #2e1a10;
+  --csp-heading-ink: #6c3403;
+  --csp-heading-soft: #fbe3cc;
+  --csp-peach: #f6c79b;
+  --csp-peach-hover: #f2b981;
+  --csp-peach-line: rgba(108, 52, 3, 0.45);
+  --csp-good: #1f7a3f;
+  --csp-good-soft: #e3f5e8;
+  --csp-bad: #c23b22;
+  --csp-btn-shadow: 0 1px 2px rgba(38, 33, 28, 0.12), 0 2px 6px rgba(38, 33, 28, 0.08);
 }
 
 .creative-strategy[data-cs-theme="paper"] {
@@ -50,59 +67,12 @@
   transition: background-color 260ms ease;
 }
 
-/* Each tab sits on its own canvas colour; Weekly keeps the beige. */
-.creative-strategy[data-cs-tab="intelligence"] {
-  --csp-canvas: #f0e3db;
-  --csp-panel: #fcf8f5;
-  --csp-wash: #f9f2ed;
-}
-
-.creative-strategy[data-cs-tab="summary"],
-.creative-strategy[data-cs-tab="library"] {
-  --csp-canvas: #f4f3ee;
-  --csp-panel: #fcfbf9;
-  --csp-wash: #f8f7f3;
-}
-
-.creative-strategy[data-cs-tab="products"],
-.creative-strategy[data-cs-tab="generate"] {
-  --csp-canvas: #e5e3e8;
-  --csp-panel: #faf9fb;
-  --csp-wash: #f3f2f5;
-}
-
-.creative-strategy[data-cs-tab="monthly"],
-.creative-strategy[data-cs-tab="inspiration"] {
-  --csp-canvas: #dce6f0;
-  --csp-panel: #f8fafc;
-  --csp-wash: #eff4f9;
-}
-
-.creative-strategy[data-cs-tab="research"] {
-  --csp-canvas: #e3e8e4;
-  --csp-panel: #f9fbf9;
-  --csp-wash: #f1f5f2;
-}
-
-/* The page behind the app (seen on overscroll) matches the canvas. */
+/* Every tab shares one canvas. The page behind the app (seen on overscroll) matches it. */
 body[data-cs-theme="paper"],
 html:has(body[data-cs-theme="paper"]) {
-  background-color: #f0ead8;
+  background-color: #f4f3ee;
   background-image: none;
 }
-
-body[data-cs-theme="paper"][data-cs-tab="intelligence"],
-html:has(body[data-cs-theme="paper"][data-cs-tab="intelligence"]) {
-  background-color: #f0e3db;
-}
-
-body[data-cs-theme="paper"][data-cs-tab="summary"], html:has(body[data-cs-theme="paper"][data-cs-tab="summary"]),
-body[data-cs-theme="paper"][data-cs-tab="library"], html:has(body[data-cs-theme="paper"][data-cs-tab="library"]) { background-color: #f4f3ee; }
-body[data-cs-theme="paper"][data-cs-tab="products"], html:has(body[data-cs-theme="paper"][data-cs-tab="products"]),
-body[data-cs-theme="paper"][data-cs-tab="generate"], html:has(body[data-cs-theme="paper"][data-cs-tab="generate"]) { background-color: #e5e3e8; }
-body[data-cs-theme="paper"][data-cs-tab="monthly"], html:has(body[data-cs-theme="paper"][data-cs-tab="monthly"]),
-body[data-cs-theme="paper"][data-cs-tab="inspiration"], html:has(body[data-cs-theme="paper"][data-cs-tab="inspiration"]) { background-color: #dce6f0; }
-body[data-cs-theme="paper"][data-cs-tab="research"], html:has(body[data-cs-theme="paper"][data-cs-tab="research"]) { background-color: #e3e8e4; }
 
 /*
  * The app resets every focused button's border and shadow to grey. New
@@ -159,7 +129,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   border-radius: 999px;
   color: rgba(38, 33, 28, 0.55);
   background: transparent;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   transition: color 160ms ease;
@@ -224,7 +194,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   flex: 1;
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -248,7 +218,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   border-radius: 999px;
   color: var(--csp-ink-70);
   background: var(--csp-tint);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -292,9 +262,9 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
 .csp-nav__heading {
   padding: 0 10px 4px;
   color: var(--csp-ink-45);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
-  line-height: 18px;
+  line-height: 17px;
 }
 
 /* The hover highlight: one element that glides to the hovered tab. */
@@ -333,7 +303,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   border-radius: 10px;
   color: var(--csp-ink-60);
   background: transparent;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   transition: color 150ms ease, background-color 150ms ease;
@@ -437,7 +407,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   flex: 1;
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -528,7 +498,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px 32px;
-  padding: 28px 0 28px;
+  padding: 14px 0 16px;
 }
 
 .csp-header.is-fixed {
@@ -539,21 +509,21 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
 
 .csp-title {
   color: var(--csp-ink);
-  font-size: clamp(40px, 4.4vw, 60px);
-  font-weight: 600;
+  font-size: clamp(26px, 2.2vw, 32px);
+  font-weight: 700;
   line-height: 1.05;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
 }
 
 .csp-header.is-fixed .csp-title {
-  font-size: 36px;
+  font-size: 26px;
 }
 
 .csp-lede {
   max-width: 640px;
-  margin-top: 14px;
+  margin-top: 6px;
   color: var(--csp-ink-60);
-  font-size: 16px;
+  font-size: 13.5px;
   line-height: 1.35;
   letter-spacing: -0.01em;
 }
@@ -561,7 +531,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
 .csp-header.is-fixed .csp-lede {
   max-width: 820px;
   margin-top: 6px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .csp-header__actions {
@@ -594,7 +564,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   border-color: transparent !important;
   border-radius: 14px;
   box-shadow: none;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .creative-strategy[data-cs-theme="paper"] .cs-compact-control {
@@ -614,11 +584,12 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-card {
   border-radius: var(--csp-radius-lg);
   background: var(--csp-surface);
+  box-shadow: var(--csp-card-shadow);
 }
 
 .csp-eyebrow {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -637,7 +608,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: var(--csp-radius-md);
   color: var(--csp-ink);
   background: transparent;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -663,18 +634,20 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   height: 48px;
   padding: 0 22px;
   border-radius: 14px;
-  font-size: 16px;
+  font-size: 14.5px;
 }
 
 .csp-btn.is-small {
   height: 32px;
   padding: 0 12px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-btn.is-primary {
   color: #fff;
   background: var(--csp-ink);
+  --csp-sh: var(--csp-btn-shadow);
+  box-shadow: var(--csp-sh);
 }
 
 .csp-btn.is-primary:hover:not(:disabled) {
@@ -684,6 +657,8 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-btn.is-accent {
   color: #fff;
   background: var(--csp-accent);
+  --csp-sh: var(--csp-btn-shadow);
+  box-shadow: var(--csp-sh);
 }
 
 .csp-btn.is-accent:hover:not(:disabled) {
@@ -693,6 +668,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-btn.is-outline {
   --csp-bc: var(--csp-accent);
   color: var(--csp-accent);
+  --csp-sh: 0 1px 2px rgba(38, 33, 28, 0.08);
+  background: #fff;
+  box-shadow: var(--csp-sh);
 }
 
 .csp-btn.is-outline:hover:not(:disabled) {
@@ -770,7 +748,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   color: var(--csp-ink);
   background: rgba(0, 0, 0, 0.07);
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
   transition: background-color 150ms ease, color 150ms ease;
@@ -806,7 +784,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   color: var(--csp-ink);
   background: #fff;
   box-shadow: none;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -821,7 +799,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   margin-bottom: 16px;
   padding: 14px 18px;
   border-radius: 16px;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.35;
 }
 
@@ -862,16 +840,16 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 .csp-empty h3 {
   color: var(--csp-ink);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 600;
-  line-height: 32px;
+  line-height: 28px;
   letter-spacing: -0.03em;
 }
 
 .csp-empty p {
   max-width: 440px;
   color: var(--csp-ink-60);
-  font-size: 16px;
+  font-size: 14.5px;
   line-height: 1.35;
 }
 
@@ -908,25 +886,48 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 /* The week at a glance: review progress, run times, model choices. */
 .csp-week {
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) auto auto;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
   align-items: center;
-  gap: 16px 40px;
-  padding: 24px 28px;
+  gap: 8px 28px;
+  padding: 12px 16px 12px 20px;
+}
+
+/* Label and count share one line; the bar runs under them. */
+.csp-week__progress {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+
+.csp-week__progress .csp-eyebrow {
+  font-size: 12px;
+}
+
+.csp-week__progress .csp-progress__bar {
+  flex-basis: 100%;
+}
+
+.csp-week .csp-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 .csp-week__count {
-  margin-top: 4px;
+  margin-top: 0;
   color: var(--csp-ink);
-  font-size: 24px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 32px;
+  line-height: 20px;
   letter-spacing: -0.02em;
 }
 
 .csp-progress__bar {
   max-width: 440px;
-  height: 8px;
-  margin-top: 12px;
+  height: 6px;
+  margin-top: 6px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(38, 33, 28, 0.08);
@@ -942,38 +943,38 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 .csp-week__facts {
   display: flex;
-  gap: 36px;
+  gap: 24px;
   margin: 0;
 }
 
 .csp-week__facts dt {
   color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .csp-week__facts dd {
-  margin: 2px 0 0;
+  margin: 0;
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 22px;
+  line-height: 18px;
   letter-spacing: -0.01em;
 }
 
 .csp-week__facts dd small {
   display: block;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 400;
 }
 
 .csp-week__note {
   grid-column: 1 / -1;
-  padding-top: 16px;
+  padding-top: 8px;
   border-top: 1px solid var(--csp-line);
   color: var(--csp-body);
-  font-size: 14px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -999,14 +1000,14 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-models .cs-run-models > summary,
 .csp-settings .cs-run-models > summary {
   padding: 13px 16px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
 .csp-models .cs-run-models > summary > span:last-child,
 .csp-settings .cs-run-models > summary > span:last-child {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Pinned filter row. Cards fade out under it instead of meeting a hard edge. */
@@ -1051,7 +1052,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   justify-content: space-between;
   gap: 12px;
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 /* Secondary filter (concept type, section jump): quiet chips, white when selected. */
@@ -1073,7 +1074,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   color: var(--csp-ink-70);
   background: transparent;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -1140,9 +1141,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   align-items: center;
   gap: 10px;
   color: var(--csp-ink);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 600;
-  line-height: 32px;
+  line-height: 28px;
   letter-spacing: -0.02em;
 }
 
@@ -1151,9 +1152,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   color: var(--csp-ink-70);
   background: rgba(0, 0, 0, 0.07);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 24px;
+  line-height: 22px;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -1162,7 +1163,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   max-width: 72ch;
   margin-top: 4px;
   color: var(--csp-ink-60);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
@@ -1194,9 +1195,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border: 0;
   color: var(--csp-ink-45);
   background: transparent;
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 30px;
+  line-height: 26px;
   letter-spacing: -0.02em;
   white-space: nowrap;
   transition: color 150ms ease;
@@ -1232,9 +1233,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   color: var(--csp-ink-70);
   background: rgba(0, 0, 0, 0.07);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 24px;
+  line-height: 22px;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -1248,7 +1249,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   max-width: 72ch;
   margin-top: 12px;
   color: var(--csp-ink-60);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
@@ -1264,14 +1265,14 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   gap: 10px;
   margin-bottom: 16px;
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
 .csp-wweek__rule h3 {
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
@@ -1418,9 +1419,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-concept__title {
   display: block;
   color: var(--csp-ink);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 550;
-  line-height: 25px;
+  line-height: 22px;
   letter-spacing: -0.015em;
 }
 
@@ -1433,7 +1434,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   margin-top: 6px;
   overflow: hidden;
   color: var(--csp-body);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.4;
   letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
@@ -1454,8 +1455,8 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   gap: 6px 12px;
   margin-top: 14px;
   color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 19px;
 }
 
 .csp-tag {
@@ -1466,9 +1467,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   color: var(--csp-ink-70);
   background: var(--csp-tint);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 19px;
   white-space: nowrap;
 }
 
@@ -1515,7 +1516,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   gap: 7px;
   margin-top: 10px;
   color: var(--csp-tip);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
 }
@@ -1564,15 +1565,15 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 .csp-why dt {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 22px;
+  line-height: 20px;
 }
 
 .csp-why dd {
   margin: 0;
   color: #3a3631;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
   letter-spacing: -0.01em;
 }
@@ -1620,11 +1621,11 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-concept .cs-weekly-anchor__label,
 .csp-concept .cs-weekly-anchor__meta {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-concept .cs-weekly-anchor__name {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .csp-concept .cs-weekly-statics {
@@ -1638,13 +1639,13 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: var(--csp-radius-md);
   color: var(--csp-ink-60);
   background: var(--csp-wash);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-concept .cs-weekly-statics-note {
   margin-top: 8px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-concept .cs-weekly-brief-result {
@@ -1655,7 +1656,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 16px;
   color: #3a3631;
   background: var(--csp-wash);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -1676,7 +1677,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   color: var(--csp-ink-70);
   background-color: rgba(255, 255, 255, 0.5) !important;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 400;
   letter-spacing: -0.01em;
   transition: background-color 150ms ease;
@@ -1709,7 +1710,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   color: var(--csp-ink-70);
   background: rgba(255, 255, 255, 0.5) !important;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: -0.01em;
   transition: background-color 150ms ease;
@@ -1732,7 +1733,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control .uppercase {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   text-transform: none;
 }
@@ -1751,7 +1752,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 .creative-strategy[data-cs-theme="paper"] #cs-job-history h2 {
-  font-size: 16px;
+  font-size: 14.5px;
   letter-spacing: -0.01em;
 }
 
@@ -1782,7 +1783,7 @@ body[data-cs-theme="paper"] .cs-select-content [role="option"] {
   padding: 7px 10px !important;
   border-radius: 10px !important;
   color: #26211c;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.35;
   cursor: pointer;
 }
@@ -1823,7 +1824,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg[role="listbox"] {
 body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"] {
   padding: 10px 12px !important;
   border-radius: 12px !important;
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
 }
@@ -1835,15 +1836,15 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-
 body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   padding: 8px 12px 6px;
   color: rgba(38, 33, 28, 0.55);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* ── 8. Insights ──────────────────────────────────────────────────────────── */
 /* The "Updated …" line under a header button. */
 .csp-header__actions p {
   color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12.5px;
+  line-height: 17px;
 }
 
 /* Headline numbers: one white tile each. */
@@ -1856,25 +1857,25 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 
 .csp-stat {
   min-width: 0;
-  padding: 22px 24px 24px;
+  padding: 14px 18px 16px;
 }
 
 .csp-stat dt {
   overflow: hidden;
   color: var(--csp-ink-60);
-  font-size: 15px;
-  line-height: 20px;
+  font-size: 12.5px;
+  line-height: 19px;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .csp-stat dd {
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: clamp(28px, 2.5vw, 38px);
-  font-weight: 600;
+  font-size: clamp(20px, 1.7vw, 24px);
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.03em;
   text-overflow: ellipsis;
@@ -1889,22 +1890,22 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 .csp-caption {
   margin-top: 12px;
   color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 19px;
 }
 
 .csp-muted {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
 .csp-subhead {
   margin-bottom: 10px;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 19px;
   letter-spacing: -0.01em;
 }
 
@@ -1925,8 +1926,8 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   flex-wrap: wrap;
   row-gap: 2px;
   color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 19px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1935,6 +1936,36 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   color: var(--csp-ink-45);
   content: "·";
 }
+
+/* Facts as pills: neutral with a hairline border, tinted when the fact is a signal. */
+.csp-factpills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.csp-fpill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  border: 1px solid rgba(38, 33, 28, 0.12);
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: #fff;
+  box-shadow: 0 1px 1px rgba(38, 33, 28, 0.04);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 19px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-fpill.is-peach { border-color: var(--csp-peach-line); color: var(--csp-heading-ink); background: #fdeedd; }
+.csp-fpill.is-accent { border-color: rgba(104, 77, 149, 0.3); color: #4f3a75; background: #f1ecf8; }
+.csp-fpill.is-good { border-color: #86efac; color: #166534; background: #e8f8ee; }
+.csp-fpill.is-warn { border-color: #fcd34d; color: #92400e; background: #fef6d8; }
+.csp-fpill.is-hot { border-color: #fca5a5; color: #b91c1c; background: #fdecec; }
 
 /* Jump row: stays on one line and scrolls sideways when it runs out of room. */
 .csp-insights .csp-toolbar {
@@ -1981,7 +2012,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   border-radius: 999px;
   color: var(--csp-ink);
   background: rgba(0, 0, 0, 0.07);
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
   transition: background-color 150ms ease;
 }
@@ -1996,15 +2027,15 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 
 .csp-settings .cs-monthly-filter-button + span {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Sections: a heading on the canvas, then cards. */
 .csp-sections {
   display: flex;
   flex-direction: column;
-  gap: 60px;
-  margin-top: 28px;
+  gap: 40px;
+  margin-top: 22px;
 }
 
 .csp-sections:empty {
@@ -2028,22 +2059,22 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px 32px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .csp-section__head h2 {
   color: var(--csp-ink);
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 34px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
   letter-spacing: -0.025em;
 }
 
 .csp-section__head p {
   max-width: 74ch;
-  margin-top: 6px;
+  margin-top: 4px;
   color: var(--csp-ink-60);
-  font-size: 16px;
+  font-size: 13px;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
@@ -2056,7 +2087,33 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 }
 
 .csp-section__card {
-  padding: 28px;
+  padding: 24px;
+}
+
+/*
+ * Insights: each section sits in a warm tray with a border and soft shadow
+ * (a white heading band, then the data); the cards inside stay white.
+ */
+.csp-insights .csp-sections > .csp-section {
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--csp-tray);
+  box-shadow: var(--csp-box-shadow);
+}
+
+.csp-insights .csp-sections > .csp-section > .csp-section__head {
+  margin: 0;
+  padding: 16px 22px 14px;
+  border-bottom: 1px solid rgba(108, 52, 3, 0.12);
+  background: #fff;
+}
+
+.csp-insights .csp-sections > .csp-section > :not(.csp-section__head) {
+  margin: 16px;
+}
+
+.csp-insights .csp-sections > .csp-section > .csp-more {
+  margin: -6px 16px 14px;
 }
 
 .csp-section .cs-intel-thumbnail {
@@ -2085,8 +2142,8 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   display: flex;
   width: 100%;
   align-items: flex-start;
-  gap: 18px;
-  padding: 24px 24px 24px 28px;
+  gap: 16px;
+  padding: 18px 20px 18px 22px;
   border: 0;
   background: transparent;
   text-align: left;
@@ -2117,24 +2174,25 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   align-items: center;
   gap: 6px 10px;
   color: var(--csp-ink);
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 26px;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
   letter-spacing: -0.01em;
 }
 
 .csp-item__desc {
   display: block;
   max-width: 80ch;
-  margin-top: 6px;
+  margin-top: 4px;
   color: var(--csp-body);
-  font-size: 16px;
+  font-size: 13px;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
 
-.csp-item__main > .csp-factline {
-  margin-top: 12px;
+.csp-item__main > .csp-factline,
+.csp-item__main > .csp-factpills {
+  margin-top: 10px;
 }
 
 /* Share of spend: a figure and a thin meter on the right of the row. */
@@ -2149,17 +2207,17 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 
 .csp-item__share strong {
   color: var(--csp-ink);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 24px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .csp-item__share small {
   color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12.5px;
+  line-height: 17px;
 }
 
 .csp-meter {
@@ -2195,7 +2253,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 .csp-item__detail {
   display: grid;
   gap: 22px;
-  padding: 6px 28px 28px;
+  padding: 4px 22px 22px;
   animation: csp-reveal 200ms var(--csp-ease);
 }
 
@@ -2220,13 +2278,15 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   padding: 8px 12px 8px 8px;
   border: 0;
   border-radius: 16px;
-  background: rgba(38, 33, 28, 0.04);
+  background: #fff;
   text-align: left;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+  box-shadow: var(--csp-card-shadow);
 }
 
 .csp-adtile.is-button:hover {
-  background: rgba(38, 33, 28, 0.08);
+  background: #fff;
+  box-shadow: var(--csp-card-shadow-hover);
 }
 
 .csp-adtile > .cs-intel-thumbnail {
@@ -2246,16 +2306,16 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   display: block;
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 20px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .csp-adtile .csp-factline {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12.5px;
+  line-height: 17px;
 }
 
 .csp-adtile__arrow,
@@ -2287,7 +2347,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   width: 24px;
   flex-shrink: 0;
   color: var(--csp-ink-45);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -2302,9 +2362,9 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   display: -webkit-box;
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 21px;
   letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -2322,7 +2382,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 /* Top performers: the existing strip and filters, restyled for the canvas. */
 .csp-section .cs-top-summary {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-section .cs-top-arrow {
@@ -2369,7 +2429,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   color: var(--csp-ink);
   background: rgba(0, 0, 0, 0.07) !important;
   box-shadow: none;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .csp-section .cs-top-search input.cs-research-input:focus {
@@ -2398,7 +2458,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   color: var(--csp-ink-70);
   background: transparent;
   box-shadow: none;
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: -0.01em;
   cursor: pointer;
 }
@@ -2438,7 +2498,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.
   color: var(--csp-ink);
   background-color: rgba(0, 0, 0, 0.07) !important;
   box-shadow: none;
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: -0.01em;
 }
 
@@ -2455,7 +2515,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   color: var(--csp-accent);
   background: transparent;
   box-shadow: none;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -2470,8 +2530,9 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   border: 0;
   border-radius: 20px;
   color: var(--csp-ink);
-  box-shadow: none;
+  box-shadow: var(--csp-card-shadow);
   transition: box-shadow 200ms ease;
+  background: #fff;
 }
 
 .csp-section .cs-top-card.is-clickable {
@@ -2479,7 +2540,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 }
 
 .csp-section .cs-top-card.is-clickable:hover {
-  box-shadow: 0 6px 16px rgba(38, 33, 28, 0.1);
+  box-shadow: var(--csp-card-shadow-hover);
 }
 
 .csp-section .cs-top-card__media {
@@ -2507,8 +2568,8 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-section .cs-top-card__name {
   color: var(--csp-ink);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   line-height: 1.35;
   text-align: left;
 }
@@ -2528,7 +2589,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-section .cs-top-card__headline strong {
   color: var(--csp-ink);
-  font-size: 20px;
+  font-size: 17.5px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -2540,7 +2601,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-section .cs-top-card__sub {
   color: var(--csp-ink-60);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .csp-section .cs-top-card__stats,
@@ -2563,7 +2624,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-section .cs-top-stat strong {
   color: var(--csp-ink);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -2601,19 +2662,19 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 }
 
 .csp-section .cs-intel-funnel-segment strong {
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 600;
-  line-height: 30px;
+  line-height: 25px;
   letter-spacing: -0.02em;
 }
 
 .csp-section .cs-intel-funnel-segment p {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .csp-section .cs-intel-funnel-segment small {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Ad angles: one white card per bucket. */
@@ -2626,7 +2687,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   border: 0;
   border-radius: var(--csp-radius-lg);
   background: #fff;
-  box-shadow: none;
+  box-shadow: var(--csp-card-shadow);
 }
 
 .csp-section .cs-intel-angle-group__header {
@@ -2637,9 +2698,9 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-section .cs-intel-angle-group__header h3 {
   color: var(--csp-ink);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 26px;
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 23px;
   letter-spacing: -0.015em;
 }
 
@@ -2649,14 +2710,14 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   padding: 0 10px;
   color: var(--csp-ink-70);
   background: rgba(0, 0, 0, 0.07);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 .csp-section .cs-intel-angle-group > p {
   margin-bottom: 16px;
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -2672,7 +2733,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   color: var(--csp-ink);
   background: rgba(38, 33, 28, 0.06);
   box-shadow: none;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -2686,7 +2747,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   color: #3f2f60;
   background: rgba(104, 77, 149, 0.12);
   box-shadow: none;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -2715,9 +2776,31 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   background: rgba(38, 33, 28, 0.36);
 }
 
-.csp-adp-overlay[data-state="open"],
+/* The overlay fades; the panel slides in from the right edge and back out. */
+.csp-adp-overlay[data-state="open"] {
+  animation: csp-fade 220ms ease-out;
+}
+
+.csp-adp-overlay[data-state="closed"] {
+  animation: csp-fade 200ms ease-in reverse;
+}
+
 .csp-adp[data-state="open"] {
-  animation: csp-fade 180ms ease-out;
+  animation: csp-slide-in 340ms var(--csp-ease);
+}
+
+.csp-adp[data-state="closed"] {
+  animation: csp-slide-out 220ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes csp-slide-in {
+  from { transform: translateX(calc(100% + 24px)); }
+  to { transform: none; }
+}
+
+@keyframes csp-slide-out {
+  from { transform: none; }
+  to { transform: translateX(calc(100% + 24px)); }
 }
 
 .csp-adp {
@@ -2765,7 +2848,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   padding: 0 12px;
   border-radius: 999px;
   color: var(--csp-ink-70);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -2786,9 +2869,9 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   padding-right: 16px;
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 600;
-  line-height: 30px;
+  line-height: 26px;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -2849,15 +2932,15 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-adp__label {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 19px;
 }
 
 .csp-adp__quote {
   margin-top: 6px;
   color: var(--csp-ink);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: -0.02em;
@@ -2878,16 +2961,16 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-adp__stats dt {
   color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12.5px;
+  line-height: 17px;
 }
 
 .csp-adp__stats dd {
   margin: 2px 0 0;
   color: var(--csp-ink);
-  font-size: 20px;
+  font-size: 17.5px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 23px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -2909,16 +2992,16 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   border-radius: 16px;
   color: #7a4a05;
   background: #fbf0cc;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
 .csp-adp__section > h3,
 .csp-adp__section-head > h3 {
   color: var(--csp-ink);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 24px;
+  line-height: 21px;
   letter-spacing: -0.015em;
 }
 
@@ -2941,7 +3024,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 .csp-adp__prose {
   max-width: 68ch;
   color: #3a3631;
-  font-size: 16px;
+  font-size: 14.5px;
   line-height: 1.5;
   letter-spacing: -0.01em;
 }
@@ -2961,15 +3044,15 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 .csp-adp__formula small {
   display: block;
   color: #4a3470;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 17px;
 }
 
 .csp-adp__formula p {
   margin-top: 6px;
   color: #3a3631;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -2982,14 +3065,14 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-adp__facts dt {
   color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12.5px;
+  line-height: 17px;
 }
 
 .csp-adp__facts dd {
   margin: 2px 0 0;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -3006,16 +3089,16 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 .csp-adp__copy small {
   display: block;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
-  line-height: 18px;
+  line-height: 17px;
 }
 
 .csp-adp__copy p {
   max-width: 68ch;
   margin-top: 4px;
   color: #3a3631;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
   white-space: pre-wrap;
 }
@@ -3024,7 +3107,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   border-radius: 16px;
   color: #3a3631;
   background: rgba(38, 33, 28, 0.04);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
 }
@@ -3048,7 +3131,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-adp .cs-ad-drawer__actions p {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
@@ -3061,7 +3144,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-label {
   color: var(--csp-ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -3069,7 +3152,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-hint {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
@@ -3083,7 +3166,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   color: var(--csp-ink);
   background: #fff !important;
   box-shadow: none !important;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.4;
   outline: none;
   transition: border-color 150ms ease;
@@ -3143,15 +3226,15 @@ html body #root .creative-strategy button.csp-select:focus {
 
 .csp-dialog h2 {
   color: var(--csp-ink);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 600;
-  line-height: 30px;
+  line-height: 26px;
   letter-spacing: -0.03em;
 }
 
 .csp-dialog h2 + p {
   color: var(--csp-ink-60);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -3184,7 +3267,7 @@ html body #root .creative-strategy button.csp-select:focus {
   gap: 12px;
   padding: 72px 24px;
   color: var(--csp-ink-60);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .csp-loading svg {
@@ -3208,7 +3291,7 @@ html body #root .creative-strategy button.csp-select:focus {
 
 .csp-pending__head h3 {
   color: var(--csp-ink-70);
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -3216,7 +3299,7 @@ html body #root .creative-strategy button.csp-select:focus {
 .csp-pending__head p {
   margin-top: 4px;
   color: var(--csp-ink-45);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pending__head svg {
@@ -3277,8 +3360,8 @@ html body #root .creative-strategy button.csp-select:focus {
   }
 
   .csp-section__head h2 {
-    font-size: 24px;
-    line-height: 30px;
+    font-size: 21px;
+    line-height: 26px;
   }
 
   .csp-item__head {
@@ -3326,8 +3409,8 @@ html body #root .creative-strategy button.csp-select:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .csp-adp-overlay[data-state="open"],
-  .csp-adp[data-state="open"],
+  .csp-adp-overlay[data-state],
+  .csp-adp[data-state],
   .creative-strategy[data-cs-theme="paper"] #cs-job-history,
   .creative-strategy[data-cs-theme="paper"] .cs-cost-popup {
     animation: none;

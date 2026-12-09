@@ -13,7 +13,7 @@
 .csp-pr-count {
   margin-bottom: 16px;
   color: var(--csp-ink-60);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
@@ -25,33 +25,35 @@
   gap: 16px;
 }
 
+/* A product: a dark heading bar with its name, then peach shortcuts (the classic card on paper). */
 .csp-pr-card {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  padding: 24px 12px 12px;
+  padding: 8px 8px 12px;
+  border-radius: 22px;
   transition: box-shadow 200ms ease;
 }
 
 .csp-pr-card:hover {
-  box-shadow: 0 10px 28px rgba(38, 33, 28, 0.07);
+  box-shadow: var(--csp-card-shadow-hover);
 }
 
 /* The product the other tabs are working on. */
 .csp-pr-card.is-active {
-  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4);
-}
-
-.csp-pr-card.is-active:hover {
-  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4), 0 10px 28px rgba(38, 33, 28, 0.07);
+  box-shadow: 0 0 0 2px var(--csp-heading-ink), 0 6px 18px rgba(38, 33, 28, 0.08);
 }
 
 .csp-pr-card__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 12px;
+  padding: 14px 12px 14px 18px;
+  border-radius: 16px;
+  color: #fff;
+  background: var(--csp-heading);
+  box-shadow: 0 2px 6px rgba(46, 26, 16, 0.22);
 }
 
 .csp-pr-card__name {
@@ -59,15 +61,15 @@
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
   padding: 0;
   border: 0;
-  color: var(--csp-ink);
+  color: #fff;
   background: transparent;
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 30px;
-  letter-spacing: -0.025em;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 23px;
+  letter-spacing: -0.02em;
   text-align: left;
   cursor: pointer;
 }
@@ -82,47 +84,67 @@
 }
 
 .csp-pr-card__name:hover > span:first-child {
-  color: var(--csp-accent);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.5);
+  text-underline-offset: 4px;
 }
 
-.csp-pr-card__name .csp-tag {
+.csp-pr-card__name .csp-tag,
+.csp-pr-card__name .csp-tag.is-accent {
   letter-spacing: 0;
+  color: #14532d;
+  background: #bbf7d0;
 }
 
-.csp-pr-card__meta {
-  margin-top: 8px;
-  padding: 0 12px;
-  color: var(--csp-ink-60);
-  font-size: 14px;
-  line-height: 20px;
+/* Edit, on the dark bar. */
+.csp-pr-card__head .csp-btn.is-outline {
+  --csp-bc: rgba(255, 255, 255, 0.35);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.csp-pr-card__head .csp-btn.is-outline:hover:not(:disabled) {
+  color: var(--csp-heading);
+  background: #fff;
 }
 
 .csp-pr-card__links {
   display: grid;
-  gap: 2px;
-  margin-top: 20px;
-  padding-top: 8px;
-  border-top: 1px solid var(--csp-line);
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0 6px;
 }
 
-/* Where a product leads: a quiet full-width row with an arrow. */
+.csp-pr-card__meta {
+  order: 3;
+  margin-top: 12px;
+  padding: 0 12px;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+/* Where a product leads: a raised peach pill with an arrow. */
 .csp-pr-link {
+  --csp-bc: var(--csp-peach-line);
+  --csp-sh: 0 1px 2px rgba(59, 23, 11, 0.12), 0 2px 5px rgba(59, 23, 11, 0.06);
   display: flex;
   width: 100%;
-  height: 48px;
+  height: 42px;
   align-items: center;
-  gap: 12px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--csp-radius-md);
-  color: var(--csp-ink);
-  background: transparent;
-  font-size: 16px;
-  font-weight: 500;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--csp-bc);
+  border-radius: 999px;
+  color: var(--csp-heading);
+  background: var(--csp-peach);
+  box-shadow: var(--csp-sh);
+  font-size: 14px;
+  font-weight: 650;
   letter-spacing: -0.01em;
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms ease, transform 150ms ease;
 }
 
 .csp-pr-link > span {
@@ -131,19 +153,19 @@
 }
 
 .csp-pr-link svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
-  color: var(--csp-ink-45);
-  transition: transform 200ms var(--csp-ease), color 150ms ease;
+  color: var(--csp-heading);
+  transition: transform 200ms var(--csp-ease);
 }
 
 .csp-pr-link:hover {
-  background: var(--csp-wash);
+  background: var(--csp-peach-hover);
 }
 
-.csp-pr-link:hover svg {
-  color: var(--csp-accent);
+.csp-pr-link:active {
+  transform: translateY(1px);
 }
 
 .csp-pr-link:hover svg:last-child {
@@ -163,9 +185,9 @@
 
 .csp-pr-edit__name {
   color: var(--csp-ink);
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 600;
-  line-height: 40px;
+  line-height: 33px;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
@@ -177,8 +199,8 @@
   gap: 6px;
   margin-top: 6px;
   color: var(--csp-accent);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 14px;
+  line-height: 21px;
   text-decoration: underline;
   text-decoration-color: rgba(104, 77, 149, 0.3);
   text-underline-offset: 4px;
@@ -233,7 +255,7 @@
   border-radius: 999px;
   color: var(--csp-ink);
   background: rgba(0, 0, 0, 0.07);
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
   transition: background-color 150ms ease;
 }
@@ -275,13 +297,13 @@
 
 .csp-pr-models .cs-run-models > summary {
   padding: 13px 16px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
 .csp-pr-models .cs-run-models > summary > span:last-child {
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-section > .csp-pr-models {
@@ -335,9 +357,9 @@
   align-items: center;
   gap: 8px;
   color: var(--csp-ink);
-  font-size: 20px;
+  font-size: 17.5px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 23px;
   letter-spacing: -0.02em;
 }
 
@@ -376,9 +398,9 @@
   border-radius: 999px;
   color: #4a3470;
   background: var(--csp-accent-soft);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 19px;
 }
 
 .csp-pr-mark {
@@ -409,7 +431,7 @@
   border-radius: 16px;
   color: #3f2f60;
   background: rgba(104, 77, 149, 0.1);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -484,7 +506,7 @@
   padding: 9px 10px;
   border-radius: 10px;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -580,26 +602,26 @@
 .csp-pr-url .cs-url-options__label {
   padding: 8px 10px 4px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .csp-pr-url .cs-url-options__loading {
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-url .cs-url-options__item {
   padding: 9px 10px;
   border-radius: 10px;
   color: var(--csp-ink-70);
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
 }
 
 .csp-pr-url .cs-url-options__item strong {
   color: var(--csp-ink);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-url .cs-url-options__item.is-active {
@@ -622,7 +644,7 @@
   gap: 10px;
   padding: 14px 16px;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   list-style: none;
   cursor: pointer;
@@ -685,9 +707,9 @@
   border-radius: 999px;
   color: #4a3470;
   background: rgba(104, 77, 149, 0.14);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 19px;
   cursor: pointer;
   transition: background-color 150ms ease;
 }
@@ -713,7 +735,7 @@
   top: 50%;
   left: 14px;
   color: var(--csp-ink-45);
-  font-size: 15px;
+  font-size: 14px;
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -785,7 +807,7 @@
   color: var(--csp-ink-60);
   background: transparent;
   box-shadow: var(--csp-sh);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
@@ -855,7 +877,7 @@
 
 .csp-pr-event strong {
   display: block;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -863,7 +885,7 @@
   display: block;
   margin-top: 2px;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-pr-event:hover:not(:disabled) {
@@ -924,15 +946,15 @@
 
 .csp-pr-guide > header h3 {
   color: var(--csp-ink);
-  font-size: 20px;
+  font-size: 17.5px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 23px;
   letter-spacing: -0.02em;
 }
 
 .csp-pr-guide > header .csp-hint {
   margin-top: 4px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-colors {
@@ -961,7 +983,7 @@
 .csp-pr-none {
   padding: 16px 0;
   color: var(--csp-ink-45);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-color {
@@ -1005,8 +1027,8 @@
   border-radius: 4px;
   color: var(--csp-ink-60);
   background: transparent;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12.5px;
+  line-height: 17px;
   outline: none;
 }
 
@@ -1020,15 +1042,15 @@
 
 .csp-pr-bare.is-strong {
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 19px;
 }
 
 .csp-pr-bare.is-quote {
   flex: 1;
   color: var(--csp-ink);
-  font-size: 16px;
+  font-size: 14.5px;
   line-height: 1.45;
   resize: none;
 }
@@ -1038,8 +1060,8 @@
   padding-top: 10px;
   border-top: 1px solid var(--csp-line);
   border-radius: 0;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 19px;
 }
 
 .csp-input.csp-pr-hex {
@@ -1047,7 +1069,7 @@
   min-height: 36px;
   padding: 0 10px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .csp-icon-btn.csp-pr-remove svg {
@@ -1092,9 +1114,9 @@
 
 .csp-pr-quote__mark {
   color: var(--csp-accent);
-  font-size: 30px;
+  font-size: 26px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 24px;
 }
 
 /* The unsaved-changes bar that floats over the page. */
@@ -1112,7 +1134,7 @@
 .csp-pr-savebar .cs-floating-save__text {
   margin-right: 8px;
   color: var(--csp-ink);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .csp-pr-savebar .cs-floating-save__text.is-saved {
@@ -1145,7 +1167,7 @@
 }
 
 .csp-pr-pill {
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -1189,13 +1211,13 @@
 
 .csp-pr-drop strong {
   color: var(--csp-ink);
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .csp-pr-drop span {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .csp-pr-inlineform {
@@ -1232,7 +1254,7 @@
 
 .csp-pr-choice strong {
   color: var(--csp-ink);
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -1240,13 +1262,13 @@
 .csp-pr-choice p {
   margin-top: 4px;
   color: var(--csp-ink-60);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
 .csp-pr-notice {
   color: #166534;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -1355,7 +1377,7 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
   padding: 12px 14px;
   border-top: 0;
   color: var(--csp-ink-60);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
@@ -1374,8 +1396,8 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
   }
 
   .csp-pr-edit__name {
-    font-size: 28px;
-    line-height: 34px;
+    font-size: 24px;
+    line-height: 29px;
   }
 
   .csp-pr-font {

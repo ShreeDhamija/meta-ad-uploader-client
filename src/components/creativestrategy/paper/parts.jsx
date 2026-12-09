@@ -37,13 +37,33 @@ export function StatTiles({ items }) {
 }
 StatTiles.propTypes = { items: PropTypes.array.isRequired };
 
-/** Short facts on one line, separated by dots ("$4.2K spend · 12 ads"). Falsy items are skipped. */
-export function PaperFacts({ items, className }) {
+/**
+ * Short facts ("$4.2K spend", "12 ads"). On one line separated by dots, or with
+ * `pills` as a row of pills; a pill is tinted by what it says (a driver, a
+ * saturation risk, a hook rate). Falsy items are skipped.
+ */
+export function PaperFacts({ items, className, pills = false }) {
   const visible = items.filter(Boolean);
   if (!visible.length) return null;
+  if (pills) {
+    return (
+      <span className={cn("csp-factpills", className)}>
+        {visible.map((item, index) => <span key={`${item}-${index}`} className={cn("csp-fpill", factTone(item))}>{item}</span>)}
+      </span>
+    );
+  }
   return <span className={cn("csp-factline", className)}>{visible.map((item, index) => <span key={`${item}-${index}`}>{item}</span>)}</span>;
 }
-PaperFacts.propTypes = { items: PropTypes.array.isRequired, className: PropTypes.string };
+PaperFacts.propTypes = { items: PropTypes.array.isRequired, className: PropTypes.string, pills: PropTypes.bool };
+
+/** A pill's colour from its text. Plain facts (spend, ad counts) stay neutral. */
+function factTone(text) {
+  const value = typeof text === "string" ? text.toLowerCase() : "";
+  if (/saturation risk/.test(value)) return /^high/.test(value) ? "is-hot" : /^(medium|moderate)/.test(value) ? "is-warn" : "is-good";
+  if (/^driver:/.test(value)) return "is-peach";
+  if (/\bcpa\b|\broas\b/.test(value)) return "is-accent";
+  return null;
+}
 
 export function PaperMediaTag({ mediaType }) {
   const video = String(mediaType || "").toLowerCase() === "video";

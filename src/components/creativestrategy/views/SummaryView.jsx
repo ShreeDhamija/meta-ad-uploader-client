@@ -25,7 +25,8 @@ import { Section, TopPerformers } from "./InsightsPerformance";
 import { StrategicPatterns, TopHooksSection, deriveHooksFromAds } from "./IntelligenceView";
 import { CompetitorAdCard, CompetitorAdDrawer } from "./CompetitorAds";
 import { usePaperLook } from "../theme";
-import { PaperSection, SectionNav, StatTiles } from "../paper/parts";
+import { PaperSection, SectionNav } from "../paper/parts";
+import "../paper/concepts.css";
 import "../paper/summary.css";
 
 // How much of each tab the overview shows.
@@ -238,8 +239,6 @@ function SummaryBody({ ctx }) {
       .slice(0, COPY_ITEMS);
     return { headline: pick("headline"), primary_text: pick("primary_text") };
   }, [library.data]);
-  // Headlines and primary texts in the Library that are not archived, for the paper overview.
-  const copyCount = useMemo(() => (library.data || []).filter((item) => (item.itemType === "headline" || item.itemType === "primary_text") && item.status !== "archived").length, [library.data]);
   const personaLabels = useMemo(() => new Map(allPersonas.map((persona) => persona.name || persona.label).filter(Boolean).map((name) => [personaKey(name), name])), [allPersonas]);
   const [libraryUpdating, setLibraryUpdating] = useState(null);
   const setLibraryStatus = async (id, status) => {
@@ -394,23 +393,15 @@ function SummaryBody({ ctx }) {
     </>
   );
 
-  // Paper: a few headline numbers, a jump row, then one section per tab on the canvas.
+  // Paper: a jump row, then one section per tab on the canvas.
   if (paper) {
     const open = (label, onOpen) => (
       <button type="button" onClick={onOpen} className="csp-btn is-quiet is-small">{label} <ArrowRight aria-hidden="true" /></button>
     );
-    const figure = (loading, value) => (loading && !value ? <span className="csp-skel csp-sm-figure" aria-label="Loading" /> : value);
     return (
       <AdMediaProvider productId={productId}>
       <KpiContext.Provider value={kpi}>
       <div className="csp-sm">
-        <StatTiles items={[
-          ["Validated personas", figure(research.loading, validated.length)],
-          ["Concepts to review", figure(weekly.loading, pendingCount)],
-          ["Untested hooks and formats", figure(map.loading, untested ? untested.hooks.length + untested.formats.length : 0)],
-          ["Copy suggestions", figure(library.loading, copyCount)],
-          ["Ads analyzed", figure(insights.loading, ads.length)],
-        ]} />
 
         <div className="csp-toolbar">
           <SectionNav items={PAPER_SECTIONS} label="Summary sections" />
@@ -471,7 +462,7 @@ function SummaryBody({ ctx }) {
             </>}
           >
             <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Strategy.">
-              <div className="csp-masonry csp-sm-concepts">
+              <div className="csp-masonry csp-concepts csp-sm-concepts">
                 {conceptColumns.map((column, columnIndex) => <div key={columnIndex} className="csp-masonry__col">{column}</div>)}
               </div>
             </SectionState>

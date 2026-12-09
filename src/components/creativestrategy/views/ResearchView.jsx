@@ -518,12 +518,13 @@ export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false
   const summary = typeof persona.description === "string" ? persona.description.trim() : "";
   const evidence = adEvidenceLine(persona.ad_evidence);
 
-  // Paper: a plain white card; works on any canvas (Research and Summary).
+  // Paper: the classic structure on the paper palette (a dark name bar, then
+  // labelled summary and angles); works on any canvas (Research and Summary).
   if (paper) {
     const badges = personaBadges(persona);
     return (
       <article className="csp-card csp-rs-persona">
-        <header>
+        <header className="csp-rs-persona__head">
           <h3>{name}</h3>
           {badges.length > 0 && (
             <div className="csp-tagrow">
@@ -533,24 +534,31 @@ export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false
             </div>
           )}
         </header>
-        {summary && <p className="csp-rs-persona__summary">{summary}</p>}
-        {(evidence || fit?.mapped) && (
-          <div className="csp-rs-persona__facts">
-            {evidence && <span className="csp-muted">{evidence}</span>}
-            <AudienceFitChip fit={fit} persona={persona} />
-          </div>
-        )}
-        <div>
-          <h4 className="csp-subhead">Angles</h4>
-          {angles.length > 0 ? (
-            chips
-              ? <div className="csp-tagrow">{angles.map((angle, angleIndex) => <span key={angleIndex} className="csp-tag">{angle}</span>)}</div>
-              : <ul className="csp-rs-persona__angles">{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
-          ) : (
-            <p className="csp-muted">No angles captured for this persona yet.</p>
+        <div className="csp-rs-persona__body">
+          {(summary || evidence || fit?.mapped) && (
+            <div className="csp-rs-persona__part">
+              <h4 className="csp-subhead">Summary</h4>
+              {summary && <p className="csp-rs-persona__summary">{summary}</p>}
+              {(evidence || fit?.mapped) && (
+                <div className="csp-rs-persona__facts">
+                  {evidence && <span className="csp-muted">{evidence}</span>}
+                  <AudienceFitChip fit={fit} persona={persona} />
+                </div>
+              )}
+            </div>
           )}
+          <div className="csp-rs-persona__part">
+            <h4 className="csp-subhead">Angles</h4>
+            {angles.length > 0 ? (
+              chips
+                ? <div className="csp-tagrow">{angles.map((angle, angleIndex) => <span key={angleIndex} className="csp-tag">{angle}</span>)}</div>
+                : <ul className="csp-rs-persona__angles">{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
+            ) : (
+              <p className="csp-muted">No angles captured for this persona yet.</p>
+            )}
+          </div>
+          <button type="button" onClick={onOpen} className="csp-rs-persona__open">View full persona</button>
         </div>
-        <button type="button" onClick={onOpen} className="csp-btn is-outline csp-rs-btn csp-rs-persona__open">View full persona</button>
       </article>
     );
   }
