@@ -14,8 +14,12 @@
 
 /* ── 1. Tokens ─────────────────────────────────────────────────────────────── */
 /* .csp-scope carries the same tokens to panels rendered outside the app root. */
+/* The sheet, the cost popup and onboarding are listed so they keep these values in dark mode (see dark.css). */
 .creative-strategy,
-.csp-scope {
+.csp-scope,
+.csp-sheet,
+.cs-cost-popup,
+.cs-onboarding {
   --csp-canvas: #f4f3ee;
   --csp-surface: #ffffff;
   --csp-panel: #faf9f6;
@@ -38,6 +42,48 @@
   --csp-radius-md: 12px;
   --csp-radius-lg: 24px;
   --csp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/*
+ * Colours that used to be written out rule by rule. These are the same light
+ * values; dark.css points them elsewhere. Also on <body>, so every popup
+ * rendered outside the app root can read them.
+ */
+.creative-strategy,
+.csp-scope,
+.csp-sheet,
+.cs-cost-popup,
+.cs-onboarding,
+body[data-cs-theme] {
+  /* Channels, used as rgba(var(--…), alpha). */
+  --csp-ink-rgb: 38, 33, 28;        /* hairlines, tints, quiet text */
+  --csp-shade-rgb: 0, 0, 0;         /* fills that darken what is under them */
+  --csp-shadow-rgb: 38, 33, 28;     /* drop shadows and the scrim */
+  --csp-surface-rgb: 255, 255, 255; /* see-through surface fills */
+  --csp-on-ink-rgb: 255, 255, 255;
+  --csp-accent-rgb: 104, 77, 149;
+  --csp-danger-rgb: 194, 65, 12;
+  --csp-good-rgb: 28, 138, 76;
+  /* Layers above a card. */
+  --csp-pop: #fff;    /* menus, popovers, dialogs, the ad panel */
+  --csp-raised: #fff; /* raised buttons, the selected segment */
+  --csp-field: #fff;  /* inputs */
+  --csp-field-line: rgba(0, 0, 0, 0.1);        /* an input's border */
+  --csp-field-line-hover: rgba(0, 0, 0, 0.22);
+  /* Text on a filled control. */
+  --csp-on-ink: #fff;
+  --csp-on-accent: #fff;
+  /* Text and tag colours. */
+  --csp-prose: #3a3631;
+  --csp-accent-ink: #4a3470;
+  --csp-accent-deep: #3f2f60;
+  --csp-good-ink: #166534;
+  --csp-good-bg: #dff3e4;
+  --csp-bad-ink: #b42318;
+  --csp-bad-bg: #fbe6df;
+  --csp-danger-ink: #9a2c0b;
+  --csp-warn-ink: #8a4b08;
+  --csp-warn-bg: #fbf0cc;
 }
 
 .creative-strategy[data-cs-theme="paper"] {
@@ -83,7 +129,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   grid-template-columns: 1fr 1fr;
   padding: 3px;
   border-radius: 999px;
-  background: rgba(38, 33, 28, 0.07);
+  background: rgba(var(--csp-ink-rgb), 0.07);
 }
 
 .csp-theme__thumb {
@@ -93,7 +139,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   left: 3px;
   width: calc(50% - 3px);
   border-radius: 999px;
-  background: #fff;
+  background: var(--csp-raised);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04);
   transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -112,7 +158,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   gap: 6px;
   border: 0;
   border-radius: 999px;
-  color: rgba(38, 33, 28, 0.55);
+  color: rgba(var(--csp-ink-rgb), 0.55);
   background: transparent;
   font-size: 12.5px;
   font-weight: 500;
@@ -260,7 +306,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   left: 0;
   z-index: 0;
   border-radius: 10px;
-  background: rgba(38, 33, 28, 0.055);
+  background: rgba(var(--csp-ink-rgb), 0.055);
   opacity: 0;
   pointer-events: none;
   transition: transform 220ms var(--csp-ease), height 220ms var(--csp-ease), opacity 160ms ease;
@@ -300,7 +346,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
 
 .csp-nav__item.is-active {
   color: var(--csp-ink);
-  background: rgba(38, 33, 28, 0.09);
+  background: rgba(var(--csp-ink-rgb), 0.09);
   font-weight: 600;
 }
 
@@ -342,7 +388,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   flex-shrink: 0;
   padding: 1px 7px;
   border-radius: 999px;
-  color: #b42318;
+  color: var(--csp-bad-ink);
   background: rgba(229, 72, 77, 0.12);
   font-size: 11px;
   font-weight: 600;
@@ -628,7 +674,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 .csp-btn.is-primary {
-  color: #fff;
+  color: var(--csp-on-ink);
   background: var(--csp-ink);
 }
 
@@ -637,7 +683,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 .csp-btn.is-accent {
-  color: #fff;
+  color: var(--csp-on-accent);
   background: var(--csp-accent);
 }
 
@@ -672,7 +718,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   justify-content: center;
   padding: 0 6px;
   border-radius: 999px;
-  color: #fff;
+  color: var(--csp-on-accent);
   background: var(--csp-accent);
   font-size: 12px;
   font-weight: 600;
@@ -724,7 +770,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border: 0;
   border-radius: 999px;
   color: var(--csp-ink);
-  background: rgba(0, 0, 0, 0.07);
+  background: rgba(var(--csp-shade-rgb), 0.07);
   font-size: 15px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -738,20 +784,20 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 .csp-pill:hover {
-  background: rgba(0, 0, 0, 0.11);
+  background: rgba(var(--csp-shade-rgb), 0.11);
 }
 
 .csp-pill.is-active {
-  color: #fff;
-  background: rgba(38, 33, 28, 0.92);
+  color: var(--csp-on-ink);
+  background: rgba(var(--csp-ink-rgb), 0.92);
 }
 
 .csp-pill.is-active > span {
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(var(--csp-on-ink-rgb), 0.62);
 }
 
 .csp-select {
-  --csp-bc: var(--csp-line);
+  --csp-bc: var(--csp-field-line);
   width: 100%;
   min-width: 0;
   height: 44px;
@@ -759,14 +805,14 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border: 1px solid var(--csp-bc);
   border-radius: var(--csp-radius-md);
   color: var(--csp-ink);
-  background: #fff;
+  background: var(--csp-field);
   box-shadow: none;
   font-size: 14px;
   font-weight: 500;
 }
 
 .csp-select:hover {
-  --csp-bc: rgba(0, 0, 0, 0.22);
+  --csp-bc: var(--csp-field-line-hover);
 }
 
 .csp-banner {
@@ -787,13 +833,13 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 .csp-banner.is-info {
-  color: #3f2f60;
-  background: rgba(104, 77, 149, 0.12);
+  color: var(--csp-accent-deep);
+  background: rgba(var(--csp-accent-rgb), 0.12);
 }
 
 .csp-banner.is-error {
-  color: #9a2c0b;
-  background: rgba(194, 65, 12, 0.12);
+  color: var(--csp-danger-ink);
+  background: rgba(var(--csp-danger-rgb), 0.12);
 }
 
 /* Empty state: a soft tinted block with a large, plain message. */
@@ -804,7 +850,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   gap: 10px;
   padding: 64px 24px;
   border-radius: 32px;
-  background: rgba(0, 0, 0, 0.05);
+  background: rgba(var(--csp-shade-rgb), 0.05);
   text-align: center;
 }
 
@@ -837,7 +883,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-skel {
   display: block;
   border-radius: 8px;
-  background: linear-gradient(90deg, rgba(38, 33, 28, 0.06) 25%, rgba(38, 33, 28, 0.11) 37%, rgba(38, 33, 28, 0.06) 63%);
+  background: linear-gradient(90deg, rgba(var(--csp-ink-rgb), 0.06) 25%, rgba(var(--csp-ink-rgb), 0.11) 37%, rgba(var(--csp-ink-rgb), 0.06) 63%);
   background-size: 400% 100%;
   animation: csp-shimmer 1.4s ease infinite;
 }
@@ -884,7 +930,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   margin-top: 12px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-progress__bar > span {
@@ -948,7 +994,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border: 0;
   border-radius: var(--csp-radius-md);
   color: var(--csp-ink);
-  background: rgba(38, 33, 28, 0.045);
+  background: rgba(var(--csp-ink-rgb), 0.045);
 }
 
 .csp-models .cs-run-models > summary,
@@ -1057,7 +1103,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 .csp-chip:hover {
   color: var(--csp-ink);
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(var(--csp-shade-rgb), 0.06);
 }
 
 .csp-chip.is-empty:not(.is-active) {
@@ -1065,9 +1111,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 .csp-chip.is-active {
-  --csp-sh: 0 1px 2px rgba(38, 33, 28, 0.08), 0 0 0 1px rgba(38, 33, 28, 0.05);
+  --csp-sh: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.08), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.05);
   color: var(--csp-ink);
-  background: #fff;
+  background: var(--csp-raised);
   box-shadow: var(--csp-sh);
   font-weight: 600;
 }
@@ -1105,7 +1151,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   padding: 0 10px;
   border-radius: 999px;
   color: var(--csp-ink-70);
-  background: rgba(0, 0, 0, 0.07);
+  background: rgba(var(--csp-shade-rgb), 0.07);
   font-size: 13px;
   font-weight: 600;
   line-height: 22px;
@@ -1186,7 +1232,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   padding: 0 10px;
   border-radius: 999px;
   color: var(--csp-ink-70);
-  background: rgba(0, 0, 0, 0.07);
+  background: rgba(var(--csp-shade-rgb), 0.07);
   font-size: 13px;
   font-weight: 600;
   line-height: 22px;
@@ -1196,7 +1242,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 .csp-wtabs__tab:not(.is-active) > span {
   color: var(--csp-ink-45);
-  background: rgba(0, 0, 0, 0.05);
+  background: rgba(var(--csp-shade-rgb), 0.05);
 }
 
 .csp-wtabs__hint {
@@ -1234,7 +1280,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   padding: 0 8px;
   border-radius: 999px;
   color: var(--csp-ink-60);
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(var(--csp-shade-rgb), 0.06);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
@@ -1251,7 +1297,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   flex: 1;
   height: 1px;
   margin-left: 4px;
-  background: rgba(38, 33, 28, 0.16);
+  background: rgba(var(--csp-ink-rgb), 0.16);
 }
 
 .csp-masonry {
@@ -1283,16 +1329,16 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 .csp-concept:hover,
 .csp-concept.is-open {
-  box-shadow: 0 10px 28px rgba(38, 33, 28, 0.07);
+  box-shadow: 0 10px 28px rgba(var(--csp-shadow-rgb), 0.07);
 }
 
 .csp-concept.is-approved {
-  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--csp-accent-rgb), 0.4);
 }
 
 .csp-concept.is-approved:hover,
 .csp-concept.is-approved.is-open {
-  box-shadow: inset 0 0 0 1.5px rgba(104, 77, 149, 0.4), 0 10px 28px rgba(38, 33, 28, 0.07);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--csp-accent-rgb), 0.4), 0 10px 28px rgba(var(--csp-shadow-rgb), 0.07);
 }
 
 .csp-concept.is-skeleton {
@@ -1338,12 +1384,12 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 .csp-check.is-checked {
-  color: #fff;
+  color: var(--csp-on-accent);
   background: var(--csp-accent);
 }
 
 .csp-check.is-checked:hover:not(:disabled) {
-  color: #fff;
+  color: var(--csp-on-accent);
   background: var(--csp-accent-hover);
 }
 
@@ -1430,15 +1476,15 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .csp-tag.tier-iteration { color: #1e40af; background: #e3ecfb; }
 .csp-tag.tier-format_transformation { color: #5b21b6; background: #ece7fa; }
 .csp-tag.tier-inspired { color: #9d174d; background: #fbe6f0; }
-.csp-tag.tier-big_swing { color: #8a4b08; background: #fbf0cc; }
+.csp-tag.tier-big_swing { color: var(--csp-warn-ink); background: var(--csp-warn-bg); }
 .csp-tag.tier-net_new { color: #115e59; background: #d5f3ec; }
 .csp-tag.is-video { color: #235b87; background: #e5f1fb; }
 .csp-tag.is-static { color: #65428b; background: #f0eaf9; }
-.csp-tag.is-good { color: #166534; background: #dff3e4; }
-.csp-tag.is-warn { color: #8a4b08; background: #fbf0cc; }
+.csp-tag.is-good { color: var(--csp-good-ink); background: var(--csp-good-bg); }
+.csp-tag.is-warn { color: var(--csp-warn-ink); background: var(--csp-warn-bg); }
 .csp-tag.is-hot { color: #b0400e; background: #fde8d9; }
-.csp-tag.is-accent { color: #4a3470; background: rgba(104, 77, 149, 0.14); }
-.csp-tag.is-outline { color: var(--csp-ink-60); background: transparent; box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.2); }
+.csp-tag.is-accent { color: var(--csp-accent-ink); background: rgba(var(--csp-accent-rgb), 0.14); }
+.csp-tag.is-outline { color: var(--csp-ink-60); background: transparent; box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.2); }
 
 .csp-tag svg {
   width: 12px;
@@ -1526,7 +1572,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 .csp-why dd {
   margin: 0;
-  color: #3a3631;
+  color: var(--csp-prose);
   font-size: 14px;
   line-height: 1.45;
   letter-spacing: -0.01em;
@@ -1608,7 +1654,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   padding: 20px 22px;
   border: 0;
   border-radius: 16px;
-  color: #3a3631;
+  color: var(--csp-prose);
   background: var(--csp-wash);
   font-size: 14px;
   line-height: 1.5;
@@ -1631,7 +1677,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   border-color: transparent !important;
   color: var(--csp-ink-70);
-  background-color: rgba(255, 255, 255, 0.78) !important;
+  background-color: rgba(var(--csp-surface-rgb), 0.78) !important;
   box-shadow: var(--csp-card-sh);
   font-size: 14px;
   font-weight: 400;
@@ -1642,7 +1688,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:hover:not(:disabled),
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-state="open"] {
   color: var(--csp-ink);
-  background-color: #fff !important;
+  background-color: var(--csp-raised) !important;
   box-shadow: var(--csp-raise);
 }
 
@@ -1650,7 +1696,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-disabled] {
   border-color: transparent !important;
   color: var(--csp-ink-45) !important;
-  background-color: rgba(255, 255, 255, 0.4) !important;
+  background-color: rgba(var(--csp-surface-rgb), 0.4) !important;
   box-shadow: var(--csp-card-ring);
   opacity: 1;
 }
@@ -1668,7 +1714,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: 999px;
   border-color: transparent !important;
   color: var(--csp-ink-70);
-  background: rgba(255, 255, 255, 0.78) !important;
+  background: rgba(var(--csp-surface-rgb), 0.78) !important;
   box-shadow: var(--csp-card-sh);
   font-size: 13px;
   font-weight: 400;
@@ -1679,17 +1725,17 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control:hover,
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control[aria-expanded="true"] {
   color: var(--csp-ink);
-  background: #fff !important;
+  background: var(--csp-raised) !important;
   box-shadow: var(--csp-raise);
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-error {
-  color: #9a2c0b;
-  background: rgba(194, 65, 12, 0.14) !important;
+  color: var(--csp-danger-ink);
+  background: rgba(var(--csp-danger-rgb), 0.14) !important;
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success {
-  color: #166534;
+  color: var(--csp-good-ink);
   background: rgba(22, 163, 74, 0.16) !important;
 }
 
@@ -1707,8 +1753,8 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border: 0;
   border-radius: 24px;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 16px 44px rgba(38, 33, 28, 0.16), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  background: var(--csp-pop);
+  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
   animation: csp-fade 140ms ease;
 }
 
@@ -1942,14 +1988,14 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   border: 0;
   border-radius: 999px;
   color: var(--csp-ink);
-  background: rgba(0, 0, 0, 0.07);
+  background: rgba(var(--csp-shade-rgb), 0.07);
   font-size: 14px;
   cursor: pointer;
   transition: background-color 150ms ease;
 }
 
 .csp-settings .cs-monthly-filter-button:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.11);
+  background: rgba(var(--csp-shade-rgb), 0.11);
 }
 
 .csp-settings .cs-monthly-filter-button strong {
@@ -2022,7 +2068,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 }
 
 .csp-section .cs-intel-thumbnail {
-  background: rgba(38, 33, 28, 0.06);
+  background: rgba(var(--csp-ink-rgb), 0.06);
 }
 
 .csp-section .cs-intel-thumbnail.is-empty {
@@ -2057,7 +2103,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 
 .csp-item__head:hover,
 .csp-item.is-open > .csp-item__head {
-  background: rgba(38, 33, 28, 0.02);
+  background: rgba(var(--csp-ink-rgb), 0.02);
 }
 
 .csp-item__head > .cs-intel-thumbnail {
@@ -2131,7 +2177,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   margin-top: 10px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-meter > i {
@@ -2182,13 +2228,13 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   padding: 8px 12px 8px 8px;
   border: 0;
   border-radius: 16px;
-  background: rgba(38, 33, 28, 0.04);
+  background: rgba(var(--csp-ink-rgb), 0.04);
   text-align: left;
   transition: background-color 150ms ease;
 }
 
 .csp-adtile.is-button:hover {
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-adtile > .cs-intel-thumbnail {
@@ -2242,7 +2288,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 }
 
 .csp-hook:hover {
-  background: rgba(38, 33, 28, 0.025);
+  background: rgba(var(--csp-ink-rgb), 0.025);
 }
 
 .csp-hook__index {
@@ -2293,13 +2339,13 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   border: 0;
   border-radius: 999px;
   color: var(--csp-ink);
-  background: #fff;
+  background: var(--csp-raised);
   cursor: pointer;
 }
 
 .csp-section .cs-top-arrow:hover:not(:disabled) {
-  background: #fff;
-  box-shadow: 0 2px 10px rgba(38, 33, 28, 0.14);
+  background: var(--csp-raised);
+  box-shadow: 0 2px 10px rgba(var(--csp-shadow-rgb), 0.14);
   transform: none;
 }
 
@@ -2329,13 +2375,13 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   border: 0;
   border-radius: 999px;
   color: var(--csp-ink);
-  background: rgba(0, 0, 0, 0.07) !important;
+  background: rgba(var(--csp-shade-rgb), 0.07) !important;
   box-shadow: none;
   font-size: 14px;
 }
 
 .csp-section .cs-top-search input.cs-research-input:focus {
-  background: #fff !important;
+  background: var(--csp-field) !important;
   box-shadow: 0 0 0 2px var(--csp-accent);
 }
 
@@ -2377,14 +2423,14 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
 
 html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item:hover {
   color: var(--csp-ink);
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(var(--csp-shade-rgb), 0.06);
   transform: none;
 }
 
 html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.is-active {
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.08), 0 0 0 1px rgba(38, 33, 28, 0.05) !important;
+  background: var(--csp-raised);
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.08), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.05) !important;
   font-weight: 600;
 }
 
@@ -2398,7 +2444,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.
   border-color: transparent !important;
   border-radius: 999px;
   color: var(--csp-ink);
-  background-color: rgba(0, 0, 0, 0.07) !important;
+  background-color: rgba(var(--csp-shade-rgb), 0.07) !important;
   box-shadow: none;
   font-size: 14px;
   letter-spacing: -0.01em;
@@ -2441,7 +2487,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 }
 
 .csp-section .cs-top-card.is-clickable:hover {
-  box-shadow: 0 6px 16px rgba(38, 33, 28, 0.1);
+  box-shadow: 0 6px 16px rgba(var(--csp-shadow-rgb), 0.1);
 }
 
 .csp-section .cs-top-card__media {
@@ -2451,7 +2497,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 .csp-section .cs-top-card__rank {
   border: 0;
   color: var(--csp-ink);
-  background: #fff;
+  background: var(--csp-raised);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   font-size: 12px;
 }
@@ -2478,7 +2524,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 .csp-section .cs-top-card__headline > div {
   padding: 9px 11px;
   border-radius: 12px;
-  background: rgba(38, 33, 28, 0.045);
+  background: rgba(var(--csp-ink-rgb), 0.045);
 }
 
 .csp-section .cs-top-card__headline span {
@@ -2496,9 +2542,9 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 }
 
 .csp-section .cs-top-card__headline > div.is-good { background: #e3f3e7; }
-.csp-section .cs-top-card__headline > div.is-good strong { color: #166534; }
+.csp-section .cs-top-card__headline > div.is-good strong { color: var(--csp-good-ink); }
 .csp-section .cs-top-card__headline > div.is-bad { background: #fbe9e4; }
-.csp-section .cs-top-card__headline > div.is-bad strong { color: #b42318; }
+.csp-section .cs-top-card__headline > div.is-bad strong { color: var(--csp-bad-ink); }
 
 .csp-section .cs-top-card__sub {
   color: var(--csp-ink-60);
@@ -2530,24 +2576,24 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 }
 
 .csp-section .cs-top-stat.is-muted strong {
-  color: rgba(38, 33, 28, 0.3);
+  color: rgba(var(--csp-ink-rgb), 0.3);
   font-weight: 500;
 }
 
 .csp-section .cs-top-card__chart-empty {
   color: var(--csp-ink-45);
-  background: rgba(38, 33, 28, 0.04);
+  background: rgba(var(--csp-ink-rgb), 0.04);
 }
 
 .csp-section .cs-top-age__band b { color: var(--csp-ink-70); }
 .csp-section .cs-top-age__band em { color: var(--csp-ink-45); }
-.csp-section .cs-top-age__band i { background: rgba(104, 77, 149, 0.5); }
+.csp-section .cs-top-age__band i { background: rgba(var(--csp-accent-rgb), 0.5); }
 .csp-section .cs-top-age__band:hover i { background: var(--csp-accent); }
 
 /* Funnel balance. */
 .csp-section .cs-intel-funnel-bar {
   height: 14px;
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-section .cs-intel-funnel-breakdown {
@@ -2587,7 +2633,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   padding: 24px;
   border: 0;
   border-radius: var(--csp-radius-lg);
-  background: #fff;
+  background: var(--csp-surface);
   box-shadow: none;
 }
 
@@ -2610,7 +2656,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   height: 24px;
   padding: 0 10px;
   color: var(--csp-ink-70);
-  background: rgba(0, 0, 0, 0.07);
+  background: rgba(var(--csp-shade-rgb), 0.07);
   font-size: 12.5px;
   font-weight: 600;
 }
@@ -2632,35 +2678,35 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   border: 0;
   border-radius: 999px;
   color: var(--csp-ink);
-  background: rgba(38, 33, 28, 0.06);
+  background: rgba(var(--csp-ink-rgb), 0.06);
   box-shadow: none;
   font-size: 13px;
   font-weight: 500;
 }
 
 .csp-section .cs-intel-angle-pill.is-openable:hover {
-  background: rgba(38, 33, 28, 0.11);
+  background: rgba(var(--csp-ink-rgb), 0.11);
 }
 
 .csp-section .cs-intel-angle-pill.is-proven {
   padding: 5px 6px 5px 13px;
   border: 0;
-  color: #3f2f60;
-  background: rgba(104, 77, 149, 0.12);
+  color: var(--csp-accent-deep);
+  background: rgba(var(--csp-accent-rgb), 0.12);
   box-shadow: none;
   font-size: 13px;
   font-weight: 600;
 }
 
 .csp-section .cs-intel-angle-pill.is-proven:hover {
-  background: rgba(104, 77, 149, 0.2);
+  background: rgba(var(--csp-accent-rgb), 0.2);
   box-shadow: none;
   transform: none;
 }
 
 .csp-section .cs-intel-angle-pill__count {
-  color: #4a3470;
-  background: rgba(255, 255, 255, 0.72);
+  color: var(--csp-accent-ink);
+  background: rgba(var(--csp-surface-rgb), 0.72);
   font-size: 12px;
 }
 
@@ -2674,7 +2720,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(38, 33, 28, 0.36);
+  background: rgba(var(--csp-shadow-rgb), 0.36);
 }
 
 .csp-adp-overlay[data-state="open"],
@@ -2694,8 +2740,8 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   overflow: hidden;
   border-radius: 28px;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 24px 64px rgba(38, 33, 28, 0.24), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  background: var(--csp-pop);
+  box-shadow: 0 24px 64px rgba(var(--csp-shadow-rgb), 0.24), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
   outline: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -2835,7 +2881,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 .csp-adp__stats > div {
   padding: 12px 14px 13px;
   border-radius: 14px;
-  background: rgba(38, 33, 28, 0.045);
+  background: rgba(var(--csp-ink-rgb), 0.045);
 }
 
 .csp-adp__stats dt {
@@ -2862,15 +2908,15 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   line-height: 16px;
 }
 
-.csp-adp__stats small.is-good { color: #166534; }
-.csp-adp__stats small.is-bad { color: #b42318; }
+.csp-adp__stats small.is-good { color: var(--csp-good-ink); }
+.csp-adp__stats small.is-bad { color: var(--csp-bad-ink); }
 .csp-adp__stats small.is-flat { color: var(--csp-ink-60); }
 
 .csp-adp__note {
   padding: 14px 18px;
   border-radius: 16px;
   color: #7a4a05;
-  background: #fbf0cc;
+  background: var(--csp-warn-bg);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -2902,7 +2948,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-adp__prose {
   max-width: 68ch;
-  color: #3a3631;
+  color: var(--csp-prose);
   font-size: 15px;
   line-height: 1.5;
   letter-spacing: -0.01em;
@@ -2917,12 +2963,12 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 .csp-adp__formula > div {
   padding: 16px;
   border-radius: 16px;
-  background: rgba(104, 77, 149, 0.08);
+  background: rgba(var(--csp-accent-rgb), 0.08);
 }
 
 .csp-adp__formula small {
   display: block;
-  color: #4a3470;
+  color: var(--csp-accent-ink);
   font-size: 12.5px;
   font-weight: 600;
   line-height: 18px;
@@ -2930,7 +2976,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-adp__formula p {
   margin-top: 6px;
-  color: #3a3631;
+  color: var(--csp-prose);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -2976,7 +3022,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 .csp-adp__copy p {
   max-width: 68ch;
   margin-top: 4px;
-  color: #3a3631;
+  color: var(--csp-prose);
   font-size: 14px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -2984,8 +3030,8 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-adp__transcript {
   border-radius: 16px;
-  color: #3a3631;
-  background: rgba(38, 33, 28, 0.04);
+  color: var(--csp-prose);
+  background: rgba(var(--csp-ink-rgb), 0.04);
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -2999,13 +3045,13 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
   padding: 1px 3px;
   border-radius: 4px;
   color: inherit;
-  background: rgba(104, 77, 149, 0.2);
+  background: rgba(var(--csp-accent-rgb), 0.2);
 }
 
 .csp-adp .cs-ad-drawer__actions {
   padding: 16px 32px 20px;
   border-top: 1px solid var(--csp-line);
-  background: #fff;
+  background: var(--csp-pop);
 }
 
 .csp-adp .cs-ad-drawer__actions p {
@@ -3037,13 +3083,13 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-input,
 .csp-textarea {
-  --csp-bc: var(--csp-line);
+  --csp-bc: var(--csp-field-line);
   width: 100%;
   min-width: 0;
   border: 1px solid var(--csp-bc) !important;
   border-radius: var(--csp-radius-md);
   color: var(--csp-ink);
-  background: #fff !important;
+  background: var(--csp-field) !important;
   box-shadow: none !important;
   font-size: 14px;
   line-height: 1.4;
@@ -3070,7 +3116,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 
 .csp-input:hover,
 .csp-textarea:hover {
-  --csp-bc: rgba(0, 0, 0, 0.22);
+  --csp-bc: var(--csp-field-line-hover);
 }
 
 .csp-input:focus,
@@ -3098,8 +3144,8 @@ html body #root .creative-strategy button.csp-select:focus {
   border: 0 !important;
   border-radius: 28px !important;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 24px 64px rgba(38, 33, 28, 0.2), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  background: var(--csp-pop);
+  box-shadow: 0 24px 64px rgba(var(--csp-shadow-rgb), 0.2), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -3213,7 +3259,10 @@ html body #root .creative-strategy button.csp-select:focus {
  * actions are real buttons. Later than the sections above, so it wins.
  */
 .creative-strategy,
-.csp-scope {
+.csp-scope,
+.csp-sheet,
+.cs-cost-popup,
+.cs-onboarding {
   --csp-card-ring: 0 0 0 1px rgba(38, 33, 28, 0.07);
   --csp-card-sh: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1px rgba(38, 33, 28, 0.06);
   --csp-raise: 0 1px 2px rgba(38, 33, 28, 0.12), 0 0 0 1px rgba(38, 33, 28, 0.1);
@@ -3224,7 +3273,7 @@ html body #root .creative-strategy button.csp-select:focus {
   --csp-brown: #310b00;
   --csp-orange: #ffbe85;
   --csp-brown-sh: 0 1px 2px rgba(49, 11, 0, 0.36), 0 4px 10px rgba(49, 11, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  --csp-orange-sh: 0 1px 2px rgba(108, 52, 3, 0.26), 0 4px 10px rgba(108, 52, 3, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --csp-orange-sh: 0 0 0 1px rgba(108, 52, 3, 0.42), 0 1px 2px rgba(108, 52, 3, 0.26), 0 4px 10px rgba(108, 52, 3, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 /* A brown band (default) or an orange one; everything on it reads from these. */
@@ -3257,6 +3306,43 @@ html body #root .creative-strategy button.csp-select:focus {
   --csp-band-pill-ink: #4a2410;
   --csp-band-pill-ring: rgba(108, 52, 3, 0.16);
   --csp-band-good: #166534;
+}
+
+/* Weekly concept cards: black bands, exactly the primary button's face. */
+.csp-cc {
+  --csp-band-bg: var(--csp-ink);
+  --csp-band-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(38, 33, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+/*
+ * Tinted backdrop: a faint warm glow from the top right and a trace of lilac
+ * from the bottom left, over the plain canvas. Sticky bars repeat it, fixed to
+ * the window, so they stay seamless. Off = the plain canvas.
+ */
+.creative-strategy[data-cs-theme="paper"] {
+  --csp-tint-a: rgba(255, 170, 110, 0.26);
+  --csp-tint-b: rgba(140, 110, 200, 0.1);
+}
+
+.creative-strategy[data-cs-theme="paper"][data-cs-dark="true"] {
+  --csp-tint-a: rgba(255, 160, 100, 0.1);
+  --csp-tint-b: rgba(150, 120, 210, 0.08);
+}
+
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"],
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar {
+  background:
+    radial-gradient(110% 85% at 100% 0%, var(--csp-tint-a), transparent 62%),
+    radial-gradient(90% 80% at 0% 100%, var(--csp-tint-b), transparent 60%),
+    var(--csp-canvas);
+}
+
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar {
+  background-attachment: fixed;
+}
+
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar::after {
+  content: none;
 }
 
 /* The band itself: a raised block sitting inside the top of its card. */
@@ -3293,7 +3379,7 @@ html body #root .creative-strategy button.csp-select:focus {
 }
 
 .csp-section .cs-top-card.is-clickable:hover {
-  box-shadow: 0 6px 16px rgba(38, 33, 28, 0.12), 0 0 0 1px rgba(38, 33, 28, 0.08);
+  box-shadow: 0 6px 16px rgba(var(--csp-shadow-rgb), 0.12), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.08);
 }
 
 /* Buttons. Quiet stays flat; everything else is raised. */
@@ -3321,7 +3407,7 @@ html body #root .creative-strategy button.csp-select:focus {
   --csp-bc: transparent;
   --csp-sh: var(--csp-raise);
   color: var(--csp-ink);
-  background: #fff;
+  background: var(--csp-raised);
   box-shadow: var(--csp-sh);
 }
 
@@ -3332,7 +3418,7 @@ html body #root .creative-strategy button.csp-select:focus {
 .csp-btn.is-outline:hover:not(:disabled),
 .csp-btn.is-raised:hover:not(:disabled) {
   --csp-sh: var(--csp-raise-hover);
-  background: #fff;
+  background: var(--csp-raised);
 }
 
 .csp-btn.is-raised.is-good svg { color: var(--csp-good); }
@@ -3349,12 +3435,12 @@ html body #root .creative-strategy button.csp-select:focus {
 }
 
 .csp-btn.is-primary {
-  --csp-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(38, 33, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --csp-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(var(--csp-shadow-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   box-shadow: var(--csp-sh);
 }
 
 .csp-btn.is-accent {
-  --csp-sh: 0 1px 2px rgba(60, 40, 100, 0.35), 0 4px 10px rgba(104, 77, 149, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --csp-sh: 0 1px 2px rgba(60, 40, 100, 0.35), 0 4px 10px rgba(var(--csp-accent-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   box-shadow: var(--csp-sh);
 }
 
@@ -3367,7 +3453,7 @@ html body #root .creative-strategy button.csp-select:focus {
 .csp-tag.is-plain {
   color: var(--csp-ink-70);
   background: var(--csp-wash);
-  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.1);
   font-weight: 500;
 }
 
@@ -3463,7 +3549,7 @@ html body #root .creative-strategy button.csp-select:focus {
 
 /* Expandable rows: bold name, small description, facts as pills. */
 .csp-item + .csp-item {
-  border-top: 1px solid rgba(38, 33, 28, 0.08);
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-item__head {
@@ -3520,7 +3606,7 @@ html body #root .creative-strategy button.csp-select:focus {
 
 .csp-adtile {
   background: var(--csp-wash);
-  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
 }
 
 .csp-adtile__name {
@@ -3573,7 +3659,7 @@ html body #root .creative-strategy button.csp-select:focus {
 
 
 .csp-concept.csp-cc.is-approved {
-  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1.5px rgba(28, 138, 76, 0.45);
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.07), 0 0 0 1.5px rgba(var(--csp-good-rgb), 0.45);
 }
 
 .csp-cc.is-dismissed > .csp-cc__head,
@@ -3665,7 +3751,7 @@ html body #root .creative-strategy button.csp-select:focus {
 .csp-cc__angle span {
   padding: 1px 9px;
   border-radius: 999px;
-  color: #4a3470;
+  color: var(--csp-accent-ink);
   background: var(--csp-accent-soft);
   font-weight: 600;
 }
@@ -3702,12 +3788,12 @@ html body #root .creative-strategy button.csp-select:focus {
   padding: 8px 10px;
   border: 0;
   border-radius: 12px;
-  background: #fff;
+  background: var(--csp-raised);
   box-shadow: var(--csp-card-sh);
 }
 
 .csp-concept.csp-cc .cs-weekly-anchor.is-link:hover {
-  background: #fff;
+  background: var(--csp-raised);
   box-shadow: var(--csp-raise-hover);
 }
 
@@ -3733,7 +3819,7 @@ html body #root .creative-strategy .csp-cc button.cs-weekly-anchor:focus {
   gap: 8px;
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px solid rgba(38, 33, 28, 0.08);
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-cc__spacer {
@@ -3762,20 +3848,20 @@ html body #root .creative-strategy .csp-cc button.cs-weekly-anchor:focus {
 .csp-header__actions .csp-btn.is-quiet {
   --csp-sh: var(--csp-raise);
   color: var(--csp-ink);
-  background: #fff;
+  background: var(--csp-raised);
   box-shadow: var(--csp-sh);
 }
 
 .csp-toolbar .csp-btn.is-quiet:hover:not(:disabled),
 .csp-header__actions .csp-btn.is-quiet:hover:not(:disabled) {
   --csp-sh: var(--csp-raise-hover);
-  background: #fff;
+  background: var(--csp-raised);
 }
 
 .csp-toolbar .csp-btn.is-quiet.is-on,
 .csp-header__actions .csp-btn.is-quiet.is-on {
   --csp-sh: 0 0 0 1.5px var(--csp-accent);
-  color: #4a3470;
+  color: var(--csp-accent-ink);
   background: #f4f0fa;
 }
 

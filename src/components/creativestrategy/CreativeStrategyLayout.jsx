@@ -22,8 +22,9 @@ import CostTracker from "./CostTracker";
 import CreativeStrategyOnboarding from "./CreativeStrategyOnboarding";
 import "./creative-strategy.css";
 import "./paper/paper.css";
+import "./paper/dark.css";
 import PaperSidebar from "./paper/PaperSidebar";
-import { CsLookContext, ThemeSwitch, otherTheme, themeLabel, useCsTheme } from "./theme";
+import { BackdropToggle, CsLookContext, DarkToggle, ThemeSwitch, otherTheme, themeLabel, useCsBackdrop, useCsDark, useCsTheme } from "./theme";
 import { JobsProvider } from "./JobsContext";
 import JobsIndicator from "./JobsIndicator";
 import ComingSoon from "./views/ComingSoon";
@@ -129,6 +130,9 @@ export default function CreativeStrategyLayout() {
   const [activeTab, setActiveTab] = useState("summary");
   // "paper" (new look) or "classic"; the sidebar has the switch.
   const [theme, setTheme] = useCsTheme();
+  // Dark mode for the paper look only; the moon button in the top bar switches it.
+  const [dark, setDark] = useCsDark(theme);
+  const [tint, setTint] = useCsBackdrop();
   // A tab can tint the paper canvas (Insights is peach); <body> carries the tab so the page behind matches.
   useEffect(() => {
     document.body.dataset.csTab = activeTab;
@@ -506,6 +510,8 @@ export default function CreativeStrategyLayout() {
     <div className="cs-global-selector-card__status">
       <JobsIndicator resultTabFor={resultTabFor} onOpenResult={openJobResult} />
       {COST_TRACKER_UIDS.has(String(userId)) && <CostTracker clientId={selectedBrandId} />}
+      {theme === "paper" && <BackdropToggle tint={tint} onChange={setTint} />}
+      {theme === "paper" && <DarkToggle dark={dark} onChange={setDark} />}
     </div>
   );
   const viewErrors = (error || productError) ? <div className="mb-4 text-sm text-red-600">{error || productError}</div> : null;
@@ -532,7 +538,7 @@ export default function CreativeStrategyLayout() {
   return (
     <JobsProvider key={userId} userId={userId}>
       <Toaster richColors position="bottom-left" closeButton />
-      <div className={cn("creative-strategy flex min-h-screen", paper && "csp-root")} data-cs-theme={theme} data-cs-tab={activeTab}>
+      <div className={cn("creative-strategy flex min-h-screen", paper && "csp-root")} data-cs-theme={theme} data-cs-dark={dark ? "true" : undefined} data-cs-backdrop={paper && tint ? "tint" : undefined} data-cs-tab={activeTab}>
         {showOnboarding && <CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
           brands, brandsLoading, brandsReady: brandsLoaded && !brandsLoading, selectedBrandId, setSelectedBrandId, setSelectedProductId,
           reloadBrands: refreshBrands, reloadProducts: () => loadProducts(selectedBrandId), showSetupPopup, markSetupPopupSeen,

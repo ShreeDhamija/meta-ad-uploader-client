@@ -33,8 +33,8 @@
   border: 0;
   border-radius: 18px;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 12px 32px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.07);
+  background: var(--csp-pop);
+  box-shadow: 0 12px 32px rgba(var(--csp-shadow-rgb), 0.14), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
 }
 
 .csp-lb-menu__label {
@@ -127,7 +127,7 @@
   gap: 8px;
   padding: 0 12px 0 14px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--csp-field);
   box-shadow: var(--csp-sh);
   font-size: 13px;
   cursor: pointer;
@@ -149,7 +149,7 @@
   padding: 12px 14px 12px 18px;
   border-radius: 18px;
   background: #f6f3fc;
-  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1.5px rgba(104, 77, 149, 0.4);
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.07), 0 0 0 1.5px rgba(var(--csp-accent-rgb), 0.4);
 }
 
 .csp-lb-picker__title {
@@ -283,7 +283,7 @@
   gap: 3px;
   margin-top: 10px;
   padding: 16px 18px;
-  border: 1px dashed rgba(38, 33, 28, 0.16);
+  border: 1px dashed rgba(var(--csp-ink-rgb), 0.16);
   border-radius: 16px;
 }
 
@@ -312,11 +312,11 @@
 
 /* Approved keeps a green edge; archived goes quiet. */
 .csp-card.csp-lb-card.is-approved {
-  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1.5px rgba(28, 138, 76, 0.45);
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.07), 0 0 0 1.5px rgba(var(--csp-good-rgb), 0.45);
 }
 
 .csp-card.csp-lb-card.is-archived {
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(var(--csp-surface-rgb), 0.62);
 }
 
 .csp-lb-card__top {
@@ -419,7 +419,7 @@
   gap: 6px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(38, 33, 28, 0.08);
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-lb-card__actions .csp-btn {
@@ -452,8 +452,8 @@
   padding: 8px 12px;
   border: 0;
   border-radius: var(--csp-radius-md);
-  color: #8a4b08;
-  background: #fbf0cc;
+  color: var(--csp-warn-ink);
+  background: var(--csp-warn-bg);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -471,7 +471,7 @@
 .csp-card.csp-lb-card.is-picked,
 .csp-card.csp-lb-card.is-picked:hover {
   background: #faf8fe;
-  box-shadow: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1.5px rgba(104, 77, 149, 0.6);
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.07), 0 0 0 1.5px rgba(var(--csp-accent-rgb), 0.6);
 }
 
 .csp-card.csp-lb-card.is-pick-disabled,
@@ -489,7 +489,7 @@
   margin-top: 0;
   border: 2px solid var(--csp-bc);
   border-radius: var(--csp-radius-sm);
-  color: #fff;
+  color: var(--csp-on-accent);
   background: transparent;
   box-shadow: none;
   cursor: pointer;

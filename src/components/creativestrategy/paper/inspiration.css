@@ -127,9 +127,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.csp-is-brand__foot .is-up { color: #166534; font-weight: 600; }
-.csp-is-brand__foot .is-down { color: #b42318; font-weight: 600; }
-.csp-is-brand__foot .is-error { color: #b42318; }
+.csp-is-brand__foot .is-up { color: var(--csp-good-ink); font-weight: 600; }
+.csp-is-brand__foot .is-down { color: var(--csp-bad-ink); font-weight: 600; }
+.csp-is-brand__foot .is-error { color: var(--csp-bad-ink); }
 
 .csp-is-brand__menu {
   position: absolute;
@@ -160,7 +160,7 @@
   border: 0;
   border-radius: 20px;
   color: var(--csp-ink);
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(var(--csp-shade-rgb), 0.06);
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -181,7 +181,7 @@
 }
 
 .csp-is-add:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.1);
+  background: rgba(var(--csp-shade-rgb), 0.1);
 }
 
 .csp-is-add:disabled {
@@ -281,7 +281,7 @@ button.csp-is-research {
 
 button.csp-is-research:hover {
   color: var(--csp-ink);
-  background: rgba(38, 33, 28, 0.07);
+  background: rgba(var(--csp-ink-rgb), 0.07);
 }
 
 .csp-is-research > span {
@@ -370,7 +370,7 @@ button.csp-is-research:hover {
   padding: 0 5px;
   border-radius: 999px;
   color: var(--csp-ink);
-  background: #fff;
+  background: var(--csp-raised);
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -404,7 +404,7 @@ button.csp-is-research:hover {
   border: 0;
   border-radius: 999px;
   color: var(--csp-ink);
-  background: #fff;
+  background: var(--csp-field);
   font-size: 14px;
   letter-spacing: -0.01em;
   outline: none;
@@ -647,7 +647,7 @@ button.csp-is-research:hover {
   border: 0;
   border-radius: 999px;
   color: var(--csp-ink-70);
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(var(--csp-surface-rgb), 0.94);
   cursor: pointer;
   transition: color 150ms ease, transform 150ms ease;
 }
@@ -709,10 +709,10 @@ button.csp-is-research:hover {
 }
 
 /* Tier colours on a tag. */
-.csp-tag.csp-is-tier[data-tier="proven"] { color: #166534; background: #dff3e4; }
+.csp-tag.csp-is-tier[data-tier="proven"] { color: var(--csp-good-ink); background: var(--csp-good-bg); }
 .csp-tag.csp-is-tier[data-tier="scaling"] { color: #1e40af; background: #e3ecfb; }
-.csp-tag.csp-is-tier[data-tier="steady"] { color: #4a3470; background: rgba(104, 77, 149, 0.14); }
-.csp-tag.csp-is-tier[data-tier="testing"] { color: #8a4b08; background: #fbf0cc; }
+.csp-tag.csp-is-tier[data-tier="steady"] { color: var(--csp-accent-ink); background: rgba(var(--csp-accent-rgb), 0.14); }
+.csp-tag.csp-is-tier[data-tier="testing"] { color: var(--csp-warn-ink); background: var(--csp-warn-bg); }
 .csp-tag.csp-is-tier[data-tier="unranked"] { color: var(--csp-ink-45); }
 
 /* Loading placeholders. */
@@ -773,7 +773,7 @@ button.csp-is-research:hover {
 }
 
 .csp-is-adp-error {
-  color: #b42318;
+  color: var(--csp-bad-ink);
   font-size: 14px;
 }
 
@@ -837,7 +837,7 @@ button.csp-is-research:hover {
 }
 
 .csp-is-search.is-wide input {
-  --csp-bc: var(--csp-line);
+  --csp-bc: var(--csp-field-line);
   width: 100%;
   height: 48px;
   padding: 0 44px 0 42px;
@@ -975,14 +975,14 @@ button.csp-is-research:hover {
   gap: 8px;
   padding: 18px 20px;
   border-radius: 18px;
-  color: #3a3631;
-  background: rgba(104, 77, 149, 0.08);
+  color: var(--csp-prose);
+  background: rgba(var(--csp-accent-rgb), 0.08);
   font-size: 14px;
   line-height: 1.5;
 }
 
 .csp-is-differ strong {
-  color: #4a3470;
+  color: var(--csp-accent-ink);
   font-size: 14px;
   font-weight: 600;
 }
@@ -1047,8 +1047,8 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
   border: 0;
   border-radius: 20px;
   color: var(--csp-ink-70);
-  background: #fff;
-  box-shadow: 0 12px 32px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.07);
+  background: var(--csp-pop);
+  box-shadow: 0 12px 32px rgba(var(--csp-shadow-rgb), 0.14), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
   font-size: 13px;
   line-height: 1.45;
 }

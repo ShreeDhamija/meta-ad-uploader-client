@@ -115,7 +115,7 @@
 }
 
 .csp-ov-grid.is-scrolled .csp-ov-pin {
-  box-shadow: 12px 0 14px -12px rgba(38, 33, 28, 0.22);
+  box-shadow: 12px 0 14px -12px rgba(var(--csp-shadow-rgb), 0.22);
 }
 
 .csp-ov-colhead {
@@ -203,12 +203,12 @@
 .csp-ov-cell[data-verdict="mixed"] { background: #fcf4da; }
 .csp-ov-cell[data-verdict="bad"] { background: #fdece2; }
 .csp-ov-cell[data-verdict="running"] { background: #e9f2fb; }
-.csp-ov-cell[data-verdict="idea"] { --csp-bc: rgba(104, 77, 149, 0.45); border-style: dashed; background: var(--csp-surface); }
-.csp-ov-cell[data-verdict="none"] { --csp-bc: rgba(38, 33, 28, 0.18); border-style: dashed; background: transparent; }
+.csp-ov-cell[data-verdict="idea"] { --csp-bc: rgba(var(--csp-accent-rgb), 0.45); border-style: dashed; background: var(--csp-surface); }
+.csp-ov-cell[data-verdict="none"] { --csp-bc: rgba(var(--csp-ink-rgb), 0.18); border-style: dashed; background: transparent; }
 
 html body #root .creative-strategy button.csp-ov-cell:hover {
   border-color: var(--csp-bc) !important;
-  box-shadow: 0 6px 16px rgba(38, 33, 28, 0.1);
+  box-shadow: 0 6px 16px rgba(var(--csp-shadow-rgb), 0.1);
   transform: translateY(-1px);
 }
 
@@ -241,7 +241,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-cell[data-verdict="mixed"] .csp-tag.is-warn,
 .csp-ov-cell[data-verdict="bad"] .csp-tag.is-hot,
 .csp-ov-cell[data-verdict="running"] .csp-tag.is-video {
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(var(--csp-surface-rgb), 0.78);
 }
 
 .csp-ov-cell__num {
@@ -299,7 +299,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   overflow: hidden;
   border-radius: 7px;
   color: var(--csp-ink-45);
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-ov-thumbs img {
@@ -322,7 +322,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   bottom: 0;
   left: calc(var(--csp-ov-first) + var(--csp-ov-gap) / 2 + var(--sm-split) * ((100% - var(--csp-ov-first) - var(--sm-cols) * var(--csp-ov-gap)) / var(--sm-cols) + var(--csp-ov-gap)));
   width: 0;
-  border-left: 1px dashed rgba(38, 33, 28, 0.28);
+  border-left: 1px dashed rgba(var(--csp-ink-rgb), 0.28);
   pointer-events: none;
 }
 
@@ -422,18 +422,18 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   gap: 4px;
   padding: 16px 18px;
   border-radius: 16px;
-  background: rgba(104, 77, 149, 0.08);
+  background: rgba(var(--csp-accent-rgb), 0.08);
 }
 
 .csp-ov-suggest strong {
-  color: #4a3470;
+  color: var(--csp-accent-ink);
   font-size: 12.5px;
   font-weight: 600;
   line-height: 18px;
 }
 
 .csp-ov-suggest p {
-  color: #3a3631;
+  color: var(--csp-prose);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -449,7 +449,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   gap: 10px;
   padding: 16px 18px;
   border-radius: 16px;
-  background: rgba(38, 33, 28, 0.04);
+  background: rgba(var(--csp-ink-rgb), 0.04);
 }
 
 .csp-ov-angle .csp-ov-idea {
@@ -486,7 +486,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-ad {
   overflow: hidden;
   border-radius: 18px;
-  background: rgba(38, 33, 28, 0.04);
+  background: rgba(var(--csp-ink-rgb), 0.04);
 }
 
 .csp-ov-ad__main {
@@ -507,7 +507,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   padding: 0;
   border: 0;
   color: var(--csp-ink-45);
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
   cursor: pointer;
 }
 
@@ -595,8 +595,8 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 }
 
 /* A number that is better or worse than the average. */
-.csp-ov-tone.is-good { color: #166534; font-weight: 600; }
-.csp-ov-tone.is-bad { color: #b42318; font-weight: 600; }
+.csp-ov-tone.is-good { color: var(--csp-good-ink); font-weight: 600; }
+.csp-ov-tone.is-bad { color: var(--csp-bad-ink); font-weight: 600; }
 
 .csp-ov-ad__toggle {
   display: flex;
@@ -618,7 +618,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-ad__toggle:hover {
   color: var(--csp-ink);
-  background: rgba(38, 33, 28, 0.04);
+  background: rgba(var(--csp-ink-rgb), 0.04);
 }
 
 .csp-ov-ad__toggle > span {
@@ -669,7 +669,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   overflow: hidden;
   border-radius: 8px;
   color: var(--csp-ink-60);
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
@@ -727,14 +727,14 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   padding: 10px 14px 10px 10px;
   border: 0;
   border-radius: 18px;
-  background: rgba(38, 33, 28, 0.04);
+  background: rgba(var(--csp-ink-rgb), 0.04);
   text-align: left;
   cursor: pointer;
   transition: background-color 150ms ease;
 }
 
 .csp-ov-cmitem:hover {
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-ov-cmitem__thumb {
@@ -742,7 +742,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   height: 80px;
   overflow: hidden;
   border-radius: 12px;
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
 }
 
 .csp-ov-cmitem__thumb img {
@@ -787,9 +787,9 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   line-height: 18px;
 }
 
-.csp-ov-panel .cs-comp-tag[data-tier="proven"] { color: #166534; background: #dff3e4; }
+.csp-ov-panel .cs-comp-tag[data-tier="proven"] { color: var(--csp-good-ink); background: var(--csp-good-bg); }
 .csp-ov-panel .cs-comp-tag[data-tier="scaling"] { color: #235b87; background: #e5f1fb; }
-.csp-ov-panel .cs-comp-tag[data-tier="steady"] { color: #8a4b08; background: #fbf0cc; }
+.csp-ov-panel .cs-comp-tag[data-tier="steady"] { color: var(--csp-warn-ink); background: var(--csp-warn-bg); }
 
 /* ── 5. Month by month ────────────────────────────────────────────────────── */
 .csp-ov-meta {
@@ -805,7 +805,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 }
 
 .csp-ov-meta .is-warn {
-  color: #8a4b08;
+  color: var(--csp-warn-ink);
 }
 
 .csp-ov > .csp-banner.is-info {
@@ -840,8 +840,8 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   border: 0;
   border-radius: 14px;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 12px 32px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.07);
+  background: var(--csp-pop);
+  box-shadow: 0 12px 32px rgba(var(--csp-shadow-rgb), 0.14), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
 }
 
 .csp-ov-rank {
@@ -946,7 +946,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   gap: 8px;
   margin: 0;
   padding-left: 18px;
-  color: #3a3631;
+  color: var(--csp-prose);
   font-size: 14px;
   line-height: 1.45;
   list-style: disc;
@@ -1047,7 +1047,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   padding: 0;
   border: 0;
   border-radius: 8px;
-  background: rgba(38, 33, 28, 0.08);
+  background: rgba(var(--csp-ink-rgb), 0.08);
   cursor: pointer;
 }
 
@@ -1132,8 +1132,8 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   border: 0;
   border-radius: 22px;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 16px 44px rgba(38, 33, 28, 0.16), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  background: var(--csp-pop);
+  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
 }
 
 .csp-ov-pop form {
@@ -1152,7 +1152,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 }
 
 .csp-ov-pop .is-error {
-  color: #9a2c0b;
+  color: var(--csp-danger-ink);
   font-size: 13px;
 }
 
@@ -1161,8 +1161,8 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   padding: 8px 12px;
   border-radius: 10px;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.07);
+  background: var(--csp-pop);
+  box-shadow: 0 8px 24px rgba(var(--csp-shadow-rgb), 0.14), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
   font-size: 12.5px;
   font-weight: 500;
 }

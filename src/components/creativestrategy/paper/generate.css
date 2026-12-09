@@ -69,11 +69,11 @@
 }
 
 .csp-gn-panel__head .csp-pill:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: rgba(var(--csp-shade-rgb), 0.05);
 }
 
 .csp-gn-panel__head .csp-pill.is-active {
-  background: rgba(38, 33, 28, 0.92);
+  background: rgba(var(--csp-ink-rgb), 0.92);
 }
 
 .csp-gn-panel__body {
@@ -248,7 +248,7 @@
 }
 
 .csp-gn-pickbtn {
-  --csp-bc: rgba(38, 33, 28, 0.24);
+  --csp-bc: rgba(var(--csp-ink-rgb), 0.24);
   display: flex;
   width: 100%;
   height: 44px;
@@ -359,17 +359,17 @@
 }
 
 .csp-btn.is-quiet.csp-gn-quiet-danger:hover:not(:disabled) {
-  background: rgba(194, 65, 12, 0.1);
+  background: rgba(var(--csp-danger-rgb), 0.1);
 }
 
 .csp-gn-checkbox {
-  --csp-bc: rgba(38, 33, 28, 0.4);
+  --csp-bc: rgba(var(--csp-ink-rgb), 0.4);
   width: 20px;
   height: 20px;
   border: 1.5px solid var(--csp-bc);
   border-radius: 6px;
-  color: #fff;
-  background: #fff;
+  color: var(--csp-on-accent);
+  background: var(--csp-field);
   box-shadow: none;
   cursor: pointer;
 }
@@ -462,7 +462,7 @@
   width: 100%;
   overflow: hidden;
   border-radius: 16px;
-  background: rgba(38, 33, 28, 0.06);
+  background: rgba(var(--csp-ink-rgb), 0.06);
 }
 
 /* What the job opened from the tracker made. */
@@ -531,8 +531,8 @@
 
 .csp-gn-badge.is-check {
   top: 10px;
-  color: #8a4b08;
-  background: #fbf0cc;
+  color: var(--csp-warn-ink);
+  background: var(--csp-warn-bg);
   cursor: help;
 }
 
@@ -562,7 +562,7 @@
 }
 
 .csp-gn-select.is-selected {
-  background: rgba(104, 77, 149, 0.14);
+  background: rgba(var(--csp-accent-rgb), 0.14);
   box-shadow: inset 0 0 0 3px var(--csp-accent);
 }
 
@@ -573,8 +573,8 @@
   border: 0;
   border-radius: 20px;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 16px 44px rgba(38, 33, 28, 0.16), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  background: var(--csp-pop);
+  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
 }
 
 .csp-gn-note.is-rating {
@@ -653,7 +653,7 @@
 }
 
 .csp-gn-brief:hover {
-  --csp-sh: 0 10px 28px rgba(38, 33, 28, 0.08);
+  --csp-sh: 0 10px 28px rgba(var(--csp-shadow-rgb), 0.08);
   box-shadow: var(--csp-sh);
 }
 
@@ -696,7 +696,7 @@
 .csp-gn-brief__snippet {
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(38, 33, 28, 0.045);
+  background: rgba(var(--csp-ink-rgb), 0.045);
   -webkit-line-clamp: 4;
   line-clamp: 4;
 }
@@ -753,8 +753,8 @@
 .csp-gn-block {
   padding: 18px 20px;
   border-radius: 16px;
-  color: #3a3631;
-  background: rgba(38, 33, 28, 0.045);
+  color: var(--csp-prose);
+  background: rgba(var(--csp-ink-rgb), 0.045);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -808,7 +808,7 @@
 }
 
 .csp-gn-doc .cs-ugc-doc {
-  color: #3a3631;
+  color: var(--csp-prose);
   font-size: 14px;
 }
 
@@ -864,7 +864,7 @@
 
 /* Drop area for an upload. */
 .csp-gn-drop {
-  --csp-bc: rgba(38, 33, 28, 0.24);
+  --csp-bc: rgba(var(--csp-ink-rgb), 0.24);
   display: flex;
   width: 100%;
   min-height: 150px;
@@ -876,7 +876,7 @@
   border: 1.5px dashed var(--csp-bc);
   border-radius: 20px;
   color: var(--csp-ink-70);
-  background: rgba(38, 33, 28, 0.03);
+  background: rgba(var(--csp-ink-rgb), 0.03);
   font-size: 14px;
   line-height: 1.4;
   text-align: center;
@@ -942,7 +942,7 @@
   display: block;
   overflow: hidden;
   border-radius: 16px;
-  background: rgba(38, 33, 28, 0.05);
+  background: rgba(var(--csp-ink-rgb), 0.05);
   cursor: pointer;
 }
 
@@ -1069,13 +1069,13 @@
   padding: 12px;
   border: 0;
   border-radius: 16px;
-  background: rgba(38, 33, 28, 0.04);
+  background: rgba(var(--csp-ink-rgb), 0.04);
   text-align: left;
   transition: background-color 150ms ease;
 }
 
 .csp-gn-refcard:hover {
-  background: rgba(38, 33, 28, 0.075);
+  background: rgba(var(--csp-ink-rgb), 0.075);
 }
 
 .csp-gn-refcard.is-selected {
@@ -1093,7 +1093,7 @@
   overflow: hidden;
   border-radius: 12px;
   color: var(--csp-ink-45);
-  background: rgba(38, 33, 28, 0.07);
+  background: rgba(var(--csp-ink-rgb), 0.07);
 }
 
 .csp-gn-refcard__thumb img {
@@ -1111,7 +1111,7 @@
   height: 20px;
   place-items: center;
   border-radius: 999px;
-  color: #fff;
+  color: var(--csp-on-accent);
   background: var(--csp-accent);
 }
 
@@ -1160,8 +1160,8 @@
   border: 0;
   border-radius: 28px;
   color: var(--csp-ink);
-  background: #fff;
-  box-shadow: 0 24px 64px rgba(38, 33, 28, 0.2), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  background: var(--csp-pop);
+  box-shadow: 0 24px 64px rgba(var(--csp-shadow-rgb), 0.2), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
   animation: csp-fade 140ms ease;
   -webkit-font-smoothing: antialiased;
 }
