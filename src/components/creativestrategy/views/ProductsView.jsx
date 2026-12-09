@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
 import AddProductForm from "../AddProductForm";
 import { EmptyState, ErrorBanner, ModalScroll, ViewLoading } from "../ui";
-import BrandingEditor from "./BrandingEditor";
+import BrandingEditor, { SnippetRows, snippetRows } from "./BrandingEditor";
 import RunBy from "../run-by";
 import { AccountSetupDialog, goalSummary } from "../AccountSetup";
 import { AdScopeControl } from "../AdScopeFields";
@@ -30,7 +30,8 @@ const CONTEXT_LABELS = {
   pricing: "Pricing",
   customer_avatars: "Customer avatars",
 };
-const CONTEXT_ORDER = ["features", "benefits", "pain_points", "testimonials", "pricing", "customer_avatars"];
+// Testimonials is a full-width card (with imported reviews and customer language), so pricing goes last.
+const CONTEXT_ORDER = ["features", "benefits", "pain_points", "testimonials", "customer_avatars", "pricing"];
 // Paper look: what each context box is for, and the editor's jump links.
 const CONTEXT_HINTS = {
   features: "What the product is and does.",
@@ -43,7 +44,6 @@ const CONTEXT_HINTS = {
 const EDIT_SECTIONS = [
   { id: "cs-pr-ads", label: "Ads" },
   { id: "cs-pr-packaging", label: "Packaging" },
-  { id: "cs-pr-reviews", label: "Reviews" },
   { id: "cs-pr-context", label: "Product context" },
   { id: "cs-pr-brand", label: "Brand guidelines" },
   { id: "cs-pr-images", label: "Image library" },
@@ -363,10 +363,10 @@ export default function ProductsView({ ctx }) {
               </PaperSection>
             )}
             {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
-            {selectedProduct && <CustomerReviewsImport productId={selectedProduct.id} />}
             {!adding && err && <ErrorBanner message={err} />}
             <ContextEditor
               productId={selectedProductId}
+              clientId={selectedBrandId}
               productName={selectedProduct?.name}
               productUrl={selectedProduct?.url}
               renderHeaderActions={renderHeaderActions}
@@ -474,10 +474,10 @@ export default function ProductsView({ ctx }) {
           </div>
         )}
         {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
-        {selectedProduct && <CustomerReviewsImport productId={selectedProduct.id} />}
         {!adding && <div className="mb-4 empty:hidden"><ErrorBanner message={err} /></div>}
         <ContextEditor
           productId={selectedProductId}
+          clientId={selectedBrandId}
           productName={selectedProduct?.name}
           productUrl={selectedProduct?.url}
           renderHeaderActions={renderHeaderActions}
@@ -572,7 +572,7 @@ PackagingEditor.propTypes = { product: PropTypes.object.isRequired, onSaved: Pro
 
 // Context editor — per-category manual intel + "Run ingestion" (scrape the
 // product URL to auto-fill).
-function ContextEditor({ productId, productName, productUrl, renderHeaderActions, setUnsavedChanges, onDelete }) {
+function ContextEditor({ productId, clientId, productName, productUrl, renderHeaderActions, setUnsavedChanges, onDelete }) {
   const models = useRunModels(productId);
   const [intel, setIntel] = useState({});
   const [drafts, setDrafts] = useState({});
@@ -630,6 +630,11 @@ function ContextEditor({ productId, productName, productUrl, renderHeaderActions
     }
   };
 
+  const testimonialsCard = (
+    <TestimonialsCard key="testimonials" productId={productId} clientId={clientId}
+      text={drafts.testimonials ?? ""} savedText={intel.testimonials?.contentText || ""} edited={Boolean(intel.testimonials?.isHumanEdited)}
+      onText={(value) => setDrafts((d) => ({ ...d, testimonials: value }))} onSaveText={() => save("testimonials")} setUnsavedChanges={setUnsavedChanges} />
+  );
   const paper = usePaperLook();
   const runButton = (
     <button
@@ -669,6 +674,7 @@ function ContextEditor({ productId, productName, productUrl, renderHeaderActions
               <div className="csp-pr-models">{modelControls}</div>
               <div className="csp-pr-ctx">
                 {CONTEXT_ORDER.map((type) => {
+                  if (type === "testimonials") return testimonialsCard;
                   const dirty = drafts[type] !== (intel[type]?.contentText || "");
                   const isLarge = type === "customer_avatars" || type === "pain_points";
                   return (
@@ -737,6 +743,7 @@ function ContextEditor({ productId, productName, productUrl, renderHeaderActions
 
           <div className="space-y-5">
             {CONTEXT_ORDER.map((type) => {
+              if (type === "testimonials") return testimonialsCard;
               const dirty = drafts[type] !== (intel[type]?.contentText || "");
               const isLarge = type === "customer_avatars" || type === "pain_points";
               return (
@@ -771,6 +778,7 @@ function ContextEditor({ productId, productName, productUrl, renderHeaderActions
 }
 ContextEditor.propTypes = {
   productId: PropTypes.string,
+  clientId: PropTypes.string,
   productName: PropTypes.string,
   productUrl: PropTypes.string,
   renderHeaderActions: PropTypes.func.isRequired,
@@ -813,20 +821,21 @@ async function readCsvText(file) {
   return new TextDecoder(encoding).decode(bytes);
 }
 
-function CustomerReviewsImport({ productId }) {
+
+/** The product's imported reviews: summary (count, first 10), CSV import and removal. */
+function useImportedReviews(productId) {
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(null); // import | remove
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
-  const paper = usePaperLook();
   useEffect(() => {
     let live = true;
     setSummary(null); setError(null); setNote(null);
-    creativeApi.getReviews(productId).then((r) => { if (live) setSummary(r); }).catch(() => { /* non-fatal */ });
+    if (productId) creativeApi.getReviews(productId).then((r) => { if (live) setSummary(r); }).catch(() => { /* non-fatal */ });
     return () => { live = false; };
   }, [productId]);
 
-  const onFile = async (e) => {
+  const importFile = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -843,8 +852,7 @@ function CustomerReviewsImport({ productId }) {
         title: columns.title ? row[columns.title] : undefined,
         date: columns.date ? row[columns.date] : undefined,
       })).filter((r) => typeof r.text === "string" && r.text.trim());
-      const r = await creativeApi.importReviews(productId, { reviews, fileName: file.name });
-      setSummary(r);
+      setSummary(await creativeApi.importReviews(productId, { reviews, fileName: file.name }));
       setNote(`Read “${columns.text}” as the review${columns.rating ? `, “${columns.rating}” as stars` : ""}${columns.author ? `, “${columns.author}” as the reviewer` : ""}${columns.title ? `, “${columns.title}” as the title` : ""}.`);
     } catch (err) { setError(err.message); } finally { setBusy(null); }
   };
@@ -852,53 +860,154 @@ function CustomerReviewsImport({ productId }) {
     setBusy("remove"); setError(null); setNote(null);
     try { setSummary(await creativeApi.deleteReviews(productId)); } catch (err) { setError(err.message); } finally { setBusy(null); }
   };
+  return { summary, busy, error, note, importFile, remove };
+}
 
+/**
+ * Testimonials, imported reviews and customer language in one card.
+ * Testimonials are this product's context; customer language is shared by the
+ * brand's products; imported reviews (a review-app CSV) are what statics quote
+ * word for word, with names and stars when the file has them.
+ */
+function TestimonialsCard({ productId, clientId, text, savedText, edited, onText, onSaveText, setUnsavedChanges }) {
+  const paper = usePaperLook();
+  const reviews = useImportedReviews(productId);
+  const [language, setLanguage] = useState([]);
+  const [savedLanguage, setSavedLanguage] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let live = true;
+    setLanguage([]); setSavedLanguage([]);
+    if (clientId) creativeApi.getBranding(clientId).then((r) => {
+      if (!live) return;
+      const rows = snippetRows(r.guidelines?.reviewLanguageSnippets);
+      setLanguage(rows); setSavedLanguage(rows);
+    }).catch(() => { /* non-fatal */ });
+    return () => { live = false; };
+  }, [clientId]);
+
+  const textDirty = text !== savedText;
+  const languageDirty = JSON.stringify(language) !== JSON.stringify(savedLanguage);
+  useEffect(() => {
+    setUnsavedChanges?.("customer-language", languageDirty ? "You have unsaved customer language edits. Leave without saving?" : null);
+  }, [languageDirty, setUnsavedChanges]);
+  useEffect(() => () => setUnsavedChanges?.("customer-language", null), [setUnsavedChanges]);
+
+  const save = async () => {
+    setSaving(true); setError(null);
+    try {
+      if (textDirty) await onSaveText();
+      if (languageDirty && clientId) {
+        const r = await creativeApi.saveCustomerLanguage(clientId, language);
+        const rows = snippetRows(r.reviewLanguageSnippets);
+        setLanguage(rows); setSavedLanguage(rows);
+      }
+    } catch (err) { setError(err.message); } finally { setSaving(false); }
+  };
+
+  const { summary, busy } = reviews;
   const count = summary?.count || 0;
-  const description = "Upload a CSV of your reviews, exported from your review app (Judge.me, Yotpo, Okendo, Loox, Stamped, Trustpilot) or Google Play Console. Statics only quote real reviews, word for word, with the reviewer's name and stars when the file has them.";
+  const shown = summary?.sample || [];
+  const label = paper ? "csp-label" : "cs-brand-label";
+  const importButton = (
+    <label className={`${paper ? "csp-btn is-small" : "cs-brand-secondary is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}
+      title="A CSV export from Judge.me, Yotpo, Okendo, Loox, Stamped, Trustpilot or Google Play Console">
+      {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+      {busy === "import" ? "Importing…" : count ? "Replace reviews CSV" : "Import reviews CSV"}
+      <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={reviews.importFile} className="sr-only" disabled={Boolean(busy)} />
+    </label>
+  );
+  const saveButton = (
+    <button type="button" onClick={save} disabled={saving || (!textDirty && !languageDirty)} className={paper ? "csp-btn is-primary is-small" : "cs-context-save"}>
+      {saving ? "Saving…" : "Save"}
+    </button>
+  );
+
   const body = (
     <>
-      {count > 0 ? (
-        <div className="space-y-2 text-sm">
-          <p className="font-medium text-neutral-800">
-            {count.toLocaleString()} reviews{summary.averageRating ? ` · ${summary.averageRating}★ average` : ""}{summary.withNames ? ` · ${summary.withNames.toLocaleString()} with reviewer names` : ""}
-          </p>
-          <p className="text-xs text-neutral-500">{summary.fileName ? `From ${summary.fileName}` : "Imported"}{summary.importedAt ? `, ${new Date(summary.importedAt).toLocaleDateString()}` : ""}. Run Research again to rebuild pain points and customer language from them.</p>
-          <ul className="space-y-1.5">
-            {(summary.sample || []).slice(0, 3).map((r, i) => (
-              <li key={i} className="rounded-lg bg-neutral-50 px-3 py-2 text-xs leading-relaxed text-neutral-700">
-                “{r.text.length > 220 ? `${r.text.slice(0, 220)}…` : r.text}”{r.author || r.rating ? <span className="text-neutral-500"> — {[r.author, r.rating ? `${r.rating}★` : ""].filter(Boolean).join(", ")}</span> : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <p className="text-sm text-neutral-500">No reviews imported yet. Without them, statics only use reviews found by research, which never include reviewer names.</p>
-      )}
-      {note && <p className="text-xs text-neutral-500">{note}</p>}
-      <ErrorBanner message={error} />
-      <div className="flex flex-wrap items-center gap-2">
-        <label className={`${paper ? "csp-btn is-primary" : "cs-context-save"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
-          {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-          {busy === "import" ? "Importing…" : count ? "Replace with a new file" : "Upload CSV"}
-          <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={onFile} className="sr-only" disabled={Boolean(busy)} />
-        </label>
-        {count > 0 && (
-          <button type="button" onClick={remove} disabled={Boolean(busy)} className={paper ? "csp-btn is-quiet" : "cs-brand-secondary is-small"}>
-            {busy === "remove" ? "Removing…" : "Remove reviews"}
-          </button>
+      <textarea id="cs-pr-ctx-testimonials" value={text} onChange={(e) => onText(e.target.value)}
+        placeholder="Testimonials — bullet points, or Run ingestion to auto-fill"
+        className={paper ? "csp-textarea csp-pr-textarea" : "cs-context-textarea"} />
+
+      <div className="space-y-2">
+        <span className={label}>Imported reviews</span>
+        {count > 0 ? (
+          <>
+            <p className="text-xs text-neutral-500">
+              {count.toLocaleString()} reviews{summary.averageRating ? ` · ${summary.averageRating}★ average` : ""}{summary.withNames ? ` · ${summary.withNames.toLocaleString()} with reviewer names` : ""}
+              {summary.fileName ? ` · from ${summary.fileName}` : ""}{summary.importedAt ? `, ${new Date(summary.importedAt).toLocaleDateString()}` : ""}.
+              {" "}Statics quote these word for word. Run Research again to rebuild pain points and language from them.
+            </p>
+            <ul className="space-y-1.5">
+              {shown.map((r, i) => (
+                <li key={i} className="rounded-lg bg-neutral-50 px-3 py-2 text-xs leading-relaxed text-neutral-700">
+                  “{r.text.length > 280 ? `${r.text.slice(0, 280)}…` : r.text}”
+                  {r.author || r.rating ? <span className="text-neutral-500"> — {[r.author, r.rating ? `${r.rating}★` : ""].filter(Boolean).join(", ")}</span> : null}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center gap-3">
+              {count > shown.length && <span className="text-xs text-neutral-500">and {(count - shown.length).toLocaleString()} more</span>}
+              <button type="button" onClick={reviews.remove} disabled={Boolean(busy)} className={paper ? "csp-btn is-quiet is-small" : "cs-brand-secondary is-small"}>
+                {busy === "remove" ? "Removing…" : "Remove imported reviews"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-neutral-500">None yet. Import your review app&apos;s CSV export (Judge.me, Yotpo, Okendo, Loox, Stamped, Trustpilot or Google Play). Without it, statics only use reviews found by research, which never include reviewer names.</p>
         )}
+        {reviews.note && <p className="text-xs text-neutral-500">{reviews.note}</p>}
+        <ErrorBanner message={reviews.error} />
       </div>
+
+      <div className="space-y-2">
+        <span className={label}>Customer language</span>
+        <p className="text-xs text-neutral-500">Phrases and patterns customers use. Shared by every product of this brand.</p>
+        <SnippetRows rows={language} onChange={setLanguage} />
+      </div>
+      <ErrorBanner message={error} />
     </>
   );
+
   if (paper) {
-    return <PaperSection id="cs-pr-reviews" title="Customer reviews" card description={description}>{body}</PaperSection>;
+    return (
+      <section className="csp-card csp-pr-ctx__card is-large">
+        <header className="csp-pr-ctx__head">
+          <div className="min-w-0">
+            <h3>
+              <label htmlFor="cs-pr-ctx-testimonials">Testimonials and customer language</label>
+              {edited && <span className="csp-tag">Edited</span>}
+            </h3>
+            <p className="csp-hint">Reviews, quotes and the words customers use.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">{importButton}{saveButton}</div>
+        </header>
+        {body}
+      </section>
+    );
   }
   return (
-    <section className="cs-context-card mb-5 space-y-3" style={{ minHeight: 0 }}>
-      <h3 className="cs-context-title">Customer reviews</h3>
-      <p className="-mt-2 text-xs leading-relaxed text-neutral-500">{description}</p>
+    <section className="cs-context-card space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <h3 className="cs-context-title">Testimonials and customer language</h3>
+          {edited && <Badge variant="secondary" className="rounded-full text-[10px]">edited</Badge>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">{importButton}{saveButton}</div>
+      </div>
       {body}
     </section>
   );
 }
-CustomerReviewsImport.propTypes = { productId: PropTypes.string.isRequired };
+TestimonialsCard.propTypes = {
+  productId: PropTypes.string,
+  clientId: PropTypes.string,
+  text: PropTypes.string.isRequired,
+  savedText: PropTypes.string.isRequired,
+  edited: PropTypes.bool,
+  onText: PropTypes.func.isRequired,
+  onSaveText: PropTypes.func.isRequired,
+  setUnsavedChanges: PropTypes.func,
+};

@@ -80,6 +80,8 @@ export const creativeApi = {
   // Brand font: { name, hasFile, specimenPreviewUrl }. The font file (fontBase64) is sent only with licence consent.
   uploadBrandFont: (body) => request("/branding/font", { method: "POST", body }),
   deleteBrandFont: (clientId) => request(`/branding/font?clientId=${encodeURIComponent(clientId)}`, { method: "DELETE" }),
+  // Customer language snippets only: [{ quote, source }].
+  saveCustomerLanguage: (clientId, reviewLanguageSnippets) => request("/branding/language", { method: "PATCH", body: { clientId, reviewLanguageSnippets } }),
   getAssets: (productId) => request(`/products/${encodeURIComponent(productId)}/assets`),
   addAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets`, { method: "POST", body }),
   uploadAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets/upload`, { method: "POST", body }),

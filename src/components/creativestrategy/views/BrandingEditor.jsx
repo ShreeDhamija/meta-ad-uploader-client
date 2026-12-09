@@ -12,13 +12,13 @@ import { PaperEmpty, PaperSection } from "../paper/parts";
 import "../paper/products.css";
 import {
   Box, Check, Globe, Image as ImageIcon, Link, Loader2, Lock, MessageSquareText, Palette,
-  Plus, Quote, ScanSearch, ShieldCheck, Sparkles, Trash2, Type, Upload,
+  Plus, ScanSearch, ShieldCheck, Sparkles, Trash2, Type, Upload,
 } from "lucide-react";
 
 const EMPTY = {
   primaryColors: [], secondaryColors: [], accentColors: [], fonts: [],
   logoUrl: "", logoUsageRules: "", toneOfVoice: "", writingStyle: "",
-  bannedWords: [], preferredVocabulary: [], reviewLanguageSnippets: [], copyDocText: "",
+  bannedWords: [], preferredVocabulary: [], copyDocText: "",
   complianceNotes: "", complianceProhibitedPhrases: [],
 };
 const ASSET_TYPES = ["hero_product", "ui_screenshot", "phone_mockup", "illustration", "brand_mark", "lifestyle"];
@@ -41,7 +41,7 @@ const fontRows = (value) => (Array.isArray(value) ? value : []).map((row) => {
   if (typeof row === "string") return { family: row, weight: "", usage: "" };
   return { family: row?.family || row?.font_family || row?.name || "", weight: row?.weight || "", usage: row?.usage || "" };
 });
-const snippetRows = (value) => (Array.isArray(value) ? value : []).map((row) => {
+export const snippetRows = (value) => (Array.isArray(value) ? value : []).map((row) => {
   if (typeof row === "string") return { quote: row, source: "" };
   return { quote: row?.quote || row?.text || row?.snippet || "", source: row?.source || row?.context || "" };
 });
@@ -76,7 +76,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
         fonts: fontRows(gd.fonts), logoUrl: gd.logoUrl || "", logoUsageRules: gd.logoUsageRules || "",
         toneOfVoice: gd.toneOfVoice || "", writingStyle: gd.writingStyle || "",
         bannedWords: gd.bannedWords || [], preferredVocabulary: gd.preferredVocabulary || [],
-        reviewLanguageSnippets: snippetRows(gd.reviewLanguageSnippets), copyDocText: gd.copyDocText || "",
+        copyDocText: gd.copyDocText || "",
         complianceNotes: gd.complianceNotes || "", complianceProhibitedPhrases: gd.complianceProhibitedPhrases || [],
       };
       setFont(r.font || null);
@@ -181,10 +181,6 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       <GuidelineCard icon={ShieldCheck} title="Compliance (regulated brands)" description="Optional. Claim limits every copy and image generator must follow.">
         <Field label="What the brand may and may not claim"><textarea rows={4} value={g.complianceNotes} onChange={text("complianceNotes")} placeholder="Can say clinically studied. Cannot claim it cures, treats or is FDA approved…" className={area} /></Field>
         <TagsField label="Hard-blocked phrases" placeholder="cure, guaranteed results, FDA approved" values={g.complianceProhibitedPhrases} onChange={set("complianceProhibitedPhrases")} />
-      </GuidelineCard>
-
-      <GuidelineCard icon={Quote} title="Customer language" description="Phrases and patterns found in reviews or on-site copy.">
-        <SnippetRows rows={g.reviewLanguageSnippets} onChange={set("reviewLanguageSnippets")} />
       </GuidelineCard>
 
       <GuidelineCard icon={ImageIcon} title="Logo" description="The mark every static ad uses. Check it's the right one; upload your own if the scraped one is wrong.">
@@ -740,7 +736,7 @@ function TagsField({ label, placeholder, values, onChange }) {
 }
 TagsField.propTypes = { label: PropTypes.string.isRequired, placeholder: PropTypes.string, values: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };
 
-function SnippetRows({ rows, onChange }) {
+export function SnippetRows({ rows, onChange }) {
   const update = (index, key, value) => onChange(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, [key]: value } : row)));
   const paper = usePaperLook();
   if (paper) {
