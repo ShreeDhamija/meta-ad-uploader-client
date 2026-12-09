@@ -58,6 +58,8 @@ PaperMediaTag.propTypes = { mediaType: PropTypes.string };
 export function SectionNav({ items, label = "Sections" }) {
   const ref = useRef(null);
   const [active, setActive] = useState(items[0]?.id ?? null);
+  // Each section's dot colour (dark mode), so its chip can show the same one.
+  const [dots, setDots] = useState("");
   const ids = items.map((item) => item.id).join("|");
 
   useEffect(() => {
@@ -69,12 +71,15 @@ export function SectionNav({ items, label = "Sections" }) {
     const update = () => {
       frame = 0;
       const line = viewport.getBoundingClientRect().top + 140;
+      const found = [];
       let current = sectionIds[0];
       for (const id of sectionIds) {
         const element = document.getElementById(id);
+        found.push(element ? getComputedStyle(element).getPropertyValue("--csp-dot").trim() : "");
         if (element && element.getBoundingClientRect().top <= line) current = id;
       }
       setActive(current);
+      setDots(found.join("|"));
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
     update();
@@ -90,10 +95,11 @@ export function SectionNav({ items, label = "Sections" }) {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const dotList = dots.split("|");
   return (
     <nav ref={ref} className="csp-chips is-nav" aria-label={label}>
       {items.map((item) => (
-        <button key={item.id} type="button" className={cn("csp-chip", active === item.id && "is-active")} aria-current={active === item.id ? "true" : undefined} onClick={() => jump(item.id)}>
+        <button key={item.id} type="button" className={cn("csp-chip", active === item.id && "is-active")} style={dotList[items.indexOf(item)] ? { "--csp-dot": dotList[items.indexOf(item)] } : undefined} aria-current={active === item.id ? "true" : undefined} onClick={() => jump(item.id)}>
           {item.label}
         </button>
       ))}
