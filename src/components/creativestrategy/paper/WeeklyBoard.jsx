@@ -192,7 +192,7 @@ export default function WeeklyBoard({ board }) {
             <div className="csp-toolbar">
               <div className="csp-pills" role="group" aria-label="Review status">
                 {STATUSES.map((item) => (
-                  <button key={item.key} type="button" className={cn("csp-pill", status === item.key && "is-active")} aria-pressed={status === item.key} onClick={() => setStatus(item.key)}>
+                  <button key={item.key} type="button" title={item.hint} className={cn("csp-pill", status === item.key && "is-active")} aria-pressed={status === item.key} onClick={() => setStatus(item.key)}>
                     {statusLabel(item.key)}
                     <span>{statusCounts[item.key] || 0}</span>
                   </button>
@@ -308,6 +308,7 @@ function ConceptCard({ idea, open, onToggle, board }) {
   const generatingStatic = generatingStatics.has(idea.id);
   const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
   const rejected = idea.status === "rejected";
+  const archived = idea.status === "archived";
   const approving = updating === `${idea.id}:approved`;
   const rejecting = updating === `${idea.id}:rejected`;
   const resetting = updating === `${idea.id}:pending`;
@@ -321,7 +322,7 @@ function ConceptCard({ idea, open, onToggle, board }) {
   const toggleApproved = () => (approved ? updateStatus(idea.id, "pending") : approve(idea.id));
 
   return (
-    <article className={cn("csp-concept", open && "is-open", approved && "is-approved", rejected && "is-dismissed")}>
+    <article className={cn("csp-concept", open && "is-open", approved && "is-approved", (rejected || archived) && "is-dismissed")}>
       <button
         type="button"
         className={cn("csp-check", approved && "is-checked", checkBusy && "is-busy")}
@@ -358,7 +359,7 @@ function ConceptCard({ idea, open, onToggle, board }) {
       </div>
 
       <div className="csp-concept__actions">
-        {rejected ? (
+        {rejected || archived ? (
           <button type="button" className="csp-btn is-quiet is-small" onClick={() => updateStatus(idea.id, "pending")} disabled={busy}>
             {resetting ? <Loader2 className="animate-spin" /> : <RotateCcw />}
             Restore
@@ -403,7 +404,7 @@ function ConceptCard({ idea, open, onToggle, board }) {
                 Dismiss
               </button>
             )}
-            {(approved || rejected) && (
+            {(approved || rejected || archived) && (
               <button type="button" className="csp-btn is-quiet" onClick={() => updateStatus(idea.id, "pending")} disabled={busy}>
                 {resetting && <Loader2 className="animate-spin" />}
                 Move back to review

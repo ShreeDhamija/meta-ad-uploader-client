@@ -35,6 +35,8 @@ export const STATUSES = [
   { key: "pending", label: "Pending" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Dismissed" },
+  // Set by the server: pending concepts nobody reviewed within 4 weeks.
+  { key: "archived", label: "Archived", hint: "Concepts left pending for 4 weeks move here. Restore one to put it back on the list." },
 ];
 
 export const ANCHOR_LABELS = { iteration: "Iterates on", format_transformation: "Format flip of", big_swing: "Big swing on" };

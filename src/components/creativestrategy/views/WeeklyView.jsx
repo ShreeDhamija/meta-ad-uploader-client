@@ -230,12 +230,13 @@ export default function WeeklyView({ ctx }) {
   const byStatus = inProduct.filter((idea) => (
     status === "pending" ? (idea.status ?? "pending") === "pending"
       : status === "approved" ? idea.status === "approved" || idea.status === "sent_to_inspo"
-        : idea.status === "rejected"
+        : idea.status === status
   ));
   const statusCounts = {
     pending: inProduct.filter((idea) => (idea.status ?? "pending") === "pending").length,
     approved: inProduct.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
     rejected: inProduct.filter((idea) => idea.status === "rejected").length,
+    archived: inProduct.filter((idea) => idea.status === "archived").length,
   };
   const unique = (key) => [...new Set(inProduct.map((idea) => idea[key]).filter(Boolean))];
   const options = {
@@ -483,7 +484,7 @@ function SegmentedFilter({ items, value, onChange, counts, compact = false }) {
   return (
     <div className={`cs-weekly-switcher ${compact ? "is-compact" : ""}`}>
       {items.map((item) => (
-        <button key={item.key} type="button" onClick={() => onChange(item.key)} className={`cs-weekly-switcher__item ${value === item.key ? "is-active" : ""}`}>
+        <button key={item.key} type="button" title={item.hint} onClick={() => onChange(item.key)} className={`cs-weekly-switcher__item ${value === item.key ? "is-active" : ""}`}>
           {item.label} <span>{counts[item.key] || 0}</span>
         </button>
       ))}
@@ -498,6 +499,7 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
   const generatingStatic = generatingStatics.has(idea.id);
   const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
   const rejected = idea.status === "rejected";
+  const archived = idea.status === "archived";
   const approving = updating === `${idea.id}:approved`;
   const rejecting = updating === `${idea.id}:rejected`;
   const resetting = updating === `${idea.id}:pending`;
@@ -511,6 +513,7 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
           {isAnalysisIdea(idea) && <span className="cs-weekly-pill" title={`Developed from the ad analysis idea "${String(idea.referenceSource).replace(/^seed:\s*/i, "")}"`}>From ad analysis gap</span>}
           {approved && <span className="cs-weekly-pill is-status is-approved">Approved</span>}
           {rejected && <span className="cs-weekly-pill is-status">Dismissed</span>}
+          {archived && <span className="cs-weekly-pill is-status" title="Left pending for 4 weeks">Archived</span>}
         </div>
       </header>
 
@@ -559,9 +562,9 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
                 {rejecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CircleX className="h-4 w-4" />} Dismiss
               </button>
             )}
-            {(approved || rejected) && (
+            {(approved || rejected || archived) && (
               <button type="button" onClick={() => updateStatus(idea.id, "pending")} disabled={Boolean(updating)} className="cs-weekly-reset">
-                {resetting ? "Resetting…" : "Reset"}
+                {resetting ? (archived ? "Restoring…" : "Resetting…") : archived ? "Restore" : "Reset"}
               </button>
             )}
           </div>
