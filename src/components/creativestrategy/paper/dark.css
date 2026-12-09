@@ -23,8 +23,8 @@
  *
  * 1. The switch            5. Tags and status colours   9. Classic markup in paper wrappers
  * 2. Tokens                6. Menus outside the root    10. Tailwind colour classes
- * 3. Page and light parts  7. Shell and top bar         11. Charts
- * 4. Buttons and bands     8. Tab one-offs
+ * 3. Page                  7. Shell and top bar         11. Charts
+ * 4. Buttons and bands     8. Tab one-offs              12. Classic screens and popups
  */
 
 /* ── 1. The switch (both modes) ───────────────────────────────────────────── */
@@ -138,7 +138,7 @@ body[data-cs-dark="true"] .csp-scope {
   --csp-orange-sh: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
-/* Native scrollbars and form controls follow. Not on <body>: popups without .csp-scope stay light. */
+/* Native scrollbars and form controls follow. Not on <body>, so a popup from outside this module keeps its own look. */
 .creative-strategy[data-cs-dark="true"],
 body[data-cs-dark="true"] .csp-scope {
   color-scheme: dark;
@@ -170,22 +170,10 @@ body[data-cs-dark="true"] .csp-scope {
   --csp-band-good: #0f5129;
 }
 
-/* ── 3. Page and the parts that stay light ────────────────────────────────── */
+/* ── 3. Page ──────────────────────────────────────────────────────────────── */
 body[data-cs-dark="true"],
 html:has(body[data-cs-dark="true"]) {
   background-color: #1a1816;
-}
-
-/*
- * Not redesigned for paper, so not redesigned for dark either: the sheet
- * around AI Models, the cost popup and onboarding. paper.css gives them the
- * light token values again; here they get light text and native controls.
- */
-[data-cs-dark="true"] .csp-sheet,
-[data-cs-dark="true"] .cs-cost-popup,
-[data-cs-dark="true"] .cs-onboarding {
-  color: var(--csp-ink);
-  color-scheme: light;
 }
 
 /* The scrim behind panels and dialogs needs more weight over a dark page. */
@@ -235,7 +223,7 @@ html:has(body[data-cs-dark="true"]) {
  * The original run buttons (black gradient, white text) keep their look. A
  * lighter edge and a hairline stop them sinking into the dark page.
  */
-[data-cs-dark="true"] :is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button, :is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *),
+[data-cs-dark="true"] :is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button),
 [data-cs-dark="true"] .csp-root .cs-library-split {
   border-color: #6b665f;
   box-shadow: 0 0 0 1px rgba(245, 239, 230, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.4);
@@ -594,15 +582,14 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
 /* ── 10. Tailwind colour classes written in JSX ───────────────────────────── */
 /*
  * Paper views still carry some Tailwind greys, browns and status colours.
- * Inside the dark root and dark popups (never inside the light parts from
- * section 3) each maps to the matching token. Tailwind's classes sit in a
+ * Inside the dark root and dark popups each maps to the matching token. Tailwind's classes sit in a
  * cascade layer, so these win without !important.
  */
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-neutral-900, .text-neutral-800, .text-stone-800, .text-gray-700,
   .text-\[var\(--cs-ink\)\], .text-\[\#3b170b\], .text-\[\#30150a\], .text-\[\#342923\], .text-\[\#3b2c26\],
   .hover\:text-neutral-900:hover
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: var(--csp-ink);
 }
 
@@ -610,126 +597,126 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
   .text-neutral-700, .text-neutral-600, .text-stone-700, .text-stone-600,
   .text-\[\#4f3329\], .text-\[\#4f4039\], .text-\[\#5f524c\], .text-\[\#6d605a\],
   .hover\:text-stone-700:hover
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: var(--csp-ink-70);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-neutral-500, .text-stone-500, .text-gray-500, .text-\[var\(--cs-muted\)\], .text-\[\#8a746c\]
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: var(--csp-ink-60);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-neutral-400, .text-neutral-300, .text-stone-400, .text-gray-400, .text-\[\#c9a891\],
   .disabled\:text-stone-300:disabled
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: var(--csp-ink-45);
 }
 
 /* The classic brown accent reads as the band orange on dark. */
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-\[\#6c3403\], .text-\[\#854413\], .text-\[\#75411d\], .text-\[\#8a2c0a\]
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: #e3a877;
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .decoration-\[\#6c3403\], .hover\:decoration-\[\#6c3403\]:hover
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   text-decoration-color: #e3a877;
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-red-600, .text-red-700, .hover\:text-red-600:hover
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: var(--csp-bad-ink);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-amber-500, .text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: var(--csp-warn-ink);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-emerald-600, .text-emerald-700, .text-green-600, .text-\[\#1f6b3a\]
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: var(--csp-good-ink);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-blue-500, .text-blue-600, .text-blue-700, .text-blue-800
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: #9cc8ea;
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .text-orange-500, .text-orange-600
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   color: var(--csp-danger-ink);
 }
 
 /* Fills. White becomes the raised surface; greys become light tints. */
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .bg-white, .bg-white\/95, .hover\:bg-white:hover, .disabled\:hover\:bg-white:disabled:hover
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   background-color: var(--csp-raised);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .bg-neutral-50, .bg-neutral-50\/70, .bg-stone-50, .bg-gray-50, .bg-white\/70, .bg-white\/50
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   background-color: rgba(245, 239, 230, 0.05);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .bg-neutral-100, .bg-stone-100, .hover\:bg-neutral-50:hover, .hover\:bg-neutral-100:hover, .hover\:bg-gray-50:hover,
   .data-\[selected\=true\]\:bg-gray-100[data-selected="true"]
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   background-color: rgba(245, 239, 230, 0.08);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .bg-neutral-200, .bg-neutral-300, .bg-stone-200, .hover\:bg-neutral-200:hover
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   background-color: rgba(245, 239, 230, 0.14);
 }
 
-:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .bg-amber-50:not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .bg-amber-50 {
   background-color: var(--csp-warn-bg);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .bg-red-50, .hover\:bg-red-50:hover, .bg-\[\#fde8df\]
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   background-color: var(--csp-bad-bg);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .bg-emerald-50, .bg-\[\#e8f6ec\]
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   background-color: var(--csp-good-bg);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .bg-blue-50, .bg-blue-50\/70, .hover\:bg-blue-100:hover
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   background-color: rgba(110, 150, 240, 0.16);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .bg-\[\#ffe9d6\], .bg-\[\#fffaf5\], .bg-\[\#fff3e7\], .bg-\[var\(--cs-cream\)\]
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   background-color: rgba(227, 168, 119, 0.14);
 }
 
 /* The shared scroll area's brown thumb. */
-:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .bg-\[\#6c3403\]\/25:not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .bg-\[\#6c3403\]\/25 {
   background-color: rgba(245, 239, 230, 0.24);
 }
 
-:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .hover\:bg-\[\#6c3403\]\/45:hover:not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .hover\:bg-\[\#6c3403\]\/45:hover {
   background-color: rgba(245, 239, 230, 0.42);
 }
 
@@ -738,27 +725,27 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
   .border-neutral-100, .border-neutral-200, .border-neutral-200\/80, .border-neutral-300,
   .border-gray-200, .border-gray-300, .border-stone-200, .hover\:border-neutral-200:hover,
   .disabled\:border-stone-200:disabled, .divide-gray-100 > *
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   border-color: rgba(245, 239, 230, 0.12);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .border-\[\#6c3403\], .border-\[\#3b170b\], .border-\[rgba\(108\,52\,3\,0\.16\)\]
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   border-color: rgba(227, 168, 119, 0.45);
 }
 
-:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .border-amber-200:not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .border-amber-200 {
   border-color: rgba(229, 189, 114, 0.3);
 }
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) :is(
   .border-red-200, .border-red-400, .border-red-500
-):not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+) {
   border-color: rgba(236, 138, 124, 0.55);
 }
 
-:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .border-blue-100:not(:is(.csp-sheet, .cs-cost-popup, .cs-onboarding) *) {
+:is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .border-blue-100 {
   border-color: rgba(110, 150, 240, 0.28);
 }
 
@@ -783,4 +770,454 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
 
 :is(.csp-root[data-cs-dark="true"], body[data-cs-dark="true"] .csp-scope) .csp-section .cs-top-card .recharts-area-area {
   fill: #e3a877;
+}
+
+/* ── 12. Classic screens and popups ───────────────────────────────────────── */
+/*
+ * Parts that still use classic markup: AI Models, the cost popup, onboarding,
+ * the Insights angle dialogs, the competitor research card. Same layout; only
+ * surfaces, text and borders change. Where classic rules read --cs-* tokens,
+ * those are re-pointed here on the container, so nothing outside it moves.
+ */
+[data-cs-dark="true"] .csp-sheet,
+[data-cs-dark="true"] .csp-root .cs-onboarding,
+[data-cs-dark="true"] .csp-angle-dialog,
+[data-cs-dark="true"] .csp-angle-dialog .cs-angle-ads,
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor {
+  --cs-ink: var(--csp-ink);
+  --cs-text: var(--csp-ink);
+  --cs-muted: var(--csp-ink-60);
+  --cs-surface: var(--csp-surface);
+  --cs-cream: rgba(245, 239, 230, 0.05);
+  --cs-peach: rgba(227, 168, 119, 0.14);
+  --cs-orange-ink: #e3a877;
+  --cs-border: var(--csp-line);
+}
+
+/* AI Models (models.css) inside the sheet. */
+[data-cs-dark="true"] .csp-sheet {
+  box-shadow: var(--csp-card-sh);
+}
+
+[data-cs-dark="true"] .csp-sheet :is(.cs-models, .cs-run-models) {
+  color: var(--csp-ink);
+}
+
+[data-cs-dark="true"] .csp-sheet :is(
+  .cs-model-eyebrow, .cs-model-card-heading > span, .cs-models label > span, .cs-model-selection label > span,
+  .cs-model-price, .cs-model-help, .cs-model-quote p, .cs-model-metrics span, .cs-model-result details,
+  .cs-model-history small, .cs-model-history button > span:last-child, .cs-run-models > summary > span:last-child
+) {
+  color: var(--csp-ink-60);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-env {
+  border-color: rgba(124, 199, 154, 0.3);
+  color: var(--csp-good-ink);
+  background: var(--csp-good-bg);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-tabs {
+  border-bottom-color: var(--csp-line);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-tabs button {
+  color: var(--csp-ink-60);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-tabs button[aria-selected="true"] {
+  border-color: var(--csp-accent);
+  color: var(--csp-ink);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-toggle input {
+  accent-color: var(--csp-accent);
+}
+
+[data-cs-dark="true"] .csp-sheet :is(.cs-model-card, .cs-model-result, .cs-run-models) {
+  border-color: var(--csp-line);
+  background: var(--csp-pop);
+}
+
+[data-cs-dark="true"] .csp-sheet :is(.cs-models, .cs-model-selection) :is(select, input[type="number"], textarea) {
+  border-color: var(--csp-field-line);
+  color: var(--csp-ink);
+  background: var(--csp-field);
+}
+
+[data-cs-dark="true"] .csp-sheet :is(.cs-models, .cs-model-selection) :is(select, textarea):focus,
+[data-cs-dark="true"] .csp-sheet :is(.cs-models, .cs-run-models) button:focus-visible,
+[data-cs-dark="true"] .csp-sheet .cs-run-models > summary:focus-visible {
+  outline-color: var(--csp-accent);
+}
+
+[data-cs-dark="true"] .csp-sheet :is(
+  .cs-model-operation-list, .cs-model-operation-list > div + div, .cs-model-metrics, .cs-model-rating,
+  .cs-model-history button, .cs-run-model-grid > div
+) {
+  border-color: var(--csp-line);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-history button,
+[data-cs-dark="true"] .csp-sheet .cs-model-metrics strong {
+  color: var(--csp-ink);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-secondary {
+  border-color: rgba(245, 239, 230, 0.16);
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-secondary:hover {
+  background: #403b36;
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-error {
+  border-color: rgba(236, 138, 124, 0.35);
+  color: var(--csp-bad-ink);
+  background: var(--csp-bad-bg);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-notice {
+  color: var(--csp-good-ink);
+  background: var(--csp-good-bg);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-quote {
+  border-color: var(--csp-line);
+  background: rgba(245, 239, 230, 0.05);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-result img {
+  background: rgba(245, 239, 230, 0.06);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-model-result pre {
+  background: var(--csp-field);
+}
+
+[data-cs-dark="true"] .csp-sheet .cs-run-model-reset {
+  color: var(--csp-accent);
+}
+
+/* Cost popup: Tailwind greys are handled in section 10; this is the selected range chip. */
+[data-cs-dark="true"] .csp-topbar .cs-cost-popup .bg-neutral-900 {
+  color: var(--csp-on-ink);
+  background-color: #ebe5db;
+}
+
+/* Onboarding card. */
+[data-cs-dark="true"] .csp-root .cs-onboarding {
+  border-color: rgba(245, 239, 230, 0.16);
+  color: var(--csp-ink);
+  background-color: var(--csp-pop);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding__step {
+  border-color: rgba(227, 168, 119, 0.3);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding__dot:not(.is-active) {
+  background: rgba(245, 239, 230, 0.18);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding__dot.is-done {
+  background: rgba(227, 168, 119, 0.5);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding__note {
+  background: rgba(227, 168, 119, 0.12);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding__media {
+  border-color: rgba(227, 168, 119, 0.3);
+  background: rgba(227, 168, 119, 0.08);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding__back {
+  border-color: rgba(245, 239, 230, 0.16);
+  background: var(--csp-raised);
+  box-shadow: none;
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding__back:hover {
+  background: #403b36;
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding__link {
+  color: var(--csp-ink-60);
+  text-decoration-color: rgba(227, 168, 119, 0.6);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box {
+  border-color: rgba(245, 239, 230, 0.2);
+  background: var(--csp-surface);
+  box-shadow: none;
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-find {
+  background: rgba(227, 168, 119, 0.12);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out {
+  border-color: #e3a877;
+  background: rgba(227, 168, 119, 0.2);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box h3 {
+  color: var(--csp-ink);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box li {
+  border-color: rgba(227, 168, 119, 0.3);
+  color: #e3a877;
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out li {
+  background: rgba(245, 239, 230, 0.08);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding .cs-setup-tracker-note {
+  border-color: var(--csp-line);
+  color: var(--csp-ink-70);
+}
+
+/* Insights angle dialogs: classic cards and pills in a paper dialog. */
+[data-cs-dark="true"] .csp-angle-dialog {
+  border-color: transparent;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(245, 239, 230, 0.1);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .text-muted-foreground {
+  color: var(--csp-ink-60);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-top-card {
+  border-color: var(--csp-line);
+  background: var(--csp-surface);
+  box-shadow: none;
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-top-card.is-clickable:hover {
+  border-color: rgba(245, 239, 230, 0.26);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog :is(.cs-top-card__name, .cs-top-card__headline strong, .cs-top-stat strong, .cs-angle-detail__persona, .cs-intel-subsection-title) {
+  color: var(--csp-ink);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog :is(.cs-top-card__headline span, .cs-top-stat span, .cs-top-card__chart > span, .cs-top-age__band em, .cs-top-card__sub, .cs-intel-field-label) {
+  color: var(--csp-ink-60);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-top-age__band b {
+  color: var(--csp-ink-70);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog :is(.cs-top-stat.is-muted strong, .cs-top-card__chart-empty) {
+  color: var(--csp-ink-45);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-top-card__headline > div.is-good { background: var(--csp-good-bg); }
+[data-cs-dark="true"] .csp-angle-dialog .cs-top-card__headline > div.is-bad { background: var(--csp-bad-bg); }
+[data-cs-dark="true"] .csp-angle-dialog :is(.cs-top-card__headline > div.is-good strong, .cs-top-card__sub .is-good) { color: var(--csp-good-ink); }
+[data-cs-dark="true"] .csp-angle-dialog :is(.cs-top-card__headline > div.is-bad strong, .cs-top-card__sub .is-bad) { color: var(--csp-bad-ink); }
+
+[data-cs-dark="true"] .csp-angle-dialog :is(.cs-top-card__stats, .cs-top-card__chart, .cs-angle-ad__why) {
+  border-top-color: var(--csp-line);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-top-age__band i {
+  background: rgba(227, 168, 119, 0.7);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog :is(.cs-top-card__trend, .cs-top-card__fatigue) {
+  border-color: rgba(240, 150, 106, 0.4);
+  color: var(--csp-danger-ink);
+  background: rgba(240, 150, 106, 0.14);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .recharts-area-curve { stroke: #e3a877; }
+[data-cs-dark="true"] .csp-angle-dialog .recharts-area-area { fill: #e3a877; }
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-angle-ad__why {
+  color: var(--csp-ink-70);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-angle-ad__why strong {
+  color: #e3a877;
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-angle-detail__card {
+  border-color: var(--csp-line);
+  background: var(--csp-surface);
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-intel-angle-pill,
+[data-cs-dark="true"] .csp-angle-dialog .cs-intel-attribute-pill.is-tone-0 {
+  border-color: rgba(227, 168, 119, 0.35);
+  color: #e3a877;
+  background: rgba(227, 168, 119, 0.14);
+  box-shadow: none;
+}
+
+[data-cs-dark="true"] .csp-angle-dialog .cs-intel-attribute-pill.is-tone-1 { border-color: rgba(90, 160, 215, 0.35); color: #9cc8ea; background: rgba(90, 160, 215, 0.18); }
+[data-cs-dark="true"] .csp-angle-dialog .cs-intel-attribute-pill.is-tone-2 { border-color: rgba(160, 125, 215, 0.35); color: #cdb7ea; background: rgba(160, 125, 215, 0.18); }
+[data-cs-dark="true"] .csp-angle-dialog .cs-intel-attribute-pill.is-tone-3 { border-color: rgba(124, 199, 154, 0.35); color: var(--csp-good-ink); background: var(--csp-good-bg); }
+[data-cs-dark="true"] .csp-angle-dialog .cs-intel-attribute-pill.is-untested { border-color: rgba(245, 239, 230, 0.3); color: var(--csp-ink-60); }
+
+/* "Turn into a concept" is a dark brown button; on dark it takes the primary face. */
+[data-cs-dark="true"] .csp-angle-dialog .cs-weekly-brief-button {
+  border-color: #ebe5db;
+  color: var(--csp-on-ink);
+  background: #ebe5db;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* The collapsed sidebar's tooltip. */
+[data-cs-dark="true"] .csp-nav-tip {
+  border-color: rgba(245, 239, 230, 0.14);
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+/* Toasts are app-wide and sit outside the root, so they are scoped by <body>. */
+body[data-cs-dark="true"] [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: #37332f;
+  --normal-border: rgba(245, 239, 230, 0.14);
+  --normal-text: #e2dcd3;
+  --success-bg: #2b3a30;
+  --success-border: rgba(124, 199, 154, 0.3);
+  --success-text: #95d6ad;
+  --info-bg: #29333d;
+  --info-border: rgba(90, 160, 215, 0.3);
+  --info-text: #9cc8ea;
+  --warning-bg: #3d3626;
+  --warning-border: rgba(229, 189, 114, 0.3);
+  --warning-text: #e5bd72;
+  --error-bg: #40302a;
+  --error-border: rgba(236, 138, 124, 0.35);
+  --error-text: #f2a497;
+}
+
+body[data-cs-dark="true"] [data-sonner-toaster][data-sonner-theme] [data-sonner-toast] {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+body[data-cs-dark="true"] [data-sonner-toaster][data-sonner-theme] [data-sonner-toast] [data-description] {
+  color: inherit;
+  opacity: 0.82;
+}
+
+body[data-cs-dark="true"] [data-sonner-toaster][data-sonner-theme] [data-sonner-toast] [data-close-button] {
+  border-color: rgba(245, 239, 230, 0.2);
+  color: #e2dcd3;
+  background: #37332f;
+}
+
+/* The competitor research dialog shows the classic competitor card. */
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor {
+  border-color: rgba(245, 239, 230, 0.14);
+  color: var(--csp-ink-70);
+  background: var(--csp-surface);
+  box-shadow: none;
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor:not(.is-orange) > header {
+  background: #4a4540;
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor.is-orange > header {
+  background: #e3a877;
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor :is(.cs-research-fields, .cs-research-field, .cs-research-value-list, .cs-comp-complaint blockquote) {
+  color: var(--csp-ink-70);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor :is(.cs-research-fields strong, .cs-research-callout:not(.is-dark), .cs-comp-reviews) {
+  color: var(--csp-ink);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor :is(.cs-research-field > span, .cs-research-more, .cs-comp-note) {
+  color: var(--csp-ink-60);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor :is(
+  .cs-research-callout:not(.is-dark) > span, .cs-persona-chips span,
+  .cs-comp-complaints > strong, .cs-comp-complaint blockquote a, .cs-comp-complaint__angle
+),
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-research-value-list li::marker {
+  color: #e3a877;
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor :is(.cs-research-callout:not(.is-dark), .cs-persona-chips span) {
+  border-color: rgba(227, 168, 119, 0.28);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-research-callout.is-dark {
+  border-color: rgba(245, 239, 230, 0.14);
+  color: var(--csp-ink);
+  background: #4a4540;
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-research-chips.is-good span {
+  border-color: rgba(124, 199, 154, 0.3);
+  color: var(--csp-good-ink);
+  background: var(--csp-good-bg);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-research-chips.is-bad span {
+  border-color: rgba(236, 138, 124, 0.3);
+  color: var(--csp-bad-ink);
+  background: var(--csp-bad-bg);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-comp-reviews {
+  border-color: var(--csp-line);
+  background: rgba(245, 239, 230, 0.05);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-comp-complaint + .cs-comp-complaint {
+  border-top-color: var(--csp-line);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-comp-complaint blockquote {
+  border-left-color: rgba(227, 168, 119, 0.4);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-comp-tag:not([data-tier]) {
+  border-color: rgba(245, 239, 230, 0.16);
+  color: var(--csp-ink-70);
+  background: var(--csp-raised);
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-research-item {
+  border-color: var(--csp-line);
+  color: var(--csp-ink-70);
+  background: rgba(245, 239, 230, 0.05);
+}
+
+/* Promo pill: its light colours are inline styles, hence !important. */
+[data-cs-dark="true"] :is(.csp-root, .csp-scope) .cs-promo-pill {
+  border-color: rgba(240, 150, 106, 0.4) !important;
+  color: var(--csp-danger-ink) !important;
+  background: rgba(240, 150, 106, 0.14) !important;
+}
+
+/* The logo box's checkerboard (inline style) in two dark greys. */
+[data-cs-dark="true"] .csp-root .cs-logo-checker {
+  background: repeating-conic-gradient(#35312d 0% 25%, #26231f 0% 50%) 0 0 / 16px 16px !important;
+}
+
+/* Fact-check warning over the full-size image preview (a popup on a black scrim). */
+body[data-cs-dark="true"] .cs-image-preview-warnings {
+  border-color: rgba(229, 189, 114, 0.4);
+  color: #e5bd72;
+  background: #3d3626;
 }

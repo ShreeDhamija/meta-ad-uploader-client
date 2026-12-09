@@ -15,7 +15,7 @@ function Tip({ label, show, children }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="right" sideOffset={10} className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-800 shadow-md">{label}</TooltipContent>
+      <TooltipContent side="right" sideOffset={10} className="csp-scope csp-nav-tip rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-800 shadow-md">{label}</TooltipContent>
     </Tooltip>
   );
 }

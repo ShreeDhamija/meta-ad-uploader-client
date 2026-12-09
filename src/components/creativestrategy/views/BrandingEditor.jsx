@@ -185,7 +185,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
 
       <GuidelineCard icon={ImageIcon} title="Logo" description="The mark every static ad uses. Check it's the right one; upload your own if the scraped one is wrong.">
         <div className="flex items-center gap-4">
-          <div className="flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200" style={CHECKERBOARD}>
+          <div className="cs-logo-checker flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200" style={CHECKERBOARD}>
             {logoSrc && brokenLogo !== logoSrc
               ? <img src={logoSrc} alt="Brand logo" className="max-h-full max-w-full object-contain p-2" onError={() => setBrokenLogo(logoSrc)} />
               : <span className="px-2 text-center text-xs text-neutral-500">{logoSrc ? "This logo can't be loaded. Upload the file instead." : "No logo yet"}</span>}

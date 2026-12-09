@@ -940,7 +940,7 @@ function AngleGroups({ groups, ads, onOpenAd, kpi = "cpa" }) {
         })}
       </div>
       <Dialog open={Boolean(selectedAngle)} onOpenChange={(open) => { if (!open) setSelectedAngle(null); }}>
-        <DialogContent disableSlide className={cn("max-w-5xl rounded-[28px] sm:rounded-[28px]", paper ? "bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
+        <DialogContent disableSlide className={cn("max-w-5xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
           <DialogHeader><DialogTitle>{selectedAngle?.name}</DialogTitle><DialogDescription>Ads using this proven angle, highest spend first. Open an ad for its full analysis.</DialogDescription></DialogHeader>
           <CsScrollArea viewportClassName="max-h-[70vh]"><div className="cs-angle-ads pr-3">
             {matchingAds.length ? matchingAds.map((ad, index) => {
@@ -976,7 +976,7 @@ function AngleDetailDialog({ angle, onClose }) {
   const empty = !evidence.research.length && !evidence.gaps.length && !evidence.ideas.length;
   return (
     <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) { setConceptNote(false); onClose(); } }}>
-      <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", paper ? "bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
+      <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && <span className="cs-intel-angle-pill">{humanize(angle.status)}</span>}</div>
           <DialogDescription>{angle && ANGLE_STATUS_HELP[angle.status]?.split(". ")[0]}.</DialogDescription>

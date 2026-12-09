@@ -23,6 +23,7 @@ import CreativeStrategyOnboarding from "./CreativeStrategyOnboarding";
 import "./creative-strategy.css";
 import "./paper/paper.css";
 import "./paper/dark.css";
+import "./paper/dark-neon.css";
 import PaperSidebar from "./paper/PaperSidebar";
 import { BackdropToggle, CsLookContext, DarkToggle, ThemeSwitch, otherTheme, themeLabel, useCsBackdrop, useCsDark, useCsTheme } from "./theme";
 import { JobsProvider } from "./JobsContext";
