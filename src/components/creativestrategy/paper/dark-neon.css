@@ -100,3 +100,13 @@
 [data-cs-dark="true"] .csp-rs-row .csp-rs-row__icon {
   color: var(--csp-dot, #ff9447);
 }
+
+/* The section switcher at the top of a tab: every chip starts with its dot. */
+[data-cs-dark="true"] .csp-chips.is-nav .csp-chip::before {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--csp-dot, #ff9447);
+  content: "";
+}
