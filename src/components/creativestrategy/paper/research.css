@@ -81,7 +81,6 @@
 }
 
 .csp-rs-persona {
-  --csp-rs-tint: #f1edfb;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -93,21 +92,19 @@
   text-align: left;
 }
 
-/* Every other card takes the second pastel. */
-.csp-rs-persona.is-alt {
-  --csp-rs-tint: #edf2fc;
-}
-
 .csp-rs-persona__head {
   display: grid;
   gap: 8px;
-  padding: 14px 18px 13px;
-  border-bottom: 1px solid rgba(38, 33, 28, 0.07);
-  background: var(--csp-rs-tint);
+  margin: 6px 6px 0;
+  padding: 12px 14px 12px;
+  border-radius: 15px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
 }
 
 .csp-rs-persona__head h3 {
-  color: var(--csp-ink);
+  color: inherit;
   font-size: 15.5px;
   font-weight: 700;
   line-height: 21px;
@@ -115,12 +112,19 @@
   overflow-wrap: anywhere;
 }
 
-/* Neutral pills turn white on the tint. */
-.csp-rs-persona__head .csp-tag.is-plain,
-.csp-rs-persona__head .csp-tag:not([class*="is-"]) {
-  color: var(--csp-ink-70);
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+/* Every pill on the band takes the band's own pill colours. */
+.csp-rs-persona__head .csp-tag,
+.csp-rs-persona__head .csp-tag[class*="is-"],
+.csp-rs-dialog__head:not(.csp-rs-prose) .csp-tag,
+.csp-rs-dialog__head:not(.csp-rs-prose) .csp-tag[class*="is-"] {
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
+}
+
+.csp-rs-persona__head .csp-tag svg,
+.csp-rs-dialog__head:not(.csp-rs-prose) .csp-tag svg {
+  color: var(--csp-band-good);
 }
 
 .csp-rs-persona__body {
@@ -1585,13 +1589,30 @@
 /* Dialogs: a tinted heading band with the title and its pills. */
 .csp-rs-dialog__head {
   gap: 8px;
-  padding: 18px 56px 16px 24px;
-  border-bottom-color: rgba(38, 33, 28, 0.07);
-  background: #f1edfb;
+  margin: 8px 8px 0;
+  padding: 16px 52px 15px 18px;
+  border-bottom: 0;
+  border-radius: 18px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
 }
 
 .csp-rs-dialog__head.csp-rs-prose {
+  margin: 0;
+  border-bottom: 1px solid rgba(38, 33, 28, 0.07);
+  border-radius: 0;
+  color: inherit;
   background: var(--csp-wash);
+  box-shadow: none;
+}
+
+.csp-dialog .csp-rs-dialog__head:not(.csp-rs-prose) h2 {
+  color: inherit;
+}
+
+.csp-dialog .csp-rs-dialog__head:not(.csp-rs-prose) .csp-rs-dialog__lede {
+  color: var(--csp-band-sub);
 }
 
 .csp-dialog .csp-rs-dialog__head h2 {
@@ -1608,9 +1629,7 @@
   line-height: 1.5;
 }
 
-.csp-rs-dialog__head .csp-tag.is-plain {
-  background: #fff;
-}
+
 
 .csp-rs-dialog__body {
   gap: 20px;
@@ -1908,23 +1927,32 @@
 }
 
 .csp-rs-prose:not(#_) .cs-research-competitor {
-  --csp-rs-tint: #e4f6f1;
   overflow: hidden;
   border-radius: 18px;
   background: #fff;
   box-shadow: var(--csp-card-sh);
 }
 
-.csp-rs-prose:not(#_) .cs-research-competitor.is-orange {
-  --csp-rs-tint: #fcf5dd;
-}
-
 .csp-rs-prose:not(#_) .cs-research-competitor > header,
 .csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header {
   gap: 6px;
-  padding: 13px 18px 12px;
-  border-bottom: 1px solid rgba(38, 33, 28, 0.07);
-  background: var(--csp-rs-tint);
+  margin: 6px 6px 0;
+  padding: 11px 14px 11px;
+  border-bottom: 0;
+  border-radius: 14px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor > header h5,
+.csp-rs-prose:not(#_) .cs-research-competitor > header a {
+  color: inherit;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor > header > p,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header > p {
+  color: var(--csp-band-sub);
 }
 
 .csp-rs-prose:not(#_) .cs-research-competitor__title h5 {
@@ -1952,8 +1980,9 @@
 .csp-rs-prose:not(#_) .cs-research-competitor__tags span,
 .csp-rs-prose:not(#_) .cs-research-competitor.is-orange .cs-research-competitor__tags span {
   padding: 1px 9px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
   font-size: 12px;
   font-weight: 500;
 }

@@ -3,7 +3,7 @@
 // generate and review actions. Weekly Strategy and Summary both use it, so a
 // concept reads the same in both places.
 import PropTypes from "prop-types";
-import { CircleCheck, CircleX, ClipboardList, ImagePlus, Loader2, RotateCcw } from "lucide-react";
+import { CircleCheck, CircleX, ClipboardList, FileText, ImagePlus, Loader2, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FactWarnings } from "../FactWarnings";
 import { AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, isAnalysisIdea, productionKey } from "../views/weekly-parts";
@@ -96,7 +96,12 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
 
         {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
         {brief && <FactWarnings brief={brief} className="csp-concept__warnings" />}
-        {brief && <Brief brief={brief} />}
+        {brief && (
+          <section className="csp-cc__brief csp-band-orange">
+            <header className="csp-band"><FileText aria-hidden="true" />Brief and script</header>
+            <Brief brief={brief} />
+          </section>
+        )}
       </div>
     </article>
   );

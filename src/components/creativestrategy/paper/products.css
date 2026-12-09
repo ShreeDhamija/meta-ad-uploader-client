@@ -27,7 +27,6 @@
 
 /* Product card: tinted heading band, three shortcuts, created line. */
 .csp-pr-card {
-  --csp-pr-band: var(--csp-wash);
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -43,23 +42,25 @@
   box-shadow: 0 6px 18px rgba(38, 33, 28, 0.1), 0 0 0 1px rgba(38, 33, 28, 0.07);
 }
 
-/* The product the other tabs are working on: purple band and ring. */
+/* The product the other tabs are working on: brown band and ring (the rest are orange). */
 .csp-pr-card.is-active {
-  --csp-pr-band: var(--csp-accent-soft);
-  box-shadow: 0 2px 6px rgba(104, 77, 149, 0.16), 0 0 0 2px var(--csp-accent);
+  box-shadow: 0 2px 6px rgba(49, 11, 0, 0.14), 0 0 0 2px var(--csp-brown);
 }
 
 .csp-pr-card.is-active:hover {
-  box-shadow: 0 8px 20px rgba(104, 77, 149, 0.2), 0 0 0 2px var(--csp-accent);
+  box-shadow: 0 8px 20px rgba(49, 11, 0, 0.18), 0 0 0 2px var(--csp-brown);
 }
 
 .csp-pr-card__head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 12px 12px 16px;
-  border-bottom: 1px solid rgba(38, 33, 28, 0.07);
-  background: var(--csp-pr-band);
+  margin: 6px 6px 0;
+  padding: 10px 10px 10px 14px;
+  border-radius: 15px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
 }
 
 /* Star + name: click to make this the selected product. */
@@ -72,7 +73,7 @@
   padding: 2px 0;
   border: 0;
   border-radius: 8px;
-  color: var(--csp-ink);
+  color: inherit;
   background: transparent;
   font-size: 16px;
   font-weight: 700;
@@ -93,7 +94,7 @@
 }
 
 .csp-pr-card__name:focus-visible {
-  outline: 2px solid var(--csp-accent);
+  outline: 2px solid currentColor;
   outline-offset: 3px;
 }
 
@@ -101,18 +102,18 @@
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  color: var(--csp-ink-45);
+  color: var(--csp-band-sub);
   transition: color 150ms ease, transform 200ms var(--csp-ease);
 }
 
 .csp-pr-card__name:hover .csp-pr-star {
-  color: var(--csp-accent);
+  color: var(--csp-band-ink);
   transform: scale(1.1);
 }
 
 .csp-pr-card.is-active .csp-pr-star {
-  color: var(--csp-accent);
-  fill: var(--csp-accent);
+  color: var(--csp-orange);
+  fill: var(--csp-orange);
 }
 
 .csp-pr-card__links {

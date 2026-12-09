@@ -202,9 +202,6 @@
   transition: opacity 200ms ease;
 }
 
-.csp-lb-col.is-hook { --csp-lb-tint: #edf2fc; }
-.csp-lb-col.is-headline { --csp-lb-tint: #f1edfb; }
-.csp-lb-col.is-primary_text { --csp-lb-tint: #e4f6f1; }
 
 .csp-lb-col.is-dimmed {
   opacity: 0.45;
@@ -219,8 +216,15 @@
 .csp-lb-col__head {
   padding: 11px 16px 12px;
   border-radius: 16px;
-  background: var(--csp-lb-tint);
-  box-shadow: var(--csp-card-ring);
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
+}
+
+.csp-lb-col__head .csp-tag.is-accent {
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
 }
 
 .csp-lb-col__title {
@@ -231,7 +235,7 @@
 }
 
 .csp-lb-col__title h2 {
-  color: var(--csp-ink);
+  color: inherit;
   font-size: 16px;
   font-weight: 700;
   line-height: 22px;
@@ -242,9 +246,9 @@
   min-width: 26px;
   padding: 0 8px;
   border-radius: 999px;
-  color: var(--csp-ink-70);
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
@@ -254,7 +258,7 @@
 
 .csp-lb-col__head p {
   margin-top: 2px;
-  color: var(--csp-ink-60);
+  color: var(--csp-band-sub);
   font-size: 12.5px;
   line-height: 1.4;
 }

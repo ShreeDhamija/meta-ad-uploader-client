@@ -1629,25 +1629,29 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   gap: 10px;
   padding: 0 14px 0 18px;
   border-radius: 999px;
+  border-color: transparent !important;
   color: var(--csp-ink-70);
-  background-color: rgba(255, 255, 255, 0.5) !important;
+  background-color: rgba(255, 255, 255, 0.78) !important;
+  box-shadow: var(--csp-card-sh);
   font-size: 14px;
   font-weight: 400;
   letter-spacing: -0.01em;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:hover:not(:disabled),
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-state="open"] {
   color: var(--csp-ink);
-  background-color: rgba(255, 255, 255, 0.9) !important;
+  background-color: #fff !important;
+  box-shadow: var(--csp-raise);
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:disabled,
 .creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-disabled] {
   border-color: transparent !important;
   color: var(--csp-ink-45) !important;
-  background-color: rgba(255, 255, 255, 0.28) !important;
+  background-color: rgba(255, 255, 255, 0.4) !important;
+  box-shadow: var(--csp-card-ring);
   opacity: 1;
 }
 
@@ -1662,18 +1666,21 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   min-height: 40px;
   padding: 0 14px 0 16px;
   border-radius: 999px;
+  border-color: transparent !important;
   color: var(--csp-ink-70);
-  background: rgba(255, 255, 255, 0.5) !important;
+  background: rgba(255, 255, 255, 0.78) !important;
+  box-shadow: var(--csp-card-sh);
   font-size: 13px;
   font-weight: 400;
   letter-spacing: -0.01em;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control:hover,
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control[aria-expanded="true"] {
   color: var(--csp-ink);
-  background: rgba(255, 255, 255, 0.9) !important;
+  background: #fff !important;
+  box-shadow: var(--csp-raise);
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-error {
@@ -3213,6 +3220,66 @@ html body #root .creative-strategy button.csp-select:focus {
   --csp-raise-hover: 0 3px 8px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.12);
   --csp-good: #1c8a4c;
   --csp-bad: #d1493a;
+  /* Heading bands: the classic brown and orange, raised like the primary button. */
+  --csp-brown: #310b00;
+  --csp-orange: #ffbe85;
+  --csp-brown-sh: 0 1px 2px rgba(49, 11, 0, 0.36), 0 4px 10px rgba(49, 11, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --csp-orange-sh: 0 1px 2px rgba(108, 52, 3, 0.26), 0 4px 10px rgba(108, 52, 3, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* A brown band (default) or an orange one; everything on it reads from these. */
+.csp-band-brown,
+.csp-cc,
+.csp-rs-persona,
+.csp-pr-card.is-active,
+.csp-rs-prose:not(#_) .cs-research-competitor {
+  --csp-band-bg: var(--csp-brown);
+  --csp-band-sh: var(--csp-brown-sh);
+  --csp-band-ink: #fff;
+  --csp-band-sub: rgba(255, 255, 255, 0.74);
+  --csp-band-pill-bg: rgba(255, 255, 255, 0.14);
+  --csp-band-pill-ink: #fff;
+  --csp-band-pill-ring: rgba(255, 255, 255, 0.2);
+  --csp-band-good: #8fe3ae;
+}
+
+.csp-band-orange,
+.csp-rs-persona.is-alt,
+.csp-pr-card,
+.csp-lb-col,
+.csp-rs-dialog,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange {
+  --csp-band-bg: var(--csp-orange);
+  --csp-band-sh: var(--csp-orange-sh);
+  --csp-band-ink: #30150a;
+  --csp-band-sub: #6c3403;
+  --csp-band-pill-bg: rgba(255, 255, 255, 0.58);
+  --csp-band-pill-ink: #4a2410;
+  --csp-band-pill-ring: rgba(108, 52, 3, 0.16);
+  --csp-band-good: #166534;
+}
+
+/* The band itself: a raised block sitting inside the top of its card. */
+.csp-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+}
+
+.csp-band svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 .csp-card,
@@ -3282,7 +3349,7 @@ html body #root .creative-strategy button.csp-select:focus {
 }
 
 .csp-btn.is-primary {
-  --csp-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(38, 33, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --csp-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(38, 33, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   box-shadow: var(--csp-sh);
 }
 
@@ -3504,11 +3571,6 @@ html body #root .creative-strategy button.csp-select:focus {
   box-shadow: var(--csp-card-sh);
 }
 
-.csp-cc.tier-iteration { --csp-cc-tint: #edf2fc; }
-.csp-cc.tier-format_transformation { --csp-cc-tint: #f1edfb; }
-.csp-cc.tier-inspired { --csp-cc-tint: #fceef5; }
-.csp-cc.tier-big_swing { --csp-cc-tint: #fcf5dd; }
-.csp-cc.tier-net_new { --csp-cc-tint: #e4f6f1; }
 
 .csp-concept.csp-cc.is-approved {
   box-shadow: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1.5px rgba(28, 138, 76, 0.45);
@@ -3524,23 +3586,55 @@ html body #root .creative-strategy button.csp-select:focus {
 .csp-cc__head {
   display: grid;
   gap: 8px;
-  padding: 14px 18px 13px;
-  border-bottom: 1px solid rgba(38, 33, 28, 0.07);
-  background: var(--csp-cc-tint);
+  margin: 6px 6px 0;
+  padding: 12px 14px 12px;
+  border-radius: 15px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
 }
 
 .csp-cc__head h3 {
-  color: var(--csp-ink);
+  color: inherit;
   font-size: 15.5px;
   font-weight: 700;
   line-height: 21px;
   letter-spacing: -0.015em;
 }
 
+.csp-cc__head .csp-tag,
 .csp-cc__head .csp-tag.is-plain,
-.csp-cc__head .csp-tag[class*="tier-"] {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(38, 33, 28, 0.1);
+.csp-cc__head .csp-tag[class*="tier-"],
+.csp-cc__head .csp-tag[class*="is-"] {
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
+}
+
+.csp-cc__head .csp-tag.is-good svg {
+  color: var(--csp-band-good);
+}
+
+/* Generated brief and script: its own block under an orange band. */
+.csp-cc__brief {
+  margin-top: 14px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--csp-wash);
+  box-shadow: var(--csp-card-ring);
+}
+
+.csp-concept.csp-cc .csp-cc__brief .cs-weekly-brief-result {
+  margin-top: 0;
+  padding: 12px 11px 10px;
+  background: transparent;
+}
+
+.csp-cc__brief .cs-weekly-brief-result > div > p:first-child {
+  margin-bottom: 2px;
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .csp-cc__body {
