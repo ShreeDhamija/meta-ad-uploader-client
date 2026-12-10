@@ -44,7 +44,6 @@ const CONTEXT_HINTS = {
 // Paper look: pain points and pricing share a row; the two long cards follow.
 const PAPER_CONTEXT_ORDER = ["features", "benefits", "pain_points", "pricing", "testimonials", "customer_avatars"];
 const EDIT_SECTIONS = [
-  { id: "cs-pr-ads", label: "Ads" },
   { id: "cs-pr-brand", label: "Brand guidelines" },
   { id: "cs-pr-context", label: "Product context" },
   { id: "cs-pr-packaging", label: "Packaging" },
@@ -397,6 +396,7 @@ export default function ProductsView({ ctx }) {
               <ArrowLeft aria-hidden="true" /> All products
             </button>
             {selectedProduct && (
+              <div className="csp-pr-edit__top">
               <div className="min-w-0">
                 <h2 className="csp-pr-edit__name">{selectedProduct.name}</h2>
                 {selectedProduct.url && (
@@ -413,18 +413,18 @@ export default function ProductsView({ ctx }) {
                   </div>
                 )}
               </div>
+              <aside id="cs-pr-ads" className="csp-card csp-pr-edit__scope">
+                <h3>Ads for this product</h3>
+                <p className="csp-hint">Say which of the account&apos;s ads belong to this product. It is applied to every run; run Analysis in Insights to rebuild with a new scope.</p>
+                <AdScopeControl scope={selectedProduct} onSave={saveProductScope} />
+              </aside>
+              </div>
             )}
           </div>
           <div className="csp-toolbar">
             <SectionNav items={EDIT_SECTIONS} label="Product sections" />
           </div>
           <div className="csp-sections">
-            {selectedProduct && (
-              <PaperSection id="cs-pr-ads" title="Ads for this product" card
-                description="Say which of the account's ads belong to this product. It is applied to every run; run Analysis in Insights to rebuild with a new scope.">
-                <AdScopeControl scope={selectedProduct} onSave={saveProductScope} />
-              </PaperSection>
-            )}
             {!adding && err && <ErrorBanner message={err} />}
             {/* Brand guidelines, then context and packaging, then the image library. */}
             <BrandingEditor clientId={selectedBrandId} productId={selectedProductId} productName={selectedProduct?.name} setUnsavedChanges={ctx.setUnsavedChanges} onGuidelines={setBrandNotes}>

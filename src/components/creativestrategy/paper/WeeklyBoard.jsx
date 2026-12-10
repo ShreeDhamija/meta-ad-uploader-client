@@ -13,7 +13,9 @@ import { cn } from "@/lib/utils";
 import RunBy from "../run-by";
 import RunModelControls from "../RunModelControls";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { PaperEmpty } from "./parts";
+import { FilterChips, PaperEmpty } from "./parts";
+import { FilterDropdown } from "../views/CompetitorAds";
+import "./inspiration.css";
 import PaperConceptCard from "./ConceptCard";
 import { PRODUCTION_NOTES, STATUSES, UGC_FILTER } from "../views/weekly-parts";
 import "./weekly.css";
@@ -29,6 +31,8 @@ const FILTERS = [
 const readable = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 // Not shown: the run's sizing note when it only says the account's currency is unknown.
 const CURRENCY_NOTE = /currency is not known/i;
+const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
+const filterLabel = (key, value) => (key === "production" ? productionLabel(value) : key === "format" || key === "awareness" ? readable(value) : value);
 const productionLabel = (value) => (value === UGC_FILTER ? "UGC (creator shoot)" : PRODUCTION_NOTES[value]?.label ?? value);
 
 /** Two columns of cards, one when the board is narrow. Follows the board's own width. */
@@ -74,7 +78,15 @@ export default function WeeklyBoard({ board }) {
   const percent = latestWeek.total ? Math.round((latestWeek.reviewed / latestWeek.total) * 100) : 0;
   const currentTab = conceptTabs.find((item) => item.key === activeGroup);
   const otherTab = conceptTabs.find((item) => item.key !== activeGroup);
-  const activeFilterCount = Object.values(filters).filter((value) => value !== "all").length + (activeProduct ? 1 : 0);
+  const activeFilterCount = Object.values(filters).reduce((count, value) => count + pickedOf(value).length, 0) + (activeProduct ? 1 : 0);
+  // Every filter that is on, as a removable pill under the toolbar.
+  const filterChips = [
+    ...(activeProduct ? [{ key: "product", label: `Product: ${(board.products || []).find((product) => product.id === activeProduct)?.name || "Selected"}`, onRemove: () => setProductFilter("all") }] : []),
+    ...FILTERS.flatMap(([key, label]) => pickedOf(filters[key]).map((value) => ({
+      key: `${key}:${value}`, label: `${label}: ${filterLabel(key, value)}`,
+      onRemove: () => setFilters((current) => { const left = pickedOf(current[key]).filter((item) => item !== value); return { ...current, [key]: left.length ? left : "all" }; }),
+    }))),
+  ];
   const narrowed = filtersActive || tier !== "all";
   const resetNarrowing = () => { clearFilters(); setTier("all"); };
   // Types with no concepts on the page are left out of the dropdown.
@@ -269,16 +281,8 @@ export default function WeeklyBoard({ board }) {
                     {/* A filter with nothing to pick on this page is left out. */}
                     {FILTERS.filter(([key]) => (pageOptions[key] || []).length > 0).map(([key, label]) => (
                       <div key={key} className="csp-wk-field">
-                        <span>{label}</span>
-                        <Select value={filters[key]} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
-                          <SelectTrigger className="csp-pick" aria-label={label}><SelectValue /></SelectTrigger>
-                          <SelectContent className="cs-select-content bg-white">
-                            <SelectItem value="all">All</SelectItem>
-                            {pageOptions[key].map((value) => (
-                              <SelectItem key={value} value={value}>{key === "production" ? productionLabel(value) : key === "format" || key === "awareness" ? readable(value) : value}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <FilterDropdown label={label} options={pageOptions[key].map((value) => ({ value, label: filterLabel(key, value) }))}
+                          selected={pickedOf(filters[key])} onChange={(list) => setFilters((current) => ({ ...current, [key]: list.length ? list : "all" }))} />
                       </div>
                     ))}
                     <p className="csp-wk-pop__foot">{shown.length} concept{shown.length === 1 ? "" : "s"} shown</p>
@@ -287,6 +291,7 @@ export default function WeeklyBoard({ board }) {
               </div>
             </div>
           )}
+          {hasIdeas && <FilterChips chips={filterChips} onClear={clearFilters} />}
           {hasIdeas && currentTab?.hint && <p className="csp-wtabs__hint csp-wk-hint">{currentTab.hint}</p>}
 
           <div className="csp-weekly__board">{cards()}</div>

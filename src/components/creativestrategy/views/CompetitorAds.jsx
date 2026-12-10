@@ -443,7 +443,7 @@ export function FilterDropdown({ label, options, selected, onChange, format = hu
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={empty}>
         <button type="button" className={`${paper ? "csp-pick csp-is-filter" : "cs-comp-filter"} ${selected.length ? "is-active" : ""}`}>
-          {paper ? <span>{label}</span> : label}{selected.length > 0 && <b>{selected.length}</b>}<ChevronDown className="h-3.5 w-3.5" />
+          {paper ? <span>{label}</span> : label}{selected.length > 0 && (paper ? <span className="csp-btn__count">{selected.length}</span> : <b>{selected.length}</b>)}<ChevronDown className="h-3.5 w-3.5" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className={`cs-select-content cs-comp-options ${paper ? "csp-is-menu " : ""}max-h-80 overflow-y-auto bg-white`}>
@@ -452,10 +452,11 @@ export function FilterDropdown({ label, options, selected, onChange, format = hu
           const on = selected.includes(o.value);
           return (
             <DropdownMenuItem key={o.value} className="cs-comp-option" role="menuitemcheckbox" aria-checked={on} onSelect={(e) => { e.preventDefault(); toggle(o.value); }}>
+              {paper && <span className="csp-checkbox" aria-hidden="true">{on && <Check />}</span>}
               {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
               <span className="flex-1">{o.label || format(o.value)}</span>
               {o.count != null && <span className="cs-comp-option__count">{o.count}</span>}
-              <Check className={`h-3.5 w-3.5 shrink-0 ${on ? "" : "invisible"}`} />
+              {!paper && <Check className={`h-3.5 w-3.5 shrink-0 ${on ? "" : "invisible"}`} />}
             </DropdownMenuItem>
           );
         })}

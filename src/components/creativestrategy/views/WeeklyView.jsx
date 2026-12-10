@@ -23,6 +23,8 @@ import { FactWarnings } from "../FactWarnings";
 
 const isActive = (job) => job.status == null || job.status === "queued" || job.status === "running";
 
+// A filter is "all", one value (classic look) or a list of values (paper look).
+const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
 const ALL_FILTERS = { persona: "all", angle: "all", format: "all", awareness: "all", production: "all" };
 const IDEA_PAGE = 200;
 
@@ -256,7 +258,7 @@ export default function WeeklyView({ ctx }) {
     production: (idea, value) => (value === UGC_FILTER ? isUgcShoot(idea) : productionKey(idea.productionNote) === value),
   };
   // `skip` leaves one filter out, to list the values that filter could still pick.
-  const passesFilters = (idea, skip = null) => Object.keys(filterTests).every((key) => key === skip || filters[key] === "all" || filterTests[key](idea, filters[key]));
+  const passesFilters = (idea, skip = null) => Object.keys(filterTests).every((key) => key === skip || pickedOf(filters[key]).length === 0 || pickedOf(filters[key]).some((value) => filterTests[key](idea, value)));
   const filtered = byStatus.filter((idea) => passesFilters(idea));
   // "Built on your ads" / "Fresh concepts" tabs. Counts follow the status and
   // filters but not the concept type, which lives inside a tab.
@@ -277,7 +279,7 @@ export default function WeeklyView({ ctx }) {
   const pageValues = (key, values) => {
     const pool = inProduct.filter((idea) => onPage(idea, key));
     const found = values(pool);
-    return filters[key] !== "all" && !found.includes(filters[key]) ? [...found, filters[key]] : found;
+    return [...found, ...pickedOf(filters[key]).filter((value) => !found.includes(value))];
   };
   const uniqueIn = (field) => (pool) => [...new Set(pool.map((idea) => idea[field]).filter(Boolean))];
   const pageOptions = {
@@ -310,7 +312,7 @@ export default function WeeklyView({ ctx }) {
   const nextRunLabel = nextRunAt ? new Date(nextRunAt).toLocaleString("en-AU", {
     timeZone: schedule.timeZone, dateStyle: "medium", timeStyle: "short",
   }) : null;
-  const filtersActive = Object.values(filters).some((value) => value !== "all") || Boolean(activeProduct);
+  const filtersActive = Object.values(filters).some((value) => pickedOf(value).length > 0) || Boolean(activeProduct);
   const clearFilters = () => { setFilters(ALL_FILTERS); setProductFilter("all"); };
   const unassigned = showProductFilter ? ideas.filter((idea) => !(idea.productIds || []).length).length : 0;
   const weeklyPhase = weeklyJob?.progress?.phase;
@@ -405,7 +407,7 @@ export default function WeeklyView({ ctx }) {
                     ["awareness", "Awareness", options.awareness],
                     ["production", "Production", options.production],
                   ].map(([key, label, values]) => (
-                    <Select key={key} value={filters[key]} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
+                    <Select key={key} value={pickedOf(filters[key])[0] ?? "all"} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
                       <SelectTrigger className="cs-weekly-filter-select w-full px-3">
                         <SelectValue placeholder={label} />
                       </SelectTrigger>

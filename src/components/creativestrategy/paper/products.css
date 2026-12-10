@@ -1876,3 +1876,37 @@ button.csp-pr-bigswatch.is-add {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* ── Round 6: the product's link and summary on the left, its ad filter on the right ── */
+.csp-pr-edit__top {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
+  align-items: start;
+  gap: 20px 32px;
+}
+
+.csp-pr-edit__scope {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+}
+
+.csp-pr-edit__scope h3 {
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.015em;
+}
+
+.csp-pr-edit__scope .csp-hint {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .csp-pr-edit__top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

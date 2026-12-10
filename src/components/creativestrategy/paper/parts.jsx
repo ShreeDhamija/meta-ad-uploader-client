@@ -22,6 +22,22 @@ export function PaperSection({ id, title, description, actions, children, card =
 }
 PaperSection.propTypes = { id: PropTypes.string, title: PropTypes.string.isRequired, description: PropTypes.node, actions: PropTypes.node, children: PropTypes.node, card: PropTypes.bool };
 
+/** The filters that are on, as small pills with an × each: [{ key, label, onRemove }]. */
+export function FilterChips({ chips, onClear }) {
+  if (!chips.length) return null;
+  return (
+    <div className="csp-fchips" role="group" aria-label="Active filters">
+      {chips.map((chip) => (
+        <button key={chip.key} type="button" className="csp-fchip" onClick={chip.onRemove} title="Remove this filter" aria-label={`Remove filter: ${chip.label}`}>
+          <span>{chip.label}</span><i aria-hidden="true">×</i>
+        </button>
+      ))}
+      {onClear && chips.length > 1 && <button type="button" className="csp-fchips__clear" onClick={onClear}>Clear all</button>}
+    </div>
+  );
+}
+FilterChips.propTypes = { chips: PropTypes.array.isRequired, onClear: PropTypes.func };
+
 /** Headline numbers, one white tile each: [[label, value], …]. */
 export function StatTiles({ items }) {
   return (

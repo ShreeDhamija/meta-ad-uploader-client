@@ -198,3 +198,13 @@
   color: var(--csp-ink-60);
   font-size: 12px;
 }
+
+/* Filters popup: each filter is a checkbox dropdown as wide as the popup. */
+.csp-wk-pop .csp-wk-field button.csp-pick.csp-is-filter {
+  justify-content: flex-start;
+}
+
+.csp-wk-pop .csp-wk-field button.csp-pick.csp-is-filter > span:first-child {
+  flex: 1;
+  text-align: left;
+}

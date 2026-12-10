@@ -1333,10 +1333,10 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
     </div>
   ) : dated ? (
     <div className="csp-gn-days">
-      {pendingGallery && <section><h3 className="csp-gn-day">Generating <span>{pending.reduce((count, ratios) => count + ratios.length, 0)}</span></h3>{pendingGallery}</section>}
+      {pendingGallery && <section><h3 className="csp-gn-day">Generating <span>({pending.reduce((count, ratios) => count + ratios.length, 0)})</span></h3>{pendingGallery}</section>}
       {byDay(Array.from(groups), ([, group]) => group[0]?.createdAt).map(([label, dayGroups]) => (
         <section key={label}>
-          <h3 className="csp-gn-day">{label} <span>{dayGroups.reduce((count, [, group]) => count + group.length, 0)}</span></h3>
+          <h3 className="csp-gn-day">{label} <span>({dayGroups.reduce((count, [, group]) => count + group.length, 0)})</span></h3>
           <div className="csp-gn-gallery">{dayGroups.map(renderGroup)}</div>
         </section>
       ))}
@@ -1698,7 +1698,7 @@ export function TextResultsGrid({ entries, highlight = null, dated = false, onGe
       <div className="csp-gn-days">
         {byDay(entries, (entry) => entry.createdAt).map(([label, dayEntries]) => (
           <section key={label}>
-            <h3 className="csp-gn-day">{label} <span>{dayEntries.length}</span></h3>
+            <h3 className="csp-gn-day">{label} <span>({dayEntries.length})</span></h3>
             {masonry(dayEntries)}
           </section>
         ))}

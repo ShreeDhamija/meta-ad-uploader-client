@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import { humanize } from "../JsonView";
+import { FilterChips } from "../paper/parts";
 import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON, SignalInfo } from "./CompetitorAds";
 import CompetitorBrandPanel from "./CompetitorBrandPanel";
 import { MEDIA_LABEL, TIER_LABEL } from "../competitor-labels";
@@ -276,6 +277,17 @@ export default function InspirationView({ ctx }) {
   const activeFilterCount = Object.values(filters).reduce((n, list) => n + list.length, 0) + (search ? 1 : 0) + (starredOnly && !swipe ? 1 : 0);
   const analyzedOnly = ANALYSIS_FILTERS.some((key) => filters[key].length > 0);
   const clearFilters = () => { setFilters(EMPTY_FILTERS); setQuery(""); setSearch(""); setStarredOnly(false); };
+  // Paper: every filter that is on, as a removable pill under the toolbar.
+  const FILTER_NAMES = { media: "Media", format: "Format", hook: "Hook", awareness: "Awareness", tier: "Tier", status: "Status" };
+  const chipText = (key, value) => (key === "media" ? MEDIA_LABEL[value] : key === "tier" ? TIER_LABEL[value] : null) || (key === "format" ? value : String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase()));
+  const filterChips = [
+    ...(starredOnly && !swipe ? [{ key: "starred", label: "Starred", onRemove: () => setStarredOnly(false) }] : []),
+    ...Object.entries(filters).flatMap(([key, list]) => list.map((value) => ({
+      key: `${key}:${value}`, label: `${FILTER_NAMES[key] || key}: ${chipText(key, value)}`,
+      onRemove: () => setFilters((prev) => ({ ...prev, [key]: prev[key].filter((item) => item !== value) })),
+    }))),
+    ...(search ? [{ key: "search", label: `Search: ${search}`, onRemove: () => { setQuery(""); setSearch(""); } }] : []),
+  ];
   const hasBrands = tracked.brands.length > 0;
   const selectedBrandRow = swipe ? undefined : tracked.brands.find((b) => b.brandId === brandFilter);
 
@@ -423,9 +435,10 @@ export default function InspirationView({ ctx }) {
               </div>
             )}
 
+            {!allTimeOn && <FilterChips chips={filterChips} onClear={clearFilters} />}
+
             <div className="csp-is-summary">
               <span>{summaryLine}</span>
-              {!allTimeOn && activeFilterCount > 0 && <button type="button" className="csp-btn is-quiet is-small" onClick={clearFilters}>Clear filters</button>}
             </div>
 
             {gridLoading ? <PaperGridSkeleton count={allTimeOn ? 8 : 12} /> : nothingToShow ? emptyGridState : (

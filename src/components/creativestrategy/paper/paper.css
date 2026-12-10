@@ -285,7 +285,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
 
 .csp-nav__heading {
   padding: 0 10px 4px;
-  color: var(--csp-ink-70);
+  color: var(--csp-ink-45);
   font-size: 12.5px;
   font-weight: 500;
   line-height: 18px;
@@ -4151,18 +4151,30 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-
  * out downward. Small on purpose, so the browser only blurs a sliver.
  */
 .csp-toolbar::after {
-  height: 14px;
-  background: linear-gradient(var(--csp-canvas), rgba(var(--csp-surface-rgb), 0));
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  -webkit-mask-image: linear-gradient(#000 35%, transparent);
-  mask-image: linear-gradient(#000 35%, transparent);
+  right: -40px;
+  left: -28px;
 }
 
-/* Tinted backdrop: the strip under a pinned row only blurs (the row repeats the backdrop itself). */
-.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar::after {
-  background: none;
+/*
+ * The pinned row's band runs the full width of the page, so cards never show
+ * beside the pills as they scroll under. The pills stay where they are.
+ */
+.csp-toolbar::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-shadow: 0 0 0 100vmax var(--csp-canvas);
+  clip-path: inset(0 -100vmax);
   content: "";
+  pointer-events: none;
+}
+
+/* Tinted backdrop: the band repeats the backdrop out to the page's edges. */
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar::before {
+  inset: 0 -40px 0 -28px;
+  background: inherit;
+  box-shadow: none;
+  clip-path: none;
 }
 
 /* Job tracker: an unread success is solid green with white text, in every state. */
@@ -4236,21 +4248,8 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-
 
 /* ── 13. Round 5 ──────────────────────────────────────────────────────────── */
 /*
- * Pinned rows: the row itself is see-through and blurs whatever scrolls behind
- * it. No strip or shadow under it.
+ * Pinned rows keep their solid band (see "The pinned row's band" above).
  */
-.csp-toolbar,
-.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar {
-  background: color-mix(in srgb, var(--csp-canvas) 62%, transparent);
-  background-attachment: scroll;
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
-}
-
-.csp-toolbar::after,
-.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar::after {
-  content: none;
-}
 
 /* Job history: room around the list so the cards' edges are not cut off. */
 .creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-list {
@@ -4264,10 +4263,10 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-
  */
 :is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button) {
   border: 0;
-  border-radius: 14px;
+  border-radius: 11px;
   color: var(--csp-on-ink);
   background: var(--csp-ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(var(--csp-shadow-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 3px 8px rgba(var(--csp-shadow-rgb), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   letter-spacing: -0.01em;
   transition: background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease, transform 150ms ease;
 }
@@ -4291,4 +4290,140 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-
 
 .csp-pills.csp-switch.is-header {
   margin-top: 14px;
+}
+
+/* ── 14. Round 6 ──────────────────────────────────────────────────────────── */
+/* Headline numbers sit tighter. */
+.csp-stat dd {
+  letter-spacing: -0.05em;
+}
+
+/* Explanations use the width they have. */
+.csp-lede {
+  max-width: 980px;
+}
+
+.csp-insights .csp-section__head p,
+.csp-ov-map .csp-section__head p,
+.csp-wtabs__hint {
+  max-width: none;
+}
+
+.csp-ov-map .csp-section__head > div:first-child {
+  flex: 1 1 320px;
+}
+
+/* Dropdown triggers: room for descenders (g, y, p) inside the same height. */
+button.csp-pick > span:first-child {
+  padding-block: 3px;
+  line-height: 1.25;
+}
+
+/* The filters that are on: small pills with an ×, in their own row. */
+.csp-fchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.csp-fchip {
+  display: inline-flex;
+  max-width: 320px;
+  height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-accent-ink, var(--csp-ink));
+  background: var(--csp-accent-soft);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-fchip > span {
+  overflow: hidden;
+  padding-block: 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-fchip > i {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(var(--csp-accent-rgb), 0.16);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1;
+}
+
+.csp-fchip:hover {
+  background: rgba(var(--csp-accent-rgb), 0.18);
+}
+
+.csp-fchip:hover > i {
+  color: var(--csp-on-accent);
+  background: var(--csp-accent);
+}
+
+.csp-fchips__clear {
+  padding: 2px 6px;
+  border: 0;
+  color: var(--csp-ink-60);
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.csp-fchips__clear:hover {
+  color: var(--csp-ink);
+  text-decoration: underline;
+}
+
+/* A checkbox in a filter menu row (menus open outside the app root). */
+.csp-checkbox {
+  display: grid;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 5px;
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(38, 33, 28, 0.32);
+}
+
+.csp-checkbox svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.6;
+}
+
+[aria-checked="true"] > .csp-checkbox {
+  background: #684d95;
+  box-shadow: none;
+}
+
+body[data-cs-dark="true"] .csp-checkbox {
+  box-shadow: inset 0 0 0 1.5px rgba(245, 239, 230, 0.4);
+}
+
+body[data-cs-dark="true"] [aria-checked="true"] > .csp-checkbox {
+  box-shadow: none;
+}
+
+/* The count on a filter trigger: the same purple dot as the Filters button. */
+button.csp-pick .csp-btn__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
 }
