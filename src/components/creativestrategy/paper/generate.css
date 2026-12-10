@@ -1591,7 +1591,7 @@
 }
 
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
-@media@media (max-width: 1180px) {
+@media (max-width: 1180px) {
   .csp-gn-results__head {
     padding-left: 22px;
   }
@@ -1612,7 +1612,7 @@
   }
 }
 
- (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .cs-comp-addmodal.csp-gn-ask,
   .csp-gn-sources__body {
     animation: none;
@@ -1633,4 +1633,56 @@
 .csp-gn-refcard,
 .csp-gn-pick__remove {
   cursor: pointer;
+}
+
+/* ── Round 5: switcher row on top, the options in a row under it ──────────── */
+.csp-gn-opts__row.is-top {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+
+/* Direction / notes: a pill that opens a small popup to type in. */
+.creative-strategy[data-cs-theme="paper"] button.csp-gn-notesbtn {
+  max-width: 300px;
+}
+
+.csp-gn-pop.csp-gn-notes {
+  display: grid;
+  width: min(380px, calc(100vw - 24px));
+  gap: 10px;
+  padding: 16px;
+}
+
+.csp-gn-notes__title {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.csp-gn-notes textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 0;
+  border-radius: 12px;
+  color: var(--csp-ink);
+  background: var(--csp-box-bg, rgba(var(--csp-ink-rgb), 0.05));
+  font-size: 13px;
+  line-height: 1.45;
+  outline: none;
+}
+
+.csp-gn-notes textarea:focus {
+  box-shadow: 0 0 0 2px rgba(var(--csp-ink-rgb), 0.16);
+}
+
+.csp-gn-notes textarea::placeholder {
+  color: var(--csp-ink-45);
+}
+
+.csp-gn-notes__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

@@ -1718,3 +1718,161 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
     transform: none;
   }
 }
+
+/* ── Round 5 ──────────────────────────────────────────────────────────────── */
+/* Product cards: a shimmer holds the picture's place, then the picture fades in. */
+.csp-pr-card__media.csp-skel {
+  border-radius: 15px;
+}
+
+.csp-pr-card__media img {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.csp-pr-card__media img.is-shown {
+  opacity: 1;
+}
+
+/* The short source note under the product link sits on a card, like the sections below. */
+.csp-card.csp-pr-edit__note {
+  max-width: 86ch;
+  padding: 16px 18px;
+}
+
+/* Logo and colors: one card. Its head spans both columns, Save on the right. */
+.csp-pr-brandtop__head {
+  grid-column: 1 / -1;
+}
+
+.csp-pr-guide__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.csp-pr-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--csp-good, #1c8a4c);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.csp-pr-saved svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Swatches: edit and remove show on hover; the last tile adds a color. */
+.csp-pr-bigswatch > span {
+  position: relative;
+  display: block;
+}
+
+.csp-pr-bigswatch__tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.csp-pr-bigswatch:hover .csp-pr-bigswatch__tools,
+.csp-pr-bigswatch:focus-within .csp-pr-bigswatch__tools,
+.csp-pr-bigswatch.is-open .csp-pr-bigswatch__tools {
+  opacity: 1;
+}
+
+.csp-pr-bigswatch__tools button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  color: #26211c;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+
+.csp-pr-bigswatch__tools button:hover {
+  transform: scale(1.08);
+}
+
+.csp-pr-bigswatch__tools svg {
+  width: 13px;
+  height: 13px;
+}
+
+button.csp-pr-bigswatch.is-add {
+  padding: 0;
+  border: 0;
+  color: var(--csp-ink-60);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csp-pr-bigswatch.is-add > span {
+  display: grid;
+  place-items: center;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--csp-ink-rgb), 0.16);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-pr-bigswatch.is-add svg {
+  width: 22px;
+  height: 22px;
+}
+
+.csp-pr-bigswatch.is-add:hover > span {
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-pr-bigswatch.is-add strong {
+  color: var(--csp-ink-60);
+  font-weight: 500;
+}
+
+.csp-pr-pop.csp-pr-colorpop {
+  display: grid;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  gap: 14px;
+  padding: 18px;
+}
+
+.csp-pr-colorpop__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.csp-pr-colorpop__top .csp-pr-hex {
+  flex: 1;
+}
+
+.csp-pr-roles {
+  gap: 6px;
+}
+
+.csp-pr-roles .csp-pill {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+
+.csp-pr-colorpop__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}

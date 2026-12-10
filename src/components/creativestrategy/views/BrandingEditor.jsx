@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { creativeApi } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
@@ -13,7 +14,7 @@ import { PaperEmpty, PaperSection } from "../paper/parts";
 import "../paper/products.css";
 import {
   Box, Check, Globe, Image as ImageIcon, Link, Loader2, Lock, MessageSquareText, Palette,
-  Plus, ScanSearch, ShieldCheck, Sparkles, Trash2, Type, Upload,
+  Pencil, Plus, ScanSearch, ShieldCheck, Sparkles, Trash2, Type, Upload,
 } from "../icons";
 
 const EMPTY = {
@@ -170,6 +171,16 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
     } catch (e) { setErr(e.message); } finally { setSaving(false); }
   };
   const set = (key) => (value) => setG((current) => ({ ...current, [key]: value }));
+  // Paper: each card has its own Save, top right. It is on when that card's fields changed.
+  const cardSave = (keys) => {
+    if (!paper) return null;
+    const changed = keys.some((key) => JSON.stringify(g[key]) !== JSON.stringify(loadedGuidelines[key]));
+    return (
+      <button type="button" onClick={save} disabled={saving || !changed} className="csp-btn is-primary is-small">
+        {saving && changed ? "Saving…" : "Save"}
+      </button>
+    );
+  };
   const text = (key) => (e) => set(key)(e.target.value);
   // Logo: a scraped/pasted URL shows as is; an uploaded file is a storage key
   // with a signed preview. Saved with the rest of the guidelines.
@@ -222,30 +233,27 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
     </>
   );
   // Paper look: the brand at a glance. Logo, the palette as big swatches and a few of the product's images.
-  const palette = [...g.primaryColors, ...g.secondaryColors, ...g.accentColors].filter((color) => /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color.hex));
   const pictures = assets.filter((asset) => asset.assetType !== "brand_mark");
   const brandTop = (
     <section className="csp-card csp-pr-brandtop">
+      <header className="csp-pr-ctx__head csp-pr-brandtop__head">
+        <div className="min-w-0">
+          <h3>Logo and colors</h3>
+          <p className="csp-hint">The mark and palette every ad uses. Hover a color to edit or remove it.</p>
+        </div>
+        {cardSave(["primaryColors", "secondaryColors", "accentColors", "logoUrl", "logoUsageRules"])}
+      </header>
       <div className="csp-pr-brandtop__logo">
         <h3 className="csp-subhead">Logo</h3>
         <div className="csp-pr-logo" style={CHECKERBOARD}>{logoImage}</div>
         <div className="csp-pr-brandtop__buttons">{logoButtons}</div>
         <p className="csp-hint">{logoHint}</p>
+        {logoFields}
       </div>
       <div className="csp-pr-brandtop__main">
         <div>
           <h3 className="csp-subhead">Palette</h3>
-          {palette.length === 0 ? <p className="csp-pr-none">No colors yet. Add them in the color system below.</p> : (
-            <div className="csp-pr-bigswatches">
-              {palette.map((color, index) => (
-                <div key={`${color.hex}-${index}`} className="csp-pr-bigswatch">
-                  <span style={{ background: color.hex }} aria-hidden="true" />
-                  <strong title={color.name || undefined}>{color.name || "Unnamed"}</strong>
-                  <small>{color.hex.toUpperCase()}</small>
-                </div>
-              ))}
-            </div>
-          )}
+          <PaletteEditor guidelines={g} set={set} />
         </div>
         <div>
           <div className="csp-pr-brandtop__row">
@@ -265,39 +273,38 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   );
   const cards = (
     <>
-      <GuidelineCard icon={Palette} title="Color system" description="Detected palette, each color's role and where to use it." className="xl:col-span-2">
-        <div className={paper ? "csp-pr-colors" : "grid gap-3 xl:grid-cols-3"}>
-          <ColorRows label="Primary" hint="Core brand and high-recognition areas" rows={g.primaryColors} onChange={set("primaryColors")} />
-          <ColorRows label="Secondary" hint="Supporting surfaces and variation" rows={g.secondaryColors} onChange={set("secondaryColors")} />
-          <ColorRows label="Accent" hint="CTAs, highlights and emphasis" rows={g.accentColors} onChange={set("accentColors")} />
-        </div>
-      </GuidelineCard>
+      {/* Paper edits the palette in the card at the top. */}
+      {!paper && (
+        <GuidelineCard icon={Palette} title="Color system" description="Detected palette, each color's role and where to use it." className="xl:col-span-2">
+          <div className="grid gap-3 xl:grid-cols-3">
+            <ColorRows label="Primary" hint="Core brand and high-recognition areas" rows={g.primaryColors} onChange={set("primaryColors")} />
+            <ColorRows label="Secondary" hint="Supporting surfaces and variation" rows={g.secondaryColors} onChange={set("secondaryColors")} />
+            <ColorRows label="Accent" hint="CTAs, highlights and emphasis" rows={g.accentColors} onChange={set("accentColors")} />
+          </div>
+        </GuidelineCard>
+      )}
 
-      <GuidelineCard icon={Type} title="Typography" description="Font families, weights and where each should appear.">
+      <GuidelineCard icon={Type} title="Typography" description="Font families, weights and where each should appear." action={cardSave(["fonts"])}>
         <FontRows rows={g.fonts} onChange={set("fonts")} />
         <BrandFontUpload clientId={clientId} font={font} onChange={setFont} />
       </GuidelineCard>
 
-      <GuidelineCard icon={MessageSquareText} title="Tone of voice" description="How the brand sounds and how its copy is built.">
+      <GuidelineCard icon={MessageSquareText} title="Tone of voice" description="How the brand sounds and how its copy is built." action={cardSave(["toneOfVoice", "writingStyle"])}>
         <Field label="Voice characteristics"><GuideArea rows={4} value={g.toneOfVoice} onChange={text("toneOfVoice")} placeholder="Confident, candid, expert without being clinical…" /></Field>
         <Field label="Writing style"><GuideArea rows={4} value={g.writingStyle} onChange={text("writingStyle")} placeholder="Short sentences, concrete claims, conversational second person…" /></Field>
       </GuidelineCard>
 
-      <GuidelineCard icon={ShieldCheck} title="Copy guardrails" description="Vocabulary the generators should prefer or avoid.">
+      <GuidelineCard icon={ShieldCheck} title="Copy guardrails" description="Vocabulary the generators should prefer or avoid." action={cardSave(["preferredVocabulary", "bannedWords"])}>
         <TagsField label="Preferred vocabulary" placeholder="clinically tested, everyday confidence, built to last" values={g.preferredVocabulary} onChange={set("preferredVocabulary")} />
         <TagsField label="Banned words and phrases" placeholder="miracle, guaranteed, cheap" values={g.bannedWords} onChange={set("bannedWords")} />
       </GuidelineCard>
 
-      <GuidelineCard icon={ShieldCheck} title="Compliance (regulated brands)" description="Optional. Claim limits every copy and image generator must follow.">
+      <GuidelineCard icon={ShieldCheck} title="Compliance (regulated brands)" description="Optional. Claim limits every copy and image generator must follow." action={cardSave(["complianceNotes", "complianceProhibitedPhrases"])}>
         <Field label="What the brand may and may not claim"><GuideArea rows={4} value={g.complianceNotes} onChange={text("complianceNotes")} placeholder="Can say clinically studied. Cannot claim it cures, treats or is FDA approved…" /></Field>
         <TagsField label="Hard-blocked phrases" placeholder="cure, guaranteed results, FDA approved" values={g.complianceProhibitedPhrases} onChange={set("complianceProhibitedPhrases")} />
       </GuidelineCard>
 
-      {paper ? (
-        <GuidelineCard icon={ImageIcon} title="Logo rules" description="Where the logo comes from and how ads may use it. The logo itself is at the top.">
-          {logoFields}
-        </GuidelineCard>
-      ) : (
+      {!paper && (
         <GuidelineCard icon={ImageIcon} title="Logo" description="The mark every static ad uses. Check it's the right one; upload your own if the scraped one is wrong.">
           <div className="flex items-center gap-4">
             <div className="cs-logo-checker flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200" style={CHECKERBOARD}>
@@ -310,12 +317,12 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
         </GuidelineCard>
       )}
 
-      <GuidelineCard id="cs-pr-source" icon={ScanSearch} title="Source notes" description="A long-form brand bible or reference copy used as extra context." className="xl:col-span-2">
+      <GuidelineCard id="cs-pr-source" icon={ScanSearch} title="Source notes" description="A long-form brand bible or reference copy used as extra context." className="xl:col-span-2" action={cardSave(["copyDocText"])}>
         <GuideArea rows={6} maxHeight={360} value={g.copyDocText} onChange={text("copyDocText")} placeholder="Paste supporting brand guidance or reference copy here…" aria-label={paper ? "Source notes" : undefined} />
       </GuidelineCard>
     </>
   );
-  const saveBar = (dirty || saving || justSaved) && (
+  const saveBar = !paper && (dirty || saving || justSaved) && (
     <div className={paper ? "cs-floating-save csp-pr-savebar" : "cs-floating-save"} role="status" aria-live="polite">
       {justSaved && !dirty ? (
         <span className="cs-floating-save__text is-saved"><Check className="h-4 w-4" />Brand guidelines saved</span>
@@ -335,7 +342,9 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   if (paper) {
     return (
       <>
-        <PaperSection id="cs-pr-brand" title="Brand guidelines" description={clientId && !loading ? reviewNote : undefined}>
+        <PaperSection id="cs-pr-brand" title="Brand guidelines" description={clientId && !loading ? reviewNote : undefined}
+          actions={justSaved && !dirty ? <span className="csp-pr-saved"><Check aria-hidden="true" />Saved</span>
+            : dirty ? <button type="button" onClick={() => setG(loadedGuidelines)} disabled={saving} className="csp-btn is-quiet is-small">Discard changes</button> : null}>
           {!clientId ? noAccount : loading ? loadingView : (
             <>
               {refreshNote && <p className="csp-banner is-info">{refreshNote}</p>}
@@ -710,12 +719,15 @@ ProductImageLibrary.propTypes = { productId: PropTypes.string, productName: Prop
 
 // ── Guideline building blocks ────────────────────────────────────────────────
 
-function GuidelineCard({ id, icon: Icon, title, description, children, className = "" }) {
+function GuidelineCard({ id, icon: Icon, title, description, children, className = "", action = null }) {
   const paper = usePaperLook();
   if (paper) {
     return (
       <section id={id} className={`csp-card csp-pr-guide ${className ? "is-wide" : ""}`}>
-        <header><h3>{title}</h3>{description && <p className="csp-hint">{description}</p>}</header>
+        <header className="csp-pr-guide__head">
+          <div className="min-w-0"><h3>{title}</h3>{description && <p className="csp-hint">{description}</p>}</div>
+          {action}
+        </header>
         {children}
       </section>
     );
@@ -730,7 +742,80 @@ function GuidelineCard({ id, icon: Icon, title, description, children, className
     </section>
   );
 }
-GuidelineCard.propTypes = { id: PropTypes.string, icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, className: PropTypes.string };
+GuidelineCard.propTypes = { id: PropTypes.string, icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, className: PropTypes.string, action: PropTypes.node };
+
+// Paper: the palette as big swatches. Hover one to edit or remove it; the last tile adds a color.
+const PALETTE_GROUPS = [["primaryColors", "Primary"], ["secondaryColors", "Secondary"], ["accentColors", "Accent"]];
+const fullHex = (hex) => /^#[0-9a-fA-F]{6}$/.test(hex || "");
+function PaletteEditor({ guidelines, set }) {
+  const [editing, setEditing] = useState(null); // { key, index }
+  const items = PALETTE_GROUPS.flatMap(([key, role]) => guidelines[key].map((row, index) => ({ key, role, index, row })));
+  const update = (key, index, patch) => set(key)(guidelines[key].map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
+  const remove = (key, index) => { setEditing(null); set(key)(guidelines[key].filter((_, rowIndex) => rowIndex !== index)); };
+  const move = (key, index, to) => {
+    if (to === key) return;
+    const row = guidelines[key][index];
+    set(key)(guidelines[key].filter((_, rowIndex) => rowIndex !== index));
+    set(to)([...guidelines[to], row]);
+    setEditing({ key: to, index: guidelines[to].length });
+  };
+  const add = () => {
+    set("primaryColors")([...guidelines.primaryColors, { hex: "#000000", name: "", usage: "" }]);
+    setEditing({ key: "primaryColors", index: guidelines.primaryColors.length });
+  };
+  return (
+    <div className="csp-pr-bigswatches">
+      {items.map(({ key, role, index, row }) => {
+        const open = editing?.key === key && editing.index === index;
+        const label = row.name || "Unnamed";
+        return (
+          <Popover key={`${key}-${index}`} open={open} onOpenChange={(next) => setEditing(next ? { key, index } : null)}>
+            <PopoverAnchor asChild>
+              <div className={`csp-pr-bigswatch ${open ? "is-open" : ""}`}>
+                <span style={{ background: /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(row.hex || "") ? row.hex : "transparent" }}>
+                  <span className="csp-pr-bigswatch__tools">
+                    <button type="button" onClick={() => setEditing({ key, index })} aria-label={`Edit ${label}`} title="Edit"><Pencil aria-hidden="true" /></button>
+                    <button type="button" onClick={() => remove(key, index)} aria-label={`Remove ${label}`} title="Remove"><Trash2 aria-hidden="true" /></button>
+                  </span>
+                </span>
+                <strong title={row.name || undefined}>{label}</strong>
+                <small>{(row.hex || "").toUpperCase() || "No hex"} · {role}</small>
+              </div>
+            </PopoverAnchor>
+            <PopoverContent align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-pr-pop csp-pr-colorpop">
+              <div className="csp-pr-colorpop__top">
+                <input type="color" aria-label="Pick a color" value={fullHex(row.hex) ? row.hex : "#000000"} onChange={(e) => update(key, index, { hex: e.target.value })} className="csp-pr-swatch" />
+                <input value={row.hex || ""} onChange={(e) => update(key, index, { hex: e.target.value })} placeholder="#HEX" aria-label="Hex" className="csp-input csp-pr-hex" />
+              </div>
+              <label className="csp-field"><span className="csp-label">Name</span>
+                <input value={row.name || ""} onChange={(e) => update(key, index, { name: e.target.value })} placeholder="Color name" className="csp-input" />
+              </label>
+              <label className="csp-field"><span className="csp-label">Where to use it</span>
+                <input value={row.usage || ""} onChange={(e) => update(key, index, { usage: e.target.value })} placeholder="CTAs, backgrounds, headlines…" className="csp-input" />
+              </label>
+              <div className="csp-field"><span className="csp-label">Role</span>
+                <div className="csp-pills csp-pr-roles" role="group" aria-label="Color role">
+                  {PALETTE_GROUPS.map(([groupKey, groupLabel]) => (
+                    <button key={groupKey} type="button" aria-pressed={groupKey === key} onClick={() => move(key, index, groupKey)} className={`csp-pill ${groupKey === key ? "is-active" : ""}`}>{groupLabel}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="csp-pr-colorpop__foot">
+                <button type="button" onClick={() => remove(key, index)} className="csp-btn is-quiet is-small"><Trash2 aria-hidden="true" /> Remove</button>
+                <button type="button" onClick={() => setEditing(null)} className="csp-btn is-primary is-small">Done</button>
+              </div>
+            </PopoverContent>
+          </Popover>
+        );
+      })}
+      <button type="button" onClick={add} className="csp-pr-bigswatch is-add" aria-label="Add a color">
+        <span><Plus aria-hidden="true" /></span>
+        <strong>Add color</strong>
+      </button>
+    </div>
+  );
+}
+PaletteEditor.propTypes = { guidelines: PropTypes.object.isRequired, set: PropTypes.func.isRequired };
 
 function Field({ label, children }) {
   const paper = usePaperLook();

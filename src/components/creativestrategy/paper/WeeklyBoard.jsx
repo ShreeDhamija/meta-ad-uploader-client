@@ -202,14 +202,14 @@ export default function WeeklyBoard({ board }) {
           {/* One pinned row: the two concept tabs, then status, type and the filter popup. */}
           {hasIdeas && (
             <div className="csp-toolbar csp-wk-bar">
-              <div className="csp-wtabs__list" role="tablist" aria-label="Concept source">
+              <div className="csp-pills csp-switch" role="tablist" aria-label="Concept source">
                 {conceptTabs.map((item) => (
                   <button
                     key={item.key}
                     type="button"
                     role="tab"
                     aria-selected={activeGroup === item.key}
-                    className={cn("csp-wtabs__tab csp-head-font", activeGroup === item.key && "is-active")}
+                    className={cn("csp-pill", activeGroup === item.key && "is-active")}
                     onClick={() => setGroup(item.key)}
                   >
                     {item.title}

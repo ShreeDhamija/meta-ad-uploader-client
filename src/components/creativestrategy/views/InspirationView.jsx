@@ -84,7 +84,7 @@ const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest"
 const ANALYSIS_FILTERS = ["format", "hook", "awareness"];
 
 export default function InspirationView({ ctx }) {
-  const { selectedBrandId, selectedProductId, renderHeaderActions } = ctx;
+  const { selectedBrandId, selectedProductId, renderHeaderActions, renderHeaderStatus } = ctx;
   const models = useRunModels(`${selectedBrandId}:${selectedProductId}`);
   const paper = usePaperLook();
   const [view, setView] = useState("tracked");
@@ -189,8 +189,9 @@ export default function InspirationView({ ctx }) {
   });
 
   // Top right of the page: which view.
-  const headerAction = renderHeaderActions(paper ? (
-    <div className="csp-pills" role="tablist" aria-label="Inspiration view">
+  // Paper: on the left, under the page title, like the other big switchers.
+  const headerAction = (paper ? renderHeaderStatus : renderHeaderActions)(paper ? (
+    <div className="csp-pills csp-switch is-header" role="tablist" aria-label="Competitors view">
       {VIEWS.map((v) => (
         <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => switchView(v.value)}
           className={`csp-pill ${view === v.value ? "is-active" : ""}`}>

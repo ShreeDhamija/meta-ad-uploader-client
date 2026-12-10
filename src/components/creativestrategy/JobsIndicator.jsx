@@ -326,7 +326,7 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
         </button>
       </div>
       <ScrollArea viewportClassName="!h-auto max-h-[min(454px,calc(100dvh-166px))]">
-      <div className="space-y-3 pr-3">
+      <div className="cs-job-list space-y-3 pr-3">
         {historyError && <div className="text-xs text-red-700">{historyError} <button type="button" onClick={refreshHistory} className="underline">Retry</button></div>}
         {groups.active.length > 0 && <h3 className="cs-job-section">In progress</h3>}
         {groups.active.map((entry) => renderEntry(entry, true))}

@@ -507,7 +507,7 @@ export default function GenerateView({ ctx }) {
 
   // The Statics / Briefs switcher sits at the top of each workspace's sidebar.
   const modeSwitcher = paper ? (
-    <div className="csp-pills csp-gn-seg" role="group" aria-label="Generate mode">
+    <div className="csp-pills csp-switch" role="group" aria-label="Generate mode">
       {MODES.map((item) => (
         <button key={item.key} type="button" onClick={() => setMode(item.key)} className={cn("csp-pill", mode === item.key && "is-active")} aria-pressed={mode === item.key}>
           {item.label}
@@ -919,7 +919,7 @@ function BriefPanel({ productId, clientId, highlight = null }) {
           {!isUgc && <SidebarNumber compact label="Count" value={count} min={1} max={8} onChange={setCount} help={countHelp} />}
           {personaField}
           {personaWarning}
-          <textarea rows={1} value={notes} onChange={(event) => setNotes(event.target.value)} aria-label={notesLabel} title={notesLabel} placeholder={`${notesLabel}: ${notesPlaceholder}`} className="csp-gn-direction" />
+          <NotesOpt label={isUgc ? "Notes" : "Direction"} title={notesLabel} placeholder={notesPlaceholder} value={notes} onChange={setNotes} />
           <ModelsOpt models={models} operations={RUN_OPERATIONS.brief}>{modelControls}</ModelsOpt>
         </>
       ) : (
@@ -974,11 +974,11 @@ function GenerateWorkspace({ sidebar, sidebarFooter, children, isStatics = false
     return (
       <div className="csp-gn-work">
         <section className="csp-gn-opts" aria-label="Settings">
-          <div className="csp-gn-opts__row">
+          <div className="csp-gn-opts__row is-top">
             {modeSwitcher}
-            {sidebar}
             {sidebarFooter && <div className="csp-gn-opts__run">{sidebarFooter}</div>}
           </div>
+          <div className="csp-gn-opts__row">{sidebar}</div>
           {extras}
         </section>
         <section className="csp-card csp-gn-results" aria-label={title}>
@@ -1067,6 +1067,31 @@ function OptHelp({ text }) {
     </TooltipProvider>
   );
 }
+
+/** Paper options row: optional direction for the run, typed in a small popup. */
+function NotesOpt({ label, title, placeholder, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const text = value.trim();
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className={cn("csp-pick csp-gn-notesbtn", text && "has-text")} title={text || title}>
+          <span><span className="csp-pick__prefix">{label}</span>{text || "Add"}</span>
+          <Pencil aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-pop csp-gn-notes">
+        <p className="csp-gn-notes__title">{title}</p>
+        <textarea autoFocus rows={5} value={value} onChange={(event) => onChange(event.target.value)} aria-label={title} placeholder={placeholder} />
+        <div className="csp-gn-notes__foot">
+          {text && <button type="button" className="csp-btn is-quiet is-small" onClick={() => onChange("")}>Clear</button>}
+          <button type="button" className="csp-btn is-primary is-small" onClick={() => setOpen(false)}>Done</button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+NotesOpt.propTypes = { label: PropTypes.string.isRequired, title: PropTypes.string.isRequired, placeholder: PropTypes.string, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
 
 /** Paper options row: the run's model choices, opened from a pill. */
 function ModelsOpt({ models, operations, children }) {

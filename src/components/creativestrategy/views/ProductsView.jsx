@@ -57,6 +57,7 @@ const CARD_IMAGE_TYPES = ["hero_product", "lifestyle", "phone_mockup", "ui_scree
 const isWebUrl = (value) => /^https?:\/\//i.test(value || "");
 function useCardImages(products, clientId, enabled) {
   const [images, setImages] = useState({}); // product id → { src, isLogo }
+  const [loadedFor, setLoadedFor] = useState(null); // the product list the images were looked up for
   const ids = products.map((p) => p.id).join(",");
   useEffect(() => {
     if (!enabled || !clientId || !ids) return undefined;
@@ -79,11 +80,11 @@ function useCardImages(products, clientId, enabled) {
         const logo = await creativeApi.getBranding(clientId).then((r) => r.logoPreviewUrl || (isWebUrl(r.guidelines?.logoUrl) ? r.guidelines.logoUrl : null)).catch(() => null);
         if (logo) for (const id of bare) next[id] = { src: logo, isLogo: true };
       }
-      if (live) setImages(next);
+      if (live) { setImages(next); setLoadedFor(`${clientId}:${ids}`); }
     })();
     return () => { live = false; };
   }, [ids, clientId, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
-  return images;
+  return { images, pending: Boolean(enabled && clientId && ids) && loadedFor !== `${clientId}:${ids}` };
 }
 
 export default function ProductsView({ ctx }) {
@@ -150,7 +151,8 @@ export default function ProductsView({ ctx }) {
   };
 
   const paper = usePaperLook();
-  const cardImages = useCardImages(products || [], selectedBrandId, paper && tab === "products");
+  const { images: cardImages, pending: cardImagesPending } = useCardImages(products || [], selectedBrandId, paper && tab === "products");
+  const [shownImages, setShownImages] = useState({}); // src → true once the picture has loaded
   const [brokenImages, setBrokenImages] = useState({});
   // The account's source notes (saved by ingestion), for the short note under the product link.
   const [brandNotes, setBrandNotes] = useState(null);
@@ -336,15 +338,19 @@ export default function ProductsView({ ctx }) {
           ) : (
             <>
               <p className="csp-pr-count">{products.length} product{products.length === 1 ? "" : "s"}{ctx.selectedBrand?.name ? ` in ${ctx.selectedBrand.name}` : ""}{goalSummary(ctx.selectedBrand) ? ` · optimizing for ${goalSummary(ctx.selectedBrand)}` : ""}</p>
-              <div className={`csp-pr-grid ${products.some((p) => cardImages[p.id] && !brokenImages[cardImages[p.id].src]) ? "has-media" : ""}`}>
+              <div className={`csp-pr-grid ${cardImagesPending || products.some((p) => cardImages[p.id] && !brokenImages[cardImages[p.id].src]) ? "has-media" : ""}`}>
                 {products.map((p) => {
                   const active = selectedProductId === p.id;
                   const image = cardImages[p.id] && !brokenImages[cardImages[p.id].src] ? cardImages[p.id] : null;
                   return (
-                    <article key={p.id} className={`csp-pr-card ${active ? "is-active" : ""} ${image ? "has-media" : ""}`}>
+                    <article key={p.id} className={`csp-pr-card ${active ? "is-active" : ""} ${image || cardImagesPending ? "has-media" : ""}`}>
+                      {/* A shimmer holds the picture's place until it is known and loaded. */}
+                      {!image && cardImagesPending && <div className="csp-pr-card__media csp-skel" aria-hidden="true" />}
                       {image && (
-                        <div className={`csp-pr-card__media ${image.isLogo ? "is-logo" : ""}`}>
-                          <img src={image.src} alt="" loading="lazy" onError={() => setBrokenImages((current) => ({ ...current, [image.src]: true }))} />
+                        <div className={`csp-pr-card__media ${image.isLogo ? "is-logo" : ""} ${shownImages[image.src] ? "" : "csp-skel"}`}>
+                          <img src={image.src} alt="" className={shownImages[image.src] ? "is-shown" : ""}
+                            onLoad={() => setShownImages((current) => ({ ...current, [image.src]: true }))}
+                            onError={() => setBrokenImages((current) => ({ ...current, [image.src]: true }))} />
                         </div>
                       )}
                       <div className="csp-pr-card__body">
@@ -399,7 +405,7 @@ export default function ProductsView({ ctx }) {
                   </a>
                 )}
                 {sourceNote && (
-                  <div className="csp-pr-edit__note">
+                  <div className="csp-card csp-pr-edit__note">
                     <p>{sourceNote.length > 600 ? `${sourceNote.slice(0, 600)}…` : sourceNote}</p>
                     <button type="button" onClick={() => document.getElementById("cs-pr-source")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="csp-pr-edit__more">
                       Full source notes
@@ -589,6 +595,7 @@ function PackagingEditor({ product, onSaved }) {
   if (paper) {
     return (
       <PaperSection id="cs-pr-packaging" title="Packaging description" card
+        actions={<button type="button" onClick={save} disabled={saving || unchanged} className="csp-btn is-primary is-small">{saving ? "Saving…" : "Save"}</button>}
         description="Describe the pack in words: its colour, the cap, the logo colour and the exact lines printed on the label. Static ads use this with your product photo to keep the pack and its label text right.">
         <label className="csp-field">
           <span className="csp-label">What the pack looks like</span>
@@ -597,9 +604,6 @@ function PackagingEditor({ product, onSaved }) {
         <ErrorBanner message={error} />
         <div className="csp-pr-foot">
           <span className="csp-hint">{unchanged ? `${draft.length} of 2,000 characters` : "Unsaved changes"}</span>
-          <button type="button" onClick={save} disabled={saving || unchanged} className="csp-btn is-primary">
-            {saving ? "Saving…" : "Save"}
-          </button>
         </div>
       </PaperSection>
     );

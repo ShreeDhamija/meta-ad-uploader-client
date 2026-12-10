@@ -548,3 +548,71 @@
     justify-content: flex-start;
   }
 }
+
+/* ── Round 5 ──────────────────────────────────────────────────────────────── */
+/* "What to generate" menu: same compact rows as every other dropdown. */
+.csp-lb-menu {
+  width: 236px;
+  padding: 4px;
+  border-radius: 14px;
+}
+
+.csp-lb-menu__label {
+  padding: 8px 10px 4px;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+}
+
+.csp-lb-menu__option {
+  min-height: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.csp-lb-menu__option:hover,
+.csp-lb-menu__option:focus-visible {
+  background: rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-lb-menu__option.is-active {
+  background: var(--csp-accent-soft);
+  font-weight: 600;
+}
+
+.csp-lb-menu__option svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Generate split button: the same build as the other main buttons. */
+.csp-root .cs-library-split {
+  border: 0;
+  border-radius: 14px;
+  background: var(--csp-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(var(--csp-shadow-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.csp-root .cs-library-split:hover:not(.is-disabled) {
+  transform: none;
+}
+
+.csp-root .cs-library-split :is(.cs-library-split__main, .cs-library-split__toggle) {
+  color: var(--csp-on-ink);
+}
+
+.csp-root .cs-library-split__toggle::before {
+  background: rgba(var(--csp-on-ink-rgb), 0.28);
+}
+
+[data-cs-dark="true"] .csp-root .cs-library-split {
+  border: 0;
+  background: #ebe5db;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+}
+
+[data-cs-dark="true"] .csp-root .cs-library-split :is(.cs-library-split__main, .cs-library-split__toggle):is(:hover:not(:disabled), [data-state="open"], :focus-visible) {
+  background: rgba(0, 0, 0, 0.07);
+}

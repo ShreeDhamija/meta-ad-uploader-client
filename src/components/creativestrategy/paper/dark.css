@@ -223,10 +223,14 @@ html:has(body[data-cs-dark="true"]) {
  * The original run buttons (black gradient, white text) keep their look. A
  * lighter edge and a hairline stop them sinking into the dark page.
  */
-[data-cs-dark="true"] :is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button),
-[data-cs-dark="true"] .csp-root .cs-library-split {
-  border-color: #6b665f;
-  box-shadow: 0 0 0 1px rgba(245, 239, 230, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.4);
+[data-cs-dark="true"] :is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button) {
+  color: var(--csp-on-ink);
+  background: #ebe5db;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+}
+
+[data-cs-dark="true"] :is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button):hover:not(:disabled) {
+  background: #f7f2ea;
 }
 
 /* The selected product card is outlined in the band colour; orange shows on dark. */

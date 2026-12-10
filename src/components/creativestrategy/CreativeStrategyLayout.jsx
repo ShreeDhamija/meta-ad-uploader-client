@@ -543,7 +543,7 @@ export default function CreativeStrategyLayout() {
 
   return (
     <JobsProvider key={userId} userId={userId}>
-      <Toaster position="bottom-left" />
+      <Toaster position="top-center" />
       <div className={cn("creative-strategy flex min-h-screen", paper && "csp-root")} data-cs-theme={theme} data-cs-dark={dark ? "true" : undefined} data-cs-backdrop={paper && tint ? "tint" : undefined} data-cs-tab={activeTab}>
         {showOnboarding && <CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
           brands, brandsLoading, brandsReady: brandsLoaded && !brandsLoading, selectedBrandId, setSelectedBrandId, setSelectedProductId,

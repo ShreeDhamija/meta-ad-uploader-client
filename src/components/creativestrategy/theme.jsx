@@ -42,26 +42,61 @@ export function useCsTheme() {
   return [theme, setTheme];
 }
 
-const DARK_KEY = "cs-dark";
-const readDark = () => {
-  try { return localStorage.getItem(DARK_KEY) === "1"; } catch { return false; }
+// Dark mode follows the clock: on from 6pm to 6am (the browser's local time).
+// The top bar button overrides that until the next switch time (6pm or 6am).
+const DARK_KEY = "cs-dark-override";
+const NIGHT_FROM = 18;
+const NIGHT_UNTIL = 6;
+const isNight = (date = new Date()) => date.getHours() >= NIGHT_FROM || date.getHours() < NIGHT_UNTIL;
+/** The next 6pm or 6am, as a timestamp. */
+const nextSwitch = (date = new Date()) => {
+  const at = new Date(date);
+  at.setMinutes(0, 0, 0);
+  if (date.getHours() < NIGHT_UNTIL) at.setHours(NIGHT_UNTIL);
+  else if (date.getHours() < NIGHT_FROM) at.setHours(NIGHT_FROM);
+  else { at.setDate(at.getDate() + 1); at.setHours(NIGHT_UNTIL); }
+  return at.getTime();
+};
+/** The manual choice, while it still applies: true, false, or null to follow the clock. */
+const readOverride = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DARK_KEY) || "null");
+    return saved && Date.now() < saved.until ? Boolean(saved.dark) : null;
+  } catch { return null; }
 };
 
 /**
- * [dark, setDark] for the paper look's dark mode. The choice is per browser,
- * off until switched on, and does not follow the system setting. `dark` is
- * only ever true while the look is paper; the stored choice survives a visit
- * to classic. Tags <body> too, so popups rendered outside the app root match.
+ * [dark, setDark] for the paper look's dark mode. It switches on by itself
+ * at 6pm and off at 6am; a manual switch holds until the next of those times.
+ * `dark` is only ever true while the look is paper. Tags <body> too, so
+ * popups rendered outside the app root match.
  */
 export function useCsDark(theme) {
-  const [wanted, setWanted] = useState(readDark);
+  const [override, setOverride] = useState(readOverride);
+  const [night, setNight] = useState(() => isNight());
+  // Wake at the next switch time: follow the clock again and drop a lapsed manual choice.
+  useEffect(() => {
+    let timer;
+    const arm = () => {
+      timer = setTimeout(() => { setNight(isNight()); setOverride(readOverride()); arm(); }, Math.min(nextSwitch() - Date.now() + 1000, 2 ** 31 - 1));
+    };
+    arm();
+    // A laptop that slept through the switch catches up when the tab is looked at again.
+    const onVisible = () => { if (!document.hidden) { setNight(isNight()); setOverride(readOverride()); } };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, []);
   const setDark = useCallback((next) => {
-    setWanted(!!next);
+    const value = !!next;
+    // Choosing what the clock already says goes back to following the clock.
+    const follows = value === isNight();
+    setOverride(follows ? null : value);
     try {
-      if (next) localStorage.setItem(DARK_KEY, "1");
-      else localStorage.removeItem(DARK_KEY);
+      if (follows) localStorage.removeItem(DARK_KEY);
+      else localStorage.setItem(DARK_KEY, JSON.stringify({ dark: value, until: nextSwitch() }));
     } catch { /* Keep it for this visit. */ }
   }, []);
+  const wanted = override ?? night;
   const dark = wanted && theme === "paper";
   useLayoutEffect(() => {
     if (!dark) return undefined;

@@ -4231,3 +4231,62 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-
 .csp-header__actions {
   margin-left: auto;
 }
+
+/* ── 13. Round 5 ──────────────────────────────────────────────────────────── */
+/*
+ * Pinned rows: the row itself is see-through and blurs whatever scrolls behind
+ * it. No strip or shadow under it.
+ */
+.csp-toolbar,
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar {
+  background: color-mix(in srgb, var(--csp-canvas) 62%, transparent);
+  background-attachment: scroll;
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+.csp-toolbar::after,
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar::after {
+  content: none;
+}
+
+/* Job history: room around the list so the cards' edges are not cut off. */
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-list {
+  padding: 2px 12px 6px 2px;
+}
+
+/*
+ * Main buttons (Run analysis, Generate, Run strategy…) share the Add reference
+ * build: flat ink, raised, and turned over to a light button in dark mode.
+ * Their size stays as it was.
+ */
+:is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button) {
+  border: 0;
+  border-radius: 14px;
+  color: var(--csp-on-ink);
+  background: var(--csp-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(var(--csp-shadow-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+
+:is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button):hover:not(:disabled) {
+  background: #000;
+  opacity: 1;
+  transform: none;
+}
+
+:is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button):active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Big view switcher (Tracked brands / Swipe file, Statics / Briefs…): always on the left. */
+.csp-pills.csp-switch {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.csp-pills.csp-switch.is-header {
+  margin-top: 14px;
+}
