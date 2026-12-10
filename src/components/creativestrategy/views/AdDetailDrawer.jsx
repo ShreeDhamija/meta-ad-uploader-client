@@ -5,8 +5,8 @@
 import { useState } from "react";
 import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
-import { ExternalLink, Loader2, Sparkles, X, Zap } from "lucide-react";
-import { toast } from "sonner";
+import { ExternalLink, Loader2, Sparkles, X, Zap } from "../icons";
+import { toast } from "@/components/ui/toast";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import GenerateInputsDialog from "../GenerateInputsDialog";
 import { creativeApi } from "@/lib/creativeApi";
@@ -17,6 +17,7 @@ import { useKpi } from "../kpi";
 import { AdMediaPlayer, AdThumbImg } from "../meta-media";
 import { usePaperTheme } from "../theme";
 import { PaperMediaTag } from "../paper/parts";
+import "../paper/insights.css";
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 
@@ -294,19 +295,22 @@ function PaperAdPanel({ ad, onClose, averages, productId, sourceAd, managerUrl }
         <DialogPrimitive.Overlay className="csp-adp-overlay" />
         <DialogPrimitive.Content className="csp-scope csp-adp" aria-describedby={undefined}>
           {ad && <>
-            <header className="csp-adp__header">
-              <div className="csp-adp__bar">
+            {/* A raised band like the concept cards: the name, then its pills; the link and close sit on the band. */}
+            <header className="csp-adp__header csp-band-brown">
+              <div className="csp-adp__band">
+                <div className="csp-adp__band-top">
+                  <DialogPrimitive.Title className="csp-adp__title" title={ad.adName}>{ad.adName || "Unnamed ad"}</DialogPrimitive.Title>
+                  {managerUrl && <a href={managerUrl} target="_blank" rel="noopener noreferrer" className="csp-adp__link">
+                    Ads Manager <ExternalLink />
+                  </a>}
+                  <DialogPrimitive.Close className="csp-adp__close" aria-label="Close"><X /></DialogPrimitive.Close>
+                </div>
                 <div className="csp-tagrow">
                   <PaperMediaTag mediaType={ad.mediaType} />
                   {ad.trend && <span className="csp-tag is-hot">{ad.trend.spendDelta != null ? `Spend +${Math.round(ad.trend.spendDelta * 100)}% this week` : "New this week"}</span>}
                   {ad.isPromo && <PromoPill offer={ad.offer} />}
                 </div>
-                {managerUrl && <a href={managerUrl} target="_blank" rel="noopener noreferrer" className="csp-adp__link">
-                  Ads Manager <ExternalLink />
-                </a>}
-                <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X /></DialogPrimitive.Close>
               </div>
-              <DialogPrimitive.Title className="csp-adp__title" title={ad.adName}>{ad.adName || "Unnamed ad"}</DialogPrimitive.Title>
             </header>
             <CsScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
               <PaperAdDetails ad={ad} averages={averages} />
@@ -319,6 +323,12 @@ function PaperAdPanel({ ad, onClose, averages, productId, sourceAd, managerUrl }
   );
 }
 PaperAdPanel.propTypes = { ad: PropTypes.object, onClose: PropTypes.func.isRequired, averages: PropTypes.object, productId: PropTypes.string, sourceAd: PropTypes.object, managerUrl: PropTypes.string };
+
+/** The dot before each scorecard title: one mid-tone colour per metric, readable on light and dark. */
+const STAT_DOT = {
+  Spend: "#d39a2c", CPA: "#8b6fd0", ROAS: "#8b6fd0", Conversions: "#35a56e", CTR: "#4a90d6", CPM: "#d9657f",
+  Frequency: "#8d93a0", "Hook rate": "#e58442", "Hold rate": "#22a79a", "Avg watch": "#b765ad",
+};
 
 /** Everything the analysis knows about one ad, for the paper panel. Same data as HookDetails. */
 function PaperAdDetails({ ad, averages }) {
@@ -353,7 +363,7 @@ function PaperAdDetails({ ad, averages }) {
             <p className="csp-adp__quote">&ldquo;{ad.hookText}&rdquo;</p>
           </div>}
           <dl className="csp-adp__stats">{stats.map(([label, value, comparison]) => <div key={label}>
-            <dt>{label}</dt>
+            <dt><i style={{ background: STAT_DOT[label] || "#8d93a0" }} aria-hidden="true" />{label}</dt>
             <dd>{value}</dd>
             {comparison && <small className={comparison.tone}>{comparison.label}</small>}
           </div>)}</dl>
@@ -362,22 +372,27 @@ function PaperAdDetails({ ad, averages }) {
 
       {!isAnalyzedAd(ad) && <p className="csp-adp__note">This ad hasn&apos;t had a full creative analysis yet, so there&apos;s no hook breakdown, angle or transcript. Each Run Analysis reads your top-spending ads.</p>}
 
-      {ad.whyItWorks && <section className="csp-adp__section">
+      {ad.lifeForce8?.length > 0 && <section className="csp-adp__section csp-box">
+        <h3>Core desires</h3>
+        <div className="csp-tagrow">{ad.lifeForce8.map((item, index) => <span key={`${item}-${index}`} className="csp-tag">{plainLabel(item)}</span>)}</div>
+      </section>}
+
+      {ad.whyItWorks && <section className="csp-adp__section csp-box">
         <h3>Why it works</h3>
         <p className="csp-adp__prose">{ad.whyItWorks}</p>
       </section>}
 
-      {formulaParts.length > 0 && <section className="csp-adp__section">
+      {formulaParts.length > 0 && <section className="csp-adp__section csp-box">
         <h3>Hook formula</h3>
         <div className="csp-adp__formula">{formulaParts.map(([label, value]) => <div key={label}><small>{label}</small><p>{value}</p></div>)}</div>
       </section>}
 
-      {attributes.length > 0 && <section className="csp-adp__section">
+      {attributes.length > 0 && <section className="csp-adp__section csp-box">
         <h3>Creative read</h3>
         <dl className="csp-adp__facts">{attributes.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </section>}
 
-      {(copy.primary_text || headline || cta) && <section className="csp-adp__section">
+      {(copy.primary_text || headline || cta) && <section className="csp-adp__section csp-box">
         <h3>Ad copy</h3>
         <div className="csp-adp__copy">
           {copy.primary_text && <div><small>Primary text</small><p>{copy.primary_text}</p></div>}
@@ -386,7 +401,7 @@ function PaperAdDetails({ ad, averages }) {
         </div>
       </section>}
 
-      {transcript.full && isVideo && <section className="csp-adp__section">
+      {transcript.full && isVideo && <section className="csp-adp__section csp-box">
         <div className="csp-adp__section-head">
           <h3>Transcript</h3>
           {transcript.speechQuality && <span className="csp-tag">Speech: {transcript.speechQuality}</span>}
@@ -399,14 +414,9 @@ function PaperAdDetails({ ad, averages }) {
         </CsScrollArea>
       </section>}
 
-      {ad.buildingBlocks?.length > 0 && <section className="csp-adp__section">
+      {ad.buildingBlocks?.length > 0 && <section className="csp-adp__section csp-box">
         <h3>Building blocks</h3>
         <div className="csp-tagrow">{ad.buildingBlocks.map((item, index) => <span key={`${item}-${index}`} className="csp-tag">{plainLabel(item)}</span>)}</div>
-      </section>}
-
-      {ad.lifeForce8?.length > 0 && <section className="csp-adp__section">
-        <h3>Core desires</h3>
-        <div className="csp-tagrow">{ad.lifeForce8.map((item, index) => <span key={`${item}-${index}`} className="csp-tag">{plainLabel(item)}</span>)}</div>
       </section>}
     </div>
   );

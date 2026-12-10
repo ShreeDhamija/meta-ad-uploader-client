@@ -11,7 +11,7 @@
 // AccountSetupDialog is the "Edit account setup" popup on the Products page.
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, Settings2, Target } from "lucide-react";
+import { Check, Loader2, Settings2, Target } from "./icons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";

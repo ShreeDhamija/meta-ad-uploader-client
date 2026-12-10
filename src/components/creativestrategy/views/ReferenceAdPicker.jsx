@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { kpiPill, useKpi } from "../kpi";
-import { Check, Film, Loader2, Upload, X } from "lucide-react";
+import { Check, Film, Loader2, Upload, X } from "../icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { creativeApi } from "@/lib/creativeApi";
@@ -30,9 +30,30 @@ function readFile(file) {
 }
 
 /** The chosen reference in the sidebar, or the button that opens the picker. */
-export function ReferenceAdField({ value, onChange, productId, clientId, disabled = false }) {
+export function ReferenceAdField({ value, onChange, productId, clientId, disabled = false, compact = false }) {
   const paper = usePaperLook();
   const [open, setOpen] = useState(false);
+  const help = "Without one, the brief is built from a new concept. With one, it’s built on that ad: your own ad gets a new version, an uploaded ad is remade for this brand.";
+  // Paper options row: one pill, the explanation as its tooltip.
+  if (paper && compact) {
+    return (
+      <span className="csp-gn-opt">
+        {value ? (
+          <span className="csp-gn-refpill" title={help}>
+            {value.imageUrl ? <img src={value.imageUrl} alt="" /> : <Film aria-hidden="true" />}
+            <span className="csp-gn-refpill__name" title={value.name}><span className="csp-pick__prefix">Reference</span>{value.name}</span>
+            <button type="button" onClick={() => setOpen(true)} disabled={disabled} className="csp-btn is-quiet is-small">Change</button>
+            <button type="button" onClick={() => onChange(null)} disabled={disabled} aria-label="Remove reference" className="csp-icon-btn"><X /></button>
+          </span>
+        ) : (
+          <button type="button" onClick={() => setOpen(true)} disabled={disabled || !productId} className="csp-pick" title={help}>
+            <Film aria-hidden="true" /><span>Reference ad (optional)</span>
+          </button>
+        )}
+        <ReferenceAdDialog open={open} onClose={() => setOpen(false)} productId={productId} clientId={clientId} selectedId={value?.id} onSelect={(ref) => { onChange(ref); setOpen(false); }} />
+      </span>
+    );
+  }
   return (
     <div className={paper ? "csp-field" : "space-y-1.5"}>
       <span className={paper ? "csp-label" : "block text-xs font-medium text-[#4f3329]"}>Reference ad (optional)</span>
@@ -51,7 +72,7 @@ export function ReferenceAdField({ value, onChange, productId, clientId, disable
           <Film className="h-4 w-4" /> Choose a reference ad
         </button>
       )}
-      <p className={paper ? "csp-hint" : "cs-generate-sidebar-description"}>Without one, the brief is built from a new concept. With one, it’s built on that ad: your own ad gets a new version, an uploaded ad is remade for this brand.</p>
+      <p className={paper ? "csp-hint" : "cs-generate-sidebar-description"}>{help}</p>
       <ReferenceAdDialog open={open} onClose={() => setOpen(false)} productId={productId} clientId={clientId} selectedId={value?.id} onSelect={(ref) => { onChange(ref); setOpen(false); }} />
     </div>
   );
@@ -168,6 +189,6 @@ function ReferenceCard({ item, selected, onSelect }) {
   );
 }
 
-ReferenceAdField.propTypes = { value: PropTypes.object, onChange: PropTypes.func.isRequired, productId: PropTypes.string, clientId: PropTypes.string, disabled: PropTypes.bool };
+ReferenceAdField.propTypes = { value: PropTypes.object, onChange: PropTypes.func.isRequired, productId: PropTypes.string, clientId: PropTypes.string, disabled: PropTypes.bool, compact: PropTypes.bool };
 ReferenceAdDialog.propTypes = { open: PropTypes.bool.isRequired, onClose: PropTypes.func.isRequired, productId: PropTypes.string, clientId: PropTypes.string, selectedId: PropTypes.string, onSelect: PropTypes.func.isRequired };
 ReferenceCard.propTypes = { item: PropTypes.object.isRequired, selected: PropTypes.bool, onSelect: PropTypes.func.isRequired };

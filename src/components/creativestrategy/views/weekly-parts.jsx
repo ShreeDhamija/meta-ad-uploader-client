@@ -2,7 +2,7 @@
 // paper board (paper/WeeklyBoard): labels, filters, the ad a concept builds on,
 // its generated statics and its brief.
 import PropTypes from "prop-types";
-import { ChevronRight, ExternalLink, Loader2, Zap } from "lucide-react";
+import { ChevronRight, ExternalLink, Loader2, Zap } from "../icons";
 import { kpiPill, useKpi } from "../kpi";
 import { AdThumbImg } from "../meta-media";
 import { adsManagerAdUrl } from "./AdDetailDrawer";

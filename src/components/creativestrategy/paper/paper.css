@@ -3999,3 +3999,235 @@ html body #root .creative-strategy .csp-cc button.cs-weekly-anchor:focus {
 .csp-theme__option {
   cursor: pointer;
 }
+
+/* ── 12. Shared pieces added in round 4 ───────────────────────────────────── */
+/* Alcyone (licensed): section and sub-section headings. */
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-Light.woff2") format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-SemiBold.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
+.creative-strategy,
+.csp-scope,
+body[data-cs-theme] {
+  --csp-font-head: "Alcyone", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* A beige box on a white card: the canvas colour with a hairline. */
+  --csp-box-bg: #f7f5ef;
+  --csp-box-line: rgba(38, 33, 28, 0.07);
+}
+
+[data-cs-dark="true"],
+body[data-cs-dark="true"] {
+  --csp-box-bg: rgba(245, 239, 230, 0.05);
+  --csp-box-line: rgba(245, 239, 230, 0.08);
+}
+
+/* To try another heading face, change --csp-font-head; to drop it, delete this rule. */
+.creative-strategy[data-cs-theme="paper"] :is(.csp-title, .csp-section__head h2, .csp-subhead, .csp-pending__head h3, .csp-empty h3, .csp-head-font),
+.csp-scope :is(.csp-subhead, .csp-head-font) {
+  font-family: var(--csp-font-head);
+}
+
+/* A beige box inside a white card or panel (detail sections, scorecards). */
+.csp-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+/*
+ * In-page dropdown trigger that matches the account / product pickers in the
+ * top bar: a translucent white pill with the card shadow. Put `csp-pick` on a
+ * <SelectTrigger> or a plain <button>; menus use `cs-select-content`.
+ * `csp-pick__prefix` is a quiet label inside the trigger ("Persona").
+ */
+.creative-strategy[data-cs-theme="paper"] button.csp-pick,
+.csp-scope button.csp-pick {
+  --csp-bc: transparent;
+  --csp-sh: var(--csp-card-sh);
+  display: inline-flex;
+  width: auto;
+  min-width: 150px;
+  max-width: 320px;
+  height: 36px;
+  min-height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 0 15px;
+  border: 0 !important;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background-color: rgba(var(--csp-surface-rgb), 0.78) !important;
+  box-shadow: var(--csp-card-sh);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick:hover:not(:disabled),
+.creative-strategy[data-cs-theme="paper"] button.csp-pick[data-state="open"],
+.creative-strategy[data-cs-theme="paper"] button.csp-pick[aria-expanded="true"],
+.csp-scope button.csp-pick:hover:not(:disabled),
+.csp-scope button.csp-pick[data-state="open"],
+.csp-scope button.csp-pick[aria-expanded="true"] {
+  --csp-sh: var(--csp-raise);
+  background-color: var(--csp-raised) !important;
+  box-shadow: var(--csp-raise);
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick:disabled,
+.csp-scope button.csp-pick:disabled {
+  color: var(--csp-ink-45);
+  box-shadow: var(--csp-card-ring);
+  opacity: 1;
+}
+
+button.csp-pick > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.csp-pick > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+  opacity: 1;
+}
+
+.csp-pick__prefix {
+  margin-right: 5px;
+  color: var(--csp-ink-60);
+}
+
+button.csp-pick.is-sm {
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px 0 13px;
+  font-size: 12.5px;
+}
+
+/* Sidebar icons: always ink (the selected tab too), with a grey fill inside the stroke. */
+.csp-nav__item.is-active .csp-nav__icon {
+  color: var(--csp-ink);
+}
+
+.csp-nav__icon svg:not(.cs-halo) {
+  fill: rgba(var(--csp-ink-rgb), 0.13);
+}
+
+.csp-nav__item.is-active .csp-nav__icon svg:not(.cs-halo) {
+  fill: rgba(var(--csp-ink-rgb), 0.2);
+}
+
+/* Account and product pickers: full-ink text when closed; regular-weight, smaller rows when open. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:not(:disabled):not([data-placeholder]) {
+  color: var(--csp-ink);
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"] {
+  padding: 8px 11px !important;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-state="checked"] {
+  font-weight: 500;
+}
+
+/*
+ * Under a pinned row: a short strip that blurs what scrolls beneath it, fading
+ * out downward. Small on purpose, so the browser only blurs a sliver.
+ */
+.csp-toolbar::after {
+  height: 14px;
+  background: linear-gradient(var(--csp-canvas), rgba(var(--csp-surface-rgb), 0));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(#000 35%, transparent);
+  mask-image: linear-gradient(#000 35%, transparent);
+}
+
+/* Tinted backdrop: the strip under a pinned row only blurs (the row repeats the backdrop itself). */
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar::after {
+  background: none;
+  content: "";
+}
+
+/* Job tracker: an unread success is solid green with white text, in every state. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success:hover,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success[aria-expanded="true"] {
+  color: #fff;
+  background: #1c8a4c !important;
+  box-shadow: 0 1px 2px rgba(15, 81, 41, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-job-trigger.has-success svg {
+  color: #fff;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-job-trigger.is-announcing {
+  color: var(--csp-ink);
+  background: var(--csp-raised) !important;
+  box-shadow: var(--csp-raise);
+}
+
+/* Job history: cards and buttons lift a little, like the rest of the page. */
+.creative-strategy[data-cs-theme="paper"] #cs-job-history :is(.cs-job-card, .cs-job-run) {
+  border: 0;
+  border-radius: 14px;
+  background: var(--csp-panel);
+  box-shadow: var(--csp-card-sh), inset 0 1px 0 rgba(var(--csp-surface-rgb), 0.9);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-run.has-error {
+  box-shadow: 0 1px 2px rgba(var(--csp-danger-rgb), 0.12), 0 0 0 1px rgba(var(--csp-danger-rgb), 0.3);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-action {
+  border: 0;
+  border-radius: 7px;
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-action.is-quiet {
+  color: var(--csp-ink-70);
+  background: var(--csp-raised);
+  box-shadow: var(--csp-raise);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-action.is-quiet:hover {
+  color: var(--csp-ink);
+  box-shadow: var(--csp-raise-hover);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-clear {
+  height: 22px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--csp-raised);
+  box-shadow: 0 1px 2px rgba(var(--csp-danger-rgb), 0.16), 0 0 0 1px rgba(var(--csp-danger-rgb), 0.4);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-clear:disabled {
+  box-shadow: var(--csp-card-ring);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-date {
+  color: var(--csp-ink-60);
+}
+
+/* Page header actions stay on the right, also when they wrap under the title. */
+.csp-header__actions {
+  margin-left: auto;
+}

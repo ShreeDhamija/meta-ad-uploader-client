@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { creativeApi } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -6,14 +6,15 @@ import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { useJobRunner } from "../JobsContext";
-import { ViewLoading, ErrorBanner, EmptyState } from "../ui";
+import TextareaAutosize from "react-textarea-autosize";
+import { CsScrollArea, ViewLoading, ErrorBanner, EmptyState } from "../ui";
 import { usePaperLook } from "../theme";
 import { PaperEmpty, PaperSection } from "../paper/parts";
 import "../paper/products.css";
 import {
   Box, Check, Globe, Image as ImageIcon, Link, Loader2, Lock, MessageSquareText, Palette,
   Plus, ScanSearch, ShieldCheck, Sparkles, Trash2, Type, Upload,
-} from "lucide-react";
+} from "../icons";
 
 const EMPTY = {
   primaryColors: [], secondaryColors: [], accentColors: [], fonts: [],
@@ -46,7 +47,37 @@ export const snippetRows = (value) => (Array.isArray(value) ? value : []).map((r
   return { quote: row?.quote || row?.text || row?.snippet || "", source: row?.source || row?.context || "" };
 });
 
-export default function BrandingEditor({ clientId, productId, productName, setUnsavedChanges }) {
+// Paper look: a multi-line field that grows with its text up to a cap, then
+// scrolls inside the shadcn scroll area (no native scrollbar, no resize handle).
+export function PaperTextarea({ minRows = 4, maxHeight = 280, fill = false, ...props }) {
+  const input = useRef(null);
+  // A click on the empty part of the box still lands in the field.
+  const focusInput = (e) => {
+    if (e.target === input.current || !e.target.closest?.("[data-radix-scroll-area-viewport]")) return;
+    e.preventDefault();
+    input.current?.focus();
+  };
+  return (
+    <CsScrollArea className={`csp-pr-area ${fill ? "is-fill" : ""}`} viewportClassName="csp-pr-area__view" style={{ "--csp-pr-area-max": `${maxHeight}px` }} onMouseDown={focusInput}>
+      <TextareaAutosize ref={input} minRows={minRows} className="csp-pr-area__input" {...props} />
+    </CsScrollArea>
+  );
+}
+PaperTextarea.propTypes = { minRows: PropTypes.number, maxHeight: PropTypes.number, fill: PropTypes.bool };
+
+// A guideline text box: the scroll-area field in the paper look, a plain textarea in classic.
+function GuideArea({ rows = 4, maxHeight, classicClassName = "cs-brand-input", ...props }) {
+  const paper = usePaperLook();
+  if (paper) return <PaperTextarea minRows={rows} maxHeight={maxHeight} {...props} />;
+  return <textarea rows={rows} className={classicClassName} {...props} />;
+}
+GuideArea.propTypes = { rows: PropTypes.number, maxHeight: PropTypes.number, classicClassName: PropTypes.string };
+
+const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+// `children` (paper look) sit between the guidelines and the image library.
+// `onGuidelines` hears the saved source notes, for the note under the product link.
+export default function BrandingEditor({ clientId, productId, productName, setUnsavedChanges, onGuidelines, children }) {
   const models = useRunModels(productId);
   const [g, setG] = useState(EMPTY);
   const [loadedGuidelines, setLoadedGuidelines] = useState(EMPTY);
@@ -63,6 +94,15 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   // Brand font: { name, hasFile, specimenPreviewUrl }. Saved on upload, not with the guidelines.
   const [font, setFont] = useState(null);
   const paper = usePaperLook();
+  const tellParent = useRef(onGuidelines);
+  tellParent.current = onGuidelines;
+  // The product's images: the library below edits them, the top card shows a few.
+  const [assets, setAssets] = useState([]);
+  const loadAssets = useCallback(async () => {
+    if (!productId) { setAssets([]); return; }
+    try { const r = await creativeApi.getAssets(productId); setAssets(r.assets || []); } catch { /* non-fatal */ }
+  }, [productId]);
+  useEffect(() => { loadAssets(); }, [loadAssets]);
 
   const load = useCallback(async () => {
     if (!clientId) { setG(EMPTY); setLoadedGuidelines(EMPTY); setLoading(false); return; }
@@ -83,6 +123,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       if (gd.logoUrl && r.logoPreviewUrl) setLogoPreviews((current) => ({ ...current, [gd.logoUrl]: r.logoPreviewUrl }));
       setG(next);
       setLoadedGuidelines(next);
+      tellParent.current?.({ clientId, sourceNotes: next.copyDocText });
       setRefreshPending(false);
       setIsHumanEdited(Boolean(gd.isHumanEdited));
     } catch (e) { setErr(e.message); } finally { setLoading(false); }
@@ -112,8 +153,11 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
     return () => clearTimeout(t);
   }, [justSaved]);
 
-  if (!clientId) return <EmptyState icon={Box} title="No account selected" hint="Select an account first." />;
-  if (loading) return <ViewLoading label="Loading brand guidelines…" />;
+  const noAccount = <EmptyState icon={Box} title="No account selected" hint="Select an account first." />;
+  const loadingView = <ViewLoading label="Loading brand guidelines…" />;
+  // Paper keeps its sections (and `children`) mounted while this loads.
+  if (!paper && !clientId) return noAccount;
+  if (!paper && loading) return loadingView;
 
   const save = async () => {
     setErr(null); setSaving(true);
@@ -121,6 +165,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       await creativeApi.saveBranding({ clientId, ...g });
       setIsHumanEdited(true);
       setLoadedGuidelines(g);
+      tellParent.current?.({ clientId, sourceNotes: g.copyDocText });
       setJustSaved(true);
     } catch (e) { setErr(e.message); } finally { setSaving(false); }
   };
@@ -148,11 +193,76 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
     reader.readAsDataURL(file);
   };
   // The same fields in both looks; only the classes differ.
-  const area = paper ? "csp-textarea" : "cs-brand-input";
   const reviewNote = isHumanEdited ? "Manually reviewed. Future ingestion keeps your edits." : "Auto-detected from the product page. Review and refine anything the site didn't show clearly.";
   const refreshNote = refreshPending && dirty
     ? <>Ingestion finished. Save your edits to keep them, or <button type="button" onClick={load} disabled={saving} className="underline">load the latest guidelines</button>.</>
     : null;
+  const logoImage = logoSrc && brokenLogo !== logoSrc
+    ? <img src={logoSrc} alt="Brand logo" className="max-h-full max-w-full object-contain p-2" onError={() => setBrokenLogo(logoSrc)} />
+    : <span className="px-2 text-center text-xs text-neutral-500">{logoSrc ? "This logo can't be loaded. Upload the file instead." : "No logo yet"}</span>;
+  const logoButtons = (
+    <>
+      <label className={`${paper ? "csp-btn is-raised" : "cs-brand-secondary is-small"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
+        {logoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+        {logoBusy ? "Uploading…" : g.logoUrl ? "Replace logo" : "Upload logo"}
+        <input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onChange={uploadLogo} className="sr-only" disabled={logoBusy} />
+      </label>
+      {g.logoUrl && (
+        <button type="button" onClick={() => set("logoUrl")("")} className={paper ? "csp-btn is-quiet is-small" : "cs-brand-secondary is-small"}>
+          Remove
+        </button>
+      )}
+    </>
+  );
+  const logoHint = "A transparent PNG or SVG works best. A product with its own Logo image in the image library below uses that instead.";
+  const logoFields = (
+    <>
+      <Field label="Logo URL"><div className="relative"><Link className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={logoIsUpload ? "" : g.logoUrl} onChange={text("logoUrl")} placeholder={logoIsUpload ? "Uploaded file (paste a URL to replace it)" : "https://…"} className={paper ? "csp-input" : "cs-brand-input"} style={{ paddingLeft: 38 }} /></div></Field>
+      <Field label="Usage rules"><GuideArea rows={6} value={g.logoUsageRules} onChange={text("logoUsageRules")} placeholder="Minimum clear space, approved backgrounds, placement…" classicClassName="cs-brand-input min-h-[150px]" /></Field>
+    </>
+  );
+  // Paper look: the brand at a glance. Logo, the palette as big swatches and a few of the product's images.
+  const palette = [...g.primaryColors, ...g.secondaryColors, ...g.accentColors].filter((color) => /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color.hex));
+  const pictures = assets.filter((asset) => asset.assetType !== "brand_mark");
+  const brandTop = (
+    <section className="csp-card csp-pr-brandtop">
+      <div className="csp-pr-brandtop__logo">
+        <h3 className="csp-subhead">Logo</h3>
+        <div className="csp-pr-logo" style={CHECKERBOARD}>{logoImage}</div>
+        <div className="csp-pr-brandtop__buttons">{logoButtons}</div>
+        <p className="csp-hint">{logoHint}</p>
+      </div>
+      <div className="csp-pr-brandtop__main">
+        <div>
+          <h3 className="csp-subhead">Palette</h3>
+          {palette.length === 0 ? <p className="csp-pr-none">No colors yet. Add them in the color system below.</p> : (
+            <div className="csp-pr-bigswatches">
+              {palette.map((color, index) => (
+                <div key={`${color.hex}-${index}`} className="csp-pr-bigswatch">
+                  <span style={{ background: color.hex }} aria-hidden="true" />
+                  <strong title={color.name || undefined}>{color.name || "Unnamed"}</strong>
+                  <small>{color.hex.toUpperCase()}</small>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div>
+          <div className="csp-pr-brandtop__row">
+            <h3 className="csp-subhead">Product and website images</h3>
+            {pictures.length > 0 && <button type="button" onClick={() => jumpTo("cs-pr-images")} className="csp-btn is-quiet is-small">See all {assets.length}</button>}
+          </div>
+          {pictures.length === 0 ? <p className="csp-pr-none">None yet. Import them from the product page in the image library below.</p> : (
+            <div className="csp-pr-shots">
+              {pictures.slice(0, 6).map((asset) => (
+                <img key={asset.id} src={asset.imageUrl || asset.assetUrl} alt={asset.description || assetLabel(asset.assetType)} title={assetLabel(asset.assetType)} loading="lazy" />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
   const cards = (
     <>
       <GuidelineCard icon={Palette} title="Color system" description="Detected palette, each color's role and where to use it." className="xl:col-span-2">
@@ -169,8 +279,8 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       </GuidelineCard>
 
       <GuidelineCard icon={MessageSquareText} title="Tone of voice" description="How the brand sounds and how its copy is built.">
-        <Field label="Voice characteristics"><textarea rows={4} value={g.toneOfVoice} onChange={text("toneOfVoice")} placeholder="Confident, candid, expert without being clinical…" className={area} /></Field>
-        <Field label="Writing style"><textarea rows={4} value={g.writingStyle} onChange={text("writingStyle")} placeholder="Short sentences, concrete claims, conversational second person…" className={area} /></Field>
+        <Field label="Voice characteristics"><GuideArea rows={4} value={g.toneOfVoice} onChange={text("toneOfVoice")} placeholder="Confident, candid, expert without being clinical…" /></Field>
+        <Field label="Writing style"><GuideArea rows={4} value={g.writingStyle} onChange={text("writingStyle")} placeholder="Short sentences, concrete claims, conversational second person…" /></Field>
       </GuidelineCard>
 
       <GuidelineCard icon={ShieldCheck} title="Copy guardrails" description="Vocabulary the generators should prefer or avoid.">
@@ -179,37 +289,29 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       </GuidelineCard>
 
       <GuidelineCard icon={ShieldCheck} title="Compliance (regulated brands)" description="Optional. Claim limits every copy and image generator must follow.">
-        <Field label="What the brand may and may not claim"><textarea rows={4} value={g.complianceNotes} onChange={text("complianceNotes")} placeholder="Can say clinically studied. Cannot claim it cures, treats or is FDA approved…" className={area} /></Field>
+        <Field label="What the brand may and may not claim"><GuideArea rows={4} value={g.complianceNotes} onChange={text("complianceNotes")} placeholder="Can say clinically studied. Cannot claim it cures, treats or is FDA approved…" /></Field>
         <TagsField label="Hard-blocked phrases" placeholder="cure, guaranteed results, FDA approved" values={g.complianceProhibitedPhrases} onChange={set("complianceProhibitedPhrases")} />
       </GuidelineCard>
 
-      <GuidelineCard icon={ImageIcon} title="Logo" description="The mark every static ad uses. Check it's the right one; upload your own if the scraped one is wrong.">
-        <div className="flex items-center gap-4">
-          <div className="cs-logo-checker flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200" style={CHECKERBOARD}>
-            {logoSrc && brokenLogo !== logoSrc
-              ? <img src={logoSrc} alt="Brand logo" className="max-h-full max-w-full object-contain p-2" onError={() => setBrokenLogo(logoSrc)} />
-              : <span className="px-2 text-center text-xs text-neutral-500">{logoSrc ? "This logo can't be loaded. Upload the file instead." : "No logo yet"}</span>}
+      {paper ? (
+        <GuidelineCard icon={ImageIcon} title="Logo rules" description="Where the logo comes from and how ads may use it. The logo itself is at the top.">
+          {logoFields}
+        </GuidelineCard>
+      ) : (
+        <GuidelineCard icon={ImageIcon} title="Logo" description="The mark every static ad uses. Check it's the right one; upload your own if the scraped one is wrong.">
+          <div className="flex items-center gap-4">
+            <div className="cs-logo-checker flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200" style={CHECKERBOARD}>
+              {logoImage}
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">{logoButtons}</div>
           </div>
-          <div className="flex min-w-0 flex-col gap-2">
-            <label className={`${paper ? "csp-btn is-raised" : "cs-brand-secondary is-small"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
-              {logoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {logoBusy ? "Uploading…" : g.logoUrl ? "Replace logo" : "Upload logo"}
-              <input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onChange={uploadLogo} className="sr-only" disabled={logoBusy} />
-            </label>
-            {g.logoUrl && (
-              <button type="button" onClick={() => set("logoUrl")("")} className={paper ? "csp-btn is-quiet is-small" : "cs-brand-secondary is-small"}>
-                Remove
-              </button>
-            )}
-          </div>
-        </div>
-        <p className="text-xs leading-relaxed text-neutral-500">A transparent PNG or SVG works best. A product with its own Logo image in the image library below uses that instead.</p>
-        <Field label="Logo URL"><div className="relative"><Link className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={logoIsUpload ? "" : g.logoUrl} onChange={text("logoUrl")} placeholder={logoIsUpload ? "Uploaded file (paste a URL to replace it)" : "https://…"} className={paper ? "csp-input" : "cs-brand-input"} style={{ paddingLeft: 38 }} /></div></Field>
-        <Field label="Usage rules"><textarea rows={6} value={g.logoUsageRules} onChange={text("logoUsageRules")} placeholder="Minimum clear space, approved backgrounds, placement…" className={paper ? "csp-textarea min-h-[150px]" : "cs-brand-input min-h-[150px]"} /></Field>
-      </GuidelineCard>
+          <p className="text-xs leading-relaxed text-neutral-500">{logoHint}</p>
+          {logoFields}
+        </GuidelineCard>
+      )}
 
-      <GuidelineCard icon={ScanSearch} title="Source notes" description="A long-form brand bible or reference copy used as extra context." className="xl:col-span-2">
-        <textarea rows={6} value={g.copyDocText} onChange={text("copyDocText")} placeholder="Paste supporting brand guidance or reference copy here…" aria-label={paper ? "Source notes" : undefined} className={area} />
+      <GuidelineCard id="cs-pr-source" icon={ScanSearch} title="Source notes" description="A long-form brand bible or reference copy used as extra context." className="xl:col-span-2">
+        <GuideArea rows={6} maxHeight={360} value={g.copyDocText} onChange={text("copyDocText")} placeholder="Paste supporting brand guidance or reference copy here…" aria-label={paper ? "Source notes" : undefined} />
       </GuidelineCard>
     </>
   );
@@ -233,12 +335,18 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   if (paper) {
     return (
       <>
-        <PaperSection id="cs-pr-brand" title="Brand guidelines" description={reviewNote}>
-          {refreshNote && <p className="csp-banner is-info">{refreshNote}</p>}
-          <div className="csp-pr-guides">{cards}</div>
-          <ErrorBanner message={err} />
+        <PaperSection id="cs-pr-brand" title="Brand guidelines" description={clientId && !loading ? reviewNote : undefined}>
+          {!clientId ? noAccount : loading ? loadingView : (
+            <>
+              {refreshNote && <p className="csp-banner is-info">{refreshNote}</p>}
+              {brandTop}
+              <div className="csp-pr-guides">{cards}</div>
+              <ErrorBanner message={err} />
+            </>
+          )}
         </PaperSection>
-        <ProductImageLibrary productId={productId} productName={productName} models={models} />
+        {children}
+        <ProductImageLibrary productId={productId} productName={productName} models={models} assets={assets} loadAssets={loadAssets} />
         {saveBar}
       </>
     );
@@ -261,13 +369,13 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
         <ErrorBanner message={err} />
       </section>
 
-      <ProductImageLibrary productId={productId} productName={productName} models={models} />
+      <ProductImageLibrary productId={productId} productName={productName} models={models} assets={assets} loadAssets={loadAssets} />
 
       {saveBar}
     </div>
   );
 }
-BrandingEditor.propTypes = { clientId: PropTypes.string, productId: PropTypes.string, productName: PropTypes.string, setUnsavedChanges: PropTypes.func };
+BrandingEditor.propTypes = { clientId: PropTypes.string, productId: PropTypes.string, productName: PropTypes.string, setUnsavedChanges: PropTypes.func, onGuidelines: PropTypes.func, children: PropTypes.node };
 
 // ── Product image library ────────────────────────────────────────────────────
 
@@ -277,8 +385,7 @@ const ADD_MODES = [
   { key: "url", label: "Image URL", icon: Link },
 ];
 
-function ProductImageLibrary({ productId, productName, models }) {
-  const [assets, setAssets] = useState([]);
+function ProductImageLibrary({ productId, productName, models, assets, loadAssets }) {
   const [filter, setFilter] = useState("all");
   const [mode, setMode] = useState("page");
   const [assetType, setAssetType] = useState("hero_product");
@@ -289,12 +396,6 @@ function ProductImageLibrary({ productId, productName, models }) {
   const [busy, setBusy] = useState(null); // upload | url | scan | import | save
   const [notice, setNotice] = useState(null);
   const [err, setErr] = useState(null);
-
-  const loadAssets = useCallback(async () => {
-    if (!productId) { setAssets([]); return; }
-    try { const r = await creativeApi.getAssets(productId); setAssets(r.assets || []); } catch { /* non-fatal */ }
-  }, [productId]);
-  useEffect(() => { loadAssets(); }, [loadAssets]);
 
   const counts = useMemo(() => {
     const map = new Map();
@@ -358,7 +459,7 @@ function ProductImageLibrary({ productId, productName, models }) {
   const paper = usePaperLook();
   const typeSelect = (
     <Select value={assetType} onValueChange={setAssetType}>
-      <SelectTrigger className={paper ? "csp-select csp-pr-typeselect" : "cs-weekly-filter-select cs-brand-type-select px-3"} aria-label="Tag new images as"><SelectValue /></SelectTrigger>
+      <SelectTrigger className={paper ? "csp-pick csp-pr-typeselect" : "cs-weekly-filter-select cs-brand-type-select px-3"} aria-label="Tag new images as"><SelectValue /></SelectTrigger>
       <SelectContent className="cs-select-content bg-white">
         {ASSET_TYPES.map((type) => <SelectItem key={type} value={type}>Tag as: {assetLabel(type)}</SelectItem>)}
       </SelectContent>
@@ -605,15 +706,15 @@ function ProductImageLibrary({ productId, productName, models }) {
     </section>
   );
 }
-ProductImageLibrary.propTypes = { productId: PropTypes.string, productName: PropTypes.string, models: PropTypes.object.isRequired };
+ProductImageLibrary.propTypes = { productId: PropTypes.string, productName: PropTypes.string, models: PropTypes.object.isRequired, assets: PropTypes.array.isRequired, loadAssets: PropTypes.func.isRequired };
 
 // ── Guideline building blocks ────────────────────────────────────────────────
 
-function GuidelineCard({ icon: Icon, title, description, children, className = "" }) {
+function GuidelineCard({ id, icon: Icon, title, description, children, className = "" }) {
   const paper = usePaperLook();
   if (paper) {
     return (
-      <section className={`csp-card csp-pr-guide ${className ? "is-wide" : ""}`}>
+      <section id={id} className={`csp-card csp-pr-guide ${className ? "is-wide" : ""}`}>
         <header><h3>{title}</h3>{description && <p className="csp-hint">{description}</p>}</header>
         {children}
       </section>
@@ -629,7 +730,7 @@ function GuidelineCard({ icon: Icon, title, description, children, className = "
     </section>
   );
 }
-GuidelineCard.propTypes = { icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, className: PropTypes.string };
+GuidelineCard.propTypes = { id: PropTypes.string, icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, className: PropTypes.string };
 
 function Field({ label, children }) {
   const paper = usePaperLook();
@@ -729,7 +830,7 @@ function TagsField({ label, placeholder, values, onChange }) {
   const paper = usePaperLook();
   return (
     <Field label={label}>
-      <textarea rows={3} value={(values || []).join(", ")} placeholder={placeholder} onChange={(e) => onChange(e.target.value.split(/[,\n]/).map((value) => value.trim()).filter(Boolean))} className={paper ? "csp-textarea" : "cs-brand-input"} />
+      <GuideArea rows={3} maxHeight={200} value={(values || []).join(", ")} placeholder={placeholder} onChange={(e) => onChange(e.target.value.split(/[,\n]/).map((value) => value.trim()).filter(Boolean))} />
       <span className={paper ? "csp-hint" : "mt-1 block text-[11px] text-neutral-400"}>Separate with commas or new lines</span>
     </Field>
   );
@@ -747,7 +848,7 @@ export function SnippetRows({ rows, onChange }) {
           <div key={`snippet-${index}`} className="csp-pr-quote">
             <div className="csp-pr-quote__line">
               <span className="csp-pr-quote__mark" aria-hidden="true">“</span>
-              <textarea rows={2} value={row.quote || ""} onChange={(e) => update(index, "quote", e.target.value)} placeholder="Exact customer phrase or characteristic brand language" aria-label={`Customer phrase ${index + 1}`} className="csp-pr-bare is-quote" />
+              <TextareaAutosize minRows={2} value={row.quote || ""} onChange={(e) => update(index, "quote", e.target.value)} placeholder="Exact customer phrase or characteristic brand language" aria-label={`Customer phrase ${index + 1}`} className="csp-pr-bare is-quote" />
               <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label="Remove language snippet" className="csp-icon-btn csp-pr-remove"><Trash2 /></button>
             </div>
             <input value={row.source || ""} onChange={(e) => update(index, "source", e.target.value)} placeholder="Source or context" aria-label={`Customer phrase ${index + 1} source`} className="csp-pr-bare is-source" />

@@ -5,9 +5,10 @@
 // Meta ad account (the same store Settings → Copy Templates reads).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Archive, BookOpen, Box, Check, ChevronDown, Copy, Cpu, FilePlus2, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import { Archive, BookOpen, Box, Check, ChevronDown, Copy, Cpu, FilePlus2, Loader2, RotateCcw, Sparkles, X } from "../icons";
+import { CheckCircleSolid } from "@mynaui/icons-react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { saveCopyTemplate } from "@/lib/saveCopyTemplate";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -208,7 +209,9 @@ export default function LibraryView({ ctx }) {
   const grouped = useMemo(() => {
     const visible = statusFilter === "all" ? personaScoped : personaScoped.filter((item) => item.status === statusFilter);
     const time = (item) => new Date(item.createdAt).getTime() || 0;
-    const sorted = [...visible].sort((a, b) => (sortOrder === "oldest" ? time(a) - time(b) : time(b) - time(a)));
+    // Archived copy drops to the bottom of its column; date order otherwise.
+    const archived = (item) => (item.status === "archived" ? 1 : 0);
+    const sorted = [...visible].sort((a, b) => archived(a) - archived(b) || (sortOrder === "oldest" ? time(a) - time(b) : time(b) - time(a)));
     return TYPES.reduce((result, type) => {
       result[type.key] = sorted.filter((item) => item.itemType === type.key);
       return result;
@@ -358,7 +361,7 @@ export default function LibraryView({ ctx }) {
             <div className="csp-lb-toolbar__side">
               {filtersActive && <button type="button" onClick={resetFilters} className="csp-btn is-quiet is-small">Clear filters</button>}
               <Select value={personaFilter} onValueChange={setPersonaFilter}>
-                <SelectTrigger className="csp-select csp-lb-select" aria-label="Persona">
+                <SelectTrigger className="csp-pick csp-lb-select" aria-label="Persona">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="cs-select-content bg-white">
@@ -367,7 +370,7 @@ export default function LibraryView({ ctx }) {
                 </SelectContent>
               </Select>
               <Select value={sortOrder} onValueChange={setSortOrder}>
-                <SelectTrigger className="csp-select csp-lb-select" aria-label="Sort by date generated">
+                <SelectTrigger className="csp-pick csp-lb-select" aria-label="Sort by date generated">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="cs-select-content bg-white">
@@ -535,7 +538,9 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
   const resetting = updating === `${item.id}:draft`;
   const statusLabel = STATUS_LABELS[item.status];
   const copyContent = () => {
-    navigator.clipboard?.writeText(item.content).catch(() => {});
+    navigator.clipboard?.writeText(item.content)
+      .then(() => toast.success("Copied"))
+      .catch(() => toast.error("Couldn't copy"));
   };
   const paper = usePaperLook();
 
@@ -596,7 +601,7 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
           <div className="csp-lb-card__actions">
             {item.status !== "approved" && (
               <button type="button" onClick={() => setStatus(item.id, "approved")} disabled={Boolean(updating)} className="csp-btn is-raised is-good is-small">
-                {approving ? <Loader2 className="animate-spin" /> : <Check />} Approve
+                {approving ? <Loader2 className="animate-spin" /> : <CheckCircleSolid className="csp-lb-approve-icon" />} Approve
               </button>
             )}
             {item.status !== "archived" && (

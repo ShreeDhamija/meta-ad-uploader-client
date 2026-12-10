@@ -3,7 +3,7 @@
 // breakdown by provider (anthropic / gemini / …) or operation. Scoped to the
 // selected Brand when one is chosen, else across all the owner's brands.
 import { creativeApi } from "@/lib/creativeApi";
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ChevronDown, Sparkles } from "./icons";
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 

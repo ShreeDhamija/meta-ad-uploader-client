@@ -1,13 +1,13 @@
 // Competitor matrix (Monthly Review). The same grid as the strategy map, with
 // the brands you track down the side instead of your personas. Across the top
-// is one thing the analysis recorded about each ad: awareness stage by default,
-// or format, hook style, media type and so on (the dropdown above the grid). Each
+// is one thing the analysis recorded about each ad: format by default,
+// or awareness stage, hook style, media type and so on (the dropdown above the grid). Each
 // cell holds that brand's analyzed ads with that value. There is no spend or CPA here: Meta publishes none for other brands'
 // ads, so cells show counts and signal tiers only.
 // Data: GET /competitors/matrix. Styles: the "Inspiration" block in creative-strategy.css.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Heart, Loader2, X } from "lucide-react";
+import { Heart, Loader2, X } from "../icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { creativeApi } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,6 +24,8 @@ const COLUMN_LABELS = { ...STAGE_LABELS, hifi: "Polished", lofi: "Lo-fi", offer:
 /** Free-text columns carry their own label; fixed ones are named here. */
 const columnLabel = (column) => column.label || COLUMN_LABELS[column.key] || humanize(column.key);
 // Why some analyzed ads are missing from a layout.
+// The layout the matrix opens on: Brand × format.
+const DEFAULT_BY = "format";
 const UNPLACED_NOTE = { awareness: "had no clear stage", hook: "had no hook style (statics have none)" };
 
 export default function CompetitorMatrix({ ctx }) {
@@ -31,7 +33,7 @@ export default function CompetitorMatrix({ ctx }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
-  const [by, setBy] = useState("awareness");
+  const [by, setBy] = useState(DEFAULT_BY);
   const [selected, setSelected] = useState(null); // { brandId, stage } — stage is the column key
   const [openAdId, setOpenAdId] = useState(null);
   const [scrolled, setScrolled] = useState(false);
@@ -48,7 +50,7 @@ export default function CompetitorMatrix({ ctx }) {
     catch (e) { if (current.current === clientId) setErr(e.message); }
     finally { if (current.current === clientId) setLoading(false); }
   }, []);
-  useEffect(() => { setData(null); setSelected(null); setOpenAdId(null); setBy("awareness"); load(selectedBrandId, "awareness"); }, [load, selectedBrandId]);
+  useEffect(() => { setData(null); setSelected(null); setOpenAdId(null); setBy(DEFAULT_BY); load(selectedBrandId, DEFAULT_BY); }, [load, selectedBrandId]);
   // The grid stays up while the next layout loads.
   const compareBy = (dimension) => { if (dimension === by) return; setBy(dimension); setSelected(null); load(selectedBrandId, dimension); };
 
@@ -58,8 +60,8 @@ export default function CompetitorMatrix({ ctx }) {
   if (!data) return null;
   if (data.brands.length === 0) {
     return (
-      <EmptyState icon={Heart} title="No brands tracked yet" hint="Track a competitor in Inspiration. Its top ads are analyzed and laid out here by awareness stage." className="min-h-[420px]"
-        action={<button type="button" className="cs-primary-button mt-2" onClick={() => goTo("inspiration")}>Go to Inspiration</button>} />
+      <EmptyState icon={Heart} title="No brands tracked yet" hint="Track a competitor in Competitors. Its top ads are analyzed and laid out here by format." className="min-h-[420px]"
+        action={<button type="button" className="cs-primary-button mt-2" onClick={() => goTo("inspiration")}>Go to Competitors</button>} />
     );
   }
 
@@ -93,9 +95,9 @@ export default function CompetitorMatrix({ ctx }) {
               <>
                 {loading && <Loader2 className="csp-ov-spin animate-spin" />}
                 <Select value={by} onValueChange={compareBy}>
-                  <SelectTrigger className="csp-select csp-ov-select" aria-label="Compare brands by"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="csp-pick" aria-label="Compare brands by"><span><span className="csp-pick__prefix">Brand ×</span><SelectValue /></span></SelectTrigger>
                   <SelectContent className="cs-select-content bg-white">
-                    {dimensions.map((d) => <SelectItem key={d.key} value={d.key}>Brand × {d.label.toLowerCase()}</SelectItem>)}
+                    {dimensions.map((d) => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </>
@@ -187,7 +189,7 @@ export default function CompetitorMatrix({ ctx }) {
                         ))}
                       </div>
                       {cell.count > cell.ads.length && (
-                        <div><button type="button" className="csp-btn is-outline" onClick={() => goTo("inspiration")}>See all of them in Inspiration</button></div>
+                        <div><button type="button" className="csp-btn is-outline" onClick={() => goTo("inspiration")}>See all of them in Competitors</button></div>
                       )}
                     </div>
                   </CsScrollArea>
@@ -303,7 +305,7 @@ export default function CompetitorMatrix({ ctx }) {
                       ))}
                     </div>
                     {cell.count > cell.ads.length && (
-                      <button type="button" className="cs-weekly-static-button mt-4" onClick={() => goTo("inspiration")}>See all of them in Inspiration</button>
+                      <button type="button" className="cs-weekly-static-button mt-4" onClick={() => goTo("inspiration")}>See all of them in Competitors</button>
                     )}
                   </div>
                 </CsScrollArea>

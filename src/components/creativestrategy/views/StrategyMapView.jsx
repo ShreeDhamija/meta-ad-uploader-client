@@ -7,8 +7,8 @@
 // Styles: the "Monthly Review: Strategy map" block in creative-strategy.css.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { AlertCircle, ChevronDown, Info, Loader2, Play, Plus, Trophy, X, Zap } from "lucide-react";
-import { toast } from "sonner";
+import { AlertCircle, ChevronDown, Info, Loader2, Play, Plus, Trophy, X, Zap } from "../icons";
+import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -156,12 +156,12 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   const ideaBrief = (idea) => run(`brief|${idea.id}`, async () => {
     const { jobId } = await creativeApi.generateBrief(idea.id, selectedProductId);
     track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, ideaId: idea.id });
-    toast.success("Brief started", { description: "It will be on this concept in Weekly Strategy when it finishes.", action: { label: "Open Weekly", onClick: () => goTo("weekly") } });
+    toast.success("Brief started", { description: "It will be on this concept in Weekly Ideas when it finishes.", action: { label: "Open Weekly", onClick: () => goTo("weekly") } });
   });
   const ideaStatic = (idea) => run(`static|${idea.id}`, async () => {
     const { jobId, productId } = await creativeApi.generateIdeaStatic(idea.id, selectedProductId);
     track(jobId, { kind: "generate_ad", brandId: selectedBrandId, productId, ideaId: idea.id });
-    toast.success("Static started", { description: "It will be on this concept in Weekly Strategy when it finishes.", action: { label: "Open Weekly", onClick: () => goTo("weekly") } });
+    toast.success("Static started", { description: "It will be on this concept in Weekly Ideas when it finishes.", action: { label: "Open Weekly", onClick: () => goTo("weekly") } });
   });
   const buildPersona = (signal) => run(`persona|${signal.label}`, async () => {
     await creativeApi.expandPersona({
@@ -235,7 +235,8 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   ].filter(Boolean);
 
   // The layout and launch-month pickers, shared by both looks.
-  const triggerClass = paper ? "csp-select csp-ov-select" : "cs-weekly-filter-select cs-panel-select";
+  // Paper: the fixed part of each label ("Persona ×", "Launched") sits in the trigger, so the items stay short.
+  const triggerClass = paper ? "csp-pick" : "cs-weekly-filter-select cs-panel-select";
   const pickers = (
     <>
           {/* One dropdown for the layout: personas against any tag, or angles against formats. */}
@@ -243,18 +244,22 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
             setSelectedId(null);
             if (value === ANGLE_VIEW) setRowBy("angle"); else { setAxis(value); setRowBy("persona"); }
           }}>
-            <SelectTrigger className={triggerClass} aria-label="Compare by"><SelectValue /></SelectTrigger>
+            <SelectTrigger className={triggerClass} aria-label="Compare by">
+              {paper ? <span>{rowBy !== "angle" && <span className="csp-pick__prefix">Persona ×</span>}<SelectValue /></span> : <SelectValue />}
+            </SelectTrigger>
             <SelectContent className="cs-select-content bg-white">
-              {COLUMN_AXES.map((a) => <SelectItem key={a.key} value={a.key}>Persona × {a.label.toLowerCase()}</SelectItem>)}
-              <SelectItem value={ANGLE_VIEW}>Angle × format</SelectItem>
+              {COLUMN_AXES.map((a) => <SelectItem key={a.key} value={a.key}>{paper ? a.label : `Persona × ${a.label.toLowerCase()}`}</SelectItem>)}
+              <SelectItem value={ANGLE_VIEW}>{paper ? "Angle × Format" : "Angle × format"}</SelectItem>
             </SelectContent>
           </Select>
           {months.length > 0 && (
             <Select value={month || "all"} onValueChange={(value) => setMonth(value === "all" ? null : value)}>
-              <SelectTrigger className={triggerClass} aria-label="Launch month"><SelectValue /></SelectTrigger>
+              <SelectTrigger className={triggerClass} aria-label="Launch month">
+                {paper ? <span><span className="csp-pick__prefix">Launched</span><SelectValue /></span> : <SelectValue />}
+              </SelectTrigger>
               <SelectContent className="cs-select-content bg-white">
-                <SelectItem value="all">Launched: all months ({map.creatives.length})</SelectItem>
-                {months.map((m) => <SelectItem key={m.month} value={m.month}>Launched: {m.label} ({m.mapped})</SelectItem>)}
+                <SelectItem value="all">{paper ? "All months" : "Launched: all months"} ({map.creatives.length})</SelectItem>
+                {months.map((m) => <SelectItem key={m.month} value={m.month}>{paper ? "" : "Launched: "}{m.label} ({m.mapped})</SelectItem>)}
               </SelectContent>
             </Select>
           )}
@@ -326,7 +331,7 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 
             <PaperSection
               id="cs-ov-grid" title={`${rowLabel} × ${axisLabel}`}
-              description={`Each tile is one ${rowLabel.toLowerCase()} against one ${axisLabel}: what is running there and how it is doing. Open a tile to see its ads and queued ideas, or to start a brief.`}
+              description="An overview of the angles, hooks and formats your top ads cover, and where the empty gaps are. Open a card to see its ads."
               actions={topColumn ? <span className="csp-muted">Most spend: <strong>{Math.round(topColumn.share * 100)}% {topColumn.label}</strong></span> : undefined}
             >
               <div className="csp-card csp-ov-board">
@@ -727,7 +732,7 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
 
             {ideas.length > 0 && (
               <section className="csp-adp__section">
-                <h3>{detail.suggested ? "Queued on other angles" : "Queued from Weekly Strategy"}</h3>
+                <h3>{detail.suggested ? "Queued on other angles" : "Queued from Weekly Ideas"}</h3>
                 {ideas.map((idea) => <IdeaCard key={idea.id} idea={idea} actions={actions} />)}
               </section>
             )}
@@ -791,7 +796,7 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
 
           {ideas.length > 0 && (
             <section className="cs-sm-section">
-              <h3 className="cs-intel-subsection-title">{detail.suggested ? "Queued on other angles" : "Queued from Weekly Strategy"}</h3>
+              <h3 className="cs-intel-subsection-title">{detail.suggested ? "Queued on other angles" : "Queued from Weekly Ideas"}</h3>
               {ideas.map((idea) => <IdeaCard key={idea.id} idea={idea} actions={actions} />)}
             </section>
           )}

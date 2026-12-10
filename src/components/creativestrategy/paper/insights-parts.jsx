@@ -1,9 +1,9 @@
 // Insights pieces for the "paper" look. IntelligenceView still owns the data
 // and decides what each section shows; these only lay it out: expandable rows
 // inside one white card, ad tiles, the hook list and loading placeholders.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "../icons";
 import { cn } from "@/lib/utils";
 import PromoPill from "../PromoPill";
 import { kpiPill, useKpi } from "../kpi";
@@ -64,7 +64,7 @@ export function PaperClusters({ items, onOpenAd }) {
               {item.thumbAd !== undefined && <CreativeThumbnail ad={item.thumbAd} />}
               <span className="csp-item__main">
                 <span className="csp-item__title">
-                  {item.title}
+                  <span className="csp-item__name">{item.title}</span>
                   {item.tag && <span className={cn("csp-tag", item.tag.tone && `is-${item.tag.tone}`)} title={item.tag.title}>{item.tag.label}</span>}
                 </span>
                 {item.description && <span className="csp-item__desc">{item.description}</span>}
@@ -105,10 +105,16 @@ const HOOKS_SHOWN = 8;
 export function PaperHookList({ hooks, onOpenAd }) {
   const kpi = useKpi();
   const [showAll, setShowAll] = useState(false);
+  const listRef = useRef(null);
   const visible = showAll ? hooks : hooks.slice(0, HOOKS_SHOWN);
+  const toggle = () => {
+    // Collapsing a long list: bring the section back into view instead of landing further down the page.
+    if (showAll) requestAnimationFrame(() => listRef.current?.closest(".csp-section")?.scrollIntoView({ block: "start" }));
+    setShowAll((current) => !current);
+  };
   return (
     <>
-      <ol className="csp-card csp-list csp-hooks">
+      <ol ref={listRef} className="csp-card csp-list csp-hooks">
         {visible.map((hook, index) => (
           <li key={`${hook.adId}-${index}`}>
             <button type="button" className="csp-hook" onClick={() => onOpenAd(hook, "hook")}>
@@ -124,7 +130,8 @@ export function PaperHookList({ hooks, onOpenAd }) {
         ))}
       </ol>
       {hooks.length > HOOKS_SHOWN && (
-        <button type="button" className="csp-btn is-quiet csp-more" aria-expanded={showAll} onClick={() => setShowAll((current) => !current)}>
+        // Expanded: the button floats at the foot of the page so the list can be collapsed from anywhere in it.
+        <button type="button" className={cn("csp-btn csp-more", showAll ? "is-raised is-sticky" : "is-quiet")} aria-expanded={showAll} onClick={toggle}>
           {showAll ? "Show fewer" : `Show all ${hooks.length} hooks`}
           <ChevronDown className={cn(showAll && "rotate-180")} />
         </button>

@@ -6,9 +6,9 @@
 //                    offered as concept references in Generate → Visual inspiration.
 // Uploaded images analyze in a background job (JobStatus polls); uploaded videos
 // analyze inline and are never stored.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Flame, Heart, Loader2, Search, SlidersHorizontal, Star, Upload } from "lucide-react";
+import { Box, Flame, Heart, Loader2, Search, SlidersHorizontal, Star, Upload } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -45,6 +45,38 @@ function PaperGridSkeleton({ count = 8 }) {
   return <div className="csp-is-grid" aria-hidden="true">{Array.from({ length: count }, (_, i) => <div key={i} className="csp-skel csp-is-skel-card" />)}</div>;
 }
 PaperGridSkeleton.propTypes = { count: PropTypes.number };
+
+// Narrowest an ad card gets before the grid drops a column (matches .csp-is-grid).
+const CARD_MIN = 232;
+const CARD_MIN_NARROW = 200;
+const CARD_GAP = 16;
+
+/** Paper: the ad cards as a masonry. Cards are dealt left to right, so the strongest stay in the top row. */
+function AdMasonry({ children }) {
+  const ref = useRef(null);
+  const [count, setCount] = useState(4);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return undefined;
+    const update = () => {
+      const width = element.clientWidth;
+      const min = width < 640 ? CARD_MIN_NARROW : CARD_MIN;
+      setCount(Math.max(1, Math.floor((width + CARD_GAP) / (min + CARD_GAP))));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const columns = Array.from({ length: count }, () => []);
+  children.forEach((card, index) => columns[index % count].push(card));
+  return (
+    <div ref={ref} className="csp-masonry csp-is-masonry" style={{ "--csp-cols": count }}>
+      {columns.map((column, index) => <div key={index} className="csp-masonry__col">{column}</div>)}
+    </div>
+  );
+}
+AdMasonry.propTypes = { children: PropTypes.array.isRequired };
 const EMPTY_FILTERS = { media: [], format: [], hook: [], awareness: [], tier: [], status: [] };
 const VIEWS = [{ value: "tracked", label: "Tracked brands" }, { value: "swipe", label: "Swipe file" }];
 const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest", label: "Newest" }, { value: "longest", label: "Longest running" }, { value: "rank", label: "Top by impressions" }];
@@ -279,7 +311,7 @@ export default function InspirationView({ ctx }) {
   );
   const sortSelect = (
     <Select value={sort} onValueChange={setSort}>
-      <SelectTrigger className={paper ? "csp-select csp-is-sort" : "cs-weekly-filter-select cs-panel-select"} aria-label="Sort ads"><SelectValue /></SelectTrigger>
+      <SelectTrigger className={paper ? "csp-pick" : "cs-weekly-filter-select cs-panel-select"} aria-label="Sort ads"><SelectValue /></SelectTrigger>
       <SelectContent className="cs-select-content bg-white">
         {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
       </SelectContent>
@@ -299,12 +331,10 @@ export default function InspirationView({ ctx }) {
       ? <EmptyState icon={Star} title="Your swipe file is empty" hint="Star an ad from a tracked brand, on its card or in its expanded view, or add a reference of your own: an image or video ad whose concept, hook, angle and awareness stage get analyzed. Images analyze in the background; videos analyze as they upload and are not stored."
         action={swipe ? <div className="mt-3">{uploadButton}</div> : undefined} />
       : <EmptyState icon={Heart} title="No ads yet" hint={fetching ? "Fetching ads for the brands you track. This takes a minute or two." : "Nothing to show here yet."} />;
-  const cards = (
-    <>
-      {uploads.map((it) => <UploadedReferenceCard key={it.id} item={it} />)}
-      {gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} clientId={selectedBrandId} productId={selectedProductId || null} />)}
-    </>
-  );
+  const cards = [
+    ...uploads.map((it) => <UploadedReferenceCard key={it.id} item={it} />),
+    ...gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} clientId={selectedBrandId} productId={selectedProductId || null} />),
+  ];
   const moreLabel = adsLoading ? "Loading…" : `Show more (${ads.total - ads.items.length} left)`;
   const noBrandsState = !hasBrands && !swipe && (
     <EmptyState icon={Heart} title="Track a competitor" hint="Use Track a brand above to search for one by name. Its top ads are analyzed, refreshed every week, and used by research and weekly strategy." />
@@ -399,7 +429,7 @@ export default function InspirationView({ ctx }) {
 
             {gridLoading ? <PaperGridSkeleton count={allTimeOn ? 8 : 12} /> : nothingToShow ? emptyGridState : (
               <>
-                <div className="csp-is-grid">{cards}</div>
+                <AdMasonry>{cards}</AdMasonry>
                 {!allTimeOn && ads.nextOffset != null && (
                   <div className="csp-is-more">
                     <button type="button" className="csp-btn is-outline" disabled={adsLoading} onClick={() => loadAds(ads.nextOffset)}>{moreLabel}</button>

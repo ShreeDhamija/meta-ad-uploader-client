@@ -7,7 +7,7 @@
 // (a batch of ad variants) with its winning variant.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { CalendarRange, ChevronDown, Filter, Layers, Loader2, Play, Trophy, X, Zap } from "lucide-react";
+import { CalendarRange, ChevronDown, Filter, Layers, Loader2, Play, Trophy, X, Zap } from "../icons";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { creativeApi } from "@/lib/creativeApi";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -443,9 +443,9 @@ function ConceptsLaunched({ month, media, token, onPreview }) {
         description="Each card is one concept: a batch of ad variants (different hooks, edits or cuts) testing the same idea. The winning variant, shown first, is the one Meta put the most spend behind."
         actions={concepts.length > 1 ? (
           <Select value={sortKey} onValueChange={setSortKey}>
-            <SelectTrigger className="csp-select csp-ov-select" aria-label="Sort concepts"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="csp-pick" aria-label="Sort concepts"><span><span className="csp-pick__prefix">Sort</span><SelectValue /></span></SelectTrigger>
             <SelectContent className="cs-select-content bg-white">
-              {Object.entries(CONCEPT_SORTS).map(([key, s]) => <SelectItem key={key} value={key}>Sort: {s.label}</SelectItem>)}
+              {Object.entries(CONCEPT_SORTS).map(([key, s]) => <SelectItem key={key} value={key}>{s.label}</SelectItem>)}
             </SelectContent>
           </Select>
         ) : undefined}
@@ -825,9 +825,9 @@ function Leaderboard({ review, dimension, setDimension, token, winnersActive }) 
         id="cs-ov-winners" title="What the winners had in common" description={intro}
         actions={(
           <Select value={dimension} onValueChange={(value) => { setDimension(value); setOpen(null); }}>
-            <SelectTrigger className="csp-select csp-ov-select" aria-label="Group winners by"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="csp-pick" aria-label="Group winners by"><span><span className="csp-pick__prefix">Group by</span><SelectValue /></span></SelectTrigger>
             <SelectContent className="cs-select-content bg-white">
-              {DIMENSIONS.map((d) => <SelectItem key={d.key} value={d.key}>Group by: {d.label}</SelectItem>)}
+              {DIMENSIONS.map((d) => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
             </SelectContent>
           </Select>
         )}

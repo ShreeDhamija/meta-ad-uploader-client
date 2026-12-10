@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { FlaskConical, Settings2, Check, ArrowRight, RotateCcw } from "lucide-react";
+import { FlaskConical, Settings2, Check, ArrowRight, RotateCcw } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import ModelSelection from "../ModelSelection";
 import { defaultSelection } from "../model-selection";

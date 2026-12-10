@@ -2,7 +2,7 @@
 // number, "clinically proven", "free shipping") the brand's known facts don't
 // back. Shown so someone verifies or cuts the claim before the copy is used.
 import PropTypes from "prop-types";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "./icons";
 
 const FACT_PREFIXES = ["Unverified claim:", "Stat needed:"];
 

@@ -6,7 +6,7 @@
 // Statics made from an ad skip this: they copy the ad's layout as before.
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Loader2, Sparkles, X } from "lucide-react";
+import { Loader2, Sparkles, X } from "./icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { creativeApi } from "@/lib/creativeApi";
 import { usePaperTheme } from "./theme";

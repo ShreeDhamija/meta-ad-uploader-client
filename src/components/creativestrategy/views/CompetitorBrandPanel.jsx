@@ -7,9 +7,9 @@
 // Data: GET /competitors/:linkId/overview. Styles: the "Inspiration" block.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, ExternalLink, Loader2, Maximize2, Sparkles, X } from "lucide-react";
+import { BadgeCheck, ExternalLink, Loader2, Maximize2, Sparkles, X } from "../icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { useJobs } from "../JobsContext";
 import { TIER_LABEL, adLibraryPageUrl } from "../competitor-labels";

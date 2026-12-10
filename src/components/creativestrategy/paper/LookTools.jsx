@@ -3,7 +3,7 @@
 // browser, applies at once, and never touches the classic look.
 import { useCallback, useLayoutEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Palette, RotateCcw } from "lucide-react";
+import { Palette, RotateCcw } from "../icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const BUTTON_PRESETS = ["#ff6a00", "#ff5a1f", "#ff7a1a", "#ffa200", "#ff3d7f", "#c6ff3d"];

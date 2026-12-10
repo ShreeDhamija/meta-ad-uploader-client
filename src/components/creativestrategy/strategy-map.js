@@ -50,7 +50,7 @@ export const VERDICTS = {
   bad: { label: "Not working", hint: "CPA more than 25% above the average, or spend with no conversions" },
   thin: { label: "Barely tested", hint: "Not enough spend to call" },
   running: { label: "Running", hint: "No conversions tracked on this map, so no verdict" },
-  idea: { label: "Idea queued", hint: "No ads yet, but Weekly Strategy has a concept for it" },
+  idea: { label: "Idea queued", hint: "No ads yet, but Weekly Ideas has a concept for it" },
   none: { label: "Never touched", hint: "No ads and no ideas" },
 };
 

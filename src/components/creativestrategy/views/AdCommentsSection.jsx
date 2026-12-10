@@ -4,7 +4,7 @@
 // themselves. Research only: no hook, copy or strategy prompt reads this.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import { ExternalLink, EyeOff, Heart, ImageOff, Loader2, MessageCircle, Plus, RefreshCw, Repeat } from "lucide-react";
+import { ExternalLink, EyeOff, Heart, ImageOff, Loader2, MessageCircle, Plus, RefreshCw, Repeat } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBanner } from "../ui";
@@ -80,6 +80,7 @@ export default function AdCommentsSection({ productId }) {
         </button>
       </div>
       <ErrorBanner message={err} />
+      {paper && intel && <h4 className="cs-adc-heading is-first">What the comments say</h4>}
       {intel && <ResearchSectionBody type="ad_comment_sentiment" data={intel} />}
       {ads.length > 0 && (
         <AdMediaProvider productId={productId}>

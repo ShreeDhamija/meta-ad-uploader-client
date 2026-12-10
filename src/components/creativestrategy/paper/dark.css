@@ -334,7 +334,7 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
 }
 
 [data-cs-dark="true"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success {
-  background: rgba(124, 199, 154, 0.18) !important;
+  background: #1f8f50 !important;
 }
 
 [data-cs-dark="true"] .csp-topbar .cs-job-attention-tip {

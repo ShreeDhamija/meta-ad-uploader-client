@@ -3,7 +3,7 @@
 // and a soft highlight glides to whichever one the pointer is over.
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { ArrowLeft, LogOut, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+import { ArrowLeft, LogOut, PanelLeftClose, PanelLeftOpen, Sparkles } from "../icons";
 import rocket from "@/assets/rocket2.webp";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";

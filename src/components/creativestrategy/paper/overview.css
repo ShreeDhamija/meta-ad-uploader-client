@@ -59,7 +59,7 @@
 
 /* ── 2. Coverage grid ─────────────────────────────────────────────────────── */
 .csp-ov-board {
-  padding: 24px 24px 14px;
+  padding: 20px 20px 12px;
 }
 
 .csp-ov-legend {
@@ -67,7 +67,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .csp-ov-legend .csp-tag {
@@ -83,18 +83,18 @@
 }
 
 .csp-ov-grid {
-  --csp-ov-first: 224px;
-  --csp-ov-gap: 10px;
+  --csp-ov-first: 188px;
+  --csp-ov-gap: 8px;
   position: relative;
   display: grid;
-  min-width: calc(var(--csp-ov-first) + var(--sm-cols) * 166px);
+  min-width: calc(var(--csp-ov-first) + var(--sm-cols) * 126px);
 }
 
 .csp-ov-row {
   display: grid;
-  grid-template-columns: var(--csp-ov-first) repeat(var(--sm-cols), minmax(156px, 1fr));
+  grid-template-columns: var(--csp-ov-first) repeat(var(--sm-cols), minmax(118px, 1fr));
   gap: var(--csp-ov-gap);
-  padding: 12px 0;
+  padding: 10px 0;
 }
 
 .csp-ov-row + .csp-ov-row {
@@ -102,7 +102,7 @@
 }
 
 .csp-ov-row.is-head {
-  padding: 0 0 14px;
+  padding: 0 0 12px;
 }
 
 /* The first column stays put while the rest scrolls under it. */
@@ -129,7 +129,8 @@
 .csp-ov-colhead strong {
   overflow: hidden;
   color: var(--csp-ink);
-  font-size: 14px;
+  font-family: var(--csp-font-head);
+  font-size: 13px;
   font-weight: 600;
   line-height: 18px;
   letter-spacing: -0.01em;
@@ -139,8 +140,8 @@
 
 .csp-ov-colhead span {
   color: var(--csp-ink-60);
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 12px;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -153,15 +154,16 @@
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  padding: 6px 14px 6px 4px;
+  gap: 6px;
+  padding: 4px 12px 4px 4px;
 }
 
 .csp-ov-rowhead h3 {
   color: var(--csp-ink);
-  font-size: 15px;
+  font-family: var(--csp-font-head);
+  font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
@@ -169,7 +171,7 @@
 .csp-ov-rowhead p {
   margin-top: auto;
   color: var(--csp-ink-60);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
@@ -185,18 +187,18 @@
   --csp-bc: transparent;
   display: flex;
   min-width: 0;
-  min-height: 136px;
+  min-height: 112px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 12px 14px;
+  gap: 3px;
+  padding: 9px 10px;
   border: 1.5px solid var(--csp-bc);
-  border-radius: 18px;
+  border-radius: 15px;
   color: var(--csp-ink-70);
   background: var(--csp-wash);
   text-align: left;
   cursor: pointer;
-  transition: box-shadow 150ms ease, transform 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 .csp-ov-cell[data-verdict="work"] { background: #e9f6ec; }
@@ -206,10 +208,16 @@
 .csp-ov-cell[data-verdict="idea"] { --csp-bc: rgba(var(--csp-accent-rgb), 0.45); border-style: dashed; background: var(--csp-surface); }
 .csp-ov-cell[data-verdict="none"] { --csp-bc: rgba(var(--csp-ink-rgb), 0.18); border-style: dashed; background: transparent; }
 
+/* Hover: a tile with a verdict takes a border in its own colour, under a light shadow. */
+.csp-ov-cell[data-verdict="work"]:hover { --csp-bc: rgba(var(--csp-good-rgb), 0.55); }
+.csp-ov-cell[data-verdict="mixed"]:hover { --csp-bc: rgba(201, 152, 26, 0.7); }
+.csp-ov-cell[data-verdict="bad"]:hover { --csp-bc: rgba(214, 98, 52, 0.6); }
+.csp-ov-cell[data-verdict="running"]:hover { --csp-bc: rgba(64, 134, 196, 0.55); }
+.csp-ov-cell[data-verdict="thin"]:hover { --csp-bc: rgba(var(--csp-ink-rgb), 0.16); }
+
 html body #root .creative-strategy button.csp-ov-cell:hover {
   border-color: var(--csp-bc) !important;
-  box-shadow: 0 6px 16px rgba(var(--csp-shadow-rgb), 0.1);
-  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(var(--csp-shadow-rgb), 0.06);
 }
 
 html body #root .creative-strategy button.csp-ov-cell.is-selected {
@@ -229,11 +237,13 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  margin: 0 0 4px -4px;
+  margin: 0 0 3px -3px;
 }
 
 .csp-ov-cell__top .csp-tag {
-  font-size: 12px;
+  padding-right: 8px;
+  padding-left: 8px;
+  font-size: 11.5px;
 }
 
 /* On a tinted tile the tag sits on white so it stays readable. */
@@ -246,17 +256,17 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-cell__num {
   color: var(--csp-ink);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 23px;
+  line-height: 21px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .csp-ov-cell__stat,
 .csp-ov-cell__hint {
-  font-size: 12.5px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
 
@@ -266,7 +276,11 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   align-items: center;
   gap: 6px;
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 6px;
+}
+
+.csp-ov-cell__foot .csp-tag {
+  font-size: 11.5px;
 }
 
 .csp-ov-cell__add {
@@ -274,7 +288,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   align-items: center;
   gap: 4px;
   color: var(--csp-accent);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -286,18 +300,18 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-thumbs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .csp-ov-thumbs > span {
   display: flex;
-  width: 26px;
-  height: 32px;
+  width: 22px;
+  height: 28px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: 6px;
   color: var(--csp-ink-45);
   background: rgba(var(--csp-ink-rgb), 0.08);
 }
@@ -370,6 +384,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-persona h3 {
   color: var(--csp-ink);
+  font-family: var(--csp-font-head);
   font-size: 17px;
   font-weight: 600;
   line-height: 22px;
@@ -417,6 +432,11 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   margin-bottom: 2px;
 }
 
+.csp-ov-detail .csp-adp__title,
+.csp-ov-detail .csp-adp__section > h3 {
+  font-family: var(--csp-font-head);
+}
+
 .csp-ov-suggest {
   display: grid;
   gap: 4px;
@@ -449,7 +469,8 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   gap: 10px;
   padding: 16px 18px;
   border-radius: 16px;
-  background: rgba(var(--csp-ink-rgb), 0.04);
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
 }
 
 .csp-ov-angle .csp-ov-idea {
@@ -482,11 +503,12 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   gap: 8px;
 }
 
-/* One ad in the cell. */
+/* One ad in the cell: a beige box, the page's own tone, on the white panel. */
 .csp-ov-ad {
   overflow: hidden;
   border-radius: 18px;
-  background: rgba(var(--csp-ink-rgb), 0.04);
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
 }
 
 .csp-ov-ad__main {
@@ -727,14 +749,15 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   padding: 10px 14px 10px 10px;
   border: 0;
   border-radius: 18px;
-  background: rgba(var(--csp-ink-rgb), 0.04);
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition: box-shadow 150ms ease;
 }
 
 .csp-ov-cmitem:hover {
-  background: rgba(var(--csp-ink-rgb), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.18);
 }
 
 .csp-ov-cmitem__thumb {
@@ -997,6 +1020,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 .csp-ov-concept__body h3 {
   margin-top: -6px;
   color: var(--csp-ink);
+  font-family: var(--csp-font-head);
   font-size: 17px;
   font-weight: 600;
   line-height: 23px;

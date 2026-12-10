@@ -3,7 +3,7 @@
 // nothing about the data or the tabs depends on it.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Moon, Sparkles, Sun } from "lucide-react";
+import { Moon, Sparkles, Sun } from "./icons";
 
 export const CS_THEMES = [
   { key: "paper", label: "New look" },

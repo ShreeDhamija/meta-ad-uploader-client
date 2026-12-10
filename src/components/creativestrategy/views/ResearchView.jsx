@@ -5,7 +5,7 @@ import PropTypes from "prop-types";
 import {
   AlertTriangle, BadgeCheck, Box, Compass, FileSearch, Flame, Heart, Loader2, Plus, Settings2, Smile, Sparkles,
   Star, Target, TrendingUp, Trophy, UserRound, Zap,
-} from "lucide-react";
+} from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -82,7 +82,7 @@ export default function ResearchView({ ctx }) {
     selectedProduct, selectedProductId, renderHeaderActions,
   } = ctx;
   const paper = usePaperLook();
-  // Paper keeps the model choices behind a toolbar button.
+  // Paper keeps the model choices behind a button in the page header.
   const [showModels, setShowModels] = useState(false);
   // Brand guidelines from product ingestion (colors, fonts) for the Branding section.
   const [guidelines, setGuidelines] = useState(null);
@@ -228,6 +228,13 @@ export default function ResearchView({ ctx }) {
   // Pieces both looks share.
   const headerActions = renderHeaderActions(
     <div className="flex items-center gap-3">
+    {/* Paper: the model choices open from here, so the pinned section row holds only the pills. */}
+    {paper && selectedProductId && (
+      <button type="button" className={cn("csp-btn is-quiet csp-rs-btn", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
+        <Settings2 />
+        Models
+      </button>
+    )}
     <button type="button" onClick={run} disabled={!selectedProductId || researchActive} className="cs-primary-button">
       {researchActive && <Loader2 className="h-4 w-4 animate-spin" />}
       {researchActive ? "Running Research…" : "Run Research"}
@@ -311,10 +318,6 @@ export default function ResearchView({ ctx }) {
         {selectedProductId && (
           <div className="csp-toolbar">
             <SectionNav items={navItems} label="Research sections" />
-            <button type="button" className={cn("csp-btn is-quiet csp-rs-btn", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
-              <Settings2 />
-              Models
-            </button>
           </div>
         )}
         {selectedProductId && showModels && (
@@ -532,7 +535,7 @@ export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false
     return (
       <article className={cn("csp-rs-persona", orange && "is-alt")}>
         <header className="csp-rs-persona__head">
-          <h3>{name}</h3>
+          <h3 className="csp-head-font">{name}</h3>
           <div className="csp-tagrow">
             {index != null && <span className="csp-tag is-plain">Persona {index + 1}</span>}
             {badges.map((badge) => (

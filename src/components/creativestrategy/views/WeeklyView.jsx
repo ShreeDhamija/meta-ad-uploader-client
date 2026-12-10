@@ -2,8 +2,8 @@
 // The existing weekly APIs are retained behind the shared Creative Strategy UI.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { CircleCheck, CircleX, ClipboardList, ImagePlus, Loader2, MousePointerClick } from "lucide-react";
-import { toast } from "sonner";
+import { CircleCheck, CircleX, ClipboardList, ImagePlus, Loader2, MousePointerClick } from "../icons";
+import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
@@ -227,11 +227,12 @@ export default function WeeklyView({ ctx }) {
   };
 
   const inProduct = activeProduct ? ideas.filter((idea) => (idea.productIds || []).includes(activeProduct)) : ideas;
-  const byStatus = inProduct.filter((idea) => (
+  const inStatus = (idea) => (
     status === "pending" ? (idea.status ?? "pending") === "pending"
       : status === "approved" ? idea.status === "approved" || idea.status === "sent_to_inspo"
         : idea.status === status
-  ));
+  );
+  const byStatus = inProduct.filter(inStatus);
   const statusCounts = {
     pending: inProduct.filter((idea) => (idea.status ?? "pending") === "pending").length,
     approved: inProduct.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
@@ -247,12 +248,16 @@ export default function WeeklyView({ ctx }) {
     production: [...Object.keys(PRODUCTION_NOTES).filter((key) => inProduct.some((idea) => productionKey(idea.productionNote) === key)),
       ...(inProduct.some(isUgcShoot) ? [UGC_FILTER] : [])],
   };
-  const filtered = byStatus.filter((idea) =>
-    (filters.persona === "all" || idea.targetPersona === filters.persona) &&
-    (filters.angle === "all" || idea.suggestedAngle === filters.angle) &&
-    (filters.format === "all" || idea.format === filters.format) &&
-    (filters.awareness === "all" || idea.awarenessStage === filters.awareness) &&
-    (filters.production === "all" || (filters.production === UGC_FILTER ? isUgcShoot(idea) : productionKey(idea.productionNote) === filters.production)));
+  const filterTests = {
+    persona: (idea, value) => idea.targetPersona === value,
+    angle: (idea, value) => idea.suggestedAngle === value,
+    format: (idea, value) => idea.format === value,
+    awareness: (idea, value) => idea.awarenessStage === value,
+    production: (idea, value) => (value === UGC_FILTER ? isUgcShoot(idea) : productionKey(idea.productionNote) === value),
+  };
+  // `skip` leaves one filter out, to list the values that filter could still pick.
+  const passesFilters = (idea, skip = null) => Object.keys(filterTests).every((key) => key === skip || filters[key] === "all" || filterTests[key](idea, filters[key]));
+  const filtered = byStatus.filter((idea) => passesFilters(idea));
   // "Built on your ads" / "Fresh concepts" tabs. Counts follow the status and
   // filters but not the concept type, which lives inside a tab.
   const conceptTabs = CONCEPT_GROUPS.map((item) => ({ ...item, count: filtered.filter((idea) => conceptGroupOf(idea) === item.key).length }));
@@ -266,6 +271,27 @@ export default function WeeklyView({ ctx }) {
   }, {});
   const shown = inGroup.filter((idea) => activeTier === "all" || idea.tier === activeTier);
   const pickGroup = (key) => { setGroup(key); setTier("all"); };
+  // Paper filter popup: each dropdown lists only the values found in the
+  // concepts on the page (this status, tab and type, and every other filter).
+  const onPage = (idea, skip) => inStatus(idea) && conceptGroupOf(idea) === activeGroup && (activeTier === "all" || idea.tier === activeTier) && passesFilters(idea, skip);
+  const pageValues = (key, values) => {
+    const pool = inProduct.filter((idea) => onPage(idea, key));
+    const found = values(pool);
+    return filters[key] !== "all" && !found.includes(filters[key]) ? [...found, filters[key]] : found;
+  };
+  const uniqueIn = (field) => (pool) => [...new Set(pool.map((idea) => idea[field]).filter(Boolean))];
+  const pageOptions = {
+    persona: pageValues("persona", uniqueIn("targetPersona")),
+    angle: pageValues("angle", uniqueIn("suggestedAngle")),
+    format: pageValues("format", uniqueIn("format")),
+    awareness: pageValues("awareness", uniqueIn("awarenessStage")),
+    production: pageValues("production", (pool) => [
+      ...Object.keys(PRODUCTION_NOTES).filter((key) => pool.some((idea) => productionKey(idea.productionNote) === key)),
+      ...(pool.some(isUgcShoot) ? [UGC_FILTER] : []),
+    ]),
+  };
+  const pageIdeas = ideas.filter((idea) => onPage(idea, null));
+  const pageProducts = products.filter((product) => product.id === activeProduct || pageIdeas.some((idea) => (idea.productIds || []).includes(product.id)));
   // Each tab's concepts split by the week they were written, newest first.
   const timeZone = schedule?.timeZone || WEEK_TIME_ZONE;
   const weeks = groupByWeek(shown, timeZone);
@@ -298,7 +324,7 @@ export default function WeeklyView({ ctx }) {
           ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive: Boolean(jobActive), weeklyPhase,
           conceptTabs, activeGroup, setGroup: pickGroup, groupTiers, hasMore, loadingMore, loadOlder,
           status, setStatus: setStatusFilter, statusCounts, tier: activeTier, setTier, tierCounts,
-          filters, setFilters, options, filtersActive, clearFilters,
+          filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,
           products, showProductFilter, activeProduct, setProductFilter, unassigned,
           run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
           runStrategy, approve, updateStatus, makeBrief, makeStatic,

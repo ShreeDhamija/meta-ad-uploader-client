@@ -3,7 +3,7 @@
 // borders, text-xl/sm/xs hierarchy) so every view is consistent: loading
 // states, empty states, section cards, KPI tiles, pills.
 import PropTypes from "prop-types";
-import { CircleDashed, Loader2 } from "lucide-react";
+import { CircleDashed, Loader2 } from "./icons";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";

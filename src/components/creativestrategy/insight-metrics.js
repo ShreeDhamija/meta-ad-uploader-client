@@ -23,3 +23,10 @@ export function funnelBuckets(ads) {
   }
   return buckets;
 }
+
+/** The spending ads counted in one funnel stage (same rule as funnelBuckets), highest spend first. */
+export function funnelStageAds(ads, stage) {
+  return ads
+    .filter(ad => ad.spend > 0 && String(ad.funnelPosition || "").trim().toUpperCase() === stage)
+    .sort((x, y) => (y.spend || 0) - (x.spend || 0));
+}

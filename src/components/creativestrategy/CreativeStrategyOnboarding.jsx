@@ -11,7 +11,7 @@
 // layout (they are `object-cover`ed into it).
 import PropTypes from "prop-types";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, History, Inbox, ScanSearch, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, History, Inbox, ScanSearch, Sparkles } from "./icons";
 import FacebookReauthDialog from "@/components/FacebookReauthDialog";
 import { cn } from "@/lib/utils";
 import AddProductForm from "./AddProductForm";
@@ -72,7 +72,7 @@ function buildScreens(runTime) {
       items: [
         { label: "Research", text: "Market analysis, customer personas, real reviews, Reddit and forum threads, and a look at your competitors.", tabs: ["research"] },
         { label: "Insights", text: "Your top Meta ads broken down one by one, then reviewed together as a strategy audit.", tabs: ["intelligence"] },
-        { label: "Copy and concepts", text: "Your copy Library and your first Weekly Strategy concepts, written side by side.", tabs: ["library", "weekly"] },
+        { label: "Copy and concepts", text: "Your copy Library and your first Weekly Ideas concepts, written side by side.", tabs: ["library", "weekly"] },
       ],
       image: null,
     },
@@ -83,7 +83,7 @@ function buildScreens(runTime) {
       items: [
         { text: "Your ads are analyzed again.", tabs: ["intelligence"] },
         { text: "Insights is refreshed.", tabs: ["intelligence"] },
-        { text: "A new set of Weekly Strategy concepts is generated.", tabs: ["weekly"] },
+        { text: "A new set of Weekly Ideas concepts is generated.", tabs: ["weekly"] },
         { text: "Your Overview is rebuilt: each month's new concepts, the winners, and what the winners had in common.", tabs: ["monthly"] },
       ],
       footnote: "Research does not refresh on its own. Run it again when your product, positioning or reviews change.",

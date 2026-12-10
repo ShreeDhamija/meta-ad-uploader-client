@@ -10,7 +10,7 @@
 // asks the backend for a playable URL only when it's pressed.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { ExternalLink, Loader2, Play, RotateCcw } from "lucide-react";
+import { ExternalLink, Loader2, Play, RotateCcw } from "./icons";
 import { creativeApi } from "@/lib/creativeApi";
 
 /** True if a Meta CDN URL is past (or within `skewMs` of) its `oe` expiry. URLs without one never are. */

@@ -12,7 +12,7 @@ import {
   Map as MapIcon, Megaphone, MessageCircle, Mic, Package, Palette, Puzzle, Quote, Repeat, Scale, Search, ShieldAlert,
   ShieldCheck, ShieldX, Sparkles, Star, Swords, Target, ThumbsDown, ThumbsUp, TrendingUp, Type, UserCheck,
   Users, UserX, Wrench, Zap,
-} from "lucide-react";
+} from "../icons";
 import { humanize } from "../JsonView";
 import { usePaperLook } from "../theme";
 
@@ -415,7 +415,7 @@ function redditBlocks(data) {
 const COMMENT_PLATFORM = { instagram: "Instagram", facebook: "Facebook" };
 
 /** Themes from the comments under the brand's own ads. Research only: no prompt reads this. */
-function adCommentBlocks(data) {
+function adCommentBlocks(data, { paper } = {}) {
   const themeCards = (items) => list(items).map((item, index) => (
     <ItemCard
       key={item.id || index}
@@ -436,7 +436,23 @@ function adCommentBlocks(data) {
     </ItemCard>
   ));
   // One column of cards, closed until opened. The counts sit above them (AdCommentsSection).
-  const fold = (id, label, Icon, tone, count, children) => block(id, (
+  // Paper: rows of one white card (csp-rs-folds), like the expandable rows on Insights.
+  const fold = (id, label, Icon, tone, count, children, hint) => block(id, paper ? (
+    <details className={`cs-adc-fold csp-rs-fold ${tone ? `is-${tone}` : ""}`}>
+      <summary>
+        <span className="csp-rs-fold__main">
+          <span className="csp-rs-fold__title">
+            <Icon aria-hidden="true" />
+            <span className="csp-head-font">{label}</span>
+            {count != null && <span className="csp-tag is-plain">{plural(count, "theme")}</span>}
+          </span>
+          {hint && <span className="csp-rs-fold__desc">{hint}</span>}
+        </span>
+        <ChevronDown className="cs-adc-fold__chevron" aria-hidden="true" />
+      </summary>
+      <div className="cs-adc-fold__body">{children}</div>
+    </details>
+  ) : (
     <details className={`cs-adc-fold ${tone ? `is-${tone}` : ""}`}>
       <summary>
         <Icon className="h-4 w-4" aria-hidden="true" />
@@ -446,18 +462,18 @@ function adCommentBlocks(data) {
       </summary>
       <div className="cs-adc-fold__body">{children}</div>
     </details>
-  ), { key: true, wide: true });
-  const themeBlock = (id, label, icon, tone, items) => (list(items).length > 0
-    ? fold(id, label, icon, tone, list(items).length, <Items columns={1}>{themeCards(items)}</Items>) : null);
+  ), { key: true, wide: true, fold: true });
+  const themeBlock = (id, label, icon, tone, items, hint) => (list(items).length > 0
+    ? fold(id, label, icon, tone, list(items).length, <Items columns={1}>{themeCards(items)}</Items>, hint) : null);
 
   return [
-    themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections),
-    themeBlock("questions", "Questions people ask", HelpCircle, null, data.questions),
-    themeBlock("praise", "What people like", ThumbsUp, "good", data.praise),
-    themeBlock("complaints", "Complaints from customers", ThumbsDown, "bad", data.complaints),
-    themeBlock("requests", "What people say is missing", Wrench, null, data.feature_requests),
-    themeBlock("alternatives", "Alternatives mentioned", Swords, null, data.alternatives_mentioned),
-    themeBlock("reactions", "Reactions to the ads", Clapperboard, null, data.creative_reactions),
+    themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections, "Reasons people give for not buying, or for doubting the claims."),
+    themeBlock("questions", "Questions people ask", HelpCircle, null, data.questions, "What people want answered before they buy."),
+    themeBlock("praise", "What people like", ThumbsUp, "good", data.praise, "What people say they like about the product."),
+    themeBlock("complaints", "Complaints from customers", ThumbsDown, "bad", data.complaints, "Problems raised by people who already bought."),
+    themeBlock("requests", "What people say is missing", Wrench, null, data.feature_requests, "Things people wish the product had or did."),
+    themeBlock("alternatives", "Alternatives mentioned", Swords, null, data.alternatives_mentioned, "Other brands and products people bring up."),
+    themeBlock("reactions", "Reactions to the ads", Clapperboard, null, data.creative_reactions, "What people say about the ad itself."),
   ];
 }
 
@@ -718,10 +734,12 @@ function CustomerReviews({ reviews }) {
   );
 }
 CustomerReviews.propTypes = { reviews: PropTypes.object };
-const NOT_OBSERVED = /^(not applicable|unknown|not observable|n\/a|none|no data)/i;
+const NOT_OBSERVED = /^(not applicable|not available|unavailable|unknown|not observable|n\/a|none|no data|no ad data)/i;
+// Older research runs wrote "Foreplay ... not available" where a competitor had no ad data.
+const STALE_SOURCE = /foreplay/i;
 const observed = (value) => {
   const body = text(value);
-  return body && !NOT_OBSERVED.test(body) ? body : "";
+  return body && !NOT_OBSERVED.test(body) && !(STALE_SOURCE.test(body) && body.length < 160) ? body : "";
 };
 
 export function CompetitorCard({ competitor, index, full }) {
@@ -798,10 +816,11 @@ export function CompetitorCard({ competitor, index, full }) {
   );
 }
 
-function competitorScanBlocks(data, { full }) {
+function competitorScanBlocks(data, { full, paper }) {
   const competitors = list(data.competitors);
   return [
-    leadBlock(data.summary),
+    // Paper leaves the long summary out: the competitors below carry it.
+    paper ? null : leadBlock(data.summary),
     statsBlock([
       { label: "Competitors", value: competitors.length || null },
       { label: "Untapped angles", value: list(data.untapped_angles).length || null },
@@ -1235,7 +1254,7 @@ export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
   const paper = usePaperLook();
   const [full, setFull] = useState(false);
   const toggleRef = useRef(null);
-  const blocks = sectionBlocks(type, data, { full, renderPersona, guidelines });
+  const blocks = sectionBlocks(type, data, { full, renderPersona, guidelines, paper });
   const hasMore = full || blocks.some((entry) => !entry.key);
   const visible = (full ? blocks : blocks.filter((entry) => entry.key)).filter((entry) => !entry.placeholder);
 
@@ -1258,10 +1277,12 @@ export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
   );
 
   // Paper: the same blocks, restyled by the csp-rs-prose wrapper (paper/research.css).
+  // Folds stack as hairline rows of one card instead of sitting on the grid.
   if (paper) {
+    const folds = visible.length > 0 && visible.every((entry) => entry.fold);
     return (
       <div className="csp-rs-prose">
-        {layout}
+        {folds ? <div className="csp-rs-folds">{visible.map((entry) => <div key={entry.id}>{entry.node}</div>)}</div> : layout}
         {hasMore && (
           <button ref={toggleRef} type="button" onClick={toggle} className="csp-btn is-raised csp-rs-btn csp-rs-more" aria-expanded={full}>
             {full ? <>Hide details <ChevronUp aria-hidden="true" /></> : <>View full details <ChevronDown aria-hidden="true" /></>}

@@ -8,13 +8,13 @@ import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { ArrowLeft, ArrowRight, Box, Brain, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Brain, Calendar, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2, Upload } from "../icons";
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
 import AddProductForm from "../AddProductForm";
 import { EmptyState, ErrorBanner, ModalScroll, ViewLoading } from "../ui";
-import BrandingEditor, { SnippetRows, snippetRows } from "./BrandingEditor";
+import BrandingEditor, { PaperTextarea, SnippetRows, snippetRows } from "./BrandingEditor";
 import RunBy from "../run-by";
 import { AccountSetupDialog, goalSummary } from "../AccountSetup";
 import { AdScopeControl } from "../AdScopeFields";
@@ -41,13 +41,50 @@ const CONTEXT_HINTS = {
   pricing: "Prices, bundles, offers and guarantees.",
   customer_avatars: "Who buys it and why.",
 };
+// Paper look: pain points and pricing share a row; the two long cards follow.
+const PAPER_CONTEXT_ORDER = ["features", "benefits", "pain_points", "pricing", "testimonials", "customer_avatars"];
 const EDIT_SECTIONS = [
   { id: "cs-pr-ads", label: "Ads" },
-  { id: "cs-pr-packaging", label: "Packaging" },
-  { id: "cs-pr-context", label: "Product context" },
   { id: "cs-pr-brand", label: "Brand guidelines" },
+  { id: "cs-pr-context", label: "Product context" },
+  { id: "cs-pr-packaging", label: "Packaging" },
   { id: "cs-pr-images", label: "Image library" },
 ];
+
+// Paper product cards: one picture per product, from what it already has.
+// A product photo first, then any other library image, then a logo.
+const CARD_IMAGE_TYPES = ["hero_product", "lifestyle", "phone_mockup", "ui_screenshot", "illustration"];
+const isWebUrl = (value) => /^https?:\/\//i.test(value || "");
+function useCardImages(products, clientId, enabled) {
+  const [images, setImages] = useState({}); // product id → { src, isLogo }
+  const ids = products.map((p) => p.id).join(",");
+  useEffect(() => {
+    if (!enabled || !clientId || !ids) return undefined;
+    let live = true;
+    (async () => {
+      const lists = await Promise.all(products.map((p) => creativeApi.getAssets(p.id).then((r) => r.assets || []).catch(() => [])));
+      const next = {};
+      const bare = [];
+      products.forEach((p, i) => {
+        const assets = lists[i];
+        const photo = CARD_IMAGE_TYPES.map((type) => assets.find((a) => a.assetType === type)).find(Boolean) || assets.find((a) => a.assetType !== "brand_mark");
+        const mark = assets.find((a) => a.assetType === "brand_mark");
+        if (photo) next[p.id] = { src: photo.imageUrl || photo.assetUrl, isLogo: false };
+        else if (isWebUrl(p.productImageUrl)) next[p.id] = { src: p.productImageUrl, isLogo: false };
+        else if (mark) next[p.id] = { src: mark.imageUrl || mark.assetUrl, isLogo: true };
+        else bare.push(p.id);
+      });
+      // Last resort: the account's logo.
+      if (bare.length) {
+        const logo = await creativeApi.getBranding(clientId).then((r) => r.logoPreviewUrl || (isWebUrl(r.guidelines?.logoUrl) ? r.guidelines.logoUrl : null)).catch(() => null);
+        if (logo) for (const id of bare) next[id] = { src: logo, isLogo: true };
+      }
+      if (live) setImages(next);
+    })();
+    return () => { live = false; };
+  }, [ids, clientId, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  return images;
+}
 
 export default function ProductsView({ ctx }) {
   const {
@@ -113,6 +150,11 @@ export default function ProductsView({ ctx }) {
   };
 
   const paper = usePaperLook();
+  const cardImages = useCardImages(products || [], selectedBrandId, paper && tab === "products");
+  const [brokenImages, setBrokenImages] = useState({});
+  // The account's source notes (saved by ingestion), for the short note under the product link.
+  const [brandNotes, setBrandNotes] = useState(null);
+  const sourceNote = brandNotes?.clientId === selectedBrandId ? String(brandNotes.sourceNotes || "").replace(/\s+/g, " ").trim() : "";
   const accountSetupTitle = goalSummary(ctx.selectedBrand) ? `Optimizing for ${goalSummary(ctx.selectedBrand)}` : "Optimization goal, HIPAA and brand notes for every product in this account";
   const createdText = created?.started
     ? "We're now reading the product page, analyzing your ads, running research, and writing your copy library and first weekly strategy. It all runs on its own and takes about 10–15 minutes, so you can leave this page."
@@ -265,7 +307,7 @@ export default function ProductsView({ ctx }) {
           renderHeaderActions(
             <>
               {ctx.selectedBrand && (
-                <button type="button" onClick={() => setSetupOpen(true)} className="csp-btn is-raised" title={accountSetupTitle}>
+                <button type="button" onClick={() => setSetupOpen(true)} className="csp-btn is-raised csp-pr-headbtn" title={accountSetupTitle}>
                   <Settings2 aria-hidden="true" /> Edit account setup
                 </button>
               )}
@@ -294,40 +336,47 @@ export default function ProductsView({ ctx }) {
           ) : (
             <>
               <p className="csp-pr-count">{products.length} product{products.length === 1 ? "" : "s"}{ctx.selectedBrand?.name ? ` in ${ctx.selectedBrand.name}` : ""}{goalSummary(ctx.selectedBrand) ? ` · optimizing for ${goalSummary(ctx.selectedBrand)}` : ""}</p>
-              <div className="csp-pr-grid">
+              <div className={`csp-pr-grid ${products.some((p) => cardImages[p.id] && !brokenImages[cardImages[p.id].src]) ? "has-media" : ""}`}>
                 {products.map((p) => {
                   const active = selectedProductId === p.id;
+                  const image = cardImages[p.id] && !brokenImages[cardImages[p.id].src] ? cardImages[p.id] : null;
                   return (
-                    <article key={p.id} className={`csp-pr-card ${active ? "is-active" : ""}`}>
-                      <header className="csp-pr-card__head">
-                        <button type="button" onClick={() => setSelectedProductId(p.id)} aria-pressed={active} className="csp-pr-card__name" title={active ? "Selected product" : "Select this product"}>
-                          <Star className="csp-pr-star" aria-hidden="true" />
-                          <span>{p.name}</span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Edit ${p.name}`}
-                          onClick={() => {
-                            setSelectedProductId(p.id);
-                            setTab("context");
-                          }}
-                          className="csp-btn is-raised is-small"
-                        >
-                          <Pencil aria-hidden="true" /> Edit
-                        </button>
-                      </header>
-                      <div className="csp-pr-card__links">
-                        <button type="button" onClick={() => selectAndGo(p.id, "intelligence")} className="csp-pr-go">
-                          <Brain aria-hidden="true" /><span>View insights</span><ArrowRight aria-hidden="true" />
-                        </button>
-                        <button type="button" onClick={() => selectAndGo(p.id, "weekly")} className="csp-pr-go">
-                          <Route aria-hidden="true" /><span>Weekly strategy</span><ArrowRight aria-hidden="true" />
-                        </button>
-                        <button type="button" onClick={() => selectAndGo(p.id, "generate")} className="csp-pr-go">
-                          <ImageIcon aria-hidden="true" /><span>Generate static ads</span><ArrowRight aria-hidden="true" />
-                        </button>
+                    <article key={p.id} className={`csp-pr-card ${active ? "is-active" : ""} ${image ? "has-media" : ""}`}>
+                      {image && (
+                        <div className={`csp-pr-card__media ${image.isLogo ? "is-logo" : ""}`}>
+                          <img src={image.src} alt="" loading="lazy" onError={() => setBrokenImages((current) => ({ ...current, [image.src]: true }))} />
+                        </div>
+                      )}
+                      <div className="csp-pr-card__body">
+                        <header className="csp-pr-card__head">
+                          <button type="button" onClick={() => setSelectedProductId(p.id)} aria-pressed={active} className="csp-pr-card__name" title={active ? "Selected product" : "Select this product"}>
+                            <span>{p.name}</span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Edit ${p.name}`}
+                            onClick={() => {
+                              setSelectedProductId(p.id);
+                              setTab("context");
+                            }}
+                            className="csp-btn is-raised is-small"
+                          >
+                            <Pencil aria-hidden="true" /> Edit
+                          </button>
+                        </header>
+                        <div className="csp-pr-card__links">
+                          <button type="button" onClick={() => selectAndGo(p.id, "intelligence")} className="csp-pr-go">
+                            <Brain aria-hidden="true" /><span>View insights</span><ArrowRight aria-hidden="true" />
+                          </button>
+                          <button type="button" onClick={() => selectAndGo(p.id, "weekly")} className="csp-pr-go">
+                            <Route aria-hidden="true" /><span>Weekly strategy</span><ArrowRight aria-hidden="true" />
+                          </button>
+                          <button type="button" onClick={() => selectAndGo(p.id, "generate")} className="csp-pr-go">
+                            <ImageIcon aria-hidden="true" /><span>Generate static ads</span><ArrowRight aria-hidden="true" />
+                          </button>
+                        </div>
+                        <p className="csp-pr-card__meta"><Calendar aria-hidden="true" /><span>Created {formatDate(p.createdAt || p.created_at)}{" "}<RunBy uid={p.createdBy || p.created_by || null} /></span></p>
                       </div>
-                      <p className="csp-pr-card__meta">Created {formatDate(p.createdAt || p.created_at)}{" "}<RunBy uid={p.createdBy || p.created_by || null} /></p>
                     </article>
                   );
                 })}
@@ -349,6 +398,14 @@ export default function ProductsView({ ctx }) {
                     <span>{selectedProduct.url}</span><ExternalLink aria-hidden="true" />
                   </a>
                 )}
+                {sourceNote && (
+                  <div className="csp-pr-edit__note">
+                    <p>{sourceNote.length > 600 ? `${sourceNote.slice(0, 600)}…` : sourceNote}</p>
+                    <button type="button" onClick={() => document.getElementById("cs-pr-source")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="csp-pr-edit__more">
+                      Full source notes
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -362,18 +419,20 @@ export default function ProductsView({ ctx }) {
                 <AdScopeControl scope={selectedProduct} onSave={saveProductScope} />
               </PaperSection>
             )}
-            {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
             {!adding && err && <ErrorBanner message={err} />}
-            <ContextEditor
-              productId={selectedProductId}
-              clientId={selectedBrandId}
-              productName={selectedProduct?.name}
-              productUrl={selectedProduct?.url}
-              renderHeaderActions={renderHeaderActions}
-              setUnsavedChanges={ctx.setUnsavedChanges}
-              onDelete={() => setConfirmDelete(true)}
-            />
-            <BrandingEditor clientId={selectedBrandId} productId={selectedProductId} productName={selectedProduct?.name} setUnsavedChanges={ctx.setUnsavedChanges} />
+            {/* Brand guidelines, then context and packaging, then the image library. */}
+            <BrandingEditor clientId={selectedBrandId} productId={selectedProductId} productName={selectedProduct?.name} setUnsavedChanges={ctx.setUnsavedChanges} onGuidelines={setBrandNotes}>
+              <ContextEditor
+                productId={selectedProductId}
+                clientId={selectedBrandId}
+                productName={selectedProduct?.name}
+                productUrl={selectedProduct?.url}
+                renderHeaderActions={renderHeaderActions}
+                setUnsavedChanges={ctx.setUnsavedChanges}
+                onDelete={() => setConfirmDelete(true)}
+              />
+              {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
+            </BrandingEditor>
           </div>
           {deleteDialog}
         </TabsContent>
@@ -452,7 +511,7 @@ export default function ProductsView({ ctx }) {
                       <Brain className="h-5 w-5" /> View Insights
                     </button>
                     <button type="button" onClick={() => selectAndGo(p.id, "weekly")} className="cs-product-action">
-                      <Route className="h-5 w-5" /> Weekly Strategy
+                      <Route className="h-5 w-5" /> Weekly Ideas
                     </button>
                     <button type="button" onClick={() => selectAndGo(p.id, "generate")} className="cs-product-action">
                       <ImageIcon className="h-5 w-5" /> Generate Static Ads
@@ -533,7 +592,7 @@ function PackagingEditor({ product, onSaved }) {
         description="Describe the pack in words: its colour, the cap, the logo colour and the exact lines printed on the label. Static ads use this with your product photo to keep the pack and its label text right.">
         <label className="csp-field">
           <span className="csp-label">What the pack looks like</span>
-          <textarea value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={packagingPlaceholder} className="csp-textarea csp-pr-textarea" />
+          <PaperTextarea minRows={4} maxHeight={240} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={packagingPlaceholder} />
         </label>
         <ErrorBanner message={error} />
         <div className="csp-pr-foot">
@@ -644,7 +703,7 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
       className="cs-primary-button"
       title={productUrl ? "" : "Add a product URL first"}
     >
-      Run Ingestion
+      {paper ? "Re-run ingestion" : "Run Ingestion"}
     </button>
   );
   const modelControls = <RunModelControls models={models} operations={RUN_OPERATIONS.ingestion} disabled={["queued", "running"].includes(ingestJob?.status)} />;
@@ -655,7 +714,7 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
         {renderHeaderActions(
           <>
             {productId && (
-              <button type="button" onClick={onDelete} className="csp-btn is-raised is-bad" title="Delete this product">
+              <button type="button" onClick={onDelete} className="csp-btn is-raised is-bad csp-pr-headbtn" title="Delete this product">
                 <Trash2 aria-hidden="true" /> Delete product
               </button>
             )}
@@ -663,7 +722,7 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
           </>
         )}
         <PaperSection id="cs-pr-context" title="Product context"
-          description={`What we know about ${productName || "this product"}. Run Ingestion reads the product page and fills these in, or edit each one by hand.`}>
+          description={`What we know about ${productName || "this product"}. Re-run ingestion reads the product page again and fills these in, or edit each one by hand.`}>
           <ErrorBanner message={err} />
           {!productId ? (
             <EmptyState icon={Box} title="No product selected" hint="Select a product above to edit its context." />
@@ -673,10 +732,10 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
             <>
               <div className="csp-pr-models">{modelControls}</div>
               <div className="csp-pr-ctx">
-                {CONTEXT_ORDER.map((type) => {
+                {PAPER_CONTEXT_ORDER.map((type) => {
                   if (type === "testimonials") return testimonialsCard;
                   const dirty = drafts[type] !== (intel[type]?.contentText || "");
-                  const isLarge = type === "customer_avatars" || type === "pain_points";
+                  const isLarge = type === "customer_avatars";
                   return (
                     <section key={type} className={`csp-card csp-pr-ctx__card ${isLarge ? "is-large" : ""}`}>
                       <header className="csp-pr-ctx__head">
@@ -691,12 +750,14 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
                           {savingType === type ? "Saving…" : "Save"}
                         </button>
                       </header>
-                      <textarea
+                      <PaperTextarea
                         id={`cs-pr-ctx-${type}`}
+                        fill
+                        minRows={isLarge ? 8 : 6}
+                        maxHeight={isLarge ? 420 : 300}
                         value={drafts[type] ?? ""}
                         onChange={(e) => setDrafts((d) => ({ ...d, [type]: e.target.value }))}
-                        placeholder={`${CONTEXT_LABELS[type]} — bullet points, or Run ingestion to auto-fill`}
-                        className="csp-textarea csp-pr-textarea"
+                        placeholder={`${CONTEXT_LABELS[type]} — bullet points, or re-run ingestion to auto-fill`}
                       />
                     </section>
                   );
@@ -927,9 +988,14 @@ function TestimonialsCard({ productId, clientId, text, savedText, edited, onText
 
   const body = (
     <>
-      <textarea id="cs-pr-ctx-testimonials" value={text} onChange={(e) => onText(e.target.value)}
-        placeholder="Testimonials — bullet points, or Run ingestion to auto-fill"
-        className={paper ? "csp-textarea csp-pr-textarea" : "cs-context-textarea"} />
+      {paper ? (
+        <PaperTextarea id="cs-pr-ctx-testimonials" minRows={6} maxHeight={360} value={text} onChange={(e) => onText(e.target.value)}
+          placeholder="Testimonials — bullet points, or re-run ingestion to auto-fill" />
+      ) : (
+        <textarea id="cs-pr-ctx-testimonials" value={text} onChange={(e) => onText(e.target.value)}
+          placeholder="Testimonials — bullet points, or Run ingestion to auto-fill"
+          className="cs-context-textarea" />
+      )}
 
       <div className="space-y-2">
         <span className={label}>Imported reviews</span>

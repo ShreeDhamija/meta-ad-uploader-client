@@ -13,11 +13,16 @@
   gap: 10px 12px;
 }
 
-/* Same height as the Generate button beside them. */
+/* The header wraps under a long title: keep this tab's actions on the right. */
+.csp-header__actions:has(> .csp-lb-actions) {
+  margin-left: auto;
+}
+
+/* Same height and rounding as the Generate button beside them. */
 .csp-btn.csp-lb-tall {
   height: 44px;
   padding: 0 18px;
-  border-radius: 14px;
+  border-radius: 18px;
   cursor: pointer;
 }
 
@@ -117,25 +122,10 @@
   cursor: pointer;
 }
 
-.csp-lb-toolbar .csp-select.csp-lb-select {
-  --csp-bc: transparent;
-  --csp-sh: var(--csp-raise);
-  width: auto;
-  min-width: 160px;
+/* Persona and sort use the shared csp-pick trigger; only the width is ours. */
+.csp-lb-toolbar button.csp-pick.csp-lb-select {
   max-width: 260px;
-  height: 36px;
-  gap: 8px;
-  padding: 0 12px 0 14px;
-  border-radius: 999px;
-  background: var(--csp-field);
-  box-shadow: var(--csp-sh);
-  font-size: 13px;
   cursor: pointer;
-}
-
-.csp-lb-toolbar .csp-select.csp-lb-select:hover,
-.csp-lb-toolbar .csp-select.csp-lb-select[data-state="open"] {
-  --csp-sh: var(--csp-raise-hover);
 }
 
 /* Template picking: the pinned row becomes one card with the count and Save. */
@@ -153,6 +143,7 @@
 }
 
 .csp-lb-picker__title {
+  font-family: var(--csp-font-head);
   color: var(--csp-ink);
   font-size: 15px;
   font-weight: 700;
@@ -172,9 +163,18 @@
   margin-left: auto;
 }
 
-.csp-lb-picker__actions .csp-btn {
-  height: 40px;
+/* Cancel and Save match the Generate button: same height and rounding. */
+.csp-lb-picker__actions .csp-btn,
+.csp-lb-picker__actions .cs-primary-button {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 18px;
   cursor: pointer;
+}
+
+.csp-lb-picker__actions .cs-primary-button:disabled {
+  cursor: not-allowed;
 }
 
 /* ── Board: hooks, headlines and primary text side by side ────────────────── */
@@ -235,6 +235,7 @@
 }
 
 .csp-lb-col__title h2 {
+  font-family: var(--csp-font-head);
   color: inherit;
   font-size: 16px;
   font-weight: 700;
@@ -430,6 +431,13 @@
   cursor: not-allowed;
 }
 
+/* Approve: a solid green circle with the check cut out of it. */
+.csp-lb-card__actions .csp-btn .csp-lb-approve-icon {
+  width: 17px;
+  height: 17px;
+  color: var(--csp-good);
+}
+
 .csp-lb-card__actions .csp-lb-card__copybtn {
   width: 30px;
   height: 30px;
@@ -526,6 +534,7 @@
 
 .csp-lb-dialog .csp-btn {
   height: 44px;
+  border-radius: 18px;
   cursor: pointer;
 }
 

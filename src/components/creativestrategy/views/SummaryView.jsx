@@ -4,8 +4,8 @@
 // Replaces the old Accounts tab, so linking more Meta accounts lives here too.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { ArrowRight, Box, ChevronLeft, ChevronRight, CirclePlus, Layers } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowRight, Box, ChevronLeft, ChevronRight, CirclePlus, Layers } from "../icons";
+import { toast } from "@/components/ui/toast";
 import FacebookReauthDialog from "@/components/FacebookReauthDialog";
 import { creativeApi } from "@/lib/creativeApi";
 import redditIcon from "@/assets/icons/signup/reddit.svg";
@@ -465,14 +465,14 @@ function SummaryBody({ ctx }) {
 
           <PaperSection
             id="csp-sm-concepts"
-            title="Weekly strategy concepts"
+            title="Weekly ideas"
             description="Waiting for your review. Approve or dismiss a concept, or turn it into a brief."
             actions={<>
               {concepts.length > 0 && <span className="csp-muted">{concepts.length} of {Math.max(pendingCount, concepts.length)} to review</span>}
-              {open("Open Weekly Strategy", () => goTo("weekly"))}
+              {open("Open Weekly Ideas", () => goTo("weekly"))}
             </>}
           >
-            <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Strategy.">
+            <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Ideas.">
               <div className="csp-masonry csp-sm-concepts">
                 {conceptColumns.map((column, columnIndex) => <div key={columnIndex} className="csp-masonry__col">{column}</div>)}
               </div>
@@ -565,8 +565,8 @@ function SummaryBody({ ctx }) {
       </section>
 
       <section>
-        <SummaryHeading title="Weekly strategy concepts" count={concepts.length || null} openLabel="Open Weekly Strategy" onOpen={() => goTo("weekly")} />
-        <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Strategy.">
+        <SummaryHeading title="Weekly ideas" count={concepts.length || null} openLabel="Open Weekly Ideas" onOpen={() => goTo("weekly")} />
+        <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Ideas.">
           <div className="cs-weekly-grid">
             {conceptColumns.map((column, columnIndex) => (
               <div key={columnIndex} className="cs-weekly-grid__column">
@@ -727,7 +727,7 @@ function CompetitorStrip({ ads, clientId, productId, onOpen, onAll }) {
       noDivider
       actions={(
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onAll} className={paper ? "csp-btn is-quiet is-small" : "cs-top-summary underline-offset-2 hover:underline"}>Strongest {ads.length} · see all in Inspiration</button>
+          <button type="button" onClick={onAll} className={paper ? "csp-btn is-quiet is-small" : "cs-top-summary underline-offset-2 hover:underline"}>Strongest {ads.length} · see all in Competitors</button>
           <button type="button" onClick={() => scroll(-1)} disabled={!edges.left} aria-label="Scroll left" className="cs-top-arrow"><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" onClick={() => scroll(1)} disabled={!edges.right} aria-label="Scroll right" className="cs-top-arrow"><ChevronRight className="h-4 w-4" /></button>
         </div>

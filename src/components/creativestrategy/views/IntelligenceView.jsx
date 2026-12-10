@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
-import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Settings2, Zap } from "lucide-react";
-import { matchInsightAds, funnelBuckets } from "../insight-metrics";
+import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Settings2, Zap } from "../icons";
+import { matchInsightAds, funnelBuckets, funnelStageAds } from "../insight-metrics";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -23,7 +23,8 @@ import AdDetailDrawer, { CreativeThumbnail, HookDetails, MediaTag, computeAccoun
 import { cn } from "@/lib/utils";
 import { usePaperLook } from "../theme";
 import { PaperEmpty, PaperSection, SectionNav, StatTiles } from "../paper/parts";
-import { PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
+import { PaperAdTile, PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
+import "../paper/insights.css";
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 const mean = (arr) => (arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null);
@@ -164,7 +165,16 @@ export default function IntelligenceView({ ctx }) {
   const headerActions = renderHeaderActions(
     <div className="flex items-center gap-3">
     <div className="flex flex-col items-end gap-2">
-    {runButton}
+    <div className="flex items-center gap-2">
+      {/* Paper: the settings toggle sits beside Run Analysis; its panel still opens under the stat tiles. */}
+      {paper && selectedProductId && (
+        <button type="button" className={cn("csp-btn is-quiet", showSettings && "is-on")} aria-expanded={showSettings} onClick={() => setShowSettings((value) => !value)}>
+          <Settings2 />
+          Analysis settings
+        </button>
+      )}
+      {runButton}
+    </div>
     <p className="text-[11px] text-neutral-500">Updated: {updatedAt ? <time dateTime={updatedAt}>{new Date(updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time> : "Not analyzed yet"}{updatedAt && updatedBy && <>{" "}<RunBy uid={updatedBy.uid} auto={updatedBy.auto} /></>}</p>
     </div>
     </div>,
@@ -202,7 +212,7 @@ export default function IntelligenceView({ ctx }) {
       : <Pending title="Messaging themes" active={auditWorkActive} cards={2} />}
     {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
     {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
-    {ads.length > 0 ? <FunnelBalanceSection ads={ads} /> : <Pending title="Funnel balance" active={adWorkActive} />}
+    {ads.length > 0 ? <FunnelBalanceSection ads={ads} onOpenAd={openAd} /> : <Pending title="Funnel balance" active={adWorkActive} />}
     {ads.length > 0 && <SpendCpaChart ads={ads} kpi={kpi} />}
     {hasPersonas
       ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
@@ -266,13 +276,11 @@ export default function IntelligenceView({ ctx }) {
             )}
             {spendingAds.length > 0 && <p className="csp-caption">{coverageLead}</p>}
 
-            <div className="csp-toolbar">
-              {navItems.length > 0 ? <SectionNav items={navItems} label="Insight sections" /> : <span />}
-              <button type="button" className={cn("csp-btn is-quiet", showSettings && "is-on")} aria-expanded={showSettings} onClick={() => setShowSettings((value) => !value)}>
-                <Settings2 />
-                Analysis settings
-              </button>
-            </div>
+            {navItems.length > 0 && (
+              <div className="csp-toolbar">
+                <SectionNav items={navItems} label="Insight sections" />
+              </div>
+            )}
 
             {showSettings && (
               <div className="csp-card csp-settings">
@@ -577,7 +585,7 @@ export function StrategicPatterns({ patterns, ads, onOpenAd }) {
       ads: matched,
     };
   });
-  return <InsightSection id="cs-in-patterns" title="Most common patterns by spend" description="The storytelling moves your ads use most, ranked by how much spend sits behind them. A pattern is how an ad makes its point, not just its topic. Confidence is the analysis's read: Gospel (a rule for this account), Tested, Suspected (early signal) or Discredited.">
+  return <InsightSection id="cs-in-patterns" title="Most common patterns by spend" description="The storytelling moves your ads use most, ranked by how much spend sits behind them. A pattern is how an ad makes its point, not just its topic.">
     <ExpandableClusters items={items} onOpenAd={onOpenAd} />
   </InsightSection>;
 }
@@ -684,9 +692,13 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
 }
 MessagingThemesSection.propTypes = { themes: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
-function FunnelBalanceSection({ ads }) {
+const FUNNEL_STAGE_NAME = { TOF: "Top of funnel", MOF: "Middle of funnel", BOF: "Bottom of funnel" };
+
+function FunnelBalanceSection({ ads, onOpenAd }) {
   const paper = usePaperLook();
   const kpi = useKpi();
+  // Paper: the stage whose ads are listed under the bar.
+  const [openStage, setOpenStage] = useState(null);
   const buckets = funnelBuckets(ads);
   const stages = Object.keys(buckets);
   const total = stages.reduce((sum, stage) => sum + buckets[stage].spend, 0);
@@ -695,7 +707,29 @@ function FunnelBalanceSection({ ads }) {
   const colors = { TOF: "is-tof", MOF: "is-mof", BOF: "is-bof", Unclassified: "is-unclassified" };
   const note = `Estimated stages from current CPM and frequency relative to this account. ${KPI_LABEL[kpi]} is reported as performance, not used to decide audience stage. This does not measure Meta targeting. Missing or conflicting CPM/frequency signals remain unclassified; percentages include all spending ads.`;
   const shortNote = "Stages are estimated from each ad's CPM and frequency, not from Meta targeting. Ads with unclear signals stay unclassified.";
-  return <InsightSection id="cs-in-funnel" title="Funnel balance" card description={paper ? shortNote : undefined}>
+  if (paper) {
+    // Each stage is a button; opening one lists its ads below, like the rows in the other sections.
+    const stage = openStage && buckets[openStage]?.spend > 0 ? openStage : null;
+    const stageAds = stage ? funnelStageAds(ads, stage) : [];
+    return <InsightSection id="cs-in-funnel" title="Funnel balance" card description={`${shortNote} Select a stage to see its ads.`}>
+      <div className="cs-intel-funnel-bar">{activeStages.map((name) => <div key={name} className={colors[name]} style={{ width: `${(buckets[name].spend / total) * 100}%` }} />)}</div>
+      <div className="cs-intel-funnel-breakdown">{activeStages.map((name) => {
+        const bucket = buckets[name]; const cpa = kpiFromTotals(kpi, { spend: bucket.spend, conversions: bucket.purchases, value: bucket.value });
+        const open = stage === name;
+        return <button key={name} type="button" className={cn("cs-intel-funnel-segment csp-in-funnel-seg", colors[name], open && "is-open")} style={{ width: `${(bucket.spend / total) * 100}%` }}
+          aria-expanded={open} title={`${open ? "Hide" : "Show"} ${FUNNEL_STAGE_NAME[name] || name} ads`} onClick={() => setOpenStage(open ? null : name)}>
+          <div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{name}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa)} ${KPI_LABEL[kpi]}` : ""}</small></div>
+        </button>;
+      })}</div>
+      {stage && <div className="csp-in-funnel-ads">
+        <h3 className="csp-subhead">{FUNNEL_STAGE_NAME[stage] || stage} ads</h3>
+        {stageAds.length
+          ? <div className="csp-adtiles is-two">{stageAds.map((ad) => <PaperAdTile key={ad.adId} ad={ad} onOpen={onOpenAd} />)}</div>
+          : <p className="csp-muted">No saved ads in this stage.</p>}
+      </div>}
+    </InsightSection>;
+  }
+  return <InsightSection id="cs-in-funnel" title="Funnel balance" card>
     {!paper && <p className="mb-3 text-xs text-neutral-400">{note}</p>}
     <div className="cs-intel-funnel-bar">{activeStages.map((stage) => <div key={stage} className={colors[stage]} style={{ width: `${(buckets[stage].spend / total) * 100}%` }} />)}</div>
     <div className="cs-intel-funnel-breakdown">{activeStages.map((stage) => {
@@ -704,7 +738,7 @@ function FunnelBalanceSection({ ads }) {
     })}</div>
   </InsightSection>;
 }
-FunnelBalanceSection.propTypes = { ads: PropTypes.array.isRequired };
+FunnelBalanceSection.propTypes = { ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
 /**
  * One card per persona. A cohort the audit matched to a Research persona uses
@@ -954,7 +988,7 @@ function AngleGroups({ groups, ads, onOpenAd, kpi = "cpa" }) {
                   </div>}
                 </PerformerCard>
               </article>;
-            }) : <p className="text-sm text-stone-500">No saved ads available for this angle. Run Analysis to refresh.</p>}
+            }) : <p className={paper ? "csp-muted" : "text-sm text-stone-500"}>No saved ads available for this angle. Run Analysis to refresh.</p>}
           </div></CsScrollArea>
         </DialogContent>
       </Dialog>
@@ -978,10 +1012,51 @@ function AngleDetailDialog({ angle, onClose }) {
     <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) { setConceptNote(false); onClose(); } }}>
       <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
         <DialogHeader>
-          <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && <span className="cs-intel-angle-pill">{humanize(angle.status)}</span>}</div>
+          <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && (paper
+            ? <span className={cn("csp-tag", angle.status === "untapped" ? "is-warn" : "is-accent")}>{humanize(angle.status)}</span>
+            : <span className="cs-intel-angle-pill">{humanize(angle.status)}</span>)}</div>
           <DialogDescription>{angle && ANGLE_STATUS_HELP[angle.status]?.split(". ")[0]}.</DialogDescription>
         </DialogHeader>
-        <CsScrollArea viewportClassName="max-h-[62vh]"><div className="cs-angle-detail pr-3">
+        {paper ? <CsScrollArea viewportClassName="max-h-[62vh]"><div className="csp-in-angle pr-3">
+          {evidence.research.length > 0 && <section>
+            <h3 className="csp-subhead">Why research suggests it</h3>
+            {evidence.research.map((item) => <div key={item.persona} className="csp-box csp-in-angle__card">
+              <p className="csp-in-angle__name">{item.persona}</p>
+              {item.persona_description && <p className="csp-in-angle__quiet">{item.persona_description}</p>}
+              {item.what_it_looks_like && <><p className="csp-in-angle__label">What it looks like for them</p><p className="csp-in-angle__text">{item.what_it_looks_like}</p></>}
+              {item.angles_in_use?.length > 0 && <p className="csp-in-angle__quiet"><strong>Their ads lead with instead:</strong> {item.angles_in_use.join(", ")}</p>}
+            </div>)}
+          </section>}
+          {evidence.gaps.length > 0 && <section>
+            <h3 className="csp-subhead">Gap found in your ads</h3>
+            {evidence.gaps.map((item, index) => <div key={`${item.persona}-${index}`} className="csp-box csp-in-angle__card">
+              <div className="csp-in-angle__head">
+                <p className="csp-in-angle__name">{item.persona}</p>
+                {item.ad_count ? <span className="csp-tag is-plain">{item.ad_count} ads reach this persona</span> : null}
+              </div>
+              <p className="csp-in-angle__text">{item.reason || "The analysis lists this as an angle this persona responds to that none of their current ads use."}</p>
+              {item.angles_in_use?.length > 0 && <p className="csp-in-angle__quiet"><strong>Angles their ads use today:</strong> {item.angles_in_use.join(", ")}</p>}
+            </div>)}
+          </section>}
+          {evidence.ideas.length > 0 && <section>
+            <h3 className="csp-subhead">How to test it</h3>
+            {evidence.ideas.map((idea) => <div key={idea.concept_name} className="csp-box csp-in-angle__card">
+              <div className="csp-in-angle__head">
+                <p className="csp-in-angle__name">{idea.concept_name}</p>
+                {idea.test_first && <span className="csp-tag is-good">Test first</span>}
+                {idea.format && <span className={cn("csp-tag", /video/i.test(idea.format) ? "is-video" : "is-static")}>{idea.format}</span>}
+                {idea.awareness_stage && <span className="csp-tag is-plain">{humanize(idea.awareness_stage)}</span>}
+                {idea.persona && <span className="csp-tag is-plain">{idea.persona}</span>}
+              </div>
+              {idea.hook && <p className="csp-in-angle__hook">“{idea.hook}”</p>}
+              {idea.why_this_now && <p className="csp-in-angle__quiet"><strong>Why now:</strong> {idea.why_this_now}</p>}
+              {idea.hypothesis && <p className="csp-in-angle__quiet"><strong>Hypothesis:</strong> {idea.hypothesis}</p>}
+              {idea.proof && <p className="csp-in-angle__quiet"><strong>Proof to use:</strong> {idea.proof}</p>}
+              {idea.success_read && <p className="csp-in-angle__quiet"><strong>Call it a winner if:</strong> {idea.success_read}</p>}
+            </div>)}
+          </section>}
+          {empty && <p className="csp-muted">No saved research or analysis notes mention this angle by name. Run Analysis to refresh.</p>}
+        </div></CsScrollArea> : <CsScrollArea viewportClassName="max-h-[62vh]"><div className="cs-angle-detail pr-3">
           {evidence.research.length > 0 && <section>
             <h3 className="cs-intel-subsection-title">Why research suggests it</h3>
             {evidence.research.map((item) => <div key={item.persona} className="cs-angle-detail__card">
@@ -1017,10 +1092,10 @@ function AngleDetailDialog({ angle, onClose }) {
             </div>)}
           </section>}
           {empty && <p className="text-sm text-stone-500">No saved research or analysis notes mention this angle by name. Run Analysis to refresh.</p>}
-        </div></CsScrollArea>
+        </div></CsScrollArea>}
         <div className="flex flex-col gap-2">
           <button type="button" onClick={() => setConceptNote(true)} className="cs-weekly-brief-button w-full">Turn into a concept</button>
-          {conceptNote && <span className="text-center text-xs text-neutral-500">Not wired up yet — this will add a card to Weekly Strategy.</span>}
+          {conceptNote && <span className={paper ? "csp-muted text-center" : "text-center text-xs text-neutral-500"}>Not wired up yet — this will add a card to Weekly Ideas.</span>}
         </div>
       </DialogContent>
     </Dialog>

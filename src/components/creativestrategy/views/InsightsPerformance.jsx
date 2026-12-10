@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { ScatterChart, Scatter, AreaChart, Area, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
-import { AlertTriangle, ChevronLeft, ChevronRight, Flame, Play, Rocket, Search, X, Zap } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Flame, Play, Rocket, Search, X, Zap } from "../icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CsScrollArea } from "../ui";
 import { AdThumbImg } from "../meta-media";
@@ -380,6 +380,7 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
 PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.object, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node };
 
 export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd, kpi = "cpa", fatigue = null, fatigueAvailable = true }) {
+  const paper = usePaperLook();
   const metric = kpiFor(kpi);
   const sorts = useMemo(() => sortsFor(metric), [metric]);
   // Ads Meta flags for creative fatigue, by ad id (Map; empty when none or unavailable).
@@ -525,8 +526,8 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
           <span className="cs-top-summary" title={floorNote ? `Ads under ${floorNote} are listed last for this sort` : undefined}>
             {summary}{floorNote ? ` (${floorNote})` : ""}{avgCpa ? ` · avg ${metric.label} ${metric.format(avgCpa)}` : ""}
           </span>
-          <button type="button" onClick={() => scroll("left")} disabled={!canScrollLeft} aria-label="Scroll left" className="cs-top-arrow"><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" onClick={() => scroll("right")} disabled={!canScrollRight} aria-label="Scroll right" className="cs-top-arrow"><ChevronRight className="h-4 w-4" /></button>
+          <button type="button" onClick={() => scroll("left")} disabled={!canScrollLeft} aria-label="Scroll left" className={paper ? "cs-top-arrow csp-in-arrow" : "cs-top-arrow"}><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" onClick={() => scroll("right")} disabled={!canScrollRight} aria-label="Scroll right" className={paper ? "cs-top-arrow csp-in-arrow" : "cs-top-arrow"}><ChevronRight className="h-4 w-4" /></button>
         </div>
       )}
     >
@@ -536,7 +537,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search ad name…" className="cs-research-input" aria-label="Search ad name" />
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X className="h-3.5 w-3.5" /></button>}
         </div>
-        <div className="cs-weekly-switcher is-compact" role="group" aria-label="Format">
+        <div className="cs-weekly-switcher is-compact cs-top-formats" role="group" aria-label="Format">
           {FORMATS.map((item) => (
             <button key={item.key} type="button" onClick={() => setFormat(item.key)} aria-pressed={format === item.key}
               className={`cs-weekly-switcher__item ${format === item.key ? "is-active" : ""}`}>
@@ -544,7 +545,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
             </button>
           ))}
         </div>
-        <div className="cs-weekly-switcher is-compact">
+        <div className="cs-weekly-switcher is-compact cs-top-toggles">
           <button type="button" onClick={() => setFatiguedOnly((v) => !v)} aria-pressed={fatiguedOnly}
             title={fatigueAvailable ? "Ads Meta itself flags for creative fatigue (the same signal as Analytics)" : "Meta's fatigue flags could not be read for this account right now"}
             className={`cs-weekly-switcher__item ${fatiguedOnly ? "is-active" : ""}`}>
@@ -562,9 +563,11 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
           </button>
         </div>
         <Select value={sortKey} onValueChange={setSortKey}>
-          <SelectTrigger className="cs-weekly-filter-select cs-top-sort px-3"><SelectValue /></SelectTrigger>
+          {paper
+            ? <SelectTrigger className="csp-pick" aria-label="Sort ads"><span><span className="csp-pick__prefix">Sort</span><SelectValue /></span></SelectTrigger>
+            : <SelectTrigger className="cs-weekly-filter-select cs-top-sort px-3"><SelectValue /></SelectTrigger>}
           <SelectContent className="cs-select-content bg-white">
-            {Object.keys(sorts).filter((key) => !sorts[key].trendingOnly || trendingOnly).map((key) => <SelectItem key={key} value={key}>Sort: {sorts[key].label}</SelectItem>)}
+            {Object.keys(sorts).filter((key) => !sorts[key].trendingOnly || trendingOnly).map((key) => <SelectItem key={key} value={key}>{paper ? sorts[key].label : `Sort: ${sorts[key].label}`}</SelectItem>)}
           </SelectContent>
         </Select>
         {filtersActive && <button type="button" onClick={() => { setQuery(""); setFormat("all"); setFatiguedOnly(false); setTrendingOnly(false); setRecentOnly(false); if (sortKey === "growth" || sortKey === "newest") setSortKey("spend"); }} className="cs-weekly-clear">Clear filters</button>}
@@ -584,6 +587,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
 
       <CsScrollArea
         axis="x"
+        className="cs-top-scroll"
         viewportClassName="cs-top-strip-viewport"
         viewportRef={setStripRef}
         viewportProps={{ onScroll: updateScrollState }}

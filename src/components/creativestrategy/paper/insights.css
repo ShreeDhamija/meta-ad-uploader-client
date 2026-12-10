@@ -1,0 +1,500 @@
+/*
+ * Insights tab and the ad panel, paper look. Loads after paper.css and
+ * dark.css, and overrides paper.css sections 8 (Insights), 9 (Ad panel) and
+ * the parts of 11 that touch them. The ad panel opens from other tabs too, so
+ * AdDetailDrawer imports this file as well.
+ */
+
+/* ── Sections ─────────────────────────────────────────────────────────────── */
+/* The explanation under a section title uses about 70% of the row. */
+.csp-insights .csp-section__head > div:first-child {
+  flex: 1 1 320px;
+}
+
+.csp-insights .csp-section__head p {
+  max-width: 70%;
+}
+
+/* Row titles and card titles take the heading face; the pill beside a title keeps the body face. */
+.csp-insights .csp-item__name,
+.csp-insights .csp-section .cs-intel-angle-group__header h3 {
+  font-family: var(--csp-font-head);
+}
+
+/* Share of spend reads as green. */
+.csp-insights .csp-meter > i {
+  background: var(--csp-good);
+}
+
+/* ── Top hooks ────────────────────────────────────────────────────────────── */
+/* With every hook showing, "Show fewer" floats at the foot of the page. */
+.csp-insights .csp-more.is-sticky {
+  --csp-sh: var(--csp-raise), 0 8px 22px rgba(var(--csp-shadow-rgb), 0.18);
+  position: sticky;
+  bottom: 14px;
+  z-index: 4;
+  display: flex;
+  width: fit-content;
+  margin: 12px auto 0;
+  box-shadow: var(--csp-sh);
+}
+
+.csp-insights .csp-more.is-sticky:hover:not(:disabled) {
+  --csp-sh: var(--csp-raise-hover), 0 8px 22px rgba(var(--csp-shadow-rgb), 0.2);
+}
+
+/* ── Top performers ───────────────────────────────────────────────────────── */
+.csp-insights .csp-section .cs-top-arrow {
+  --csp-sh: var(--csp-raise);
+  box-shadow: var(--csp-sh);
+}
+
+.csp-insights .csp-section .cs-top-arrow:hover:not(:disabled) {
+  --csp-sh: var(--csp-raise-hover);
+  box-shadow: var(--csp-sh);
+}
+
+.csp-insights .csp-section .cs-top-arrow:disabled {
+  --csp-sh: var(--csp-card-ring);
+}
+
+/*
+ * The filter groups scroll sideways, which clips anything drawn outside them:
+ * the selected pill's ring lost its top and bottom. Shorter pills inside a
+ * little padding keep it whole.
+ */
+.csp-insights .csp-section .cs-weekly-switcher {
+  gap: 4px;
+  padding: 3px;
+}
+
+.csp-insights .csp-section .cs-weekly-switcher .cs-weekly-switcher__item {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* All / Video / Static: one segmented control in its own rounded outline. */
+.csp-insights .csp-section .cs-weekly-switcher.cs-top-formats {
+  gap: 2px;
+  border-radius: 999px;
+  background: rgba(var(--csp-shade-rgb), 0.045);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.12);
+}
+
+/* Fatigued / Trending / Recent launches: separate on-off pills, each with a hairline. */
+.csp-insights .csp-section .cs-top-toggles .cs-weekly-switcher__item {
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.12);
+}
+
+.csp-insights .csp-section .cs-top-toggles .cs-weekly-switcher__item svg {
+  color: var(--csp-ink-45);
+}
+
+/*
+ * The strip snaps each card to the scroll edge, which hid its left padding and
+ * with it the first card's border. The snap now stops short of the edge, and
+ * the strip has room on every side for the card shadow.
+ */
+.csp-insights .cs-top-scroll {
+  margin: 0 -8px;
+}
+
+.csp-insights .cs-top-strip-viewport {
+  scroll-padding-inline: 8px;
+}
+
+.csp-insights .csp-section .cs-top-strip {
+  padding: 6px 8px 20px;
+}
+
+/* ── Funnel balance ───────────────────────────────────────────────────────── */
+/* Each stage is a button that lists its ads below. */
+.csp-insights .csp-section button.csp-in-funnel-seg {
+  --csp-bc: transparent;
+  --csp-sh: none;
+  min-width: 78px;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: box-shadow 150ms ease;
+}
+
+.csp-in-funnel-seg.is-tof { --csp-in-seg: #5d9fd4; }
+.csp-in-funnel-seg.is-mof { --csp-in-seg: #9a78bf; }
+.csp-in-funnel-seg.is-bof { --csp-in-seg: #62aa8e; }
+
+.csp-insights .csp-section button.csp-in-funnel-seg:hover {
+  --csp-sh: inset 0 0 0 1px var(--csp-in-seg, rgba(var(--csp-ink-rgb), 0.2));
+  box-shadow: var(--csp-sh);
+}
+
+.csp-insights .csp-section button.csp-in-funnel-seg.is-open {
+  --csp-sh: inset 0 0 0 2px var(--csp-in-seg, rgba(var(--csp-ink-rgb), 0.4));
+  box-shadow: var(--csp-sh);
+}
+
+.csp-in-funnel-ads {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--csp-line);
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-adtiles.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ── Spend vs CPA ─────────────────────────────────────────────────────────── */
+/* No focus rectangle around a chart that was clicked. */
+.csp-insights :is(.recharts-wrapper, .recharts-surface),
+.csp-insights :is(.recharts-wrapper, .recharts-surface, .recharts-wrapper *):is(:focus, :focus-visible) {
+  outline: none;
+}
+
+/* ── Angle dialogs ────────────────────────────────────────────────────────── */
+/* Both open outside the app root; .csp-scope on the dialog gives them the tokens. */
+.csp-angle-dialog {
+  color: var(--csp-ink);
+}
+
+.csp-angle-dialog h2 {
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  letter-spacing: -0.015em;
+}
+
+.csp-angle-dialog .text-muted-foreground {
+  color: var(--csp-ink-60);
+}
+
+/* A proven angle's ads: the same cards as Top performers. */
+.csp-angle-dialog .cs-angle-ads {
+  gap: 12px;
+  padding: 4px 4px 8px;
+}
+
+.csp-angle-dialog .cs-top-card {
+  border: 0;
+  border-radius: 20px;
+  color: var(--csp-ink);
+  background: var(--csp-surface);
+  box-shadow: var(--csp-card-sh);
+  transition: box-shadow 200ms ease;
+}
+
+.csp-angle-dialog .cs-top-card.is-clickable:hover {
+  box-shadow: 0 6px 16px rgba(var(--csp-shadow-rgb), 0.12), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-angle-dialog .cs-top-card__media {
+  background: #26211c;
+}
+
+.csp-angle-dialog .cs-top-card__rank {
+  border: 0;
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+}
+
+.csp-angle-dialog .cs-top-card__format {
+  padding: 3px 9px;
+  font-size: 11px;
+  text-transform: none;
+}
+
+.csp-angle-dialog .cs-top-card__body {
+  gap: 12px;
+  padding: 14px 16px 18px;
+}
+
+.csp-angle-dialog .cs-top-card__name {
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.csp-angle-dialog .cs-top-card__headline > div {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+.csp-angle-dialog .cs-top-card__headline span {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.csp-angle-dialog .cs-top-card__headline strong {
+  color: var(--csp-ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.csp-angle-dialog .cs-top-card__headline > div.is-good { background: var(--csp-good-bg); box-shadow: none; }
+.csp-angle-dialog .cs-top-card__headline > div.is-good strong { color: var(--csp-good-ink); }
+.csp-angle-dialog .cs-top-card__headline > div.is-bad { background: var(--csp-bad-bg); box-shadow: none; }
+.csp-angle-dialog .cs-top-card__headline > div.is-bad strong { color: var(--csp-bad-ink); }
+
+.csp-angle-dialog .cs-angle-ad__why {
+  padding-top: 12px;
+  border-top-color: var(--csp-line);
+  color: var(--csp-body);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.csp-angle-dialog .cs-angle-ad__why p {
+  color: var(--csp-ink);
+  font-weight: 500;
+}
+
+.csp-angle-dialog .cs-angle-ad__why strong {
+  margin-bottom: 2px;
+  color: var(--csp-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* Why an angle is in research or untapped, and how to test it. */
+.csp-in-angle {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.csp-in-angle section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.csp-in-angle .csp-subhead {
+  margin-bottom: 2px;
+}
+
+.csp-in-angle__card {
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+
+.csp-in-angle__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.csp-in-angle__head .csp-in-angle__name {
+  margin-right: 4px;
+}
+
+.csp-in-angle__card .csp-tag.is-plain {
+  background: var(--csp-surface);
+}
+
+.csp-in-angle__name {
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.csp-in-angle__label {
+  margin-top: 10px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.csp-in-angle__text {
+  margin-top: 2px;
+  color: var(--csp-prose);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.csp-in-angle__hook {
+  margin-top: 8px;
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.csp-in-angle__quiet {
+  margin-top: 6px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.csp-in-angle__name + .csp-in-angle__quiet {
+  margin-top: 2px;
+}
+
+.csp-in-angle__quiet strong {
+  color: var(--csp-ink-70);
+  font-weight: 600;
+}
+
+/* ── Ad panel ─────────────────────────────────────────────────────────────── */
+/* The top is a raised band, as on the concept cards: name, pills, link and close. */
+.csp-adp > .csp-adp__header {
+  padding: 8px 8px 0;
+  border-bottom: 0;
+}
+
+.csp-adp__band {
+  display: grid;
+  gap: 10px;
+  padding: 12px 12px 14px 18px;
+  border-radius: 20px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
+}
+
+.csp-adp__band-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.csp-adp__band .csp-adp__title {
+  min-width: 0;
+  flex: 1;
+  margin-top: 0;
+  padding: 4px 8px 0 0;
+  color: inherit;
+  font-family: var(--csp-font-head);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+}
+
+.csp-adp__band .csp-tag,
+.csp-adp__band .csp-tag[class*="is-"] {
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
+}
+
+.csp-adp__band .csp-adp__link,
+.csp-adp__close {
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
+}
+
+.csp-adp__band .csp-adp__link {
+  font-weight: 600;
+}
+
+.csp-adp__close {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.csp-adp__close svg {
+  width: 17px;
+  height: 17px;
+}
+
+.csp-adp__band .csp-adp__link:hover,
+.csp-adp__close:hover {
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1.5px var(--csp-band-ink);
+}
+
+.csp-adp__close:focus-visible,
+.csp-adp__band .csp-adp__link:focus-visible {
+  outline: 2px solid var(--csp-band-ink);
+  outline-offset: 2px;
+}
+
+/* Sections sit in light beige boxes, so each one reads as its own block. */
+.csp-adp .csp-adp__body {
+  gap: 12px;
+  padding-top: 20px;
+}
+
+.csp-adp .csp-adp__hero {
+  margin-bottom: 8px;
+}
+
+.csp-adp__section.csp-box {
+  padding: 16px 18px 18px;
+  border-radius: 18px;
+}
+
+.csp-adp :is(.csp-adp__section > h3, .csp-adp__section-head > h3) {
+  font-family: var(--csp-font-head);
+  font-weight: 700;
+}
+
+.csp-adp__section > h3 {
+  margin-bottom: 10px;
+}
+
+/* Inside a box the inner pieces are white, so they still stand out from it. */
+.csp-adp__section.csp-box .csp-tag {
+  background: var(--csp-surface);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-adp__section.csp-box .csp-adp__formula > div,
+.csp-adp__section.csp-box .csp-adp__transcript {
+  background: var(--csp-surface);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+}
+
+/* Scorecards: beige like the page, a hairline, and a coloured dot before each title. */
+.csp-adp .csp-adp__stats > div {
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+.csp-adp__stats dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.csp-adp__stats dt > i {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+}
+
+@media (max-width: 760px) {
+  .csp-insights .csp-section__head p {
+    max-width: none;
+  }
+
+  .csp-adtiles.is-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

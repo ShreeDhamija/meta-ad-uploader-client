@@ -1,11 +1,11 @@
 /*
  * Generate, paper look.
  *
- * A workspace that fills the window: a settings panel and a results panel,
- * both white cards that scroll on their own. Also here: the image tiles and
- * brief cards (Summary shows them too) and this tab's popups.
+ * A workspace that fills the window: a row of options on the canvas, then a
+ * results card that takes the full width and scrolls inside itself. Also here:
+ * the image tiles and brief cards (Summary shows them too) and this tab's popups.
  *
- * 1. Workspace   2. Settings form   3. Results   4. Image tiles
+ * 1. Workspace   2. Options   3. Results   4. Image tiles
  * 5. Brief cards and the full brief   6. Image and reference pickers
  * 7. "Generate from this ad" popup
  */
@@ -15,16 +15,54 @@
   min-width: 0;
 }
 
+/* Options on top, the results card below taking what is left. */
 .csp-gn-work {
-  display: grid;
+  display: flex;
   min-height: 0;
   flex: 1;
-  grid-template-columns: 392px minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 16px;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.csp-gn-panel,
+/*
+ * The options sit straight on the canvas, like the top bar. They wrap, and
+ * scroll if they would crowd out the results; the padding keeps the pills'
+ * shadows inside that scroll box.
+ */
+.csp-gn-opts {
+  display: grid;
+  max-height: min(46vh, 420px);
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.csp-gn-opts__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The generate button closes the row, on the right. */
+.csp-gn-opts__run {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.csp-gn-opts__run .cs-primary-button {
+  flex-shrink: 0;
+}
+
+.csp-gn-opts .csp-hint {
+  margin: 0;
+}
+
 .csp-gn-results {
   display: flex;
   min-width: 0;
@@ -33,7 +71,11 @@
   overflow: hidden;
 }
 
-/* Each panel scrolls inside itself; the page never does. */
+.csp-gn-results {
+  flex: 1;
+}
+
+/* The results scroll inside their card; the page never does. */
 .csp-gn-scroll {
   width: 100%;
   height: 0;
@@ -46,61 +88,236 @@
   min-height: 100%;
 }
 
-/* Statics / Briefs: one switch across the top of the settings panel. */
-.csp-gn-panel__head {
-  flex-shrink: 0;
-  padding: 20px 24px 4px;
-}
-
-.csp-gn-panel__head .csp-pills {
-  flex-wrap: nowrap;
+/* ── 2. Options ───────────────────────────────────────────────────────────── */
+/* A control with its "i" beside it. */
+.csp-gn-opt {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
   gap: 4px;
-  padding: 4px;
+}
+
+/* Statics / Briefs, and who plans the batch: one raised switch each. */
+.csp-pills.csp-gn-seg {
+  height: 36px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 3px;
   border-radius: 999px;
-  background: var(--csp-tint);
+  background: rgba(var(--csp-surface-rgb), 0.78);
+  box-shadow: var(--csp-card-sh);
 }
 
-.csp-gn-panel__head .csp-pill {
-  height: 38px;
-  flex: 1;
-  justify-content: center;
+.csp-gn-seg .csp-pill {
+  height: 30px;
+  padding: 0 14px;
   background: transparent;
-  font-size: 14px;
+  font-size: 13px;
 }
 
-.csp-gn-panel__head .csp-pill:hover {
-  background: rgba(var(--csp-shade-rgb), 0.05);
+.csp-gn-seg .csp-pill:hover {
+  background: rgba(var(--csp-shade-rgb), 0.07);
 }
 
-.csp-gn-panel__head .csp-pill.is-active {
+.csp-gn-seg .csp-pill.is-active {
   background: rgba(var(--csp-ink-rgb), 0.92);
 }
 
-.csp-gn-panel__body {
-  padding: 20px 24px 24px;
-}
-
-.csp-gn-panel__foot {
+/* A number, a note or a loading state, shaped like the dropdowns beside it. */
+.csp-gn-num,
+.csp-gn-optnote,
+.csp-gn-refpill {
+  display: inline-flex;
+  height: 36px;
   flex-shrink: 0;
-  padding: 16px 24px 24px;
-  border-top: 1px solid var(--csp-line);
+  align-items: center;
+  padding: 0 6px 0 15px;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(var(--csp-surface-rgb), 0.78);
+  box-shadow: var(--csp-card-sh);
+  font-size: 13px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
-.csp-gn-run {
-  display: grid;
-  gap: 10px;
+.csp-gn-num:hover,
+.csp-gn-num:focus-within {
+  background: var(--csp-raised);
+  box-shadow: var(--csp-raise);
 }
 
-/* ── 2. Settings form ─────────────────────────────────────────────────────── */
-.csp-gn-form {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+.csp-gn-num input {
+  width: 46px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
 }
 
-/* A note that belongs to the field above it sits close to that field. */
-.csp-gn-hint {
-  margin-top: -10px;
+.csp-gn-num.is-loading {
+  gap: 4px;
+  padding-right: 14px;
+  color: var(--csp-ink-45);
+}
+
+.csp-gn-num.is-loading svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-gn-optnote {
+  padding-right: 15px;
+  color: var(--csp-ink-70);
+  cursor: help;
+}
+
+.csp-gn-help {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-45);
+  background: transparent;
+  cursor: help;
+  transition: color 150ms ease;
+}
+
+.csp-gn-help svg {
+  width: 15px;
+  height: 15px;
+}
+
+.csp-gn-help:hover,
+.csp-gn-help[data-state="delayed-open"] {
+  color: var(--csp-ink);
+}
+
+/* The "i" tooltip and the models popup: white, rounded, fade only. */
+.csp-gn-tip,
+.csp-gn-pop {
+  border: 0;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-gn-tip {
+  max-width: 290px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.csp-gn-pop {
+  width: min(460px, calc(100vw - 24px));
+  max-height: var(--radix-popover-content-available-height, 80vh);
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: 20px;
+}
+
+.csp-gn-pop .csp-models .cs-run-models {
+  background: transparent;
+}
+
+.csp-gn-pop .cs-run-models > summary {
+  display: none;
+}
+
+/* Visual inspiration: the button, with its warning beside it. */
+.csp-gn-visualopt {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.csp-gn-visualopt .csp-btn.csp-gn-wide {
+  width: auto;
+  border-radius: 999px;
+}
+
+/* Direction / notes: one line that grows with what is typed. */
+.csp-gn-direction {
+  min-width: 200px;
+  max-width: 520px;
+  min-height: 36px;
+  max-height: 108px;
+  flex: 1 1 260px;
+  padding: 8px 15px;
+  resize: none;
+  border: 0;
+  border-radius: 18px;
+  color: var(--csp-ink);
+  background: rgba(var(--csp-surface-rgb), 0.78);
+  box-shadow: var(--csp-card-sh);
+  font-size: 13px;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  outline: none;
+  field-sizing: content;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.csp-gn-direction:hover,
+.csp-gn-direction:focus {
+  background: var(--csp-raised);
+  box-shadow: var(--csp-raise);
+}
+
+.csp-gn-direction::placeholder {
+  color: var(--csp-ink-45);
+}
+
+/* The chosen reference ad, as a pill. */
+.csp-gn-refpill {
+  max-width: 440px;
+  flex-shrink: 1;
+  gap: 6px;
+  padding: 0 5px;
+}
+
+.csp-gn-refpill > img,
+.csp-gn-refpill > svg {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.csp-gn-refpill > svg {
+  padding: 5px;
+  color: var(--csp-ink-45);
+}
+
+.csp-gn-refpill__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csp-gn-refpill .csp-icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.csp-gn-refpill .csp-icon-btn svg {
+  width: 15px;
+  height: 15px;
 }
 
 .csp-gn-warn {
@@ -121,45 +338,86 @@
   font-size: 13px;
 }
 
-/* What each image is built from, with the button that changes it. */
+/* What each image is built from: closed until asked for. */
 .csp-gn-sources {
-  display: grid;
-  gap: 12px;
-  padding: 16px 18px 18px;
-  border-radius: 16px;
-  background: var(--csp-wash);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
-.csp-gn-sources .csp-subhead,
-.csp-gn-group__head .csp-subhead {
+.csp-gn-sources > .csp-hint {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.csp-gn-sources__toggle {
+  display: inline-flex;
+  height: 30px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  margin-left: -4px;
+  padding: 0 12px 0 7px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: transparent;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease;
+}
+
+.csp-gn-sources__toggle:hover {
+  background: rgba(var(--csp-shade-rgb), 0.07);
+}
+
+.csp-gn-sources__toggle svg {
+  width: 16px;
+  height: 16px;
+  color: var(--csp-ink-60);
+  transform: rotate(-90deg);
+  transition: transform 180ms ease;
+}
+
+.csp-gn-sources.is-open .csp-gn-sources__toggle svg {
+  transform: none;
+}
+
+.csp-gn-sources__body {
+  display: grid;
+  flex-basis: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px 24px;
   margin: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(var(--csp-surface-rgb), 0.6);
+  box-shadow: var(--csp-card-sh);
+  animation: csp-fade 140ms ease;
 }
 
-.csp-gn-sources dl {
+.csp-gn-sources__body > div {
   display: grid;
-  gap: 8px;
-  margin: 0;
-}
-
-.csp-gn-sources dl > div {
-  display: grid;
-  grid-template-columns: 62px minmax(0, 1fr);
-  gap: 10px;
+  align-content: start;
+  gap: 2px;
   font-size: 13px;
   line-height: 1.4;
 }
 
-.csp-gn-sources dt {
+.csp-gn-sources__body dt {
   color: var(--csp-ink-60);
+  font-size: 12.5px;
 }
 
-.csp-gn-sources dd {
+.csp-gn-sources__body dd {
   margin: 0;
   color: var(--csp-ink);
   overflow-wrap: anywhere;
 }
 
-.csp-gn-sources dd::first-letter {
+.csp-gn-sources__body dd::first-letter {
   text-transform: uppercase;
 }
 
@@ -167,18 +425,43 @@
   width: 100%;
 }
 
+/* Concept inputs for the chosen format: a row of fields under the options. */
 .csp-gn-group {
   display: grid;
-  gap: 14px;
-  padding-top: 18px;
-  border-top: 1px solid var(--csp-line);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 14px;
+  padding: 12px 16px 16px;
+  border-radius: 16px;
+  background: rgba(var(--csp-surface-rgb), 0.6);
+  box-shadow: var(--csp-card-sh);
 }
 
 .csp-gn-group__head {
   display: flex;
+  grid-column: 1 / -1;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.csp-gn-group__head .csp-subhead {
+  margin: 0;
+}
+
+.csp-gn-group .csp-input,
+.csp-gn-group .csp-textarea {
+  height: 38px;
+  min-height: 38px;
+}
+
+.csp-gn-group .csp-textarea {
+  padding: 8px 14px;
+}
+
+/* A full-width dropdown inside a labelled field. */
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-gn-pickfull {
+  width: 100%;
+  max-width: none;
 }
 
 /* The model choices: just the restyled control, no card of its own. */
@@ -280,9 +563,7 @@
 }
 
 /* ── 3. Results ───────────────────────────────────────────────────────────── */
-/* Cards inside the white results panel are tinted, so they still read as cards. */
 .csp-gn-results {
-  --csp-gn-card: var(--csp-wash);
   container-type: inline-size;
 }
 
@@ -299,6 +580,7 @@
 
 .csp-gn-results__head h2 {
   color: var(--csp-ink);
+  font-family: var(--csp-font-head);
   font-size: 20px;
   font-weight: 600;
   line-height: 29px;
@@ -422,6 +704,7 @@
   gap: 8px;
   margin-bottom: 12px;
   color: var(--csp-ink);
+  font-family: var(--csp-font-head);
   font-size: 15px;
   font-weight: 600;
   line-height: 20px;
@@ -472,23 +755,45 @@
   outline-offset: 2px;
 }
 
-/* Round buttons over an image: edit, thumbs up, thumbs down. */
+/* An image still being generated: the diffusion loader in a tile of its ratio. */
+.csp-gn-shot.csp-gn-pending {
+  position: relative;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+.csp-gn-pending > .cs-diffusion {
+  position: absolute;
+  inset: 0;
+}
+
+/*
+ * Round buttons over an image: edit, thumbs up, thumbs down. Solid white with
+ * a dark icon and a firm shadow, so they read on light and dark images alike.
+ */
 .csp-gn-fab {
   display: inline-flex;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   align-items: center;
   justify-content: center;
   border: 0;
   border-radius: 999px;
-  color: #fff;
-  background: rgba(38, 33, 28, 0.6);
-  transition: background-color 150ms ease;
+  color: #26211c;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(0, 0, 0, 0.12);
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.csp-gn-fab svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
 }
 
 .csp-gn-fab:hover,
 .csp-gn-fab.is-open {
-  background: rgba(38, 33, 28, 0.9);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(0, 0, 0, 0.16);
 }
 
 .csp-gn-fab.is-edit {
@@ -497,14 +802,27 @@
   right: 10px;
 }
 
-.csp-gn-fab.is-up:hover,
+.csp-gn-fab.is-edit.is-open {
+  color: #fff;
+  background: #26211c;
+}
+
+.csp-gn-fab.is-up:hover {
+  color: #1f8a4c;
+}
+
+.csp-gn-fab.is-down:hover {
+  color: #c2410c;
+}
+
 .csp-gn-fab.is-up.is-active {
+  color: #fff;
   background: #1f8a4c;
 }
 
-.csp-gn-fab.is-down:hover,
 .csp-gn-fab.is-down.is-active {
-  background: var(--csp-danger);
+  color: #fff;
+  background: #c2410c;
 }
 
 .csp-gn-badge {
@@ -642,10 +960,10 @@
   display: flex;
   width: 100%;
   flex-direction: column;
-  gap: 10px;
-  padding: 22px 22px 18px;
+  padding: 0;
+  overflow: hidden;
   border: 0;
-  border-radius: var(--csp-radius-lg);
+  border-radius: 20px;
   color: var(--csp-body);
   background: var(--csp-gn-card, var(--csp-surface));
   text-align: left;
@@ -662,12 +980,21 @@
   font-weight: 600;
 }
 
+/* Title and pills on the raised band (.csp-cc__head), the rest below. */
 .csp-gn-brief__title {
-  color: var(--csp-ink);
-  font-size: 17px;
-  font-weight: 550;
-  line-height: 22px;
+  color: inherit;
+  font-family: var(--csp-font-head);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
   letter-spacing: -0.015em;
+}
+
+.csp-gn-brief__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px 16px;
 }
 
 .csp-gn-brief__line,
@@ -696,7 +1023,8 @@
 .csp-gn-brief__snippet {
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(var(--csp-ink-rgb), 0.045);
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
   -webkit-line-clamp: 4;
   line-clamp: 4;
 }
@@ -737,10 +1065,36 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.csp-gn-doc__head {
+/* Its heading is the same raised band as the card's. */
+.csp-gn-doc__head,
+.csp-gn-doc__head.csp-cc__head {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  margin: 0;
+  padding: 14px 12px 14px 18px;
+}
+
+.csp-dialog.csp-gn-doc .csp-gn-doc__head h2 {
+  color: inherit;
+  font-family: var(--csp-font-head);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+}
+
+.csp-gn-doc__head .csp-hint {
+  color: var(--csp-band-sub);
+}
+
+.csp-gn-doc__head .csp-icon-btn {
+  color: var(--csp-band-sub);
+}
+
+.csp-gn-doc__head .csp-icon-btn:hover:not(:disabled) {
+  color: var(--csp-band-ink);
+  background: var(--csp-band-pill-bg);
 }
 
 .csp-gn-doc__head > div {
@@ -754,7 +1108,8 @@
   padding: 18px 20px;
   border-radius: 16px;
   color: var(--csp-prose);
-  background: rgba(var(--csp-ink-rgb), 0.045);
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -771,9 +1126,11 @@
 
 .csp-gn-block .csp-subhead {
   display: flex;
+  min-height: 30px;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 8px;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
 }
 
 .csp-gn-block .csp-hint {
@@ -789,15 +1146,32 @@
   color: var(--csp-accent);
 }
 
-.csp-icon-btn.csp-gn-copy {
-  width: 28px;
-  height: 28px;
+/* Copy: a round raised button, not a bare icon. */
+.csp-gn-copy {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  place-items: center;
+  margin-left: 6px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: var(--csp-raise);
   vertical-align: middle;
+  cursor: pointer;
+  transition: color 150ms ease, box-shadow 150ms ease;
 }
 
-.csp-icon-btn.csp-gn-copy svg {
-  width: 14px;
-  height: 14px;
+.csp-gn-copy svg {
+  width: 15px;
+  height: 15px;
+}
+
+.csp-gn-copy:hover {
+  color: var(--csp-accent);
+  box-shadow: var(--csp-raise-hover);
 }
 
 .csp-gn-doc__bar {
@@ -814,6 +1188,7 @@
 
 .csp-gn-doc .cs-ugc-doc h3 {
   color: var(--csp-ink);
+  font-family: var(--csp-font-head);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -1175,6 +1550,7 @@
 
 .csp-gn-ask__head h2 {
   color: var(--csp-ink);
+  font-family: var(--csp-font-head);
   font-size: 20px;
   font-weight: 600;
   line-height: 27px;
@@ -1191,6 +1567,23 @@
   gap: 18px;
 }
 
+/* The persona dropdown follows the top-bar pickers: a raised pill. */
+.csp-gn-ask select.csp-input {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px 0 15px;
+  border-color: transparent !important;
+  border-radius: 999px;
+  box-shadow: var(--csp-card-sh) !important;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.csp-gn-ask select.csp-input:hover,
+.csp-gn-ask select.csp-input:focus {
+  box-shadow: var(--csp-raise) !important;
+}
+
 .csp-gn-ask .csp-hint {
   display: flex;
   align-items: center;
@@ -1198,18 +1591,7 @@
 }
 
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
-@media (max-width: 1180px) {
-  .csp-gn-work {
-    grid-template-columns: 328px minmax(0, 1fr);
-  }
-
-  .csp-gn-panel__head,
-  .csp-gn-panel__body,
-  .csp-gn-panel__foot {
-    padding-right: 18px;
-    padding-left: 18px;
-  }
-
+@media@media (max-width: 1180px) {
   .csp-gn-results__head {
     padding-left: 22px;
   }
@@ -1219,22 +1601,32 @@
   }
 }
 
-/* Too narrow for two panels side by side: settings on top, results below. */
-@media (max-width: 820px) {
-  .csp-gn-work {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 46%) minmax(0, 1fr);
+/* Short or narrow windows: the options give more of the height back to the results. */
+@media (max-width: 820px), (max-height: 720px) {
+  .csp-gn-opts {
+    max-height: 38vh;
+  }
+
+  .csp-gn-opts__run {
+    margin-left: 0;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cs-comp-addmodal.csp-gn-ask {
+ (prefers-reduced-motion: reduce) {
+  .cs-comp-addmodal.csp-gn-ask,
+  .csp-gn-sources__body {
     animation: none;
   }
 }
 
+/* Dark: the models popup keeps its rows flat. */
+[data-cs-dark="true"] .csp-gn-pop .csp-models .cs-run-models {
+  background: transparent;
+}
+
 /* Tailwind's reset gives buttons the default cursor; these are all clickable. */
 .csp-gn-pickbtn,
+.csp-gn-sources__toggle,
 .csp-gn-fab,
 .csp-gn-brief,
 .csp-gn-drop,

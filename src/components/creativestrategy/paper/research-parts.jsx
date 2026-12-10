@@ -1,7 +1,7 @@
 // Research pieces for the "paper" look, shared by the research sections and
 // the ad comments section (both also appear on the Summary tab).
 import PropTypes from "prop-types";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "../icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,7 +14,7 @@ export function ResearchRow({ id, open, onToggle, icon, title, mark, description
       <button type="button" className="csp-rs-row__head" aria-expanded={open} onClick={onToggle}>
         {icon && <span className="csp-rs-row__icon" aria-hidden="true">{icon}</span>}
         <span className="csp-rs-row__main">
-          <span className="csp-rs-row__title">{title}{mark}</span>
+          <span className="csp-rs-row__title csp-head-font">{title}{mark}</span>
           {description && <span className="csp-rs-row__desc">{description}</span>}
           {facts}
         </span>

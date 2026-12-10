@@ -2209,6 +2209,245 @@
   font-weight: 700;
 }
 
+/* ── 8. Closer to Insights ────────────────────────────────────────────────── */
+/*
+ * The opened sections borrow the Insights rows: one white card, rows split by
+ * hairlines, a bold title with its count as a pill, a chevron on the right.
+ */
+
+/* Section and sub-section headings in the heading face. */
+.csp-rs-row__title,
+.csp-rs-persona__head h3,
+.csp-dialog .csp-rs-dialog__head h2,
+.csp-rs-prose:not(#_) .cs-persona-block > h4,
+.csp-rs-prose:not(#_) .cs-research-subheading,
+.csp-rs-prose:not(#_) .cs-adc-heading,
+.csp-rs-prose:not(#_) .cs-research-competitor__title h5,
+.csp-rs-prose:not(#_) .cs-research-avatar h5,
+.csp-rs-prose:not(#_) .cs-research-detail-section > h4 {
+  font-family: var(--csp-font-head);
+}
+
+/* The summary at the top of a section runs the full width. */
+.csp-rs-prose:not(#_) .cs-research-lead p {
+  max-width: none;
+}
+
+/* Full persona: each part of the two-column grid sits in its own light box. */
+.csp-rs-prose:not(#_) .cs-persona-profile__grid {
+  gap: 12px;
+  align-items: stretch;
+}
+
+.csp-rs-prose:not(#_) .cs-persona-profile__grid > .cs-persona-block {
+  padding: 14px 16px 16px;
+  border-radius: 14px;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+.csp-rs-prose:not(#_) .cs-research-avatar .cs-persona-profile__grid > .cs-persona-block {
+  background: var(--csp-raised);
+}
+
+/* Competitors: a numbered, boxed block each, with more room between them. */
+.csp-rs-prose:not(#_) .cs-research-competitors {
+  gap: 24px;
+  counter-reset: csp-rs-comp;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitor {
+  border-radius: 20px;
+  background: var(--csp-box-bg);
+  box-shadow: 0 0 0 1px rgba(var(--csp-ink-rgb), 0.14), 0 2px 8px rgba(var(--csp-ink-rgb), 0.05);
+  counter-increment: csp-rs-comp;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitors > .cs-research-competitor:not(:only-child) .cs-research-competitor__title {
+  align-items: center;
+}
+
+.csp-rs-prose:not(#_) .cs-research-competitors > .cs-research-competitor:not(:only-child) .cs-research-competitor__title::before {
+  display: inline-flex;
+  min-width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  content: counter(csp-rs-comp);
+}
+
+/* On the beige block, the inset pieces turn white. */
+.csp-rs-prose:not(#_) .cs-research-competitor .cs-comp-reviews {
+  background: var(--csp-surface);
+  box-shadow: var(--csp-card-ring);
+}
+
+/* One-column lists of items: rows of one card, split by hairlines. */
+.csp-rs-prose:not(#_) .cs-research-items.is-single {
+  gap: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--csp-surface);
+  box-shadow: var(--csp-card-sh);
+}
+
+.csp-rs-prose:not(#_) .cs-research-items.is-single > .cs-research-item {
+  padding: 12px 16px 14px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.csp-rs-prose:not(#_) .cs-research-items.is-single > .cs-research-item + .cs-research-item {
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-rs-prose:not(#_) .cs-research-items.is-single > .cs-research-item :is(.cs-research-quote, .cs-research-item) {
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+/* Ad comments: a quieter totals line, then the themes as rows of one card. */
+.csp-rs-prose:not(#_) .cs-adc-toolbar {
+  margin-bottom: 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats > div {
+  gap: 6px;
+  padding: 0 14px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats > div:first-child {
+  padding-left: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-stats dd {
+  font-size: 16px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-heading {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-heading.is-first {
+  margin-top: 0;
+}
+
+.csp-rs-folds {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--csp-surface);
+  box-shadow: var(--csp-card-sh);
+}
+
+.csp-rs-folds > div + div {
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-rs-prose:not(#_) .csp-rs-fold {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.csp-rs-prose:not(#_) .csp-rs-fold > summary {
+  align-items: flex-start;
+  gap: 14px;
+  padding: 13px 16px 13px 18px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  transition: background-color 160ms ease;
+}
+
+.csp-rs-prose:not(#_) .csp-rs-fold > summary:hover,
+.csp-rs-prose:not(#_) .csp-rs-fold[open] > summary {
+  background: rgba(var(--csp-ink-rgb), 0.02);
+}
+
+.csp-rs-prose:not(#_) .csp-rs-fold > summary:focus-visible {
+  outline: 2px solid var(--csp-accent);
+  outline-offset: -2px;
+}
+
+.csp-rs-fold__main {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-rs-fold__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--csp-ink);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-fold__title > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--csp-accent);
+}
+
+.csp-rs-fold.is-bad .csp-rs-fold__title > svg { color: var(--csp-bad); }
+.csp-rs-fold.is-good .csp-rs-fold__title > svg { color: var(--csp-good); }
+
+.csp-rs-fold__desc {
+  display: block;
+  margin-top: 2px;
+  padding-left: 24px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.csp-rs-prose:not(#_) .csp-rs-fold .cs-adc-fold__chevron {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 2px 0 0 auto;
+  color: var(--csp-ink-45);
+}
+
+/* Opened: the themes follow as plain rows inside the same card. */
+.csp-rs-prose:not(#_) .csp-rs-fold > .cs-adc-fold__body {
+  padding: 0 18px 6px 42px;
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-rs-prose:not(#_) .csp-rs-fold .cs-research-items.is-single {
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.csp-rs-prose:not(#_) .csp-rs-fold .cs-research-items.is-single > .cs-research-item {
+  padding: 12px 0 14px;
+}
+
+.csp-rs-prose:not(#_) .csp-rs-fold .cs-research-items.is-single > .cs-research-item:first-child {
+  padding-top: 4px;
+}
+
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
 @media (max-width: 980px) {
   .csp-rs-personas,
@@ -2242,6 +2481,14 @@
 
   .csp-rs-dialog__body {
     padding: 16px 18px 20px;
+  }
+
+  .csp-rs-prose:not(#_) .csp-rs-fold > .cs-adc-fold__body {
+    padding-left: 18px;
+  }
+
+  .csp-rs-fold__desc {
+    padding-left: 0;
   }
 
   .csp-rs-prose:not(#_) .cs-research-items,

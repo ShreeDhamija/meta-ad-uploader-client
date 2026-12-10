@@ -1,12 +1,13 @@
 // Weekly Strategy in the "paper" look. Same state and actions as the classic
 // board (WeeklyView owns them and passes `board`); only the layout differs:
-// a summary strip for the week, pill filters, then every concept as its own
-// card, shown in full, in a two-column masonry grid.
+// a summary strip for the week, one row of tabs and dropdowns, then every
+// concept as its own card, shown in full, in a two-column masonry grid.
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
   Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
-} from "lucide-react";
+} from "../icons";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import RunBy from "../run-by";
@@ -15,6 +16,7 @@ import { RUN_OPERATIONS } from "../run-model-operations";
 import { PaperEmpty } from "./parts";
 import PaperConceptCard from "./ConceptCard";
 import { PRODUCTION_NOTES, STATUSES, UGC_FILTER } from "../views/weekly-parts";
+import "./weekly.css";
 
 const STATUS_LABELS = { pending: "To review" };
 const FILTERS = [
@@ -24,6 +26,9 @@ const FILTERS = [
   ["awareness", "Awareness"],
   ["production", "Production"],
 ];
+const readable = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+// Not shown: the run's sizing note when it only says the account's currency is unknown.
+const CURRENCY_NOTE = /currency is not known/i;
 const productionLabel = (value) => (value === UGC_FILTER ? "UGC (creator shoot)" : PRODUCTION_NOTES[value]?.label ?? value);
 
 /** Two columns of cards, one when the board is narrow. Follows the board's own width. */
@@ -54,14 +59,13 @@ export default function WeeklyBoard({ board }) {
     ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive,
     conceptTabs, activeGroup, setGroup, groupTiers,
     status, setStatus, statusCounts, tier, setTier, tierCounts,
-    filters, setFilters, options, filtersActive, clearFilters,
-    products, showProductFilter, activeProduct, setProductFilter, unassigned,
+    filters, setFilters, pageOptions, pageProducts, filtersActive, clearFilters,
+    showProductFilter, activeProduct, setProductFilter, unassigned,
     run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
     runStrategy, startingBrief, startingStatic,
   } = board;
   const rootRef = useRef(null);
   const columnCount = useColumnCount(rootRef);
-  const [showFilters, setShowFilters] = useState(false);
   const [showModels, setShowModels] = useState(false);
 
   const hasIdeas = ideas.length > 0;
@@ -73,6 +77,9 @@ export default function WeeklyBoard({ board }) {
   const activeFilterCount = Object.values(filters).filter((value) => value !== "all").length + (activeProduct ? 1 : 0);
   const narrowed = filtersActive || tier !== "all";
   const resetNarrowing = () => { clearFilters(); setTier("all"); };
+  // Types with no concepts on the page are left out of the dropdown.
+  const typeOptions = groupTiers.filter((item) => item.key === "all" || item.key === tier || tierCounts[item.key] > 0);
+  const sizingNote = run?.summary?.sizing?.reason;
   const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
 
   const runButton = (
@@ -91,7 +98,7 @@ export default function WeeklyBoard({ board }) {
       return weeks.map((week) => (
         <section key={week.key} className="csp-wweek" aria-label={week.date ? `${week.label}, ${week.date}` : week.label}>
           <div className="csp-wweek__rule">
-            <h3>{week.label}</h3>
+            <h3 className="csp-head-font">{week.label}</h3>
             {week.date && <span>{week.date}</span>}
             <span className="csp-wweek__count" title={`${week.items.length} concept${week.items.length === 1 ? "" : "s"}`}>{week.items.length}</span>
             <i aria-hidden="true" />
@@ -152,7 +159,7 @@ export default function WeeklyBoard({ board }) {
           {/* The week at a glance: review progress, last and next run, model choices. */}
           <section className="csp-card csp-week" aria-label="This week">
             <div className="csp-week__progress">
-              <p className="csp-eyebrow">{latestWeek.total ? latestWeek.label : "This week"}</p>
+              <p className="csp-eyebrow csp-head-font">{latestWeek.total ? latestWeek.label : "This week"}</p>
               <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : "No concepts yet"}</p>
               <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={latestWeek.total} aria-valuenow={latestWeek.reviewed}>
                 <span style={{ width: `${percent}%` }} />
@@ -179,8 +186,8 @@ export default function WeeklyBoard({ board }) {
               AI models
             </button>
             {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
-            {run?.summary?.sizing?.reason && (
-              <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{run.summary.sizing.reason}</p>
+            {sizingNote && !CURRENCY_NOTE.test(sizingNote) && (
+              <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{sizingNote}</p>
             )}
           </section>
 
@@ -192,57 +199,9 @@ export default function WeeklyBoard({ board }) {
             </div>
           )}
 
+          {/* One pinned row: the two concept tabs, then status, type and the filter popup. */}
           {hasIdeas && (
-            <div className="csp-toolbar">
-              <div className="csp-pills" role="group" aria-label="Review status">
-                {STATUSES.map((item) => (
-                  <button key={item.key} type="button" title={item.hint} className={cn("csp-pill", status === item.key && "is-active")} aria-pressed={status === item.key} onClick={() => setStatus(item.key)}>
-                    {statusLabel(item.key)}
-                    <span>{statusCounts[item.key] || 0}</span>
-                  </button>
-                ))}
-              </div>
-              <button type="button" className={cn("csp-btn is-quiet", showFilters && "is-on")} aria-expanded={showFilters} onClick={() => setShowFilters((value) => !value)}>
-                <SlidersHorizontal />
-                Filters
-                {activeFilterCount > 0 && <span className="csp-btn__count">{activeFilterCount}</span>}
-              </button>
-            </div>
-          )}
-
-          {hasIdeas && showFilters && (
-            <div className="csp-card csp-filters">
-              {showProductFilter && (
-                <Select value={activeProduct || "all"} onValueChange={setProductFilter}>
-                  <SelectTrigger className="csp-select" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
-                    <SelectValue placeholder="Product" />
-                  </SelectTrigger>
-                  <SelectContent className="cs-select-content bg-white">
-                    <SelectItem value="all">Product: All</SelectItem>
-                    {products.map((product) => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              )}
-              {FILTERS.map(([key, label]) => (
-                <Select key={key} value={filters[key]} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
-                  <SelectTrigger className="csp-select">
-                    <SelectValue placeholder={label} />
-                  </SelectTrigger>
-                  <SelectContent className="cs-select-content bg-white">
-                    <SelectItem value="all">{label}: All</SelectItem>
-                    {(options[key] || []).map((value) => <SelectItem key={value} value={value}>{key === "production" ? productionLabel(value) : value}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              ))}
-              <div className="csp-filters__foot">
-                <span>{shown.length} concept{shown.length === 1 ? "" : "s"} shown</span>
-                {filtersActive && <button type="button" className="csp-btn is-quiet is-small" onClick={clearFilters}><RotateCcw />Clear filters</button>}
-              </div>
-            </div>
-          )}
-
-          {hasIdeas && (
-            <div className="csp-wtabs">
+            <div className="csp-toolbar csp-wk-bar">
               <div className="csp-wtabs__list" role="tablist" aria-label="Concept source">
                 {conceptTabs.map((item) => (
                   <button
@@ -250,7 +209,7 @@ export default function WeeklyBoard({ board }) {
                     type="button"
                     role="tab"
                     aria-selected={activeGroup === item.key}
-                    className={cn("csp-wtabs__tab", activeGroup === item.key && "is-active")}
+                    className={cn("csp-wtabs__tab csp-head-font", activeGroup === item.key && "is-active")}
                     onClick={() => setGroup(item.key)}
                   >
                     {item.title}
@@ -258,27 +217,77 @@ export default function WeeklyBoard({ board }) {
                   </button>
                 ))}
               </div>
-              {currentTab?.hint && <p className="csp-wtabs__hint">{currentTab.hint}</p>}
+              <div className="csp-wk-bar__end">
+                <Select value={status} onValueChange={setStatus}>
+                  <SelectTrigger className="csp-pick csp-wk-pick" aria-label="Review status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end" className="cs-select-content bg-white">
+                    {STATUSES.map((item) => (
+                      <SelectItem key={item.key} value={item.key} title={item.hint}>
+                        {statusLabel(item.key)}<span className="csp-wk-num">{statusCounts[item.key] || 0}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={tier} onValueChange={setTier}>
+                  <SelectTrigger className="csp-pick csp-wk-pick" aria-label="Concept type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end" className="cs-select-content bg-white">
+                    {typeOptions.map((item) => (
+                      <SelectItem key={item.key} value={item.key}>
+                        {item.key === "all" ? "All types" : item.label}<span className="csp-wk-num">{tierCounts[item.key] || 0}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button type="button" className="csp-pick csp-wk-pick is-filters">
+                      <span><SlidersHorizontal />Filters</span>
+                      {activeFilterCount > 0 && <span className="csp-btn__count">{activeFilterCount}</span>}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-pop">
+                    <div className="csp-wk-pop__head">
+                      <p className="csp-subhead">Filters</p>
+                      <button type="button" className="csp-wk-pop__clear" onClick={clearFilters} disabled={!filtersActive}>Clear</button>
+                    </div>
+                    {showProductFilter && pageProducts.length > 0 && (
+                      <div className="csp-wk-field" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
+                        <span>Product</span>
+                        <Select value={activeProduct || "all"} onValueChange={setProductFilter}>
+                          <SelectTrigger className="csp-pick" aria-label="Product"><SelectValue /></SelectTrigger>
+                          <SelectContent className="cs-select-content bg-white">
+                            <SelectItem value="all">All</SelectItem>
+                            {pageProducts.map((product) => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                    {/* A filter with nothing to pick on this page is left out. */}
+                    {FILTERS.filter(([key]) => (pageOptions[key] || []).length > 0).map(([key, label]) => (
+                      <div key={key} className="csp-wk-field">
+                        <span>{label}</span>
+                        <Select value={filters[key]} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
+                          <SelectTrigger className="csp-pick" aria-label={label}><SelectValue /></SelectTrigger>
+                          <SelectContent className="cs-select-content bg-white">
+                            <SelectItem value="all">All</SelectItem>
+                            {pageOptions[key].map((value) => (
+                              <SelectItem key={value} value={value}>{key === "production" ? productionLabel(value) : key === "format" || key === "awareness" ? readable(value) : value}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ))}
+                    <p className="csp-wk-pop__foot">{shown.length} concept{shown.length === 1 ? "" : "s"} shown</p>
+                  </PopoverContent>
+                </Popover>
+              </div>
             </div>
           )}
-
-          {hasIdeas && (
-            <div className="csp-chips" role="group" aria-label="Concept type">
-              {groupTiers.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={cn("csp-chip", `tier-${item.key}`, tier === item.key && "is-active", !tierCounts[item.key] && "is-empty")}
-                  aria-pressed={tier === item.key}
-                  onClick={() => setTier(item.key)}
-                >
-                  <i aria-hidden="true" />
-                  {item.label}
-                  <span>{tierCounts[item.key] || 0}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          {hasIdeas && currentTab?.hint && <p className="csp-wtabs__hint csp-wk-hint">{currentTab.hint}</p>}
 
           <div className="csp-weekly__board">{cards()}</div>
           {hasIdeas && board.hasMore && (
@@ -305,7 +314,7 @@ export default function WeeklyBoard({ board }) {
 function BoardSkeleton({ label, columnCount }) {
   return (
     <section className="csp-wgroup" aria-busy="true">
-      <header className="csp-wgroup__head"><h2>{label}</h2></header>
+      <header className="csp-wgroup__head"><h2 className="csp-head-font">{label}</h2></header>
       <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
         {intoColumns([0, 1, 2, 3], columnCount).map((column, index) => (
           <div key={index} className="csp-masonry__col">

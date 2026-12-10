@@ -5,7 +5,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Check, Link2, Loader2, Star } from "lucide-react";
+import { Check, Link2, Loader2, Star } from "./icons";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import useAdAccountSettings from "@/lib/useAdAccountSettings";
 import { cn } from "@/lib/utils";

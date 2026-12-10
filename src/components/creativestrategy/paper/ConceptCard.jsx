@@ -3,7 +3,7 @@
 // generate and review actions. Weekly Strategy and Summary both use it, so a
 // concept reads the same in both places.
 import PropTypes from "prop-types";
-import { CircleCheck, CircleX, ClipboardList, FileText, ImagePlus, Loader2, RotateCcw } from "lucide-react";
+import { CircleCheck, CircleX, ClipboardList, FileText, ImagePlus, Loader2, RotateCcw } from "../icons";
 import { cn } from "@/lib/utils";
 import { FactWarnings } from "../FactWarnings";
 import { AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, isAnalysisIdea, productionKey } from "../views/weekly-parts";

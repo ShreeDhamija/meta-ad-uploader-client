@@ -12,10 +12,11 @@ import { creativeApi } from "@/lib/creativeApi";
 import { saveSettings } from "@/lib/saveSettings";
 import useGlobalSettings from "@/lib/useGlobalSettings";
 import { cn } from "@/lib/utils";
-import { BookOpen, Box, CalendarRange, Flame, FlaskConical, Heart, LayoutDashboard, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, SearchCheck, Sparkles, Zap } from "lucide-react";
+import { BookOpen, Box, CalendarRange, FlaskConical, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, SearchCheck, Sparkles, Zap } from "./icons";
+import { Binoculars, Lamp } from "@mynaui/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/toast";
 import { createPortal } from "react-dom";
 import { useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import CostTracker from "./CostTracker";
@@ -52,10 +53,11 @@ const NAV = [
   { key: "intelligence", label: "Insights", icon: Zap, group: "Analyse" },
   { key: "monthly", label: "Overview", icon: CalendarRange, group: "Analyse" },
   { key: "research", label: "Research", icon: SearchCheck, group: "Analyse" },
+  // Other brands' ads and the user's own references (the tab key stays "inspiration").
+  { key: "inspiration", label: "Competitors", icon: Binoculars, group: "Analyse" },
   { key: "library", label: "Library", icon: BookOpen, group: "Create" },
-  { key: "generate", label: "Generate", icon: Flame, group: "Create" },
-  { key: "inspiration", label: "Inspiration", icon: Heart, group: "Create" },
-  { key: "weekly", label: "Weekly Strategy", icon: MousePointerClick, group: "Create" },
+  { key: "generate", label: "Generate", icon: Sparkles, group: "Create" },
+  { key: "weekly", label: "Weekly Ideas", icon: Lamp, group: "Create" },
   { key: "models", label: "AI Models", icon: FlaskConical, group: "Setup" },
 ];
 
@@ -79,8 +81,8 @@ const DESCRIPTIONS = {
   summary: "The most useful findings from every tab for the selected product, in one place.",
   products: "Create and manage products for the selected account.",
   intelligence: "What's working in your Meta ads: each top-spending ad is broken down (hook, angle, persona), then reviewed together for patterns. Refreshes every Monday, or click Run Analysis.",
-  monthly: "Each month's new concepts, their winning variants, and what the winners had in common.",
-  research: "Run the 7-phase research agent → personas, brand deep dive, language bank.",
+  monthly: "An overview of the angles, hooks and formats your top ads cover, so the empty gaps are easy to spot.",
+  research: "Who buys this product and why: personas, a brand deep dive, the words customers use, what competitors run, and what people say under your ads. Briefs and weekly ideas are built on it.",
   library: "Generate draft hooks, headlines, and primary text from personas and analyzed ads.",
   generate: "Generate static image ads, video scripts, and creative briefs from brand/product context.",
   inspiration: "Track other brands' ads and upload your own references. Their top ads are analyzed and feed research and weekly strategy.",
@@ -541,7 +543,7 @@ export default function CreativeStrategyLayout() {
 
   return (
     <JobsProvider key={userId} userId={userId}>
-      <Toaster richColors position="bottom-left" closeButton />
+      <Toaster position="bottom-left" />
       <div className={cn("creative-strategy flex min-h-screen", paper && "csp-root")} data-cs-theme={theme} data-cs-dark={dark ? "true" : undefined} data-cs-backdrop={paper && tint ? "tint" : undefined} data-cs-tab={activeTab}>
         {showOnboarding && <CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
           brands, brandsLoading, brandsReady: brandsLoaded && !brandsLoading, selectedBrandId, setSelectedBrandId, setSelectedProductId,

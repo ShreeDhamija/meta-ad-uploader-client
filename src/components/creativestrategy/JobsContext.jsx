@@ -7,7 +7,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "./icons";
+import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { isCurrentSessionResult } from "./job-notifications";
 import { timeProgress } from "./job-estimates";
@@ -77,6 +78,18 @@ export function JobsProvider({ children, userId }) {
   const unreadResults = Object.values(jobs).filter((job) =>
     isVisible(job) && jobOutcome(job) && jobOutcome(job) !== "cancelled" && Math.max(job.finishedAt || 0, job.startedAt || 0) > clearedAt && isCurrentSessionResult(job, sessionStartedAt.current, sessionJobs.current) && !readResults.has(resultKey(job)));
   const unreadStatus = unreadResults.some((job) => jobOutcome(job) === "failed") ? "failed" : unreadResults.length ? "completed" : null;
+  // Each result that lands during this visit is announced once, as it lands.
+  const announced = useRef(new Set());
+  useEffect(() => {
+    for (const job of unreadResults) {
+      const key = resultKey(job);
+      if (announced.current.has(key)) continue;
+      announced.current.add(key);
+      const where = [job.meta?.accountName, job.meta?.productName].filter(Boolean).join(" · ") || undefined;
+      if (jobOutcome(job) === "failed") toast.error(`${jobTitle(job)} failed`, { description: where ? `${where}. Details are in Job history.` : "Details are in Job history." });
+      else toast.success(`${jobTitle(job)} finished`, { description: where });
+    }
+  });
   const markResultsRead = useCallback(() => {
     setReadResults((current) => {
       const next = new Set(current);

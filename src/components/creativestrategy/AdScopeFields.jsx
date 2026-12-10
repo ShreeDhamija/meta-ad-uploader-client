@@ -8,7 +8,7 @@
 //   minSpend  the ad has spent at least this much in a 30-day window
 import PropTypes from "prop-types";
 import { useState } from "react";
-import { Filter, Loader2, X } from "lucide-react";
+import { Filter, Loader2, X } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePaperLook } from "./theme";
 import "./paper/products.css";

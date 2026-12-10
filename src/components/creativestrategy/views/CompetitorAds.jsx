@@ -5,9 +5,9 @@
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, Check, Info, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "lucide-react";
+import { BadgeCheck, Check, Info, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "../icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import GenerateInputsDialog from "../GenerateInputsDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -442,8 +442,8 @@ export function FilterDropdown({ label, options, selected, onChange, format = hu
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={empty}>
-        <button type="button" className={`${paper ? "csp-pill csp-is-filter" : "cs-comp-filter"} ${selected.length ? "is-active" : ""}`}>
-          {label}{selected.length > 0 && <b>{selected.length}</b>}<ChevronDown className="h-3.5 w-3.5" />
+        <button type="button" className={`${paper ? "csp-pick csp-is-filter" : "cs-comp-filter"} ${selected.length ? "is-active" : ""}`}>
+          {paper ? <span>{label}</span> : label}{selected.length > 0 && <b>{selected.length}</b>}<ChevronDown className="h-3.5 w-3.5" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className={`cs-select-content cs-comp-options ${paper ? "csp-is-menu " : ""}max-h-80 overflow-y-auto bg-white`}>
