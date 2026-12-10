@@ -4441,3 +4441,16 @@ button.csp-pick .csp-btn__count {
   height: 10px;
   stroke-width: 2.4;
 }
+
+/* Job tracker, naming a job that just started: a blue edge and a faint blue glow that fade with the width. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger {
+  transition: box-shadow 480ms ease, background-color 300ms ease, color 300ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-job-trigger.is-announcing {
+  box-shadow: 0 0 0 1.5px #3b82f6, 0 0 0 5px rgba(59, 130, 246, 0.13), 0 6px 24px rgba(59, 130, 246, 0.24);
+}
+
+[data-cs-dark="true"] .csp-topbar .cs-job-trigger.is-announcing {
+  box-shadow: 0 0 0 1.5px #60a5fa, 0 0 0 5px rgba(96, 165, 250, 0.16), 0 6px 24px rgba(96, 165, 250, 0.22);
+}

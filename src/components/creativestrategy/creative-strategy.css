@@ -6888,3 +6888,21 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
   background: #16a34a !important;
 }
 .cs-compact-control.cs-job-trigger.has-success svg { color: #fff; }
+
+/* Job tracker: the label's width is set from its text (JobsIndicator), so a starting job glides the trigger wider and back. */
+.cs-job-trigger__label {
+  max-width: none;
+  transition: width 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cs-job-trigger.is-announcing .cs-job-trigger__label { max-width: none; }
+.cs-compact-control.cs-job-trigger {
+  transition: box-shadow 480ms ease, border-color 480ms ease, background-color 300ms ease, color 300ms ease;
+}
+/* While it names the job: a blue edge and a faint blue glow, gone again at rest. */
+.cs-compact-control.cs-job-trigger.is-announcing {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14), 0 6px 22px rgba(59, 130, 246, 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-job-trigger__label, .cs-compact-control.cs-job-trigger { transition: none; }
+}

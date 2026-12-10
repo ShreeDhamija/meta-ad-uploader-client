@@ -78,6 +78,9 @@ export function JobsProvider({ children, userId }) {
   const unreadResults = Object.values(jobs).filter((job) =>
     isVisible(job) && jobOutcome(job) && jobOutcome(job) !== "cancelled" && Math.max(job.finishedAt || 0, job.startedAt || 0) > clearedAt && isCurrentSessionResult(job, sessionStartedAt.current, sessionJobs.current) && !readResults.has(resultKey(job)));
   const unreadStatus = unreadResults.some((job) => jobOutcome(job) === "failed") ? "failed" : unreadResults.length ? "completed" : null;
+  // The tracker registers how a result opens ({ resultTabFor, onOpenResult }), for the toast's View button.
+  const resultOpener = useRef(null);
+  const setResultOpener = useCallback((opener) => { resultOpener.current = opener; }, []);
   // Each result that lands during this visit is announced once, as it lands.
   const announced = useRef(new Set());
   useEffect(() => {
@@ -87,7 +90,14 @@ export function JobsProvider({ children, userId }) {
       announced.current.add(key);
       const where = [job.meta?.accountName, job.meta?.productName].filter(Boolean).join(" · ") || undefined;
       if (jobOutcome(job) === "failed") toast.error(`${jobTitle(job)} failed`, { description: where ? `${where}. Details are in Job history.` : "Details are in Job history." });
-      else toast.success(`${jobTitle(job)} finished`, { description: where });
+      else {
+        // Same destination as "View results" in the job tracker, when this job has one.
+        const tab = resultOpener.current?.resultTabFor?.(job);
+        toast.success(`${jobTitle(job)} finished`, {
+          description: where,
+          ...(tab ? { action: { label: "View", onClick: () => resultOpener.current?.onOpenResult?.(job, tab) } } : {}),
+        });
+      }
     }
   });
   const markResultsRead = useCallback(() => {
@@ -214,7 +224,7 @@ export function JobsProvider({ children, userId }) {
   const trackerJobs = useMemo(() => ({ ...Object.fromEntries(Object.entries(visibleJobs).filter(([, job]) =>
     ACTIVE(job.status) || Math.max(job.finishedAt || 0, job.startedAt || 0) > clearedAt)), ...waitingJobs }), [visibleJobs, waitingJobs, clearedAt]);
   const unreadErrors = unreadResults.filter((job) => jobOutcome(job) === "failed").length;
-  const value = useMemo(() => ({ jobs: visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead }), [visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead]);
+  const value = useMemo(() => ({ jobs: visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead, setResultOpener }), [setResultOpener, visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead]);
   return <JobsContext.Provider value={value}>{children}</JobsContext.Provider>;
 }
 JobsProvider.propTypes = { children: PropTypes.node, userId: PropTypes.string };

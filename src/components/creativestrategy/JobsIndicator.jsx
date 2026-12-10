@@ -7,7 +7,7 @@
 // backend), so grouping never guesses. Run cards can always be opened to see
 // each step and its errors. Running jobs can be cancelled (their chained steps
 // are cancelled with them); finished jobs link to the tab that shows what they made.
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import PropTypes from "prop-types";
 import { Loader2, CheckCircle2, AlertTriangle, ArrowRight, Ban, Calendar, Check, ChevronDown, History, Clock, X, PackagePlus, CalendarClock } from "./icons";
 import { useJobs, describeJob, jobOutcome, jobTitle, dependentSteps } from "./JobsContext";
@@ -215,7 +215,9 @@ RunCard.propTypes = {
 };
 
 export default function JobsIndicator({ resultTabFor, onOpenResult }) {
-  const { trackerJobs: jobs, clearHistory, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead, cancel } = useJobs();
+  const { trackerJobs: jobs, clearHistory, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead, cancel, setResultOpener } = useJobs();
+  // The finish toast's View button opens a result the same way this tracker does.
+  useEffect(() => { setResultOpener?.({ resultTabFor, onOpenResult }); }, [setResultOpener, resultTabFor, onOpenResult]);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(null);
   const [cancelling, setCancelling] = useState(null);
@@ -250,6 +252,15 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
   }, [announcing]);
 
   useEffect(() => { if (open) markResultsRead(); }, [open, markResultsRead]);
+
+  // The label's width follows its text, so the trigger glides wider and back instead of jumping.
+  const labelText = useRef(null);
+  const [labelWidth, setLabelWidth] = useState(null);
+  const labelFor = announcing ? `Starting: ${announcing}` : null;
+  useLayoutEffect(() => {
+    const width = labelText.current?.getBoundingClientRect().width;
+    if (width) setLabelWidth(Math.min(Math.ceil(width) + 1, announcing ? 420 : 230));
+  });
   useEffect(() => { if (!open) { setConfirming(null); setCancelError(null); } }, [open]);
 
   // Product setup asks the tracker to draw the eye to itself for a moment.
@@ -310,7 +321,7 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
     <button ref={trigger} type="button" aria-expanded={open} aria-controls="cs-job-history" onClick={() => { setOpen((value) => !value); setAttention(false); if (!open) refreshHistory(); }}
       className={`cs-compact-control cs-job-trigger ${announcing ? "is-announcing" : unreadStatus === "failed" ? "has-error" : unreadStatus === "completed" ? "has-success" : ""} ${attention ? "is-attention" : ""} flex items-center justify-center gap-2 px-4 text-xs max-md:px-3`}>
       {announcing || active.length ? <Loader2 className="h-4 w-4 animate-spin text-blue-600" /> : unreadStatus === "failed" ? <AlertTriangle className="h-4 w-4" /> : unreadStatus === "completed" ? <CheckCircle2 className="h-4 w-4" /> : <History className="h-4 w-4 text-[#854413]" />}
-      <span className="cs-job-trigger__label font-medium" aria-live="polite">{announcing ? `Starting: ${announcing}` : summary}</span>
+      <span className="cs-job-trigger__label font-medium" aria-live="polite" style={labelWidth ? { width: labelWidth } : undefined}><span ref={labelText}>{labelFor || summary}</span></span>
       <ChevronDown className={`cs-job-trigger__chevron h-3.5 w-3.5 text-neutral-400 ${open ? "rotate-180" : ""}`} />
     </button>
     {attention && !open && <div className="cs-job-attention-tip" role="status">Setup is running here. Click to follow each step.</div>}
