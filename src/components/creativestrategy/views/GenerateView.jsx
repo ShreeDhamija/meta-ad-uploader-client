@@ -501,9 +501,10 @@ export default function GenerateView({ ctx }) {
     : generationMode === "strategist" || (formatSlug && hasFilledInputs) ? "template" : "reference";
   const imageItems = items;
   const generationActive = job && (job.status == null || job.status === "queued" || job.status === "running");
-  // A run started elsewhere (a brief, Weekly) has no known shape: show two square tiles.
+  // A run started elsewhere (a brief, Weekly, a competitor ad) has no known shape: square
+  // tiles, as many as the job reports (one until it says).
   useEffect(() => { if (!generationActive) setPendingRun(null); }, [generationActive]);
-  const pendingTiles = generationActive ? Array.from({ length: pendingRun?.count || 2 }, () => pendingRun?.ratios || [null]) : null;
+  const pendingTiles = generationActive ? Array.from({ length: pendingRun?.count || Number(job?.progress?.total) || 1 }, () => pendingRun?.ratios || [null]) : null;
 
   // The Statics / Briefs switcher sits at the top of each workspace's sidebar.
   const modeSwitcher = paper ? (
