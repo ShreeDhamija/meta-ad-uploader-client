@@ -4427,3 +4427,17 @@ button.csp-pick .csp-btn__count {
   padding: 0 5px;
   font-size: 11px;
 }
+
+/* Filter pills: the × is an icon, centred in its dot. */
+.csp-fchip > i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.csp-fchip > i > svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.4;
+}

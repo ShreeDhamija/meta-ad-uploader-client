@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { cn } from "@/lib/utils";
+import { X } from "../icons";
 
 /** A titled block of the page. `card` puts the content in a white card. */
 export function PaperSection({ id, title, description, actions, children, card = false }) {
@@ -29,7 +30,7 @@ export function FilterChips({ chips, onClear }) {
     <div className="csp-fchips" role="group" aria-label="Active filters">
       {chips.map((chip) => (
         <button key={chip.key} type="button" className="csp-fchip" onClick={chip.onRemove} title="Remove this filter" aria-label={`Remove filter: ${chip.label}`}>
-          <span>{chip.label}</span><i aria-hidden="true">×</i>
+          <span>{chip.label}</span><i aria-hidden="true"><X /></i>
         </button>
       ))}
       {onClear && chips.length > 1 && <button type="button" className="csp-fchips__clear" onClick={onClear}>Clear all</button>}

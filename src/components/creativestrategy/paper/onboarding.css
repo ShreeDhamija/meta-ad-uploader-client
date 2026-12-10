@@ -1,0 +1,271 @@
+/*
+ * First-run walkthrough in the paper look: a white card with the app's brown
+ * band on top, heading face on titles, each point in its own beige box.
+ * Classic keeps its styles in creative-strategy.css; dark tweaks are in dark.css.
+ */
+.csp-root .cs-onboarding {
+  border: 0;
+  border-radius: 28px;
+  color: var(--csp-ink);
+  background-color: var(--csp-pop);
+  box-shadow: 0 28px 80px rgba(var(--csp-shadow-rgb), 0.32), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Step count and progress, on a raised brown band inset in the card. */
+.csp-root .cs-onboarding__top {
+  margin: 8px 8px 0;
+  padding: 10px 14px 10px 10px;
+  border-radius: 20px;
+  background: var(--csp-brown);
+  box-shadow: var(--csp-brown-sh);
+}
+
+.csp-root .cs-onboarding__step {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  color: var(--csp-brown);
+  background: var(--csp-orange);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.csp-root .cs-onboarding__dot,
+[data-cs-dark="true"] .csp-root .cs-onboarding__dot:not(.is-active) {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.csp-root .cs-onboarding__dot.is-done,
+[data-cs-dark="true"] .csp-root .cs-onboarding__dot.is-done {
+  background: rgba(255, 190, 133, 0.6);
+}
+
+.csp-root .cs-onboarding__dot.is-active {
+  background: var(--csp-orange);
+}
+
+.csp-root .cs-onboarding__body {
+  padding-top: 28px;
+  padding-bottom: 28px;
+}
+
+/* Titles take the heading face. */
+.csp-root .cs-onboarding__title {
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.csp-root .cs-onboarding__title.is-hero {
+  font-size: 32px;
+}
+
+.csp-root .cs-onboarding__intro {
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+/* No picture: the text takes the whole row and the points sit side by side. */
+.csp-root .cs-onboarding__text-only {
+  align-content: center;
+}
+
+.csp-root .cs-onboarding__items {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.csp-root .cs-onboarding__items > * {
+  margin-top: 0 !important;
+}
+
+@media (min-width: 860px) {
+  .csp-root .cs-onboarding__text-only .cs-onboarding__items.is-many {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.csp-root .cs-onboarding__item,
+.csp-root .cs-onboarding__item.cs-onboarding__linked-item {
+  gap: 12px;
+  margin-inline: 0;
+  padding: 13px 15px;
+  border-radius: 16px;
+  color: var(--csp-ink-70);
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+  font-size: 14px;
+  line-height: 1.45;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+/* A point about a tab lights up with the tab it names in the sidebar. */
+.csp-root .cs-onboarding__linked-item:hover {
+  background: rgba(255, 190, 133, 0.2);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 190, 133, 0.9);
+}
+
+.csp-root .cs-onboarding__bullet {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  margin-top: 0;
+  place-items: center;
+  color: var(--csp-brown);
+  background: var(--csp-orange);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.csp-root .cs-onboarding__label {
+  color: var(--csp-ink);
+}
+
+.csp-root .cs-onboarding__note {
+  padding: 11px 14px;
+  border-radius: 14px;
+  color: var(--csp-ink-70);
+  background: rgba(255, 190, 133, 0.2);
+  font-size: 13px;
+}
+
+/* Welcome flow: three cards, the last one carrying the orange band colour. */
+.csp-root .cs-onboarding-flow {
+  gap: 8px;
+}
+
+.csp-root .cs-onboarding-flow__arrow {
+  color: var(--csp-ink-45);
+}
+
+.csp-root .cs-onboarding-flow__box {
+  padding: 8px 8px 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+.csp-root .cs-onboarding-flow__box.is-find,
+.csp-root .cs-onboarding-flow__box.is-out {
+  border: 0;
+  background: var(--csp-box-bg);
+}
+
+.csp-root .cs-onboarding-flow__box h3 {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 15px;
+  color: #fff;
+  background: var(--csp-brown);
+  box-shadow: var(--csp-brown-sh);
+  font-family: var(--csp-font-head);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.csp-root .cs-onboarding-flow__box.is-out h3 {
+  color: var(--csp-brown);
+  background: var(--csp-orange);
+  box-shadow: var(--csp-orange-sh);
+}
+
+.csp-root .cs-onboarding-flow__box ul {
+  padding: 0 8px;
+}
+
+.csp-root .cs-onboarding-flow__box li,
+.csp-root .cs-onboarding-flow__box.is-out li {
+  padding: 4px 10px;
+  border: 0;
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: var(--csp-card-ring, 0 0 0 1px rgba(var(--csp-ink-rgb), 0.08));
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Footer: a hairline, a raised Back button beside the main button. */
+.csp-root .cs-onboarding__foot {
+  border-top-color: var(--csp-line);
+}
+
+.csp-root .cs-onboarding .cs-onboarding__back {
+  border: 0;
+  border-radius: 11px;
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: var(--csp-raise);
+  transition: box-shadow 150ms ease;
+}
+
+.csp-root .cs-onboarding .cs-onboarding__back:hover {
+  background: var(--csp-raised);
+  box-shadow: var(--csp-raise-hover);
+}
+
+.csp-root .cs-onboarding__link {
+  color: var(--csp-ink-60);
+  text-decoration-color: rgba(var(--csp-ink-rgb), 0.35);
+}
+
+.csp-root .cs-onboarding__link:hover {
+  color: var(--csp-ink);
+}
+
+/* "Set up" screen. */
+.csp-root .cs-onboarding__done {
+  color: #fff;
+  background: #1c8a4c;
+  box-shadow: 0 1px 2px rgba(15, 81, 41, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.csp-root .cs-onboarding .cs-setup-tracker-note {
+  border: 0;
+  border-radius: 16px;
+  color: var(--csp-ink-70);
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+.csp-root .cs-onboarding .cs-setup-tracker-note strong {
+  color: var(--csp-ink);
+}
+
+/* Dark: the flow cards keep the paper build instead of the older outlined one. */
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box,
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-find,
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out {
+  border: 0;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box h3 {
+  color: #fff;
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out h3 {
+  color: var(--csp-brown);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box li,
+[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out li {
+  border: 0;
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding .cs-onboarding__back {
+  border: 0;
+}

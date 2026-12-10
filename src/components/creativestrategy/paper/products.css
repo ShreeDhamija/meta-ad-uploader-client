@@ -1910,3 +1910,19 @@ button.csp-pr-bigswatch.is-add {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The product's name, link and summary share one card, beside the ad filter card. */
+.csp-pr-edit__info {
+  padding: 18px;
+}
+
+.csp-pr-edit__info .csp-pr-edit__name {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.csp-pr-edit__info .csp-pr-edit__note {
+  max-width: none;
+  margin-top: 12px;
+  padding: 0;
+}

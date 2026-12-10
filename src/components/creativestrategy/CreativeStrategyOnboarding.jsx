@@ -16,6 +16,8 @@ import FacebookReauthDialog from "@/components/FacebookReauthDialog";
 import { cn } from "@/lib/utils";
 import AddProductForm from "./AddProductForm";
 import { ViewLoading } from "./ui";
+import { usePaperLook } from "./theme";
+import "./paper/onboarding.css";
 
 const RUN_TIME_ZONE = "Australia/Sydney";
 const WEEKDAYS = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
@@ -267,6 +269,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
   const [linkAccountsOpen, setLinkAccountsOpen] = useState(false);
   const dialogRef = useRef(null);
   const nextRef = useRef(null);
+  const paper = usePaperLook();
   const total = screens.length;
   const current = Math.min(index, total - 1);
   const screen = screens[current];
@@ -329,7 +332,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
         className="cs-onboarding relative flex max-h-[calc(100vh-32px)] w-[920px] max-w-full flex-col overflow-hidden"
       >
         {/* Step count + progress */}
-        <div className="flex items-center justify-between gap-4 px-8 pt-7 max-md:px-5 max-md:pt-5">
+        <div className="cs-onboarding__top flex items-center justify-between gap-4 px-8 pt-7 max-md:px-5 max-md:pt-5">
           <span className="cs-onboarding__step" aria-live="polite">
             Step {current + 1} of {total}
           </span>
@@ -343,7 +346,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6 max-md:px-5">
+        <div className="cs-onboarding__body min-h-0 flex-1 overflow-y-auto px-8 py-6 max-md:px-5">
           {screen.product ? (
             <div key={screen.id} className="cs-onboarding__swap mx-auto flex w-full max-w-[480px] flex-col md:min-h-[420px]">
               {created ? (
@@ -358,10 +361,10 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
                     onCreated={setCreated}
                     renderHeader={({ onSetupStep, brand }) => (
                       <div className="text-center">
-                        <h2 id="cs-onboarding-title" className="text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
+                        <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
                           {onSetupStep ? "One-time account setup" : screen.title}
                         </h2>
-                        <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">
+                        <p className="cs-onboarding__intro mt-2 text-[15px] leading-relaxed text-neutral-600">
                           {onSetupStep
                             ? `We ask this once. It applies to every product in ${brand?.name || "this account"}, and you can change it any time with Edit account setup on the Products page.`
                             : "Pick the ad account it runs in and paste the product page. We'll build its research, insights and first concepts from it."}
@@ -378,34 +381,34 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
           ) : screen.flow ? (
             <div key={screen.id} className="cs-onboarding__swap flex flex-col items-center gap-7 md:min-h-[420px] md:justify-center">
               <div className="max-w-[620px] text-center">
-                <h2 id="cs-onboarding-title" className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
+                <h2 id="cs-onboarding-title" className="cs-onboarding__title is-hero text-[28px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
                   {screen.title}
                 </h2>
-                {screen.intro && <p className="mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
+                {screen.intro && <p className="cs-onboarding__intro mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
               </div>
               <FlowChart />
               {screen.footnote && <p className="cs-onboarding__note">{screen.footnote}</p>}
             </div>
           ) : (
             /* Body: text left, image right (stacked on small screens) */
-            <div key={screen.id} className="cs-onboarding__swap grid items-center gap-8 md:min-h-[420px] md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <div key={screen.id} className={cn("cs-onboarding__swap grid items-center gap-8 md:min-h-[420px]", paper && !screen.image ? "cs-onboarding__text-only" : "md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]")}>
               <div className="min-w-0 max-md:order-2">
-                <h2 id="cs-onboarding-title" className="text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
+                <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
                   {screen.title}
                 </h2>
-                {screen.intro && <p className="mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
+                {screen.intro && <p className="cs-onboarding__intro mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
                 {screen.items?.length > 0 && (
-                  <ul className="mt-4 space-y-2.5">
+                  <ul className={cn("cs-onboarding__items mt-4 space-y-2.5", screen.items.length > 3 && "is-many")}>
                     {screen.items.map((item, i) => (
                       <li
                         key={i}
                         onMouseEnter={() => item.tabs && setHoveredItem(item)}
                         onMouseLeave={() => setHoveredItem(null)}
-                        className={cn("flex gap-2.5 text-[14px] leading-snug text-neutral-700", item.tabs && "cs-onboarding__linked-item")}
+                        className={cn("cs-onboarding__item flex gap-2.5 text-[14px] leading-snug text-neutral-700", item.tabs && "cs-onboarding__linked-item")}
                       >
-                        <span className="mt-[7px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[var(--cs-orange-ink)]" aria-hidden="true" />
+                        <span className="cs-onboarding__bullet mt-[7px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[var(--cs-orange-ink)]" aria-hidden="true">{paper ? i + 1 : null}</span>
                         <span>
-                          {item.label && <span className="font-semibold text-[var(--cs-ink)]">{item.label}. </span>}
+                          {item.label && <span className="cs-onboarding__label font-semibold text-[var(--cs-ink)]">{item.label}. </span>}
                           {item.text}
                         </span>
                       </li>
@@ -415,16 +418,18 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
                 {screen.footnote && <p className="cs-onboarding__note mt-5">{screen.footnote}</p>}
               </div>
 
-              {/* Fixed 4:3 image frame — set `image` on the screen to fill it. */}
-              <div className="cs-onboarding__media aspect-[4/3] w-full max-md:order-1" data-screen={screen.id}>
-                {screen.image && <img src={screen.image} alt="" className="h-full w-full object-cover" />}
-              </div>
+              {/* Fixed 4:3 image frame — set `image` on the screen to fill it. Paper shows it only when there is an image. */}
+              {(!paper || screen.image) && (
+                <div className="cs-onboarding__media aspect-[4/3] w-full max-md:order-1" data-screen={screen.id}>
+                  {screen.image && <img src={screen.image} alt="" className="h-full w-full object-cover" />}
+                </div>
+              )}
             </div>
           )}
         </div>
 
         {/* Navigation. On Add a product, creating it is the way forward. */}
-        <div className="flex items-center justify-between gap-3 border-t border-[rgba(108,52,3,0.16)] px-8 py-5 max-md:px-5">
+        <div className="cs-onboarding__foot flex items-center justify-between gap-3 border-t border-[rgba(108,52,3,0.16)] px-8 py-5 max-md:px-5">
           <button
             type="button"
             onClick={goBack}
@@ -449,9 +454,9 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
 function SetupStarted({ created }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-6 w-6" /></span>
-      <h2 id="cs-onboarding-title" className="text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)]">{created.name} is set up</h2>
-      <p className="max-w-sm text-sm text-neutral-500">
+      <span className="cs-onboarding__done flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-6 w-6" /></span>
+      <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)]">{created.name} is set up</h2>
+      <p className="cs-onboarding__intro max-w-sm text-sm text-neutral-500">
         {created.started
           ? "We're now reading the product page, analyzing your ads, running research, and writing your copy library and first weekly strategy. It all runs on its own and takes about 10–15 minutes, so you can leave this page."
           : "The product was created, but its automatic setup couldn't start. Run each step from its tab when you're ready."}

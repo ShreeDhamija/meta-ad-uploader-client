@@ -397,7 +397,7 @@ export default function ProductsView({ ctx }) {
             </button>
             {selectedProduct && (
               <div className="csp-pr-edit__top">
-              <div className="min-w-0">
+              <div className="csp-card csp-pr-edit__info min-w-0">
                 <h2 className="csp-pr-edit__name">{selectedProduct.name}</h2>
                 {selectedProduct.url && (
                   <a href={selectedProduct.url} target="_blank" rel="noreferrer" className="csp-pr-edit__url">
@@ -405,7 +405,7 @@ export default function ProductsView({ ctx }) {
                   </a>
                 )}
                 {sourceNote && (
-                  <div className="csp-card csp-pr-edit__note">
+                  <div className="csp-pr-edit__note">
                     <p>{sourceNote.length > 600 ? `${sourceNote.slice(0, 600)}…` : sourceNote}</p>
                     <button type="button" onClick={() => document.getElementById("cs-pr-source")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="csp-pr-edit__more">
                       Full source notes
