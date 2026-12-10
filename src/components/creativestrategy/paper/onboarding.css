@@ -269,3 +269,8 @@
 [data-cs-dark="true"] .csp-root .cs-onboarding .cs-onboarding__back {
   border: 0;
 }
+
+/* Back matches the main button's rounding. */
+.csp-root .cs-onboarding .cs-onboarding__back {
+  border-radius: 18px;
+}

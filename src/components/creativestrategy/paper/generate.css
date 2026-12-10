@@ -1686,3 +1686,11 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Generate tab only: briefs and scripts have a firmer edge and do not lift on hover. */
+.csp-gn .csp-gn-brief,
+.csp-gn .csp-gn-brief:hover {
+  --csp-sh: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.06), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.2);
+  box-shadow: var(--csp-sh);
+  transition: none;
+}

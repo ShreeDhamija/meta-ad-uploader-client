@@ -590,7 +590,7 @@
 /* Generate split button: the same build as the other main buttons. */
 .csp-root .cs-library-split {
   border: 0;
-  border-radius: 11px;
+  border-radius: 18px;
   background: var(--csp-ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 3px 8px rgba(var(--csp-shadow-rgb), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
