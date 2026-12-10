@@ -666,8 +666,8 @@ export default function GenerateView({ ctx }) {
                       {bulkVerb} selected ({selectedImages.size})
                     </button>
                   </> : imageItems.length > 0 && <>
-                    <button type="button" className="csp-btn is-quiet is-small" disabled={generatedLoading} onClick={() => beginBulk("launch")}><Rocket aria-hidden="true" /> Launch</button>
-                    <button type="button" className="csp-btn is-quiet is-small" disabled={generatedLoading} onClick={() => beginBulk("download")}><Download aria-hidden="true" /> Download</button>
+                    <button type="button" className="csp-btn is-raised is-small" disabled={generatedLoading} onClick={() => beginBulk("launch")}><Rocket aria-hidden="true" /> Launch</button>
+                    <button type="button" className="csp-btn is-raised is-small" disabled={generatedLoading} onClick={() => beginBulk("download")}><Download aria-hidden="true" /> Download</button>
                     <button type="button" className="csp-btn is-quiet is-small csp-gn-quiet-danger" disabled={generatedLoading} onClick={() => beginBulk("delete")}><Trash2 aria-hidden="true" /> Delete</button>
                   </>}
                 </div>
@@ -982,7 +982,7 @@ function GenerateWorkspace({ sidebar, sidebarFooter, children, isStatics = false
           <div className="csp-gn-opts__row">{sidebar}</div>
           {extras}
         </section>
-        <section className="csp-card csp-gn-results" aria-label={title}>
+        <section className={cn("csp-card csp-gn-results", isStatics && "is-statics")} aria-label={title}>
           <header className="csp-gn-results__head">
             <h2>{title}</h2>
             {headActions}

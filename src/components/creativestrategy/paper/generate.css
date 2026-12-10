@@ -1695,25 +1695,25 @@
   transition: none;
 }
 
-/* ── Results sit straight on the canvas (no white sheet), like Weekly Ideas ── */
-.csp-gn .csp-card.csp-gn-results {
+/* ── Briefs sit straight on the canvas (no white sheet), like Weekly Ideas. Statics keep their sheet. ── */
+.csp-gn .csp-card.csp-gn-results:not(.is-statics) {
   overflow: visible;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
 
-.csp-gn .csp-gn-results__head {
+.csp-gn .csp-gn-results:not(.is-statics) .csp-gn-results__head {
   min-height: 0;
   padding: 10px 0 10px;
 }
 
 /* A little room so the cards' edges and shadows are not cut by the scroll box. */
-.csp-gn .csp-gn-results__body {
+.csp-gn .csp-gn-results:not(.is-statics) .csp-gn-results__body {
   padding: 4px 4px 28px;
 }
 
-.csp-gn .csp-gn-scroll {
+.csp-gn .csp-gn-results:not(.is-statics) .csp-gn-scroll {
   margin: 0 -4px;
   width: calc(100% + 8px);
 }
