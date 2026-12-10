@@ -206,7 +206,8 @@ export default function WeeklyView({ ctx }) {
     try {
       const { jobId } = await creativeApi.generateBrief(id, chosenProductId, models.forRun(RUN_OPERATIONS.weeklyBrief));
       models.reset(RUN_OPERATIONS.weeklyBrief);
-      track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, ideaId: id });
+      // The product lets "View results" open the brief under Generate → Briefs for it.
+      track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, productId: chosenProductId || selectedProductId || undefined, ideaId: id });
     } catch (error) {
       setErr(error.message);
     } finally {

@@ -352,7 +352,7 @@ export function describeJob(job) {
         : result.format === "script" ? `Completed · ${result.count ?? 1} video script${result.count === 1 ? "" : "s"} saved to Briefs`
         : result.reference ? `Completed · built on “${result.reference}”, saved to Briefs`
         : `Completed · ${result.count ?? 1} saved to Briefs`)
-      : type === "weekly_brief" ? "Completed · brief added to the concept card"
+      : type === "weekly_brief" ? "Completed · brief saved to the concept card and Generate"
       : "Completed";
     const errors = [...(Array.isArray(result.errors) ? result.errors : []), ...partialErrors(job)].join("; ");
     return { title, detail: errors ? `${detail} · ${errors}` : detail, pct: 100 };

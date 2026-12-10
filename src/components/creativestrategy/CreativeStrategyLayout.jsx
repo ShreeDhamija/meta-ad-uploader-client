@@ -70,10 +70,10 @@ const RESULT_TABS = {
   ingest_context: "products", analyze_ads: "intelligence", trending_creative: "intelligence",
   research: "research", ad_comments: "research", monthly_review: "monthly", generate_library: "library",
   generate_ad: "generate", edit_ad: "generate", generate_scripts: "generate", generate_brief: "generate",
-  inspo_analyze: "inspiration", competitor_sync: "inspiration", competitor_analyze: "inspiration", competitor_research: "inspiration", weekly_strategy: "weekly", weekly_brief: "weekly",
+  inspo_analyze: "inspiration", competitor_sync: "inspiration", competitor_analyze: "inspiration", competitor_research: "inspiration", weekly_strategy: "weekly", weekly_brief: "generate",
 };
 // The Generate sub-tab a generation job's results open in.
-const GENERATE_MODES = { generate_ad: "statics", edit_ad: "statics", generate_scripts: "scripts", generate_brief: "briefs" };
+const GENERATE_MODES = { generate_ad: "statics", edit_ad: "statics", generate_scripts: "scripts", generate_brief: "briefs", weekly_brief: "briefs" };
 const resultTabFor = (job) => (job?.only === "winners" ? "monthly" : RESULT_TABS[job?.type || job?.meta?.kind] || null);
 
 const DESCRIPTIONS = {
