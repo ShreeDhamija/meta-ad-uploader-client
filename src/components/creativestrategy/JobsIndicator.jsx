@@ -7,10 +7,10 @@
 // backend), so grouping never guesses. Run cards can always be opened to see
 // each step and its errors. Running jobs can be cancelled (their chained steps
 // are cancelled with them); finished jobs link to the tab that shows what they made.
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import PropTypes from "prop-types";
-import { Loader2, CheckCircle2, AlertTriangle, ArrowRight, Ban, ChevronDown, History, Clock, X, PackagePlus, CalendarClock } from "lucide-react";
-import { useJobs, describeJob, jobOutcome, dependentSteps } from "./JobsContext";
+import { Loader2, CheckCircle2, AlertTriangle, ArrowRight, Ban, Calendar, Check, ChevronDown, History, Clock, X, PackagePlus, CalendarClock } from "./icons";
+import { useJobs, describeJob, jobOutcome, jobTitle, dependentSteps } from "./JobsContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import RunBy from "./run-by";
 import { groupTrackerJobs, isPendingJob as PENDING, startedTime, lastActivity } from "./job-groups.js";
@@ -24,7 +24,7 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function StatusIcon({ job }) {
   const outcome = jobOutcome(job);
-  if (outcome === "completed") return <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-emerald-600" />;
+  if (outcome === "completed") return <span className="cs-job-ok mt-0.5" aria-label="Completed"><Check /></span>;
   if (outcome === "failed") return <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-red-600" />;
   if (outcome === "cancelled") return <Ban className="h-4 w-4 mt-0.5 shrink-0 text-stone-400" />;
   if (job.status === "waiting") return <Clock className="h-4 w-4 mt-0.5 shrink-0 text-stone-400" />;
@@ -79,7 +79,7 @@ function JobRow({ job, step = false, showProduct = true, resultTabFor, onViewRes
   const steps = dependentSteps(job);
   const finished = done || failed || cancelled;
   return (
-    <article className={step ? "cs-job-step" : "rounded-xl border border-neutral-200 bg-stone-50 p-3"}>
+    <article className={step ? "cs-job-step" : "cs-job-card rounded-xl border border-neutral-200 bg-stone-50 p-3"}>
       <div className="flex items-start gap-2">
         <StatusIcon job={job} />
         <div className="min-w-0 flex-1">
@@ -99,8 +99,8 @@ function JobRow({ job, step = false, showProduct = true, resultTabFor, onViewRes
           {/* Waiting steps inside a run read from their position; skip the filler line. */}
           {!(step && isWaiting) && <p className={`mt-1 text-xs break-words ${failed ? "text-red-700" : "text-stone-600"}`}>{description.detail}</p>}
           {!step && (
-            <p className="mt-2 text-[11px] text-stone-400">
-              {isWaiting ? "Not started yet" : job.executionStartedAt ? `Started ${dateLabel(job.executionStartedAt)}` : "Not started yet"}{" "}<RunBy uid={job.byUid || null} auto={!!job.byAuto} prefix={isWaiting || !job.executionStartedAt ? "· queued by" : "by"} />
+            <p className="cs-job-date mt-2">
+              {!isWaiting && job.executionStartedAt ? <><Calendar aria-hidden="true" />{dateLabel(job.executionStartedAt)}</> : "Not started yet"}{" "}<RunBy uid={job.byUid || null} auto={!!job.byAuto} prefix={isWaiting || !job.executionStartedAt ? "· queued by" : "by"} />
               {!finished && description.eta && <> · {description.eta}</>}
             </p>
           )}
@@ -183,7 +183,7 @@ function RunCard({ entry, expanded, onToggle, resultTabFor, onViewResult, cancel
             </button>
           )}
           {active && <div className="mt-2 h-1 rounded-full bg-stone-200 overflow-hidden"><div className="h-full bg-blue-500 transition-[width] duration-700" style={{ width: `${(doneCount / Math.max(steps.length, 1)) * 100}%` }} /></div>}
-          {!weekly && startedBy && <p className="mt-2 text-[11px] text-stone-400">Started {dateLabel(startedBy.executionStartedAt || startedBy.startedAt)} <RunBy uid={startedBy.byUid || null} auto={!!startedBy.byAuto} prefix="by" /></p>}
+          {!weekly && startedBy && <p className="cs-job-date mt-2"><Calendar aria-hidden="true" />{dateLabel(startedBy.executionStartedAt || startedBy.startedAt)} <RunBy uid={startedBy.byUid || null} auto={!!startedBy.byAuto} prefix="by" /></p>}
           {confirming && (
             <CancelConfirm
               title={weekly ? "this weekly run" : "this setup"}
@@ -215,7 +215,9 @@ RunCard.propTypes = {
 };
 
 export default function JobsIndicator({ resultTabFor, onOpenResult }) {
-  const { trackerJobs: jobs, clearHistory, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead, cancel } = useJobs();
+  const { trackerJobs: jobs, clearHistory, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead, cancel, setResultOpener } = useJobs();
+  // The finish toast's View button opens a result the same way this tracker does.
+  useEffect(() => { setResultOpener?.({ resultTabFor, onOpenResult }); }, [setResultOpener, resultTabFor, onOpenResult]);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(null);
   const [cancelling, setCancelling] = useState(null);
@@ -225,8 +227,40 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
   const [expandedRuns, setExpandedRuns] = useState({});
   const ref = useRef(null);
   const trigger = useRef(null);
+  // A job that just started: the trigger widens to name it for a moment, then settles back.
+  const [announcing, setAnnouncing] = useState(null);
+  const knownJobs = useRef(null);
+  useEffect(() => {
+    const real = Object.values(jobs).filter((job) => !isPlaceholder(job));
+    // The first list is history, not news.
+    if (knownJobs.current === null) {
+      if (historyLoading) return undefined;
+      knownJobs.current = new Set(real.map((job) => job.id));
+      return undefined;
+    }
+    const fresh = real.filter((job) => !knownJobs.current.has(job.id));
+    for (const job of fresh) knownJobs.current.add(job.id);
+    const started = fresh.filter((job) => ACTIVE(job.status) && Date.now() - (job.startedAt || 0) < 30000).pop();
+    if (!started) return undefined;
+    setAnnouncing(jobTitle(started));
+    return undefined;
+  }, [jobs, historyLoading]);
+  useEffect(() => {
+    if (!announcing) return undefined;
+    const timer = window.setTimeout(() => setAnnouncing(null), 3600);
+    return () => window.clearTimeout(timer);
+  }, [announcing]);
 
   useEffect(() => { if (open) markResultsRead(); }, [open, markResultsRead]);
+
+  // The label's width follows its text, so the trigger glides wider and back instead of jumping.
+  const labelText = useRef(null);
+  const [labelWidth, setLabelWidth] = useState(null);
+  const labelFor = announcing ? `Starting: ${announcing}` : null;
+  useLayoutEffect(() => {
+    const width = labelText.current?.getBoundingClientRect().width;
+    if (width) setLabelWidth(Math.min(Math.ceil(width) + 1, announcing ? 420 : 230));
+  });
   useEffect(() => { if (!open) { setConfirming(null); setCancelError(null); } }, [open]);
 
   // Product setup asks the tracker to draw the eye to itself for a moment.
@@ -285,10 +319,10 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
 
   return <div className="relative" ref={ref}>
     <button ref={trigger} type="button" aria-expanded={open} aria-controls="cs-job-history" onClick={() => { setOpen((value) => !value); setAttention(false); if (!open) refreshHistory(); }}
-      className={`cs-compact-control cs-job-trigger ${unreadStatus === "failed" ? "has-error" : unreadStatus === "completed" ? "has-success" : ""} ${attention ? "is-attention" : ""} flex items-center justify-center gap-2 px-4 text-xs max-md:px-3`}>
-      {active.length ? <Loader2 className="h-4 w-4 animate-spin text-blue-600" /> : unreadStatus === "failed" ? <AlertTriangle className="h-4 w-4" /> : unreadStatus === "completed" ? <CheckCircle2 className="h-4 w-4" /> : <History className="h-4 w-4 text-[#854413]" />}
-      <span className="font-medium">{summary}</span>
-      <ChevronDown className={`h-3.5 w-3.5 text-neutral-400 ${open ? "rotate-180" : ""}`} />
+      className={`cs-compact-control cs-job-trigger ${announcing ? "is-announcing" : unreadStatus === "failed" ? "has-error" : unreadStatus === "completed" ? "has-success" : ""} ${attention ? "is-attention" : ""} flex items-center justify-center gap-2 px-4 text-xs max-md:px-3`}>
+      {announcing || active.length ? <Loader2 className="h-4 w-4 animate-spin text-blue-600" /> : unreadStatus === "failed" ? <AlertTriangle className="h-4 w-4" /> : unreadStatus === "completed" ? <CheckCircle2 className="h-4 w-4" /> : <History className="h-4 w-4 text-[#854413]" />}
+      <span className="cs-job-trigger__label font-medium" aria-live="polite" style={labelWidth ? { width: labelWidth } : undefined}><span ref={labelText}>{labelFor || summary}</span></span>
+      <ChevronDown className={`cs-job-trigger__chevron h-3.5 w-3.5 text-neutral-400 ${open ? "rotate-180" : ""}`} />
     </button>
     {attention && !open && <div className="cs-job-attention-tip" role="status">Setup is running here. Click to follow each step.</div>}
     {open && <section id="cs-job-history" aria-label="Job history" className="absolute right-0 mt-2 w-[420px] max-w-[85vw] max-h-[520px] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-lg p-4 z-50">
@@ -298,12 +332,12 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
           <span className="text-xs text-stone-500">Last 7 days</span>
         </div>
         <button type="button" onClick={clearHistory} disabled={!list.some((job) => !PENDING(job))}
-          className="inline-flex h-5 items-center gap-1 rounded-full border border-red-500 bg-white px-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-default disabled:border-stone-200 disabled:text-stone-300 disabled:hover:bg-white">
+          className="cs-job-clear inline-flex h-5 items-center gap-1 rounded-full border border-red-500 bg-white px-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-default disabled:border-stone-200 disabled:text-stone-300 disabled:hover:bg-white">
           <X className="h-3 w-3" aria-hidden="true" />Clear
         </button>
       </div>
       <ScrollArea viewportClassName="!h-auto max-h-[min(454px,calc(100dvh-166px))]">
-      <div className="space-y-3 pr-3">
+      <div className="cs-job-list space-y-3 pr-3">
         {historyError && <div className="text-xs text-red-700">{historyError} <button type="button" onClick={refreshHistory} className="underline">Retry</button></div>}
         {groups.active.length > 0 && <h3 className="cs-job-section">In progress</h3>}
         {groups.active.map((entry) => renderEntry(entry, true))}

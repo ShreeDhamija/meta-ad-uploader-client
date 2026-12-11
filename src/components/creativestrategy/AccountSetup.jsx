@@ -3,14 +3,15 @@
 //   • Optimization goal — CPA or ROAS, the conversion event for CPA, and an
 //     optional target. Saved to the same ad-account settings Analytics uses
 //     (lib/optimizationGoal.js), so the two never disagree.
-//   • Brand facts — HIPAA mode and a free-text note, saved to the creative
-//     service and passed to every strategy and copy prompt.
+//   • Brand facts — brand type, HIPAA mode and a free-text note, saved to the
+//     creative service. HIPAA mode and the note reach every strategy and copy
+//     prompt; brand type decides which formats and hook styles are suggested.
 //
 // AccountSetupFields is the form (used inside the first Add Product dialog);
 // AccountSetupDialog is the "Edit account setup" popup on the Products page.
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, Settings2, Target } from "lucide-react";
+import { Check, Loader2, Settings2, Target } from "./icons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
@@ -18,9 +19,25 @@ import { creativeApi } from "@/lib/creativeApi";
 import { EMPTY_GOAL, conversionEventName, fetchConversionEvents, loadOptimizationGoal, saveOptimizationGoal } from "@/lib/optimizationGoal";
 import { useJobs } from "./JobsContext";
 import { ErrorBanner, ModalScroll } from "./ui";
+import { usePaperLook } from "./theme";
+import "./paper/products.css";
 
 const NOTES_MAX = 4000;
-const EMPTY_SETUP = { ...EMPTY_GOAL, hipaaMode: false, brandNotes: "" };
+const EMPTY_SETUP = { ...EMPTY_GOAL, brandType: "", hipaaMode: false, brandNotes: "" };
+
+// Same keys as the creative service's BRAND_TYPES (shared/creative-vocab.ts).
+const BRAND_TYPES = [
+  { key: "supplements", label: "Supplements and problem-solving consumables" },
+  { key: "beauty", label: "Beauty and personal care" },
+  { key: "apparel_home", label: "Apparel, jewellery and home" },
+  { key: "food_beverage", label: "Food and beverage" },
+  { key: "regulated", label: "Regulated health and finance" },
+  { key: "saas_b2b", label: "SaaS and B2B" },
+  { key: "apps_games", label: "Apps and games" },
+  { key: "local_services", label: "Local services and lead generation" },
+  { key: "luxury", label: "High-ticket and luxury" },
+  { key: "other", label: "Other" },
+];
 
 /** The goal the service already copied onto the brand row, as form state. */
 function goalOfBrand(mode, event, targetCpa, targetRoas) {
@@ -48,6 +65,7 @@ export function useAccountSetupForm(brand, active) {
   const brandId = brand?.id || null;
   const adAccountId = brand?.metaAdAccountId || null;
   const hipaaMode = Boolean(brand?.hipaaMode);
+  const brandType = BRAND_TYPES.some((t) => t.key === brand?.category) ? brand.category : "";
   const brandNotes = brand?.brandNotes || "";
   const brandMode = brand?.optimizationMode || null;
   const brandEvent = brand?.goalConversionEvent || null;
@@ -57,7 +75,7 @@ export function useAccountSetupForm(brand, active) {
   useEffect(() => {
     if (!active || !brandId) return undefined;
     let cancelled = false;
-    setValue({ ...EMPTY_SETUP, ...goalOfBrand(brandMode, brandEvent, brandTargetCpa, brandTargetRoas), hipaaMode, brandNotes });
+    setValue({ ...EMPTY_SETUP, ...goalOfBrand(brandMode, brandEvent, brandTargetCpa, brandTargetRoas), brandType, hipaaMode, brandNotes });
     setEvents(null);
     setHasSavedGoal(Boolean(brandMode));
     if (!adAccountId) return undefined;
@@ -68,7 +86,7 @@ export function useAccountSetupForm(brand, active) {
       setValue((current) => ({ ...current, ...saved }));
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [active, brandId, adAccountId, hipaaMode, brandNotes, brandMode, brandEvent, brandTargetCpa, brandTargetRoas]);
+  }, [active, brandId, adAccountId, brandType, hipaaMode, brandNotes, brandMode, brandEvent, brandTargetCpa, brandTargetRoas]);
 
   // The events the account's ad sets optimize for: needed for CPA only.
   const wantsEvents = active && Boolean(adAccountId) && value.mode === "cpa" && events === null;
@@ -90,7 +108,7 @@ export function useAccountSetupForm(brand, active) {
   const save = useCallback(async ({ reanalyze = false } = {}) => {
     if (!brandId) throw new Error("Select an account first");
     if (adAccountId) await saveOptimizationGoal(adAccountId, value);
-    return creativeApi.saveClientSetup(brandId, { hipaaMode: value.hipaaMode, brandNotes: value.brandNotes, reanalyze });
+    return creativeApi.saveClientSetup(brandId, { brandType: value.brandType || null, hipaaMode: value.hipaaMode, brandNotes: value.brandNotes, reanalyze });
   }, [adAccountId, brandId, value]);
 
   return { value, setValue, events: events || [], eventsLoading, loading, hasSavedGoal, save, hasAdAccount: Boolean(adAccountId) };
@@ -110,6 +128,107 @@ export function AccountSetupFields({ form, disabled = false }) {
   const eventOptions = isCpa && value.conversionEvent && !events.some((evt) => evt.event === value.conversionEvent)
     ? [{ event: value.conversionEvent, label: conversionEventName(value.conversionEvent) }, ...events]
     : events;
+  const paper = usePaperLook();
+  const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
+  const brandTypeHint = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
+  const hipaaHint = <>For telehealth and similar. Copy, scripts and briefs then avoid first-person patient stories, naming the viewer&apos;s condition, and guarantee claims.</>;
+  const notesPlaceholder = "e.g. what a winning ad means for you, claims or offers to avoid, key dates, whether you can shoot new video or only edit";
+  const targetInput = (className) => (
+    <input type="number" min="0" step={isCpa ? "1" : "0.1"} disabled={disabled}
+      value={isCpa ? value.targetCPA : value.targetROAS}
+      onChange={(e) => set(isCpa ? { targetCPA: e.target.value } : { targetROAS: e.target.value })}
+      placeholder={isCpa ? "e.g. 30" : "e.g. 3.0"}
+      aria-label={paper ? `Target ${isCpa ? "CPA" : "ROAS"}` : undefined}
+      className={className} />
+  );
+
+  // Paper look: one calm group per question, the goal as a two-way choice.
+  if (paper) {
+    return (
+      <div className="csp-pr-setup">
+        {hasAdAccount && (
+          <section className="csp-pr-group">
+            <div className="csp-pr-group__row">
+              <div className="min-w-0">
+                <p className="csp-label" id="cs-pr-focus-label">Optimization focus</p>
+                <p className="csp-hint">{focusHint}</p>
+              </div>
+              <div className="csp-pr-seg" role="group" aria-labelledby="cs-pr-focus-label">
+                {loading && <Loader2 className="csp-pr-spin animate-spin" aria-label="Loading saved goal" />}
+                <button type="button" disabled={disabled || loading} aria-pressed={!isCpa} onClick={() => setMode("roas")} className={`csp-pr-seg__item ${isCpa ? "" : "is-active"}`}>ROAS</button>
+                <button type="button" disabled={disabled || loading} aria-pressed={isCpa} onClick={() => setMode("cpa")} className={`csp-pr-seg__item ${isCpa ? "is-active" : ""}`}>CPA</button>
+              </div>
+            </div>
+
+            {isCpa && (
+              <div className="csp-field">
+                <p className="csp-label">Conversion event</p>
+                {eventsLoading ? (
+                  <p className="csp-hint csp-pr-inline"><Loader2 className="csp-pr-spin animate-spin" aria-hidden="true" />Loading events from ad sets…</p>
+                ) : eventOptions.length > 0 ? (
+                  <ScrollArea className="csp-pr-events" viewportClassName="max-h-[196px]">
+                    <div>
+                      {eventOptions.map((evt) => {
+                        const selected = value.conversionEvent === evt.event;
+                        const adSets = evt.activeAdsets ?? evt.count ?? 0;
+                        return (
+                          <button key={evt.event} type="button" disabled={disabled} aria-pressed={selected} onClick={() => set({ conversionEvent: evt.event })}
+                            className={`csp-pr-event ${selected ? "is-active" : ""}`}>
+                            <span>
+                              <strong>{evt.label}</strong>
+                              {adSets > 0 && <small>{adSets} ad set{adSets === 1 ? "" : "s"}</small>}
+                            </span>
+                            {selected && <Check aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </ScrollArea>
+                ) : (
+                  <p className="csp-hint">No conversion events found. We&apos;ll use the event most of your ad sets optimize for.</p>
+                )}
+              </div>
+            )}
+
+            <div className="csp-field">
+              <p className="csp-label">Target {isCpa ? "CPA" : "ROAS"} <span className="csp-pr-soft">(optional)</span></p>
+              <p className="csp-hint">Sets the benchmark your ads are judged against.</p>
+              <div className={`csp-pr-affix ${isCpa ? "has-prefix" : "has-suffix"}`}>
+                {isCpa && <span className="csp-pr-affix__mark">$</span>}
+                {targetInput("csp-input")}
+                {!isCpa && <span className="csp-pr-affix__mark is-end">x</span>}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <label className="csp-pr-group csp-field">
+          <span className="csp-label">Brand type</span>
+          <span className="csp-hint">{brandTypeHint}</span>
+          <select value={value.brandType} disabled={disabled} onChange={(e) => set({ brandType: e.target.value })} className="csp-input csp-pr-native">
+            <option value="">Choose a brand type</option>
+            {BRAND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+          </select>
+        </label>
+
+        <label className="csp-pr-group csp-pr-group__row">
+          <span className="min-w-0">
+            <span className="csp-label">HIPAA / regulated health brand</span>
+            <span className="csp-hint">{hipaaHint}</span>
+          </span>
+          <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="csp-pr-switch shrink-0" />
+        </label>
+
+        <label className="csp-pr-group csp-field">
+          <span className="csp-label">Anything else we should know about the brand? <span className="csp-pr-soft">(optional)</span></span>
+          <textarea rows={3} maxLength={NOTES_MAX} disabled={disabled} value={value.brandNotes}
+            onChange={(e) => set({ brandNotes: e.target.value })}
+            placeholder={notesPlaceholder}
+            className="csp-textarea" />
+        </label>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -185,6 +304,15 @@ export function AccountSetupFields({ form, disabled = false }) {
         </div>
       )}
 
+      <label className="block space-y-2 rounded-2xl border border-gray-200 px-5 py-4">
+        <span className={`block ${LABEL}`}>Brand type</span>
+        <span className={`block ${HINT}`}>Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.</span>
+        <select value={value.brandType} disabled={disabled} onChange={(e) => set({ brandType: e.target.value })} className={`block w-full px-3 py-2.5 ${FIELD}`}>
+          <option value="">Choose a brand type</option>
+          {BRAND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+        </select>
+      </label>
+
       <label className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
         <span>
           <span className={`block ${LABEL}`}>HIPAA / regulated health brand</span>
@@ -225,6 +353,7 @@ export function AccountSetupDialog({ brand, open, onOpenChange, onSaved }) {
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
   useEffect(() => { if (open) { setError(null); setNote(null); } }, [open]);
+  const paper = usePaperLook();
 
   const submit = async (e) => {
     e.preventDefault();
@@ -250,9 +379,15 @@ export function AccountSetupDialog({ brand, open, onOpenChange, onSaved }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
-      <DialogContent disableSlide overlayClassName="bg-black/45 backdrop-blur-[1px]"
-        className="cs-modal cs-modal--scroll data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]">
+      <DialogContent disableSlide overlayClassName={paper ? "bg-black/40" : "bg-black/45 backdrop-blur-[1px]"}
+        className={paper ? "csp-scope csp-dialog is-scroll csp-pr-dialog" : "cs-modal cs-modal--scroll data-[state=open]:duration-150 data-[state=closed]:duration-100 sm:rounded-[32px]"}>
         <ModalScroll>
+        {paper ? (
+          <DialogHeader className="csp-pr-dialog__head">
+            <DialogTitle>Account setup</DialogTitle>
+            <DialogDescription>Applies to every product in {brand?.name || "this account"}.</DialogDescription>
+          </DialogHeader>
+        ) : (
         <DialogHeader className="items-center text-center">
           <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-700"><Settings2 className="h-5 w-5" /></span>
           <DialogTitle className="text-2xl font-bold tracking-tight">Account setup</DialogTitle>
@@ -260,10 +395,11 @@ export function AccountSetupDialog({ brand, open, onOpenChange, onSaved }) {
             Applies to every product in {brand?.name || "this account"}.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="mt-3 space-y-4">
+        )}
+        <form onSubmit={submit} className={paper ? "csp-pr-form" : "mt-3 space-y-4"}>
           <AccountSetupFields form={form} disabled={saving} />
           <ErrorBanner message={error} />
-          {note && <p className="cs-setup-tracker-note">{note}</p>}
+          {note && <p className={paper ? "csp-pr-note" : "cs-setup-tracker-note"}>{note}</p>}
           <DialogFooter>
             {note
               ? <button type="button" onClick={() => onOpenChange(false)} className="cs-primary-button cs-modal-submit w-full">Done</button>

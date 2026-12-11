@@ -1,0 +1,162 @@
+// Insights pieces for the "paper" look. IntelligenceView still owns the data
+// and decides what each section shows; these only lay it out: expandable rows
+// inside one white card, ad tiles, the hook list and loading placeholders.
+import { useRef, useState } from "react";
+import PropTypes from "prop-types";
+import { ChevronDown, ChevronRight } from "../icons";
+import { cn } from "@/lib/utils";
+import PromoPill from "../PromoPill";
+import { kpiPill, useKpi } from "../kpi";
+import { CreativeThumbnail } from "../views/AdDetailDrawer";
+import { PaperFacts, PaperMediaTag, PaperSection } from "./parts";
+
+const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
+// A row shows its share of spend as a figure on the right, so the same fact is left out of its line of facts.
+const isShareFact = (fact) => typeof fact === "string" && /^\d+(\.\d+)?% (of spend|spend|share)$/.test(fact);
+
+/** One ad, as a tile that opens its full analysis. */
+export function PaperAdTile({ ad, onOpen }) {
+  const kpi = useKpi();
+  const content = (
+    <>
+      <CreativeThumbnail ad={ad} />
+      <span className="csp-adtile__main">
+        <span className="csp-adtile__name">{ad.adName || "Unnamed"}</span>
+        <PaperFacts items={[`${money(ad.spend)} spend`, kpiPill(kpi, ad), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% hook rate` : null]} />
+      </span>
+      {ad.isPromo && <PromoPill offer={ad.offer} />}
+      <PaperMediaTag mediaType={ad.mediaType} />
+      {onOpen && <ChevronRight className="csp-adtile__arrow" />}
+    </>
+  );
+  if (!onOpen) return <div className="csp-adtile">{content}</div>;
+  return <button type="button" className="csp-adtile is-button" onClick={() => onOpen(ad)} aria-label={`Open details for ${ad.adName || "ad"}`}>{content}</button>;
+}
+PaperAdTile.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func };
+
+/** A row's facts as small pills ("Driver: relief", "4 ads", "High saturation risk"). */
+function PaperPills({ items }) {
+  const visible = items.filter(Boolean);
+  if (!visible.length) return null;
+  return (
+    <span className="csp-item__tags">
+      {visible.map((item, index) => <span key={`${item}-${index}`} className={cn("csp-tag", /high saturation/i.test(item) ? "is-hot" : /^driver:/i.test(item) ? "is-accent" : "is-plain")}>{item}</span>)}
+    </span>
+  );
+}
+PaperPills.propTypes = { items: PropTypes.array.isRequired };
+
+/**
+ * Expandable rows in one card. Each item: { title, description, tag, thumbAd,
+ * pills, sharePct, shareLabel, details, ads, adsTitle }. Opening a row shows
+ * its details and every ad behind it.
+ */
+export function PaperClusters({ items, onOpenAd }) {
+  const [expanded, setExpanded] = useState(null);
+  return (
+    <div className="csp-card csp-list">
+      {items.map((item, index) => {
+        const open = expanded === index;
+        const share = item.sharePct != null ? Math.max(Math.min(item.sharePct, 100), 0) : null;
+        return (
+          <div key={`${item.title}-${index}`} className={cn("csp-item", open && "is-open")}>
+            <button type="button" className="csp-item__head" onClick={() => setExpanded(open ? null : index)} aria-expanded={open}>
+              {item.thumbAd !== undefined && <CreativeThumbnail ad={item.thumbAd} />}
+              <span className="csp-item__main">
+                <span className="csp-item__title">
+                  <span className="csp-item__name">{item.title}</span>
+                  {item.tag && <span className={cn("csp-tag", item.tag.tone && `is-${item.tag.tone}`)} title={item.tag.title}>{item.tag.label}</span>}
+                </span>
+                {item.description && <span className="csp-item__desc">{item.description}</span>}
+                <PaperPills items={(item.pills || []).filter((fact) => share == null || !isShareFact(fact))} />
+              </span>
+              {share != null && (
+                <span className="csp-item__share">
+                  <strong>{Math.round(share)}%</strong>
+                  <small>{item.shareLabel || "of spend"}</small>
+                  <span className="csp-meter" aria-hidden="true"><i style={{ width: `${Math.max(share, 2)}%` }} /></span>
+                </span>
+              )}
+              <ChevronDown className="csp-item__chevron" />
+            </button>
+            {open && (
+              <div className="csp-item__detail">
+                {item.details}
+                <div>
+                  <h3 className="csp-subhead">{item.adsTitle || "Ads"}</h3>
+                  {item.ads.length ? (
+                    <div className="csp-adtiles">{item.ads.map((ad) => <PaperAdTile key={ad.adId} ad={ad} onOpen={onOpenAd} />)}</div>
+                  ) : <p className="csp-muted">No saved ads matched. Run Analysis to refresh.</p>}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+PaperClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
+
+/** How many hooks show before "Show all". */
+const HOOKS_SHOWN = 8;
+
+/** Top hooks as numbered quotes; each opens the ad panel leading with its hook. */
+export function PaperHookList({ hooks, onOpenAd }) {
+  const kpi = useKpi();
+  const [showAll, setShowAll] = useState(false);
+  const listRef = useRef(null);
+  const visible = showAll ? hooks : hooks.slice(0, HOOKS_SHOWN);
+  const toggle = () => {
+    // Collapsing a long list: bring the section back into view instead of landing further down the page.
+    if (showAll) requestAnimationFrame(() => listRef.current?.closest(".csp-section")?.scrollIntoView({ block: "start" }));
+    setShowAll((current) => !current);
+  };
+  return (
+    <>
+      <ol ref={listRef} className="csp-card csp-list csp-hooks">
+        {visible.map((hook, index) => (
+          <li key={`${hook.adId}-${index}`}>
+            <button type="button" className="csp-hook" onClick={() => onOpenAd(hook, "hook")}>
+              <span className="csp-hook__index">{index + 1}</span>
+              <span className="csp-hook__main">
+                <span className="csp-hook__quote">&ldquo;{hook.hookText}&rdquo;</span>
+                <PaperFacts items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook), hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}% hook rate` : null]} />
+              </span>
+              <PaperMediaTag mediaType={hook.mediaType} />
+              <ChevronRight className="csp-hook__arrow" />
+            </button>
+          </li>
+        ))}
+      </ol>
+      {hooks.length > HOOKS_SHOWN && (
+        // Expanded: the button floats at the foot of the page so the list can be collapsed from anywhere in it.
+        <button type="button" className={cn("csp-btn csp-more", showAll ? "is-raised is-sticky" : "is-quiet")} aria-expanded={showAll} onClick={toggle}>
+          {showAll ? "Show fewer" : `Show all ${hooks.length} hooks`}
+          <ChevronDown className={cn(showAll && "rotate-180")} />
+        </button>
+      )}
+    </>
+  );
+}
+PaperHookList.propTypes = { hooks: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
+
+/** Placeholder for a section that is still being analysed. Shows nothing when no analysis is running. */
+export function SectionSkeleton({ title, description, active = false, cards = 0 }) {
+  if (!active) return null;
+  const rows = cards > 0 ? cards : 3;
+  return (
+    <PaperSection title={title} description={description}>
+      <div className="csp-card csp-list" aria-busy="true">
+        {Array.from({ length: rows }).map((_, index) => (
+          <div key={index} className="csp-item__skeleton">
+            <span className="csp-skel" style={{ width: `${34 + index * 9}%`, height: 20 }} />
+            <span className="csp-skel" style={{ width: "88%", height: 14 }} />
+            <span className="csp-skel" style={{ width: "42%", height: 14 }} />
+          </div>
+        ))}
+      </div>
+    </PaperSection>
+  );
+}
+SectionSkeleton.propTypes = { title: PropTypes.string.isRequired, description: PropTypes.string, active: PropTypes.bool, cards: PropTypes.number };

@@ -1,0 +1,119 @@
+/*
+ * Dark mode, part two: heading bands and their dots.
+ *
+ * dark.css turns the paper look dark and gives pills, pickers and bars their
+ * dark colours. This file adds two things on top: every heading band goes dark
+ * grey, and headings, scorecards and the chosen tab get a small coloured dot.
+ *
+ * Loaded after dark.css.
+ */
+
+/* ── 1. Heading bands: dark grey, still raised ────────────────────────────── */
+[data-cs-dark="true"] .csp-band-brown,
+[data-cs-dark="true"] .csp-band-orange,
+[data-cs-dark="true"] .csp-cc,
+[data-cs-dark="true"] .csp-rs-persona,
+[data-cs-dark="true"] .csp-rs-persona.is-alt,
+[data-cs-dark="true"] .csp-pr-card,
+[data-cs-dark="true"] .csp-pr-card.is-active,
+[data-cs-dark="true"] .csp-pr-card:not(.is-active),
+[data-cs-dark="true"] .csp-lb-col,
+[data-cs-dark="true"] .csp-rs-dialog,
+[data-cs-dark="true"] .csp-rs-prose:not(#_) .cs-research-competitor,
+[data-cs-dark="true"] .csp-rs-prose:not(#_) .cs-research-competitor.is-orange {
+  --csp-band-bg: #403c37;
+  --csp-band-sh: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(245, 239, 230, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --csp-band-ink: #f3ede4;
+  --csp-band-sub: rgba(245, 239, 230, 0.7);
+  --csp-band-pill-bg: rgba(245, 239, 230, 0.12);
+  --csp-band-pill-ink: #f3ede4;
+  --csp-band-pill-ring: rgba(245, 239, 230, 0.14);
+  --csp-band-good: #8fe3ae;
+}
+
+/* The competitor card in the Inspiration research popup: its orange header goes grey too. */
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor.is-orange > header {
+  color: #fff;
+  background: #4a4540;
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor.is-orange > header :is(h5, p, a) {
+  color: inherit;
+}
+
+[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor.is-orange .cs-research-competitor__tags span {
+  color: #f3ede4;
+  background: rgba(245, 239, 230, 0.12);
+}
+
+/* ── 2. Dots ──────────────────────────────────────────────────────────────── */
+/* Six colours, handed out by position so neighbours differ. */
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 1) { --csp-dot: #ff9447; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 2) { --csp-dot: #ff6fae; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 3) { --csp-dot: #ffd23f; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 4) { --csp-dot: #b48cff; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n + 5) { --csp-dot: #4fd6c0; }
+[data-cs-dark="true"] :is(.csp-section, .csp-stat, .csp-rs-row, .csp-rs-persona, .csp-lb-col, .csp-wtabs__tab, .csp-chip, .csp-pill, .csp-masonry__col > *):nth-child(6n) { --csp-dot: #6fb1ff; }
+
+/* The second column of concept cards starts three colours on, so a row never matches. */
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 1) { --csp-dot: #b48cff; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 2) { --csp-dot: #4fd6c0; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 3) { --csp-dot: #6fb1ff; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 4) { --csp-dot: #ff9447; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n + 5) { --csp-dot: #ff6fae; }
+[data-cs-dark="true"] .csp-masonry__col:nth-child(even) > :nth-child(6n) { --csp-dot: #ffd23f; }
+
+/* Section headings, band headings, scorecard labels, and the chosen tab or filter. */
+[data-cs-dark="true"] .csp-section__head h2::before,
+[data-cs-dark="true"] .csp-rs-persona__head h3::before,
+[data-cs-dark="true"] .csp-cc__head h3::before,
+[data-cs-dark="true"] .csp-lb-col__title::before,
+[data-cs-dark="true"] .csp-stat dt::before,
+[data-cs-dark="true"] .csp-wtabs__tab.is-active::before,
+[data-cs-dark="true"] .csp-pill.is-active::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: var(--csp-dot, #ff9447);
+  content: "";
+  vertical-align: middle;
+  transform: translateY(-1px);
+}
+
+/* These sit in a row that already has a gap. */
+[data-cs-dark="true"] .csp-lb-col__title::before,
+[data-cs-dark="true"] .csp-wtabs__tab.is-active::before,
+[data-cs-dark="true"] .csp-pill.is-active::before {
+  margin-right: 0;
+  transform: none;
+}
+
+/* Jump chips already carry a dot; the chosen one takes its colour. */
+[data-cs-dark="true"] .csp-chip.csp-chip.is-active > i {
+  background: var(--csp-dot, #ff9447);
+}
+
+/* Research rows start with an icon, so the icon takes the colour instead of a second mark. */
+[data-cs-dark="true"] .csp-rs-row .csp-rs-row__icon {
+  color: var(--csp-dot, #ff9447);
+}
+
+/* The section switcher at the top of a tab: every chip starts with its dot. */
+[data-cs-dark="true"] .csp-chips.is-nav .csp-chip::before {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--csp-dot, #ff9447);
+  content: "";
+}
+
+/* Persona and weekly concept headings: a flatter band in dark (round 4, on trial). */
+[data-cs-dark="true"] .csp-cc,
+[data-cs-dark="true"] .csp-rs-persona,
+[data-cs-dark="true"] .csp-rs-persona.is-alt {
+  --csp-band-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(245, 239, 230, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}

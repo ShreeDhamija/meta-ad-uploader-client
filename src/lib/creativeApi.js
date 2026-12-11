@@ -75,6 +75,13 @@ export const creativeApi = {
   runIngest: (productId, aiSelections) => request("/context/ingest", { method: "POST", body: { productId, aiSelections } }),
   getBranding: (clientId) => request(`/branding?clientId=${encodeURIComponent(clientId)}`),
   saveBranding: (body) => request("/branding", { method: "PUT", body }),
+  // Upload a logo file: { logoUrl (storage key, saved with the guidelines), logoPreviewUrl }.
+  uploadBrandLogo: (clientId, dataBase64) => request("/branding/logo", { method: "POST", body: { clientId, dataBase64 } }),
+  // Brand font: { name, hasFile, specimenPreviewUrl }. The font file (fontBase64) is sent only with licence consent.
+  uploadBrandFont: (body) => request("/branding/font", { method: "POST", body }),
+  deleteBrandFont: (clientId) => request(`/branding/font?clientId=${encodeURIComponent(clientId)}`, { method: "DELETE" }),
+  // Customer language snippets only: [{ quote, source }].
+  saveCustomerLanguage: (clientId, reviewLanguageSnippets) => request("/branding/language", { method: "PATCH", body: { clientId, reviewLanguageSnippets } }),
   getAssets: (productId) => request(`/products/${encodeURIComponent(productId)}/assets`),
   addAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets`, { method: "POST", body }),
   uploadAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets/upload`, { method: "POST", body }),
@@ -95,6 +102,11 @@ export const creativeApi = {
   saveMonthlyReviewNameFilter: (productId, value) => request("/monthly-review/name-filter", { method: "PUT", body: { productId, value } }),
   saveAdNameFilter: (productId, filter) => request("/insights/ad-name-filter", { method: "PATCH", body: { productId, filter } }),
   // Which of the account's ads belong to a product: { include: [], exclude: [], minSpend }.
+  savePackaging: (productId, packagingDescription) => request(`/products/${encodeURIComponent(productId)}/packaging`, { method: "PATCH", body: { packagingDescription } }),
+  // Customer reviews the brand imported: { count, withNames, averageRating, fileName, importedAt, sample }.
+  getReviews: (productId) => request(`/products/${encodeURIComponent(productId)}/reviews`),
+  importReviews: (productId, body) => request(`/products/${encodeURIComponent(productId)}/reviews`, { method: "PUT", body }),
+  deleteReviews: (productId) => request(`/products/${encodeURIComponent(productId)}/reviews`, { method: "DELETE" }),
   saveAdScope: (productId, scope) => request(`/products/${encodeURIComponent(productId)}/ad-scope`, { method: "PATCH", body: scope }),
   // Ads Meta itself flags for creative fatigue: { available, ads: [{ adId, message, url }] }.
   getFatigue: (productId) => request(`/insights/fatigue?productId=${encodeURIComponent(productId)}`),
@@ -104,6 +116,8 @@ export const creativeApi = {
   deleteLearning: (id) => request(`/learnings/${encodeURIComponent(id)}`, { method: "DELETE" }),
   runResearch: (productId, aiSelections) => request("/research/run", { method: "POST", body: { productId, aiSelections } }),
   getResearch: (productId) => request(`/research?productId=${encodeURIComponent(productId)}`),
+  // Per persona: share of spend, test status, and who Meta delivers its ads to.
+  getAudienceFit: (productId) => request(`/research/audience-fit?productId=${encodeURIComponent(productId)}`),
   expandPersona: (body) => request("/research/persona/expand", { method: "POST", body }),
   // Comments under the brand's own ads (Research → Ad comments).
   getAdComments: (productId) => request(`/ad-comments?productId=${encodeURIComponent(productId)}`),
@@ -122,7 +136,10 @@ export const creativeApi = {
   getReferenceAds: (productId) => request(`/generate/reference-ads?productId=${encodeURIComponent(productId)}`),
   getGenerated: (productId, offset = 0) => request(`/generate?productId=${encodeURIComponent(productId)}&offset=${offset}`),
   getGenerationHistory: (productId, kind, offset = 0) => request(`/generate/history?productId=${encodeURIComponent(productId)}&kind=${encodeURIComponent(kind)}&offset=${offset}`),
-  rateGenerated: (id, rating) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "POST", body: { rating } }),
+  getGeneratedOne: (productId, id) => request(`/generate?productId=${encodeURIComponent(productId)}&id=${encodeURIComponent(id)}`),
+  editGenerated: (id, note, includePair = false) => request(`/generate/${encodeURIComponent(id)}/edit`, { method: "POST", body: { note, includePair } }),
+  rateGenerated: (id, rating, note) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "POST", body: { rating, ...(note !== undefined ? { note } : {}) } }),
+  unrateGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "DELETE" }),
   downloadGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/download`, { binary: true }),
   deleteGenerated: (id) => request(`/generate/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getFormats: () => request("/generate/formats"),
@@ -134,6 +151,7 @@ export const creativeApi = {
   // Competitor tracker (Meta Ad Library). `filters` values are arrays or strings.
   getCompetitors: (clientId) => request(`/competitors?clientId=${encodeURIComponent(clientId)}`),
   searchCompetitors: (clientId, q) => request(`/competitors/search?clientId=${encodeURIComponent(clientId)}&q=${encodeURIComponent(q)}`),
+  getCompetitorSearchCounts: (clientId, q) => request(`/competitors/search/counts?clientId=${encodeURIComponent(clientId)}&q=${encodeURIComponent(q)}`),
   addCompetitor: (body) => request("/competitors", { method: "POST", body }),
   updateCompetitor: (linkId, body) => request(`/competitors/${encodeURIComponent(linkId)}`, { method: "PATCH", body }),
   removeCompetitor: (linkId) => request(`/competitors/${encodeURIComponent(linkId)}`, { method: "DELETE" }),
@@ -146,12 +164,12 @@ export const creativeApi = {
   getCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}?clientId=${encodeURIComponent(clientId)}`),
   getCompetitorAdVideo: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/video?clientId=${encodeURIComponent(clientId)}`),
   prepareCompetitorReference: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/reference`, { method: "POST", body: { clientId } }),
-  getCompetitorMatrix: (clientId) => request(`/competitors/matrix?clientId=${encodeURIComponent(clientId)}`),
+  getCompetitorMatrix: (clientId, by) => request(`/competitors/matrix?clientId=${encodeURIComponent(clientId)}${by ? `&by=${encodeURIComponent(by)}` : ""}`),
   starCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/star`, { method: "POST", body: { clientId } }),
   unstarCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/star?clientId=${encodeURIComponent(clientId)}`, { method: "DELETE" }),
   analyzeCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/analyze`, { method: "POST", body: { clientId } }),
   runWeekly: (clientId, aiSelections) => request("/weekly/run", { method: "POST", body: { clientId, aiSelections } }),
-  getWeekly: (clientId) => request(`/weekly?clientId=${encodeURIComponent(clientId)}`),
+  getWeekly: (clientId, limit) => request(`/weekly?clientId=${encodeURIComponent(clientId)}${limit ? `&limit=${limit}` : ""}`),
   approveIdea: (ideaId) => request(`/weekly/ideas/${encodeURIComponent(ideaId)}/approve`, { method: "POST" }),
   setIdeaStatus: (ideaId, status) => request(`/weekly/ideas/${encodeURIComponent(ideaId)}/status`, { method: "POST", body: { status } }),
   generateBrief: (ideaId, productId, aiSelections) =>

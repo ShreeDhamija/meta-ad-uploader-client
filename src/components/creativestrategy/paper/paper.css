@@ -1,0 +1,4462 @@
+/*
+ * Creative Strategy "paper" look
+ *
+ * A calm, card-on-canvas design: beige page, white 24px-radius cards, large
+ * tight titles, 16px body copy and generous padding. Everything here is new
+ * (`csp-` classes) or scoped to [data-cs-theme="paper"], so the classic look
+ * is untouched. To move another tab over, build it from the pieces in
+ * section 5 and add its key to PAPER_NATIVE_TABS in CreativeStrategyLayout.
+ *
+ * 1. Tokens            4. Page (top bar, header, sheet)   7. Top bar controls and menus
+ * 2. Look switch       5. Building blocks                 8. Insights
+ * 3. Navigation panel  6. Weekly Strategy board           9. Ad panel
+ */
+
+/* ── 1. Tokens ─────────────────────────────────────────────────────────────── */
+/* .csp-scope carries the same tokens to panels rendered outside the app root. */
+.creative-strategy,
+.csp-scope {
+  --csp-canvas: #f4f3ee;
+  --csp-surface: #ffffff;
+  --csp-panel: #faf9f6;
+  --csp-wash: #f6f5f1;
+  --csp-ink: #26211c;
+  --csp-ink-70: rgba(38, 33, 28, 0.7);
+  --csp-ink-60: rgba(38, 33, 28, 0.6);
+  --csp-ink-45: rgba(38, 33, 28, 0.45);
+  --csp-body: #6a6d78;
+  --csp-line: rgba(0, 0, 0, 0.1);
+  --csp-tint: rgba(38, 33, 28, 0.06);
+  --csp-tint-strong: rgba(38, 33, 28, 0.1);
+  /* The theme colour: selection, approval and outlined actions. */
+  --csp-accent: #684d95;
+  --csp-accent-hover: #563f7b;
+  --csp-accent-soft: rgba(104, 77, 149, 0.1);
+  --csp-tip: #905910;
+  --csp-danger: #c2410c;
+  --csp-radius-sm: 8px;
+  --csp-radius-md: 12px;
+  --csp-radius-lg: 24px;
+  --csp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/*
+ * Colours that used to be written out rule by rule. These are the same light
+ * values; dark.css points them elsewhere. Also on <body>, so every popup
+ * rendered outside the app root can read them.
+ */
+.creative-strategy,
+.csp-scope,
+body[data-cs-theme] {
+  /* Channels, used as rgba(var(--…), alpha). */
+  --csp-ink-rgb: 38, 33, 28;        /* hairlines, tints, quiet text */
+  --csp-shade-rgb: 0, 0, 0;         /* fills that darken what is under them */
+  --csp-shadow-rgb: 38, 33, 28;     /* drop shadows and the scrim */
+  --csp-surface-rgb: 255, 255, 255; /* see-through surface fills */
+  --csp-on-ink-rgb: 255, 255, 255;
+  --csp-accent-rgb: 104, 77, 149;
+  --csp-danger-rgb: 194, 65, 12;
+  --csp-good-rgb: 28, 138, 76;
+  /* Layers above a card. */
+  --csp-pop: #fff;    /* menus, popovers, dialogs, the ad panel */
+  --csp-raised: #fff; /* raised buttons, the selected segment */
+  --csp-field: #fff;  /* inputs */
+  --csp-field-line: rgba(0, 0, 0, 0.1);        /* an input's border */
+  --csp-field-line-hover: rgba(0, 0, 0, 0.22);
+  /* Text on a filled control. */
+  --csp-on-ink: #fff;
+  --csp-on-accent: #fff;
+  /* Text and tag colours. */
+  --csp-prose: #3a3631;
+  --csp-accent-ink: #4a3470;
+  --csp-accent-deep: #3f2f60;
+  --csp-good-ink: #166534;
+  --csp-good-bg: #dff3e4;
+  --csp-bad-ink: #b42318;
+  --csp-bad-bg: #fbe6df;
+  --csp-danger-ink: #9a2c0b;
+  --csp-warn-ink: #8a4b08;
+  --csp-warn-bg: #fbf0cc;
+}
+
+.creative-strategy[data-cs-theme="paper"] {
+  --cs-canvas: var(--csp-canvas);
+  height: 100vh;
+  overflow: hidden;
+  color: var(--csp-ink);
+  background: var(--csp-canvas);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 260ms ease;
+}
+
+/* One canvas for every tab (the neutral off-white). */
+
+/* The page behind the app (seen on overscroll) matches the canvas. */
+body[data-cs-theme="paper"],
+html:has(body[data-cs-theme="paper"]) {
+  background-color: #f4f3ee;
+  background-image: none;
+}
+
+/*
+ * The app resets every focused button's border and shadow to grey. New
+ * controls keep their own: each sets --csp-bc (border) and --csp-sh (shadow)
+ * and this restores them on focus, with a visible ring for keyboard users.
+ */
+html body #root .creative-strategy button[class*="csp-"]:focus,
+html body #root .creative-strategy button[class*="csp-"]:focus-visible {
+  border-color: var(--csp-bc, transparent) !important;
+  box-shadow: var(--csp-sh, none) !important;
+}
+
+html body #root .creative-strategy button[class*="csp-"]:focus-visible {
+  outline: 2px solid var(--csp-accent) !important;
+  outline-offset: 2px;
+}
+
+/* ── 2. Look switch (shown in both sidebars) ──────────────────────────────── */
+.csp-theme {
+  position: relative;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(var(--csp-ink-rgb), 0.07);
+}
+
+.csp-theme__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: var(--csp-raised);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.csp-theme[data-value="classic"] .csp-theme__thumb {
+  transform: translateX(100%);
+}
+
+.csp-theme__option {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  color: rgba(var(--csp-ink-rgb), 0.55);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 160ms ease;
+}
+
+.csp-theme__option svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-theme__option:hover,
+.csp-theme__option[aria-pressed="true"] {
+  color: #26211c;
+}
+
+.csp-theme__option[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+/* ── 3. Navigation panel ──────────────────────────────────────────────────── */
+.csp-nav {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  width: 260px;
+  height: calc(100vh - 24px);
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px;
+  padding: 12px;
+  border: 1px solid #fff;
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-panel);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.02), 0 1px 12px rgba(0, 0, 0, 0.06), 0 0 1px rgba(0, 0, 0, 0.32);
+  transition: width 220ms var(--csp-ease);
+}
+
+.csp-nav.is-compact {
+  width: 70px;
+  padding: 12px 10px;
+}
+
+.csp-nav__brand {
+  display: flex;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px 0 6px;
+}
+
+.csp-nav__brand img {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.csp-nav__brand strong {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-nav.is-compact .csp-nav__brand {
+  justify-content: center;
+  padding: 0;
+}
+
+.csp-nav__launcher {
+  display: flex;
+  width: 100%;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: var(--csp-tint);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-nav__launcher:hover {
+  color: var(--csp-ink);
+  background: var(--csp-tint-strong);
+}
+
+.csp-nav__launcher svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.csp-nav.is-compact .csp-nav__launcher {
+  justify-content: center;
+  padding: 0;
+}
+
+.csp-nav__list {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  margin-right: -4px;
+  padding: 4px 4px 4px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.csp-nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csp-nav__heading {
+  padding: 0 10px 4px;
+  color: var(--csp-ink-45);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+/* The hover highlight: one element that glides to the hovered tab. */
+.csp-nav__glider {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  left: 0;
+  z-index: 0;
+  border-radius: 10px;
+  background: rgba(var(--csp-ink-rgb), 0.055);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 220ms var(--csp-ease), height 220ms var(--csp-ease), opacity 160ms ease;
+}
+
+.csp-nav__glider.is-on {
+  opacity: 1;
+}
+
+.csp-nav__glider.is-jump {
+  transition: opacity 160ms ease;
+}
+
+.csp-nav__item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.csp-nav__item:hover {
+  color: var(--csp-ink);
+}
+
+.csp-nav__item.is-active {
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.09);
+  font-weight: 600;
+}
+
+.csp-nav__icon {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.csp-nav__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.csp-nav__item.is-active .csp-nav__icon {
+  color: var(--csp-accent);
+}
+
+.csp-nav__label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-nav__dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5484d;
+  box-shadow: 0 0 0 2px var(--csp-panel);
+}
+
+.csp-nav__tag {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--csp-bad-ink);
+  background: rgba(229, 72, 77, 0.12);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.csp-nav.is-compact .csp-nav__list {
+  gap: 8px;
+}
+
+.csp-nav.is-compact .csp-nav__group + .csp-nav__group {
+  padding-top: 8px;
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-nav.is-compact .csp-nav__item {
+  height: 40px;
+  justify-content: center;
+  padding: 0;
+}
+
+.csp-nav__footer {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.csp-nav__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px 2px 6px;
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-nav__user img {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.csp-nav__user > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-nav__square {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-nav__square:hover {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-nav__square svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ── 4. Page ──────────────────────────────────────────────────────────────── */
+.csp-main {
+  display: flex;
+  min-width: 0;
+  height: 100vh;
+  flex: 1;
+  flex-direction: column;
+}
+
+.creative-strategy .csp-topbar {
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 16px 40px 10px 28px;
+}
+
+.csp-stage {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.csp-page {
+  width: 100%;
+  padding: 0 40px 72px 28px;
+}
+
+.csp-page.is-fixed {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  padding-bottom: 24px;
+}
+
+/* Redesigned tabs keep a readable measure on very wide screens. */
+.csp-main.is-native .csp-topbar,
+.csp-main.is-native .csp-page {
+  max-width: 1360px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* Generate is a workspace: it uses the whole window. */
+.creative-strategy[data-cs-tab="generate"] .csp-main.is-native .csp-topbar,
+.creative-strategy[data-cs-tab="generate"] .csp-main.is-native .csp-page {
+  max-width: none;
+}
+
+.csp-page.is-fixed > .csp-fill {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.csp-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+  padding: 28px 0 28px;
+}
+
+.csp-header.is-fixed {
+  flex-shrink: 0;
+  align-items: center;
+  padding: 10px 40px 18px 28px;
+}
+
+.csp-title {
+  color: var(--csp-ink);
+  font-size: clamp(31px, 3.5vw, 42px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.csp-header.is-fixed .csp-title {
+  font-size: 28px;
+}
+
+.csp-lede {
+  max-width: 640px;
+  margin-top: 14px;
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.csp-header.is-fixed .csp-lede {
+  max-width: 820px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.csp-header__actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* Tabs not yet redesigned keep their own layout inside one white sheet. */
+.csp-sheet {
+  padding: 32px;
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+}
+
+.csp-page.is-fixed .csp-sheet {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Existing controls, restyled to sit on the canvas. */
+.creative-strategy[data-cs-theme="paper"] button.cs-pill-control {
+  height: 44px;
+  min-height: 44px;
+  border-color: transparent !important;
+  border-radius: 14px;
+  box-shadow: none;
+  font-size: 14px;
+}
+
+.creative-strategy[data-cs-theme="paper"] .cs-compact-control {
+  border-color: transparent !important;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+html body #root .creative-strategy[data-cs-theme="paper"] button.cs-pill-control:focus,
+html body #root .creative-strategy[data-cs-theme="paper"] button.cs-pill-control:focus-visible,
+html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-control:focus,
+html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-control:focus-visible {
+  border-color: transparent !important;
+}
+
+/* ── 5. Building blocks ───────────────────────────────────────────────────── */
+.csp-card {
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+}
+
+.csp-eyebrow {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.csp-btn {
+  --csp-bc: transparent;
+  display: inline-flex;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--csp-bc);
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+
+.csp-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.csp-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.csp-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.csp-btn.is-large {
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+
+.csp-btn.is-small {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.csp-btn.is-primary {
+  color: var(--csp-on-ink);
+  background: var(--csp-ink);
+}
+
+.csp-btn.is-primary:hover:not(:disabled) {
+  background: #000;
+}
+
+.csp-btn.is-accent {
+  color: var(--csp-on-accent);
+  background: var(--csp-accent);
+}
+
+.csp-btn.is-accent:hover:not(:disabled) {
+  background: var(--csp-accent-hover);
+}
+
+.csp-btn.is-outline {
+  --csp-bc: var(--csp-accent);
+  color: var(--csp-accent);
+}
+
+.csp-btn.is-outline:hover:not(:disabled) {
+  background: var(--csp-accent-soft);
+}
+
+.csp-btn.is-quiet {
+  color: var(--csp-ink-70);
+}
+
+.csp-btn.is-quiet:hover:not(:disabled),
+.csp-btn.is-quiet.is-on {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-btn__count {
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--csp-on-accent);
+  background: var(--csp-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.csp-icon-btn {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-45);
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease, transform 200ms var(--csp-ease);
+}
+
+.csp-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.csp-icon-btn:hover:not(:disabled) {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-icon-btn:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* Filter pills: tinted at rest, ink when selected. */
+.csp-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.csp-pill {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(var(--csp-shade-rgb), 0.07);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-pill > span {
+  color: var(--csp-ink-45);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-pill:hover {
+  background: rgba(var(--csp-shade-rgb), 0.11);
+}
+
+.csp-pill.is-active {
+  color: var(--csp-on-ink);
+  background: rgba(var(--csp-ink-rgb), 0.92);
+}
+
+.csp-pill.is-active > span {
+  color: rgba(var(--csp-on-ink-rgb), 0.62);
+}
+
+.csp-select {
+  --csp-bc: var(--csp-field-line);
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--csp-bc);
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: var(--csp-field);
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.csp-select:hover {
+  --csp-bc: var(--csp-field-line-hover);
+}
+
+.csp-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.csp-banner svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.csp-banner.is-info {
+  color: var(--csp-accent-deep);
+  background: rgba(var(--csp-accent-rgb), 0.12);
+}
+
+.csp-banner.is-error {
+  color: var(--csp-danger-ink);
+  background: rgba(var(--csp-danger-rgb), 0.12);
+}
+
+/* Empty state: a soft tinted block with a large, plain message. */
+.csp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 64px 24px;
+  border-radius: 32px;
+  background: rgba(var(--csp-shade-rgb), 0.05);
+  text-align: center;
+}
+
+.csp-empty > svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 6px;
+  color: var(--csp-ink-45);
+}
+
+.csp-empty h3 {
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 29px;
+  letter-spacing: -0.03em;
+}
+
+.csp-empty p {
+  max-width: 440px;
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.csp-empty__action {
+  margin-top: 14px;
+}
+
+.csp-skel {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(var(--csp-ink-rgb), 0.06) 25%, rgba(var(--csp-ink-rgb), 0.11) 37%, rgba(var(--csp-ink-rgb), 0.06) 63%);
+  background-size: 400% 100%;
+  animation: csp-shimmer 1.4s ease infinite;
+}
+
+@keyframes csp-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+@keyframes csp-reveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csp-skel { animation: none; }
+  .csp-nav__glider,
+  .csp-theme__thumb { transition: none; }
+}
+
+
+/* ── 6. Weekly Strategy board ─────────────────────────────────────────────── */
+/* The week at a glance: review progress, run times, model choices. */
+.csp-week {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) auto auto;
+  align-items: center;
+  gap: 16px 40px;
+  padding: 24px 28px;
+}
+
+.csp-week__count {
+  margin-top: 4px;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 29px;
+  letter-spacing: -0.02em;
+}
+
+.csp-progress__bar {
+  max-width: 440px;
+  height: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-progress__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--csp-accent);
+  transition: width 500ms var(--csp-ease);
+}
+
+.csp-week__facts {
+  display: flex;
+  gap: 36px;
+  margin: 0;
+}
+
+.csp-week__facts dt {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-week__facts dd {
+  margin: 2px 0 0;
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.csp-week__facts dd small {
+  display: block;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.csp-week__note {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid var(--csp-line);
+  color: var(--csp-body);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Model choices, opened from the strip above. */
+.csp-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 16px;
+  animation: csp-reveal 180ms var(--csp-ease);
+}
+
+.csp-models .cs-run-models,
+.csp-settings .cs-run-models {
+  border: 0;
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.045);
+}
+
+.csp-models .cs-run-models > summary,
+.csp-settings .cs-run-models > summary {
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.csp-models .cs-run-models > summary > span:last-child,
+.csp-settings .cs-run-models > summary > span:last-child {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
+/* Pinned filter row. Cards fade out under it instead of meeting a hard edge. */
+.csp-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 12px;
+  background: var(--csp-canvas);
+  transition: background-color 260ms ease;
+}
+
+.csp-toolbar::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 12px;
+  background: linear-gradient(var(--csp-canvas), transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.csp-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 20px 24px;
+  animation: csp-reveal 180ms var(--csp-ease);
+}
+
+.csp-filters__foot {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+/* Secondary filter (concept type, section jump): quiet chips, white when selected. */
+.csp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.csp-chip {
+  display: inline-flex;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-chip > i {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--csp-ink-45);
+}
+
+.csp-chip.tier-iteration > i { background: #3b6fe0; }
+.csp-chip.tier-format_transformation > i { background: #7c4ddb; }
+.csp-chip.tier-inspired > i { background: #d6418a; }
+.csp-chip.tier-big_swing > i { background: #d99a12; }
+.csp-chip.tier-net_new > i { background: #1aa394; }
+
+.csp-chip > span {
+  color: var(--csp-ink-45);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-chip:hover {
+  color: var(--csp-ink);
+  background: rgba(var(--csp-shade-rgb), 0.06);
+}
+
+.csp-chip.is-empty:not(.is-active) {
+  color: var(--csp-ink-45);
+}
+
+.csp-chip.is-active {
+  --csp-sh: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.08), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.05);
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: var(--csp-sh);
+  font-weight: 600;
+}
+
+.csp-weekly > .csp-chips {
+  margin: 2px 0 28px -4px;
+}
+
+.csp-week + .csp-weekly__board,
+.csp-models + .csp-weekly__board {
+  margin-top: 24px;
+}
+
+/* A group of concepts: a heading on the canvas, then a masonry of cards. */
+.csp-wgroup + .csp-wgroup {
+  margin-top: 44px;
+}
+
+.csp-wgroup__head {
+  margin-bottom: 16px;
+}
+
+.csp-wgroup__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 29px;
+  letter-spacing: -0.02em;
+}
+
+.csp-wgroup__head h2 > span {
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: rgba(var(--csp-shade-rgb), 0.07);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-wgroup__head p {
+  max-width: 72ch;
+  margin-top: 4px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+/* Weekly: "Built on your ads" / "Fresh concepts to test" as tabs on the canvas. */
+.csp-wtabs {
+  margin: 8px 0 14px;
+}
+
+.csp-wtabs__list {
+  display: flex;
+  gap: 28px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--csp-line);
+  scrollbar-width: none;
+}
+
+.csp-wtabs__list::-webkit-scrollbar {
+  display: none;
+}
+
+.csp-wtabs__tab {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 14px;
+  border: 0;
+  color: var(--csp-ink-45);
+  background: transparent;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 27px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+/* Drawn with a pseudo-element so the app-wide button focus rule can't recolour it. */
+.csp-wtabs__tab::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: transparent;
+  content: "";
+  transition: background-color 150ms ease;
+}
+
+.csp-wtabs__tab:hover {
+  color: var(--csp-ink-70);
+}
+
+.csp-wtabs__tab.is-active {
+  color: var(--csp-ink);
+}
+
+.csp-wtabs__tab.is-active::after {
+  background: var(--csp-ink);
+}
+
+.csp-wtabs__tab > span {
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: rgba(var(--csp-shade-rgb), 0.07);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-wtabs__tab:not(.is-active) > span {
+  color: var(--csp-ink-45);
+  background: rgba(var(--csp-shade-rgb), 0.05);
+}
+
+.csp-wtabs__hint {
+  max-width: 72ch;
+  margin-top: 12px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+/* One week of concepts: a dated rule, then its masonry. Newest week first. */
+.csp-wweek + .csp-wweek {
+  margin-top: 44px;
+}
+
+.csp-wweek__rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.csp-wweek__rule h3 {
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.csp-wweek__count {
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--csp-ink-60);
+  background: rgba(var(--csp-shade-rgb), 0.06);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-wmore {
+  display: flex;
+  justify-content: center;
+  margin-top: 40px;
+}
+
+.csp-wweek__rule > i {
+  flex: 1;
+  height: 1px;
+  margin-left: 4px;
+  background: rgba(var(--csp-ink-rgb), 0.16);
+}
+
+.csp-masonry {
+  display: grid;
+  grid-template-columns: repeat(var(--csp-cols, 2), minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.csp-masonry__col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* One concept: approve square, title and description, then facts. */
+.csp-concept {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 14px;
+  padding: 22px 14px 22px 22px;
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+  container-type: inline-size;
+  transition: box-shadow 200ms ease;
+}
+
+.csp-concept:hover,
+.csp-concept.is-open {
+  box-shadow: 0 10px 28px rgba(var(--csp-shadow-rgb), 0.07);
+}
+
+.csp-concept.is-approved {
+  box-shadow: inset 0 0 0 1.5px rgba(var(--csp-accent-rgb), 0.4);
+}
+
+.csp-concept.is-approved:hover,
+.csp-concept.is-approved.is-open {
+  box-shadow: inset 0 0 0 1.5px rgba(var(--csp-accent-rgb), 0.4), 0 10px 28px rgba(var(--csp-shadow-rgb), 0.07);
+}
+
+.csp-concept.is-skeleton {
+  grid-template-columns: 22px minmax(0, 1fr);
+  padding-right: 22px;
+  box-shadow: none;
+}
+
+.csp-concept.is-skeleton .csp-concept__body {
+  display: grid;
+  gap: 10px;
+}
+
+/* The approve control: an outlined square that fills when approved. */
+.csp-check {
+  --csp-bc: var(--csp-accent);
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+  padding: 0;
+  border: 2px solid var(--csp-bc);
+  border-radius: var(--csp-radius-sm);
+  color: transparent;
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.csp-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-check:hover:not(:disabled) {
+  color: var(--csp-accent);
+  background: var(--csp-accent-soft);
+}
+
+.csp-check:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.csp-check.is-checked {
+  color: var(--csp-on-accent);
+  background: var(--csp-accent);
+}
+
+.csp-check.is-checked:hover:not(:disabled) {
+  color: var(--csp-on-accent);
+  background: var(--csp-accent-hover);
+}
+
+.csp-check.is-busy {
+  color: var(--csp-accent);
+  background: transparent;
+}
+
+.csp-check:disabled {
+  cursor: default;
+}
+
+.csp-concept__body {
+  min-width: 0;
+}
+
+.csp-concept__summary {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csp-concept__title {
+  display: block;
+  color: var(--csp-ink);
+  font-size: 17px;
+  font-weight: 550;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+}
+
+.csp-concept.is-dismissed .csp-concept__title {
+  color: var(--csp-ink-60);
+}
+
+.csp-concept__desc {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--csp-body);
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.csp-concept.is-open .csp-concept__desc {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.csp-concept__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 14px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: var(--csp-tint);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.csp-tag.tier-iteration { color: #1e40af; background: #e3ecfb; }
+.csp-tag.tier-format_transformation { color: #5b21b6; background: #ece7fa; }
+.csp-tag.tier-inspired { color: #9d174d; background: #fbe6f0; }
+.csp-tag.tier-big_swing { color: var(--csp-warn-ink); background: var(--csp-warn-bg); }
+.csp-tag.tier-net_new { color: #115e59; background: #d5f3ec; }
+.csp-tag.is-video { color: #235b87; background: #e5f1fb; }
+.csp-tag.is-static { color: #65428b; background: #f0eaf9; }
+.csp-tag.is-good { color: var(--csp-good-ink); background: var(--csp-good-bg); }
+.csp-tag.is-warn { color: var(--csp-warn-ink); background: var(--csp-warn-bg); }
+.csp-tag.is-hot { color: #b0400e; background: #fde8d9; }
+.csp-tag.is-accent { color: var(--csp-accent-ink); background: rgba(var(--csp-accent-rgb), 0.14); }
+.csp-tag.is-outline { color: var(--csp-ink-60); background: transparent; box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.2); }
+
+.csp-tag svg {
+  width: 12px;
+  height: 12px;
+}
+
+.csp-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--csp-ink-70);
+  font-weight: 500;
+}
+
+.csp-flag svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-flag.is-busy {
+  color: var(--csp-accent);
+}
+
+/* The one-line note under a card's facts (the ad a concept builds on). */
+.csp-concept__tip {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  color: var(--csp-tip);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.csp-concept__tip svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.csp-concept__tip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-concept__actions {
+  display: flex;
+  align-items: center;
+  margin-top: -4px;
+}
+
+.csp-concept__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.csp-concept__detail {
+  grid-column: 1 / -1;
+  margin-top: 20px;
+  padding: 20px 8px 0 0;
+  border-top: 1px solid var(--csp-line);
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-why {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.csp-why > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.csp-why dt {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.csp-why dd {
+  margin: 0;
+  color: var(--csp-prose);
+  font-size: 14px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+/* In a narrow card the label sits above its text. */
+@container (max-width: 520px) {
+  .csp-why > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+.csp-concept__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.csp-concept__cta-spacer {
+  flex: 1;
+}
+
+/* Pieces shared with the classic card, restyled inside a paper card. */
+.csp-concept .cs-weekly-anchor {
+  margin-top: 20px;
+  padding: 10px 12px;
+  border-color: var(--csp-line);
+  border-radius: 14px;
+  color: var(--csp-ink);
+}
+
+.csp-concept .cs-weekly-anchor.is-link:hover {
+  border-color: var(--csp-accent);
+  background: var(--csp-accent-soft);
+}
+
+.csp-concept .cs-weekly-anchor__thumb {
+  width: 44px;
+  height: 44px;
+  background: var(--csp-wash);
+}
+
+.csp-concept .cs-weekly-anchor__label,
+.csp-concept .cs-weekly-anchor__meta {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
+.csp-concept .cs-weekly-anchor__name {
+  font-size: 14px;
+}
+
+.csp-concept .cs-weekly-statics {
+  margin-top: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+}
+
+.csp-concept .cs-weekly-static {
+  border-color: var(--csp-line);
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink-60);
+  background: var(--csp-wash);
+  font-size: 12.5px;
+}
+
+.csp-concept .cs-weekly-statics-note {
+  margin-top: 8px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
+.csp-concept .cs-weekly-brief-result {
+  gap: 16px;
+  margin-top: 20px;
+  padding: 20px 22px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--csp-prose);
+  background: var(--csp-wash);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.csp-concept__warnings {
+  margin-top: 20px;
+}
+
+/* ── 7. Top bar controls and menus ────────────────────────────────────────── */
+/* Account and product pickers: tinted pills, like the filter pills. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control {
+  width: auto;
+  min-width: 200px;
+  max-width: 320px;
+  height: 40px;
+  min-height: 40px;
+  gap: 10px;
+  padding: 0 14px 0 18px;
+  border-radius: 999px;
+  border-color: transparent !important;
+  color: var(--csp-ink-70);
+  background-color: rgba(var(--csp-surface-rgb), 0.78) !important;
+  box-shadow: var(--csp-card-sh);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:hover:not(:disabled),
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-state="open"] {
+  color: var(--csp-ink);
+  background-color: var(--csp-raised) !important;
+  box-shadow: var(--csp-raise);
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:disabled,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-disabled] {
+  border-color: transparent !important;
+  color: var(--csp-ink-45) !important;
+  background-color: rgba(var(--csp-surface-rgb), 0.4) !important;
+  box-shadow: var(--csp-card-ring);
+  opacity: 1;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control[data-placeholder] {
+  color: var(--csp-ink-60);
+}
+
+/* Job history and cost: the same pill. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control {
+  min-width: 0;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px 0 16px;
+  border-radius: 999px;
+  border-color: transparent !important;
+  color: var(--csp-ink-70);
+  background: rgba(var(--csp-surface-rgb), 0.78) !important;
+  box-shadow: var(--csp-card-sh);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control:hover,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control[aria-expanded="true"] {
+  color: var(--csp-ink);
+  background: var(--csp-raised) !important;
+  box-shadow: var(--csp-raise);
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-error {
+  color: var(--csp-danger-ink);
+  background: rgba(var(--csp-danger-rgb), 0.14) !important;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success {
+  color: var(--csp-good-ink);
+  background: rgba(22, 163, 74, 0.16) !important;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control .uppercase {
+  font-size: 12.5px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* Their panels: white, rounded, no border, fade in. */
+.creative-strategy[data-cs-theme="paper"] #cs-job-history,
+.creative-strategy[data-cs-theme="paper"] .cs-cost-popup {
+  margin-top: 10px;
+  padding: 20px;
+  border: 0;
+  border-radius: 24px;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+  animation: csp-fade 140ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history h2 {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+@keyframes csp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/*
+ * Dropdown menus open outside the app root, so these are scoped by <body>.
+ * Compact and soft, after the Inspiration filter menus: 4px inset, 10px rows.
+ */
+body[data-cs-theme="paper"] .cs-select-content {
+  border: 0;
+  border-radius: 14px;
+  color: #26211c;
+  background-color: #fff;
+  box-shadow: 0 12px 32px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.07);
+}
+
+body[data-cs-theme="paper"] .cs-select-content[role="listbox"] {
+  padding: 0;
+}
+
+body[data-cs-theme="paper"] .cs-select-content [role="option"] {
+  min-height: 0;
+  margin: 0;
+  padding: 7px 10px !important;
+  border-radius: 10px !important;
+  color: #26211c;
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+body[data-cs-theme="paper"] .cs-select-content [role="option"] + [role="option"] {
+  margin-top: 1px;
+}
+
+body[data-cs-theme="paper"] .cs-select-content [role="option"][data-state="checked"] {
+  background-color: rgba(104, 77, 149, 0.1);
+  font-weight: 600;
+}
+
+body[data-cs-theme="paper"] .cs-select-content [role="option"]:hover,
+body[data-cs-theme="paper"] .cs-select-content [role="option"]:focus,
+body[data-cs-theme="paper"] .cs-select-content [role="option"][data-highlighted] {
+  background-color: rgba(38, 33, 28, 0.06) !important;
+}
+
+body[data-cs-theme="paper"] .cs-select-content .cs-select-group-label {
+  padding: 8px 10px 4px;
+  color: rgba(38, 33, 28, 0.5);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* The account and product menus: the same spacing with larger type. */
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg {
+  min-width: 260px;
+  border-radius: 18px;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg[role="listbox"] {
+  padding: 2px;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"] {
+  padding: 10px 12px !important;
+  border-radius: 12px !important;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-state="checked"] {
+  font-weight: 600;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
+  padding: 8px 12px 6px;
+  color: rgba(38, 33, 28, 0.55);
+  font-size: 12.5px;
+}
+
+/* ── 8. Insights ──────────────────────────────────────────────────────────── */
+/* The "Updated …" line under a header button. */
+.csp-header__actions p {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+/* Headline numbers: one white tile each. */
+.csp-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.csp-stat {
+  min-width: 0;
+  padding: 22px 24px 24px;
+}
+
+.csp-stat dt {
+  overflow: hidden;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-stat dd {
+  margin: 12px 0 0;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: clamp(23px, 2.0vw, 30px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-stat > .csp-skel {
+  display: block;
+}
+
+.csp-caption {
+  margin-top: 12px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-muted {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.csp-subhead {
+  margin-bottom: 10px;
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+}
+
+.csp-tagrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.csp-tagrow .csp-tag {
+  white-space: normal;
+}
+
+/* Facts on one line, separated by dots. */
+.csp-factline {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-factline > span + span::before {
+  margin: 0 8px;
+  color: var(--csp-ink-45);
+  content: "·";
+}
+
+/* Jump row: stays on one line and scrolls sideways when it runs out of room. */
+.csp-insights .csp-toolbar {
+  flex-wrap: nowrap;
+  margin-top: 12px;
+}
+
+.csp-chips.is-nav {
+  min-width: 0;
+  flex: 1;
+  flex-wrap: nowrap;
+  margin-left: -4px;
+  padding: 3px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.csp-chips.is-nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* Ad scope, model choices and coverage, opened from the toolbar. */
+.csp-settings {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 8px;
+  padding: 24px 28px 26px;
+  animation: csp-reveal 180ms var(--csp-ease);
+}
+
+.csp-settings .csp-muted {
+  max-width: 84ch;
+}
+
+.csp-settings .cs-run-models + .csp-muted {
+  margin-top: 10px;
+}
+
+.csp-settings .cs-monthly-filter-button {
+  height: 40px;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(var(--csp-shade-rgb), 0.07);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-settings .cs-monthly-filter-button:hover:not(:disabled) {
+  background: rgba(var(--csp-shade-rgb), 0.11);
+}
+
+.csp-settings .cs-monthly-filter-button strong {
+  color: var(--csp-ink);
+}
+
+.csp-settings .cs-monthly-filter-button + span {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
+/* Sections: a heading on the canvas, then cards. */
+.csp-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 60px;
+  margin-top: 28px;
+}
+
+.csp-sections:empty {
+  display: none;
+}
+
+.csp-insights > .csp-empty,
+.csp-insights .csp-settings + .csp-empty,
+.csp-insights .csp-toolbar + .csp-empty {
+  margin-top: 16px;
+}
+
+.csp-section {
+  min-width: 0;
+  scroll-margin-top: 84px;
+}
+
+.csp-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 32px;
+  margin-bottom: 18px;
+}
+
+.csp-section__head h2 {
+  color: var(--csp-ink);
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 31px;
+  letter-spacing: -0.025em;
+}
+
+.csp-section__head p {
+  max-width: 74ch;
+  margin-top: 6px;
+  color: var(--csp-ink-60);
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.csp-section__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.csp-section__card {
+  padding: 28px;
+}
+
+.csp-section .cs-intel-thumbnail {
+  background: rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-section .cs-intel-thumbnail.is-empty {
+  color: var(--csp-ink-45);
+}
+
+/* Rows in one card, separated by hairlines. */
+.csp-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.csp-item + .csp-item,
+.csp-hooks > li + li,
+.csp-item__skeleton + .csp-item__skeleton {
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-item__head {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 24px 24px 24px 28px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  transition: background-color 160ms ease;
+}
+
+.csp-item__head:hover,
+.csp-item.is-open > .csp-item__head {
+  background: rgba(var(--csp-ink-rgb), 0.02);
+}
+
+.csp-item__head > .cs-intel-thumbnail {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 14px;
+}
+
+.csp-item__main {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-item__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--csp-ink);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 23px;
+  letter-spacing: -0.01em;
+}
+
+.csp-item__desc {
+  display: block;
+  max-width: 80ch;
+  margin-top: 6px;
+  color: var(--csp-body);
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.csp-item__main > .csp-factline {
+  margin-top: 12px;
+}
+
+/* Share of spend: a figure and a thin meter on the right of the row. */
+.csp-item__share {
+  display: flex;
+  width: 116px;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.csp-item__share strong {
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 25px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-item__share small {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.csp-meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--csp-accent);
+}
+
+.csp-item__chevron {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--csp-ink-45);
+  transition: transform 200ms var(--csp-ease);
+}
+
+.csp-item.is-open .csp-item__chevron {
+  transform: rotate(180deg);
+}
+
+.csp-item__detail {
+  display: grid;
+  gap: 22px;
+  padding: 6px 28px 28px;
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-item__skeleton {
+  display: grid;
+  gap: 10px;
+  padding: 24px 28px;
+}
+
+/* One ad behind a row: a soft tile that opens the ad panel. */
+.csp-adtiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+}
+
+.csp-adtile {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(var(--csp-ink-rgb), 0.04);
+  text-align: left;
+  transition: background-color 150ms ease;
+}
+
+.csp-adtile.is-button:hover {
+  background: rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-adtile > .cs-intel-thumbnail {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 10px;
+}
+
+.csp-adtile__main {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-adtile__name {
+  display: block;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-adtile .csp-factline {
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.csp-adtile__arrow,
+.csp-hook__arrow {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+}
+
+/* Top hooks: numbered quotes. */
+.csp-hook {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px 18px 28px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  transition: background-color 160ms ease;
+}
+
+.csp-hook:hover {
+  background: rgba(var(--csp-ink-rgb), 0.025);
+}
+
+.csp-hook__index {
+  width: 24px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-hook__main {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-hook__quote {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.csp-hook__main > .csp-factline {
+  margin-top: 4px;
+}
+
+.csp-more {
+  margin-top: 10px;
+}
+
+/* Top performers: the existing strip and filters, restyled for the canvas. */
+.csp-section .cs-top-summary {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+.csp-section .cs-top-arrow {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  cursor: pointer;
+}
+
+.csp-section .cs-top-arrow:hover:not(:disabled) {
+  background: var(--csp-raised);
+  box-shadow: 0 2px 10px rgba(var(--csp-shadow-rgb), 0.14);
+  transform: none;
+}
+
+.csp-section .cs-top-arrow:disabled {
+  cursor: default;
+}
+
+.csp-section .cs-top-controls {
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.csp-section .cs-top-search {
+  max-width: 280px;
+}
+
+.csp-section .cs-top-search > svg {
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  color: var(--csp-ink-45);
+}
+
+.csp-section .cs-top-search input.cs-research-input {
+  min-height: 40px;
+  padding: 0 36px 0 38px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(var(--csp-shade-rgb), 0.07) !important;
+  box-shadow: none;
+  font-size: 14px;
+}
+
+.csp-section .cs-top-search input.cs-research-input:focus {
+  background: var(--csp-field) !important;
+  box-shadow: 0 0 0 2px var(--csp-accent);
+}
+
+.csp-section .cs-top-search input.cs-research-input::placeholder {
+  color: var(--csp-ink-45);
+}
+
+.csp-section .cs-weekly-switcher {
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.csp-section .cs-weekly-switcher__item,
+.csp-section .cs-weekly-switcher.is-compact .cs-weekly-switcher__item {
+  height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.csp-section .cs-weekly-switcher__item span {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  color: var(--csp-ink-45);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item:hover {
+  color: var(--csp-ink);
+  background: rgba(var(--csp-shade-rgb), 0.06);
+  transform: none;
+}
+
+html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.is-active {
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.08), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.05) !important;
+  font-weight: 600;
+}
+
+.creative-strategy .csp-section button.cs-weekly-filter-select,
+.creative-strategy .csp-section button.cs-weekly-filter-select.cs-top-sort {
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  gap: 8px;
+  padding: 0 14px;
+  border-color: transparent !important;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background-color: rgba(var(--csp-shade-rgb), 0.07) !important;
+  box-shadow: none;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:focus,
+html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:focus-visible {
+  border-color: transparent !important;
+}
+
+.csp-section .cs-weekly-clear {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-accent);
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.csp-section .cs-top-strip {
+  gap: 12px;
+  padding: 4px 4px 26px;
+}
+
+.csp-section .cs-top-card {
+  width: 228px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--csp-ink);
+  box-shadow: none;
+  transition: box-shadow 200ms ease;
+}
+
+.csp-section .cs-top-card.is-clickable {
+  cursor: pointer;
+}
+
+.csp-section .cs-top-card.is-clickable:hover {
+  box-shadow: 0 6px 16px rgba(var(--csp-shadow-rgb), 0.1);
+}
+
+.csp-section .cs-top-card__media {
+  background: #26211c;
+}
+
+.csp-section .cs-top-card__rank {
+  border: 0;
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+}
+
+.csp-section .cs-top-card__format {
+  padding: 3px 9px;
+  font-size: 11px;
+  text-transform: none;
+}
+
+.csp-section .cs-top-card__body {
+  gap: 12px;
+  padding: 14px 16px 18px;
+}
+
+.csp-section .cs-top-card__name {
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.csp-section .cs-top-card__headline > div {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(var(--csp-ink-rgb), 0.045);
+}
+
+.csp-section .cs-top-card__headline span {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.csp-section .cs-top-card__headline strong {
+  color: var(--csp-ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.csp-section .cs-top-card__headline > div.is-good { background: #e3f3e7; }
+.csp-section .cs-top-card__headline > div.is-good strong { color: var(--csp-good-ink); }
+.csp-section .cs-top-card__headline > div.is-bad { background: #fbe9e4; }
+.csp-section .cs-top-card__headline > div.is-bad strong { color: var(--csp-bad-ink); }
+
+.csp-section .cs-top-card__sub {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
+.csp-section .cs-top-card__stats,
+.csp-section .cs-top-card__chart {
+  padding-top: 12px;
+  border-top-color: var(--csp-line);
+}
+
+.csp-section .cs-top-card__stats {
+  gap: 10px 6px;
+}
+
+.csp-section .cs-top-stat span,
+.csp-section .cs-top-card__chart > span {
+  color: var(--csp-ink-45);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.csp-section .cs-top-stat strong {
+  color: var(--csp-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.csp-section .cs-top-stat.is-muted strong {
+  color: rgba(var(--csp-ink-rgb), 0.3);
+  font-weight: 500;
+}
+
+.csp-section .cs-top-card__chart-empty {
+  color: var(--csp-ink-45);
+  background: rgba(var(--csp-ink-rgb), 0.04);
+}
+
+.csp-section .cs-top-age__band b { color: var(--csp-ink-70); }
+.csp-section .cs-top-age__band em { color: var(--csp-ink-45); }
+.csp-section .cs-top-age__band i { background: rgba(var(--csp-accent-rgb), 0.5); }
+.csp-section .cs-top-age__band:hover i { background: var(--csp-accent); }
+
+/* Funnel balance. */
+.csp-section .cs-intel-funnel-bar {
+  height: 14px;
+  background: rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-section .cs-intel-funnel-breakdown {
+  gap: 6px;
+  margin-top: 14px;
+  overflow: visible;
+  border-radius: 0;
+}
+
+.csp-section .cs-intel-funnel-segment {
+  padding: 18px 10px;
+  border-radius: 16px;
+}
+
+.csp-section .cs-intel-funnel-segment strong {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 27px;
+  letter-spacing: -0.02em;
+}
+
+.csp-section .cs-intel-funnel-segment p {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.csp-section .cs-intel-funnel-segment small {
+  font-size: 12.5px;
+}
+
+/* Ad angles: one white card per bucket. */
+.csp-section .cs-intel-angle-groups {
+  gap: 16px;
+}
+
+.csp-section .cs-intel-angle-group {
+  padding: 24px;
+  border: 0;
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+  box-shadow: none;
+}
+
+.csp-section .cs-intel-angle-group__header {
+  margin-bottom: 10px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.csp-section .cs-intel-angle-group__header h3 {
+  color: var(--csp-ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 23px;
+  letter-spacing: -0.015em;
+}
+
+.csp-section .cs-intel-angle-group__header span {
+  min-width: 0;
+  height: 24px;
+  padding: 0 10px;
+  color: var(--csp-ink-70);
+  background: rgba(var(--csp-shade-rgb), 0.07);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.csp-section .cs-intel-angle-group > p {
+  margin-bottom: 16px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.csp-section .cs-intel-angle-group__pills {
+  gap: 6px;
+}
+
+.csp-section .cs-intel-angle-pill {
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.06);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.csp-section .cs-intel-angle-pill.is-openable:hover {
+  background: rgba(var(--csp-ink-rgb), 0.11);
+}
+
+.csp-section .cs-intel-angle-pill.is-proven {
+  padding: 5px 6px 5px 13px;
+  border: 0;
+  color: var(--csp-accent-deep);
+  background: rgba(var(--csp-accent-rgb), 0.12);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.csp-section .cs-intel-angle-pill.is-proven:hover {
+  background: rgba(var(--csp-accent-rgb), 0.2);
+  box-shadow: none;
+  transform: none;
+}
+
+.csp-section .cs-intel-angle-pill__count {
+  color: var(--csp-accent-ink);
+  background: rgba(var(--csp-surface-rgb), 0.72);
+  font-size: 12px;
+}
+
+.csp-section .cs-intel-angle-pill__open {
+  background: var(--csp-accent);
+}
+
+/* ── 9. Ad panel ──────────────────────────────────────────────────────────── */
+/* Opens outside the app root (.csp-scope gives it the tokens). White, rounded, fades in. */
+.csp-adp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(var(--csp-shadow-rgb), 0.36);
+}
+
+.csp-adp-overlay[data-state="open"],
+.csp-adp[data-state="open"] {
+  animation: csp-fade 180ms ease-out;
+}
+
+.csp-adp {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 51;
+  display: flex;
+  width: min(800px, calc(100vw - 24px));
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 24px 64px rgba(var(--csp-shadow-rgb), 0.24), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+  outline: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.csp-adp__header {
+  flex-shrink: 0;
+  padding: 16px 16px 20px 32px;
+  border-bottom: 1px solid var(--csp-line);
+}
+
+.csp-adp__bar {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+}
+
+.csp-adp__bar > .csp-tagrow {
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-adp__link {
+  display: inline-flex;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-adp__link:hover {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-adp__link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-adp__title {
+  display: -webkit-box;
+  margin-top: 8px;
+  padding-right: 16px;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 27px;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.csp-adp__body {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding: 28px 32px 40px;
+}
+
+/* The creative beside its hook and numbers. */
+.csp-adp__hero {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+
+.csp-adp__media {
+  overflow: hidden;
+  border-radius: 20px;
+  background: #f1ede8;
+}
+
+.csp-adp__media img,
+.csp-adp__media video {
+  display: block;
+  width: 100%;
+}
+
+.csp-adp__media img {
+  max-height: 480px;
+  object-fit: contain;
+}
+
+.csp-adp__media-empty {
+  display: grid;
+  aspect-ratio: 4 / 5;
+  place-items: center;
+  color: var(--csp-ink-45);
+}
+
+.csp-adp__media-empty svg {
+  width: 24px;
+  height: 24px;
+}
+
+.csp-adp__lead {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.csp-adp__label {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.csp-adp__quote {
+  margin-top: 6px;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.csp-adp__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.csp-adp__stats > div {
+  padding: 12px 14px 13px;
+  border-radius: 14px;
+  background: rgba(var(--csp-ink-rgb), 0.045);
+}
+
+.csp-adp__stats dt {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.csp-adp__stats dd {
+  margin: 2px 0 0;
+  color: var(--csp-ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 23px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-adp__stats small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.csp-adp__stats small.is-good { color: var(--csp-good-ink); }
+.csp-adp__stats small.is-bad { color: var(--csp-bad-ink); }
+.csp-adp__stats small.is-flat { color: var(--csp-ink-60); }
+
+.csp-adp__note {
+  padding: 14px 18px;
+  border-radius: 16px;
+  color: #7a4a05;
+  background: var(--csp-warn-bg);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.csp-adp__section > h3,
+.csp-adp__section-head > h3 {
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+}
+
+.csp-adp__section > h3 {
+  margin-bottom: 12px;
+}
+
+.csp-adp__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.csp-adp__section-head > h3 {
+  margin-right: 4px;
+}
+
+.csp-adp__prose {
+  max-width: 68ch;
+  color: var(--csp-prose);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.csp-adp__formula {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.csp-adp__formula > div {
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(var(--csp-accent-rgb), 0.08);
+}
+
+.csp-adp__formula small {
+  display: block;
+  color: var(--csp-accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.csp-adp__formula p {
+  margin-top: 6px;
+  color: var(--csp-prose);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.csp-adp__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+.csp-adp__facts dt {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.csp-adp__facts dd {
+  margin: 2px 0 0;
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.csp-adp__facts dd::first-letter {
+  text-transform: uppercase;
+}
+
+.csp-adp__copy {
+  display: grid;
+  gap: 16px;
+}
+
+.csp-adp__copy small {
+  display: block;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.csp-adp__copy p {
+  max-width: 68ch;
+  margin-top: 4px;
+  color: var(--csp-prose);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.csp-adp__transcript {
+  border-radius: 16px;
+  color: var(--csp-prose);
+  background: rgba(var(--csp-ink-rgb), 0.04);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.csp-adp__transcript p {
+  padding: 16px 20px;
+}
+
+.csp-adp__mark {
+  padding: 1px 3px;
+  border-radius: 4px;
+  color: inherit;
+  background: rgba(var(--csp-accent-rgb), 0.2);
+}
+
+.csp-adp .cs-ad-drawer__actions {
+  padding: 16px 32px 20px;
+  border-top: 1px solid var(--csp-line);
+  background: var(--csp-pop);
+}
+
+.csp-adp .cs-ad-drawer__actions p {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* ── 10. Forms, dialogs and loading (shared by every tab) ─────────────────── */
+.csp-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.csp-label {
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.csp-hint {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.csp-input,
+.csp-textarea {
+  --csp-bc: var(--csp-field-line);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--csp-bc) !important;
+  border-radius: var(--csp-radius-md);
+  color: var(--csp-ink);
+  background: var(--csp-field) !important;
+  box-shadow: none !important;
+  font-size: 14px;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 150ms ease;
+}
+
+.csp-input {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.csp-textarea {
+  min-height: 96px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+
+.csp-input::placeholder,
+.csp-textarea::placeholder {
+  color: var(--csp-ink-45);
+}
+
+.csp-input:hover,
+.csp-textarea:hover {
+  --csp-bc: var(--csp-field-line-hover);
+}
+
+.csp-input:focus,
+.csp-input:focus-visible,
+.csp-input[data-state="open"],
+.csp-textarea:focus,
+.csp-textarea:focus-visible {
+  --csp-bc: var(--csp-accent);
+  border-color: var(--csp-accent) !important;
+}
+
+html body #root .creative-strategy button.csp-input:focus,
+html body #root .creative-strategy button.csp-select:focus {
+  border-color: var(--csp-bc) !important;
+}
+
+/*
+ * Dialogs open outside the app root: give DialogContent "csp-scope csp-dialog"
+ * (with disableSlide) so it gets the tokens. White, rounded, fade only.
+ */
+.csp-dialog {
+  width: calc(100% - 32px);
+  gap: 20px;
+  padding: 32px;
+  border: 0 !important;
+  border-radius: 28px !important;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 24px 64px rgba(var(--csp-shadow-rgb), 0.2), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+  -webkit-font-smoothing: antialiased;
+}
+
+.csp-dialog h2 {
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 27px;
+  letter-spacing: -0.03em;
+}
+
+.csp-dialog h2 + p {
+  color: var(--csp-ink-60);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* A dialog whose body scrolls inside ModalScroll. */
+.csp-dialog.is-scroll {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+}
+
+.csp-dialog.is-scroll .cs-modal-scroll__body {
+  gap: 20px;
+  padding: 32px;
+}
+
+.csp-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Tab-level loading. */
+.csp-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 72px 24px;
+  color: var(--csp-ink-60);
+  font-size: 14px;
+}
+
+.csp-loading svg {
+  width: 22px;
+  height: 22px;
+  color: var(--csp-ink-45);
+}
+
+/* A section that is still being worked out. */
+.csp-pending {
+  padding: 24px 28px;
+}
+
+.csp-pending__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.csp-pending__head h3 {
+  color: var(--csp-ink-70);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.csp-pending__head p {
+  margin-top: 4px;
+  color: var(--csp-ink-45);
+  font-size: 13px;
+}
+
+.csp-pending__head svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+}
+
+.csp-pending__rows {
+  display: grid;
+  gap: 10px;
+}
+
+.csp-pending__rows.is-cards {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.csp-pending__card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--csp-wash);
+}
+
+/* ── 11. Depth and hierarchy ──────────────────────────────────────────────── */
+/*
+ * Cards lift slightly off the canvas (hairline ring + soft shadow, the same
+ * as the selected jump chip), titles are bold over smaller quiet text, and
+ * actions are real buttons. Later than the sections above, so it wins.
+ */
+.creative-strategy,
+.csp-scope {
+  --csp-card-ring: 0 0 0 1px rgba(38, 33, 28, 0.07);
+  --csp-card-sh: 0 1px 2px rgba(38, 33, 28, 0.07), 0 0 0 1px rgba(38, 33, 28, 0.06);
+  --csp-raise: 0 1px 2px rgba(38, 33, 28, 0.12), 0 0 0 1px rgba(38, 33, 28, 0.1);
+  --csp-raise-hover: 0 3px 8px rgba(38, 33, 28, 0.14), 0 0 0 1px rgba(38, 33, 28, 0.12);
+  --csp-good: #1c8a4c;
+  --csp-bad: #d1493a;
+  /* Heading bands: the classic brown and orange, raised like the primary button. */
+  --csp-brown: #310b00;
+  --csp-orange: #ffbe85;
+  --csp-brown-sh: 0 1px 2px rgba(49, 11, 0, 0.36), 0 4px 10px rgba(49, 11, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --csp-orange-sh: 0 0 0 1px rgba(108, 52, 3, 0.42), 0 1px 2px rgba(108, 52, 3, 0.26), 0 4px 10px rgba(108, 52, 3, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* A brown band (default) or an orange one; everything on it reads from these. */
+.csp-band-brown,
+.csp-cc,
+.csp-rs-persona,
+.csp-pr-card.is-active,
+.csp-rs-prose:not(#_) .cs-research-competitor {
+  --csp-band-bg: var(--csp-brown);
+  --csp-band-sh: var(--csp-brown-sh);
+  --csp-band-ink: #fff;
+  --csp-band-sub: rgba(255, 255, 255, 0.74);
+  --csp-band-pill-bg: rgba(255, 255, 255, 0.14);
+  --csp-band-pill-ink: #fff;
+  --csp-band-pill-ring: rgba(255, 255, 255, 0.2);
+  --csp-band-good: #8fe3ae;
+}
+
+.csp-band-orange,
+.csp-rs-persona.is-alt,
+.csp-pr-card,
+.csp-lb-col,
+.csp-rs-dialog,
+.csp-rs-prose:not(#_) .cs-research-competitor.is-orange {
+  --csp-band-bg: var(--csp-orange);
+  --csp-band-sh: var(--csp-orange-sh);
+  --csp-band-ink: #30150a;
+  --csp-band-sub: #6c3403;
+  --csp-band-pill-bg: rgba(255, 255, 255, 0.58);
+  --csp-band-pill-ink: #4a2410;
+  --csp-band-pill-ring: rgba(108, 52, 3, 0.16);
+  --csp-band-good: #166534;
+}
+
+/* Weekly concept cards alternate brown and orange, checkerboard across the columns. Kept at one class of weight so dark mode still wins. */
+:where(.csp-masonry__col:nth-child(odd) > :nth-child(even), .csp-masonry__col:nth-child(even) > :nth-child(odd)).csp-cc,
+:where(.csp-masonry__col:nth-child(odd) > :nth-child(even), .csp-masonry__col:nth-child(even) > :nth-child(odd)) .csp-cc {
+  --csp-band-bg: var(--csp-orange);
+  --csp-band-sh: var(--csp-orange-sh);
+  --csp-band-ink: #30150a;
+  --csp-band-sub: #6c3403;
+  --csp-band-pill-bg: rgba(255, 255, 255, 0.58);
+  --csp-band-pill-ink: #4a2410;
+  --csp-band-pill-ring: rgba(108, 52, 3, 0.16);
+  --csp-band-good: #166534;
+}
+
+/*
+ * Tinted backdrop: a faint warm glow from the top right and a trace of lilac
+ * from the bottom left, over the plain canvas. Sticky bars repeat it, fixed to
+ * the window, so they stay seamless. Off = the plain canvas.
+ */
+.creative-strategy[data-cs-theme="paper"] {
+  --csp-tint-a: rgba(255, 170, 110, 0.26);
+  --csp-tint-b: rgba(140, 110, 200, 0.1);
+}
+
+.creative-strategy[data-cs-theme="paper"][data-cs-dark="true"] {
+  --csp-tint-a: rgba(255, 160, 100, 0.1);
+  --csp-tint-b: rgba(150, 120, 210, 0.08);
+}
+
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"],
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar {
+  background:
+    radial-gradient(110% 85% at 100% 0%, var(--csp-tint-a), transparent 62%),
+    radial-gradient(90% 80% at 0% 100%, var(--csp-tint-b), transparent 60%),
+    var(--csp-canvas);
+}
+
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar {
+  background-attachment: fixed;
+}
+
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar::after {
+  content: none;
+}
+
+/* The band itself: a raised block sitting inside the top of its card. */
+.csp-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+}
+
+.csp-band svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.csp-card,
+.csp-is-brand,
+.csp-is-card,
+.csp-gn-brief,
+.csp-pr-images .cs-brand-tile,
+.csp-section .cs-intel-angle-group,
+.csp-section .cs-top-card {
+  box-shadow: var(--csp-card-sh);
+}
+
+.csp-section .cs-top-card.is-clickable:hover {
+  box-shadow: 0 6px 16px rgba(var(--csp-shadow-rgb), 0.12), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.08);
+}
+
+/* Buttons. Quiet stays flat; everything else is raised. */
+.csp-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+
+.csp-btn.is-small {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.csp-btn.is-large {
+  height: 42px;
+  padding: 0 18px;
+  font-size: 14.5px;
+}
+
+.csp-btn.is-outline,
+.csp-btn.is-raised {
+  --csp-bc: transparent;
+  --csp-sh: var(--csp-raise);
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: var(--csp-sh);
+}
+
+.csp-btn.is-outline svg {
+  color: var(--csp-accent);
+}
+
+.csp-btn.is-outline:hover:not(:disabled),
+.csp-btn.is-raised:hover:not(:disabled) {
+  --csp-sh: var(--csp-raise-hover);
+  background: var(--csp-raised);
+}
+
+.csp-btn.is-raised.is-good svg { color: var(--csp-good); }
+.csp-btn.is-raised.is-bad svg { color: var(--csp-bad); }
+
+.csp-btn.is-raised.is-good:hover:not(:disabled) {
+  color: #14532d;
+  background: #eef8f1;
+}
+
+.csp-btn.is-raised.is-bad:hover:not(:disabled) {
+  color: #8f2a1f;
+  background: #fdf1ee;
+}
+
+.csp-btn.is-primary {
+  --csp-sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(var(--csp-shadow-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  box-shadow: var(--csp-sh);
+}
+
+.csp-btn.is-accent {
+  --csp-sh: 0 1px 2px rgba(60, 40, 100, 0.35), 0 4px 10px rgba(var(--csp-accent-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: var(--csp-sh);
+}
+
+/* Tags: a neutral one with a hairline, for plain facts. */
+.csp-tag {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.csp-tag.is-plain {
+  color: var(--csp-ink-70);
+  background: var(--csp-wash);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.1);
+  font-weight: 500;
+}
+
+/* Tighter page rhythm: less scrolling. */
+.csp-header {
+  gap: 14px 28px;
+  padding: 14px 0 16px;
+}
+
+.csp-lede {
+  margin-top: 8px;
+}
+
+.csp-sections {
+  gap: 28px;
+  margin-top: 18px;
+}
+
+.csp-stats {
+  gap: 10px;
+}
+
+.csp-stat {
+  padding: 14px 18px 16px;
+}
+
+.csp-stat dt {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.csp-stat dd {
+  margin-top: 6px;
+  font-size: clamp(20px, 1.7vw, 25px);
+  font-weight: 700;
+}
+
+.csp-toolbar {
+  padding: 10px 0 8px;
+}
+
+.csp-masonry {
+  gap: 14px;
+}
+
+.csp-wweek + .csp-wweek {
+  margin-top: 28px;
+}
+
+.csp-section__card {
+  padding: 20px;
+}
+
+/* Headings: bold titles, small quiet explanations. */
+.csp-section__head {
+  margin-bottom: 14px;
+}
+
+.csp-section__head h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 25px;
+  letter-spacing: -0.02em;
+}
+
+.csp-section__head p {
+  max-width: 78ch;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.csp-subhead {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.csp-empty {
+  padding: 40px 24px;
+  border-radius: 24px;
+}
+
+.csp-empty h3 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.csp-empty p {
+  font-size: 13.5px;
+}
+
+/* Expandable rows: bold name, small description, facts as pills. */
+.csp-item + .csp-item {
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-item__head {
+  gap: 14px;
+  padding: 16px 18px 16px 20px;
+}
+
+.csp-item__head > .cs-intel-thumbnail {
+  width: 52px;
+  height: 52px;
+  flex-basis: 52px;
+  border-radius: 12px;
+}
+
+.csp-item__title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+}
+
+.csp-item__desc {
+  margin-top: 4px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.csp-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.csp-item__share strong {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.csp-item__detail {
+  gap: 16px;
+  padding: 4px 20px 20px;
+}
+
+.csp-hook {
+  gap: 14px;
+  padding: 12px 16px 12px 20px;
+}
+
+.csp-hook__quote {
+  font-weight: 600;
+}
+
+.csp-adtile {
+  background: var(--csp-wash);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
+}
+
+.csp-adtile__name {
+  font-weight: 600;
+}
+
+/* Insights: every section is its own panel; its data sits in white cards inside. */
+.csp-insights .csp-section {
+  padding: 18px 18px 20px;
+  border-radius: 24px;
+  background: var(--csp-panel);
+  box-shadow: var(--csp-card-ring);
+}
+
+.csp-insights .csp-section .cs-top-strip {
+  padding-bottom: 14px;
+}
+
+.csp-section .cs-intel-angle-group {
+  padding: 18px;
+}
+
+.csp-section .cs-intel-angle-group__header h3 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+}
+
+.csp-section .cs-intel-angle-group > p {
+  font-size: 13px;
+}
+
+.csp-section .cs-top-card__name {
+  font-weight: 700;
+}
+
+/* Concept card: tinted heading, the idea, its reasoning, then actions. */
+.csp-concept.csp-cc {
+  --csp-cc-tint: var(--csp-wash);
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow: var(--csp-card-sh);
+}
+
+.csp-concept.csp-cc:hover {
+  box-shadow: var(--csp-card-sh);
+}
+
+
+.csp-concept.csp-cc.is-approved {
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.07), 0 0 0 1.5px rgba(var(--csp-good-rgb), 0.45);
+}
+
+.csp-cc.is-dismissed > .csp-cc__head,
+.csp-cc.is-dismissed .csp-cc__desc,
+.csp-cc.is-dismissed .csp-cc__angle,
+.csp-cc.is-dismissed .csp-cc__why {
+  opacity: 0.6;
+}
+
+.csp-cc__head {
+  display: grid;
+  gap: 8px;
+  margin: 6px 6px 0;
+  padding: 12px 14px 12px;
+  border-radius: 15px;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
+}
+
+.csp-cc__head h3 {
+  color: inherit;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.015em;
+}
+
+.csp-cc__head .csp-tag,
+.csp-cc__head .csp-tag.is-plain,
+.csp-cc__head .csp-tag[class*="tier-"],
+.csp-cc__head .csp-tag[class*="is-"] {
+  color: var(--csp-band-pill-ink);
+  background: var(--csp-band-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-band-pill-ring);
+}
+
+.csp-cc__head .csp-tag.is-good svg {
+  color: var(--csp-band-good);
+}
+
+/* Generated brief and script: its own block under an orange band. */
+.csp-cc__brief {
+  margin-top: 14px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--csp-wash);
+  box-shadow: var(--csp-card-ring);
+}
+
+.csp-concept.csp-cc .csp-cc__brief .cs-weekly-brief-result {
+  margin-top: 0;
+  padding: 12px 11px 10px;
+  background: transparent;
+}
+
+.csp-cc__brief .cs-weekly-brief-result > div > p:first-child {
+  margin-bottom: 2px;
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.csp-cc__body {
+  padding: 14px 18px 18px;
+}
+
+.csp-cc__desc {
+  color: var(--csp-ink-70);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.csp-cc__angle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-top: 12px;
+  color: var(--csp-ink);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.csp-cc__angle strong {
+  font-weight: 700;
+}
+
+.csp-cc__angle span {
+  padding: 1px 9px;
+  border-radius: 999px;
+  color: var(--csp-accent-ink);
+  background: var(--csp-accent-soft);
+  font-weight: 600;
+}
+
+.csp-cc__why {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--csp-wash);
+}
+
+.csp-cc__why dt {
+  color: var(--csp-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.csp-cc__why dd {
+  margin: 2px 0 0;
+  color: var(--csp-ink-70);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.csp-cc__tags {
+  margin-top: 12px;
+}
+
+.csp-concept.csp-cc .cs-weekly-anchor {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--csp-raised);
+  box-shadow: var(--csp-card-sh);
+}
+
+.csp-concept.csp-cc .cs-weekly-anchor.is-link:hover {
+  background: var(--csp-raised);
+  box-shadow: var(--csp-raise-hover);
+}
+
+html body #root .creative-strategy .csp-cc button.cs-weekly-anchor:focus {
+  border-color: transparent !important;
+  box-shadow: var(--csp-card-sh) !important;
+}
+
+.csp-concept.csp-cc .cs-weekly-anchor__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.csp-concept.csp-cc .cs-weekly-anchor__label,
+.csp-concept.csp-cc .cs-weekly-anchor__meta {
+  font-size: 12px;
+}
+
+.csp-cc__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-cc__spacer {
+  flex: 1;
+}
+
+.csp-cc__review {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.csp-concept.csp-cc .cs-weekly-statics,
+.csp-concept.csp-cc .cs-weekly-brief-result,
+.csp-concept.csp-cc .csp-concept__warnings {
+  margin-top: 14px;
+}
+
+.csp-concept.csp-cc .cs-weekly-brief-result {
+  padding: 14px 16px;
+  font-size: 13px;
+}
+
+/* Toolbar and header toggles (Filters, AI models, Analysis settings) read as buttons. */
+.csp-toolbar .csp-btn.is-quiet,
+.csp-header__actions .csp-btn.is-quiet {
+  --csp-sh: var(--csp-raise);
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: var(--csp-sh);
+}
+
+.csp-toolbar .csp-btn.is-quiet:hover:not(:disabled),
+.csp-header__actions .csp-btn.is-quiet:hover:not(:disabled) {
+  --csp-sh: var(--csp-raise-hover);
+  background: var(--csp-raised);
+}
+
+.csp-toolbar .csp-btn.is-quiet.is-on,
+.csp-header__actions .csp-btn.is-quiet.is-on {
+  --csp-sh: 0 0 0 1.5px var(--csp-accent);
+  color: var(--csp-accent-ink);
+  background: #f4f0fa;
+}
+
+/* The ad panel slides in from the right and back out. */
+.csp-adp[data-state="open"] {
+  animation: csp-slide-in 320ms var(--csp-ease);
+}
+
+.csp-adp[data-state="closed"] {
+  animation: csp-slide-out 200ms ease-in forwards;
+}
+
+.csp-adp-overlay[data-state="closed"] {
+  animation: csp-fade 200ms ease-in reverse forwards;
+}
+
+@keyframes csp-slide-in {
+  from { transform: translateX(calc(100% + 24px)); }
+  to { transform: none; }
+}
+
+@keyframes csp-slide-out {
+  from { transform: none; }
+  to { transform: translateX(calc(100% + 24px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csp-adp[data-state="open"],
+  .csp-adp[data-state="closed"],
+  .csp-adp-overlay[data-state="closed"] {
+    animation: none;
+  }
+}
+
+/* ── Narrower windows ─────────────────────────────────────────────────────── */
+@media (max-width: 1240px) {
+  .csp-stats {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+
+  .csp-week {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .csp-week__progress {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .creative-strategy .csp-topbar {
+    padding: 14px 20px 8px 12px;
+  }
+
+  .csp-page {
+    padding: 0 20px 48px 12px;
+  }
+
+  .csp-header.is-fixed {
+    padding: 8px 20px 14px 12px;
+  }
+
+  .csp-sheet {
+    padding: 20px;
+  }
+
+  .csp-section__head h2 {
+    font-size: 20px;
+    line-height: 27px;
+  }
+
+  .csp-item__head {
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+
+  .csp-item__share {
+    width: 100%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    order: 3;
+  }
+
+  .csp-item__share .csp-meter {
+    display: none;
+  }
+
+  .csp-item__detail {
+    padding: 4px 20px 22px;
+  }
+
+  .csp-section .cs-intel-angle-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .csp-adp__hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-adp__header {
+    padding-left: 20px;
+  }
+
+  .csp-adp__body {
+    padding: 20px 20px 32px;
+  }
+
+  .csp-adp .cs-ad-drawer__actions {
+    padding: 14px 20px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csp-adp-overlay[data-state="open"],
+  .csp-adp[data-state="open"],
+  .creative-strategy[data-cs-theme="paper"] #cs-job-history,
+  .creative-strategy[data-cs-theme="paper"] .cs-cost-popup {
+    animation: none;
+  }
+}
+
+/* Tailwind's reset gives buttons the default cursor; these are all clickable. */
+.csp-btn,
+.csp-icon-btn,
+.csp-pill,
+.csp-chip,
+.csp-wtabs__tab,
+.csp-check,
+.csp-item__head,
+.csp-adtile.is-button,
+.csp-hook,
+.csp-nav__item,
+.csp-nav__launcher,
+.csp-nav__square,
+.csp-theme__option {
+  cursor: pointer;
+}
+
+/* ── 12. Shared pieces added in round 4 ───────────────────────────────────── */
+/* Alcyone (licensed): section and sub-section headings. */
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-Light.woff2") format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-SemiBold.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Alcyone"; src: url("../../../assets/fonts/Alcyone/Alcyone-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
+.creative-strategy,
+.csp-scope,
+body[data-cs-theme] {
+  --csp-font-head: "Alcyone", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* A beige box on a white card: the canvas colour with a hairline. */
+  --csp-box-bg: #f7f5ef;
+  --csp-box-line: rgba(38, 33, 28, 0.07);
+}
+
+/* Panels and popups open outside the app root (.csp-scope), so they are named here too. */
+[data-cs-dark="true"],
+body[data-cs-dark="true"],
+body[data-cs-dark="true"] .csp-scope {
+  --csp-box-bg: rgba(245, 239, 230, 0.05);
+  --csp-box-line: rgba(245, 239, 230, 0.08);
+}
+
+/* To try another heading face, change --csp-font-head; to drop it, delete this rule. */
+.creative-strategy[data-cs-theme="paper"] :is(.csp-title, .csp-section__head h2, .csp-subhead, .csp-pending__head h3, .csp-empty h3, .csp-head-font),
+.csp-scope :is(.csp-subhead, .csp-head-font) {
+  font-family: var(--csp-font-head);
+}
+
+/* A beige box inside a white card or panel (detail sections, scorecards). */
+.csp-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+/*
+ * In-page dropdown trigger that matches the account / product pickers in the
+ * top bar: a translucent white pill with the card shadow. Put `csp-pick` on a
+ * <SelectTrigger> or a plain <button>; menus use `cs-select-content`.
+ * `csp-pick__prefix` is a quiet label inside the trigger ("Persona").
+ */
+.creative-strategy[data-cs-theme="paper"] button.csp-pick,
+.csp-scope button.csp-pick {
+  --csp-bc: transparent;
+  --csp-sh: var(--csp-card-sh);
+  display: inline-flex;
+  width: auto;
+  min-width: 150px;
+  max-width: 320px;
+  height: 36px;
+  min-height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 0 15px;
+  border: 0 !important;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background-color: rgba(var(--csp-surface-rgb), 0.78) !important;
+  box-shadow: var(--csp-card-sh);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick:hover:not(:disabled),
+.creative-strategy[data-cs-theme="paper"] button.csp-pick[data-state="open"],
+.creative-strategy[data-cs-theme="paper"] button.csp-pick[aria-expanded="true"],
+.csp-scope button.csp-pick:hover:not(:disabled),
+.csp-scope button.csp-pick[data-state="open"],
+.csp-scope button.csp-pick[aria-expanded="true"] {
+  --csp-sh: var(--csp-raise);
+  background-color: var(--csp-raised) !important;
+  box-shadow: var(--csp-raise);
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick:disabled,
+.csp-scope button.csp-pick:disabled {
+  color: var(--csp-ink-45);
+  box-shadow: var(--csp-card-ring);
+  opacity: 1;
+}
+
+button.csp-pick > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.csp-pick > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+  opacity: 1;
+}
+
+.csp-pick__prefix {
+  margin-right: 5px;
+  color: var(--csp-ink-60);
+}
+
+button.csp-pick.is-sm {
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px 0 13px;
+  font-size: 12.5px;
+}
+
+/* Sidebar icons: always ink (the selected tab too), with a grey fill inside the stroke. */
+.csp-nav__item.is-active .csp-nav__icon {
+  color: var(--csp-ink);
+}
+
+.csp-nav__icon svg:not(.cs-halo) {
+  fill: rgba(var(--csp-ink-rgb), 0.13);
+}
+
+.csp-nav__item.is-active .csp-nav__icon svg:not(.cs-halo) {
+  fill: rgba(var(--csp-ink-rgb), 0.2);
+}
+
+/* Account and product pickers: full-ink text when closed; regular-weight, smaller rows when open. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar button.cs-pill-control:not(:disabled):not([data-placeholder]) {
+  color: var(--csp-ink);
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"] {
+  padding: 8px 11px !important;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-state="checked"] {
+  font-weight: 500;
+}
+
+/*
+ * Under a pinned row: a short strip that blurs what scrolls beneath it, fading
+ * out downward. Small on purpose, so the browser only blurs a sliver.
+ */
+.csp-toolbar::after {
+  right: -40px;
+  left: -28px;
+}
+
+/*
+ * The pinned row's band runs the full width of the page, so cards never show
+ * beside the pills as they scroll under. The pills stay where they are.
+ */
+.csp-toolbar::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-shadow: 0 0 0 100vmax var(--csp-canvas);
+  clip-path: inset(0 -100vmax);
+  content: "";
+  pointer-events: none;
+}
+
+/* Tinted backdrop: the band repeats the backdrop out to the page's edges. */
+.creative-strategy[data-cs-theme="paper"][data-cs-backdrop="tint"] .csp-toolbar::before {
+  inset: 0 -40px 0 -28px;
+  background: inherit;
+  box-shadow: none;
+  clip-path: none;
+}
+
+/* Job tracker: an unread success is solid green with white text, in every state. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success:hover,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-success[aria-expanded="true"] {
+  color: #fff;
+  background: #1c8a4c !important;
+  box-shadow: 0 1px 2px rgba(15, 81, 41, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-job-trigger.has-success svg {
+  color: #fff;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-job-trigger.is-announcing {
+  color: var(--csp-ink);
+  background: var(--csp-raised) !important;
+  box-shadow: var(--csp-raise);
+}
+
+/* Job history: cards and buttons lift a little, like the rest of the page. */
+.creative-strategy[data-cs-theme="paper"] #cs-job-history :is(.cs-job-card, .cs-job-run) {
+  border: 0;
+  border-radius: 14px;
+  background: var(--csp-panel);
+  box-shadow: var(--csp-card-sh), inset 0 1px 0 rgba(var(--csp-surface-rgb), 0.9);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-run.has-error {
+  box-shadow: 0 1px 2px rgba(var(--csp-danger-rgb), 0.12), 0 0 0 1px rgba(var(--csp-danger-rgb), 0.3);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-action {
+  border: 0;
+  border-radius: 7px;
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-action.is-quiet {
+  color: var(--csp-ink-70);
+  background: var(--csp-raised);
+  box-shadow: var(--csp-raise);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-action.is-quiet:hover {
+  color: var(--csp-ink);
+  box-shadow: var(--csp-raise-hover);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-clear {
+  height: 22px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--csp-raised);
+  box-shadow: 0 1px 2px rgba(var(--csp-danger-rgb), 0.16), 0 0 0 1px rgba(var(--csp-danger-rgb), 0.4);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-clear:disabled {
+  box-shadow: var(--csp-card-ring);
+}
+
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-date {
+  color: var(--csp-ink-60);
+}
+
+/* Page header actions stay on the right, also when they wrap under the title. */
+.csp-header__actions {
+  margin-left: auto;
+}
+
+/* ── 13. Round 5 ──────────────────────────────────────────────────────────── */
+/*
+ * Pinned rows keep their solid band (see "The pinned row's band" above).
+ */
+
+/* Job history: room around the list so the cards' edges are not cut off. */
+.creative-strategy[data-cs-theme="paper"] #cs-job-history .cs-job-list {
+  padding: 2px 12px 6px 2px;
+}
+
+/*
+ * Main buttons (Run analysis, Generate, Run strategy…) share the Add reference
+ * build: flat ink, raised, and turned over to a light button in dark mode.
+ * Their size stays as it was.
+ */
+:is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button) {
+  border: 0;
+  border-radius: 18px;
+  color: var(--csp-on-ink);
+  background: var(--csp-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 3px 8px rgba(var(--csp-shadow-rgb), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+
+:is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button):hover:not(:disabled) {
+  background: #000;
+  opacity: 1;
+  transform: none;
+}
+
+:is(.csp-root, .csp-scope) .cs-primary-button:not(.cs-danger-solid, .cs-link-accounts-button):active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Big view switcher (Tracked brands / Swipe file, Statics / Briefs…): always on the left. */
+.csp-pills.csp-switch {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.csp-pills.csp-switch.is-header {
+  margin-top: 14px;
+}
+
+/* ── 14. Round 6 ──────────────────────────────────────────────────────────── */
+/* Headline numbers sit tighter. */
+.csp-stat dd {
+  letter-spacing: -0.05em;
+}
+
+/* Explanations use the width they have. */
+.csp-lede {
+  max-width: 980px;
+}
+
+.csp-insights .csp-section__head p,
+.csp-ov-map .csp-section__head p,
+.csp-wtabs__hint {
+  max-width: none;
+}
+
+.csp-ov-map .csp-section__head > div:first-child {
+  flex: 1 1 320px;
+}
+
+/* Dropdown triggers: room for descenders (g, y, p) inside the same height. */
+button.csp-pick > span:first-child {
+  padding-block: 3px;
+  line-height: 1.25;
+}
+
+/* The filters that are on: small pills with an ×, in their own row. */
+.csp-fchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.csp-fchip {
+  display: inline-flex;
+  max-width: 320px;
+  height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-accent-ink, var(--csp-ink));
+  background: var(--csp-accent-soft);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-fchip > span {
+  overflow: hidden;
+  padding-block: 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-fchip > i {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(var(--csp-accent-rgb), 0.16);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1;
+}
+
+.csp-fchip:hover {
+  background: rgba(var(--csp-accent-rgb), 0.18);
+}
+
+.csp-fchip:hover > i {
+  color: var(--csp-on-accent);
+  background: var(--csp-accent);
+}
+
+.csp-fchips__clear {
+  padding: 2px 6px;
+  border: 0;
+  color: var(--csp-ink-60);
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.csp-fchips__clear:hover {
+  color: var(--csp-ink);
+  text-decoration: underline;
+}
+
+/* A checkbox in a filter menu row (menus open outside the app root). */
+.csp-checkbox {
+  display: grid;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 5px;
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(38, 33, 28, 0.32);
+}
+
+.csp-checkbox svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.6;
+}
+
+[aria-checked="true"] > .csp-checkbox {
+  background: #684d95;
+  box-shadow: none;
+}
+
+body[data-cs-dark="true"] .csp-checkbox {
+  box-shadow: inset 0 0 0 1.5px rgba(245, 239, 230, 0.4);
+}
+
+body[data-cs-dark="true"] [aria-checked="true"] > .csp-checkbox {
+  box-shadow: none;
+}
+
+/* The count on a filter trigger: the same purple dot as the Filters button. */
+button.csp-pick .csp-btn__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+
+/* Filter pills: the × is an icon, centred in its dot. */
+.csp-fchip > i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.csp-fchip > i > svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.4;
+}
+
+/* Job tracker, naming a job that just started: a blue edge and a faint blue glow that fade with the width. */
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger {
+  transition: box-shadow 480ms ease, background-color 300ms ease, color 300ms ease;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-job-trigger.is-announcing {
+  box-shadow: 0 0 0 1.5px #3b82f6, 0 0 0 5px rgba(59, 130, 246, 0.13), 0 6px 24px rgba(59, 130, 246, 0.24);
+}
+
+[data-cs-dark="true"] .csp-topbar .cs-job-trigger.is-announcing {
+  box-shadow: 0 0 0 1.5px #60a5fa, 0 0 0 5px rgba(96, 165, 250, 0.16), 0 6px 24px rgba(96, 165, 250, 0.22);
+}
+
+/* The top bar paints above the page, so the job tracker's glow is not cut off underneath it. */
+.creative-strategy .csp-topbar {
+  position: relative;
+  z-index: 8;
+}

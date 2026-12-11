@@ -3,7 +3,7 @@
 // auto-run did) — your own work and solo accounts show nothing.
 import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
-import { CalendarClock } from "lucide-react";
+import { CalendarClock } from "./icons";
 import { useAuth } from "@/lib/AuthContext";
 import { creativeApi } from "@/lib/creativeApi";
 

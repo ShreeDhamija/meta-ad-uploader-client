@@ -8,8 +8,10 @@
 //   minSpend  the ad has spent at least this much in a 30-day window
 import PropTypes from "prop-types";
 import { useState } from "react";
-import { Filter, Loader2, X } from "lucide-react";
+import { Filter, Loader2, X } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { usePaperLook } from "./theme";
+import "./paper/products.css";
 
 // Same field look as the Analytics onboarding inputs.
 const FIELD = "border border-gray-300 rounded-2xl bg-white text-sm shadow focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60";
@@ -51,6 +53,7 @@ export function describeAdScope(scope) {
 /** Type a phrase and press Enter (or comma) to add it; click a chip to remove it. */
 function PhraseInput({ label, hint, placeholder, phrases, onChange, disabled }) {
   const [draft, setDraft] = useState("");
+  const paper = usePaperLook();
   const add = (text) => {
     const next = text.split(",").map((phrase) => phrase.trim()).filter(Boolean)
       .filter((phrase) => !phrases.some((existing) => existing.toLowerCase() === phrase.toLowerCase()));
@@ -58,14 +61,14 @@ function PhraseInput({ label, hint, placeholder, phrases, onChange, disabled }) 
     setDraft("");
   };
   return (
-    <div className="space-y-1.5">
-      <p className="text-sm font-medium text-gray-700">{label} <span className="text-xs font-normal text-gray-400">{hint}</span></p>
+    <div className={paper ? "csp-field" : "space-y-1.5"}>
+      <p className={paper ? "csp-label" : "text-sm font-medium text-gray-700"}>{label} <span className={paper ? "csp-pr-soft" : "text-xs font-normal text-gray-400"}>{hint}</span></p>
       {phrases.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className={paper ? "csp-pr-phrases" : "flex flex-wrap gap-1.5"}>
           {phrases.map((phrase) => (
             <button key={phrase} type="button" disabled={disabled} onClick={() => onChange(phrases.filter((item) => item !== phrase))}
-              title="Remove" className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100">
-              {phrase}<X className="h-3 w-3 text-blue-400" />
+              title="Remove" aria-label={paper ? `Remove ${phrase}` : undefined} className={paper ? "csp-pr-phrase" : "inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"}>
+              {phrase}<X className={paper ? undefined : "h-3 w-3 text-blue-400"} />
             </button>
           ))}
         </div>
@@ -74,7 +77,8 @@ function PhraseInput({ label, hint, placeholder, phrases, onChange, disabled }) 
         onChange={(e) => (e.target.value.includes(",") ? add(e.target.value) : setDraft(e.target.value))}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(draft); } }}
         onBlur={() => { if (draft.trim()) add(draft); }}
-        className={`block w-full px-3 py-2.5 placeholder:text-gray-400 ${FIELD}`} />
+        aria-label={paper ? label : undefined}
+        className={paper ? "csp-input" : `block w-full px-3 py-2.5 placeholder:text-gray-400 ${FIELD}`} />
     </div>
   );
 }
@@ -85,18 +89,20 @@ PhraseInput.propTypes = {
 
 export function AdScopeFields({ value, onChange, disabled = false }) {
   const set = (patch) => onChange({ ...value, ...patch });
+  const paper = usePaperLook();
   return (
-    <div className="space-y-4">
+    <div className={paper ? "csp-pr-scope" : "space-y-4"}>
       <PhraseInput label="Only include ads whose name contains" hint="(any of these)" placeholder="e.g. FC2"
         phrases={value.include} onChange={(include) => set({ include })} disabled={disabled} />
       <PhraseInput label="Leave out ads whose name contains" hint="(any of these)" placeholder="e.g. TEST"
         phrases={value.exclude} onChange={(exclude) => set({ exclude })} disabled={disabled} />
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium text-gray-700">Minimum spend per ad <span className="text-xs font-normal text-gray-400">(30 days)</span></p>
-        <div className="relative w-40">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>
+      <div className={paper ? "csp-field" : "space-y-1.5"}>
+        <p className={paper ? "csp-label" : "text-sm font-medium text-gray-700"}>Minimum spend per ad <span className={paper ? "csp-pr-soft" : "text-xs font-normal text-gray-400"}>(30 days)</span></p>
+        <div className={paper ? "csp-pr-affix has-prefix" : "relative w-40"}>
+          <span className={paper ? "csp-pr-affix__mark" : "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400"}>$</span>
           <input type="number" min="0" step="1" disabled={disabled} value={value.minSpend ?? ""} placeholder="No minimum"
-            onChange={(e) => set({ minSpend: e.target.value })} className={`w-40 py-2.5 pl-7 pr-3 placeholder:text-gray-400 ${FIELD}`} />
+            aria-label={paper ? "Minimum spend per ad" : undefined}
+            onChange={(e) => set({ minSpend: e.target.value })} className={paper ? "csp-input" : `w-40 py-2.5 pl-7 pr-3 placeholder:text-gray-400 ${FIELD}`} />
         </div>
       </div>
     </div>
@@ -112,6 +118,7 @@ export function AdScopeControl({ scope, busy = false, onSave, note }) {
   const [error, setError] = useState(null);
   const current = adScopeFromProduct(scope);
   const summary = describeAdScope(current);
+  const paper = usePaperLook();
   const save = async (next) => {
     setSaving(true); setError(null);
     try { await onSave(adScopePayload(next)); setOpen(false); } catch (e) { setError(e.message); } finally { setSaving(false); }
@@ -125,25 +132,25 @@ export function AdScopeControl({ scope, busy = false, onSave, note }) {
             {summary ? <>Ads <strong>{summary}</strong></> : "All ads in account"}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[340px] space-y-3 rounded-2xl bg-white">
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-neutral-800">This product&apos;s ads</p>
-            <p className="text-xs leading-relaxed text-neutral-500">
+        <PopoverContent align="start" className={paper ? "csp-scope csp-pr-pop is-scope" : "w-[340px] space-y-3 rounded-2xl bg-white"}>
+          <div className={paper ? "csp-pr-pop__head" : "space-y-1"}>
+            <p className={paper ? "csp-subhead" : "text-sm font-semibold text-neutral-800"}>This product&apos;s ads</p>
+            <p className={paper ? "csp-hint" : "text-xs leading-relaxed text-neutral-500"}>
               If this ad account runs more than one product, say which ads are this product&apos;s. Insights, the audit, comments, strategy and the generators then only use those ads.
             </p>
           </div>
           <AdScopeFields value={draft} onChange={setDraft} disabled={saving} />
-          <div className="flex items-center gap-2">
-            <button type="button" disabled={saving} onClick={() => save(draft)} className="cs-primary-button !h-9 flex-1 !px-4">
+          <div className={paper ? "csp-pr-pop__actions" : "flex items-center gap-2"}>
+            <button type="button" disabled={saving} onClick={() => save(draft)} className={paper ? "cs-primary-button !h-10 flex-1 !px-4" : "cs-primary-button !h-9 flex-1 !px-4"}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
             </button>
             {summary && (
-              <button type="button" disabled={saving} onClick={() => save(EMPTY_AD_SCOPE)} className="text-xs text-neutral-600 hover:text-neutral-900">
+              <button type="button" disabled={saving} onClick={() => save(EMPTY_AD_SCOPE)} className={paper ? "csp-btn is-raised" : "text-xs text-neutral-600 hover:text-neutral-900"}>
                 Use all ads
               </button>
             )}
           </div>
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && <p className={paper ? "csp-hint csp-pr-error" : "text-xs text-red-600"} role={paper ? "alert" : undefined}>{error}</p>}
         </PopoverContent>
       </Popover>
       {note && <span className="text-[11px] text-neutral-500">{note}</span>}

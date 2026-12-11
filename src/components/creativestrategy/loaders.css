@@ -1,0 +1,79 @@
+/* Halo spinner and diffusion image placeholder (see loaders.jsx). */
+.cs-halo {
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: visible;
+  vertical-align: -0.125em;
+}
+
+.cs-halo__ring {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: cs-halo-drift calc(var(--cs-halo-duration, 1.6s) * 2.4) ease-in-out infinite;
+}
+
+.cs-halo circle {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: cs-halo var(--cs-halo-duration, 1.6s) ease-in-out infinite;
+  animation-delay: calc(var(--cs-halo-duration, 1.6s) * (var(--cs-halo-i) * -0.105));
+}
+
+@keyframes cs-halo {
+  0%, 100% { opacity: 0.22; transform: rotate(var(--cs-halo-angle)) scale(0.58); }
+  42% { opacity: 1; transform: rotate(var(--cs-halo-angle)) scale(1); }
+  70% { opacity: 0.48; transform: rotate(var(--cs-halo-angle)) scale(0.76); }
+}
+
+@keyframes cs-halo-drift {
+  0%, 100% { transform: rotate(-7deg) scale(0.94); }
+  50% { transform: rotate(7deg) scale(1); }
+}
+
+.cs-diffusion {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 80px;
+  place-items: center;
+  overflow: hidden;
+  color: rgba(38, 33, 28, 0.55);
+}
+
+[data-cs-dark="true"] .cs-diffusion {
+  color: rgba(245, 239, 230, 0.6);
+}
+
+.cs-diffusion__field {
+  position: relative;
+  display: block;
+  width: min(86%, 220px);
+  aspect-ratio: 1;
+}
+
+.cs-diffusion__field i {
+  position: absolute;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 8%;
+  background: currentColor;
+  animation: cs-diffusion var(--cs-diffusion-duration, 2.35s) ease-in-out infinite;
+}
+
+@keyframes cs-diffusion {
+  0%, 100% { opacity: 0.06; filter: blur(2px); transform: translate(-50%, -50%) scale(0.35); }
+  38% { opacity: 0.7; filter: blur(0); transform: translate(-50%, -50%) scale(1); }
+  68% { opacity: 0.2; filter: blur(0.5px); transform: translate(-50%, -50%) scale(0.64); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-halo__ring,
+  .cs-halo circle,
+  .cs-diffusion__field i {
+    animation: none;
+  }
+
+  .cs-halo circle { opacity: 0.6; transform: rotate(var(--cs-halo-angle)); }
+  .cs-diffusion__field i { opacity: 0.35; transform: translate(-50%, -50%); }
+}

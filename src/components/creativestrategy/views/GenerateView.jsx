@@ -2,7 +2,8 @@
 // retaining their existing API flows.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, ChevronLeft, ChevronRight, ClipboardList, Download, Flame, Info, Loader2, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Box, Check, Rocket, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, Flame, Info, Loader2, Pencil, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "../icons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import pLimit from "p-limit";
 import VisualInspiration from "./VisualInspiration";
@@ -13,13 +14,20 @@ import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ErrorBanner } from "../ui";
-import { useJobRunner } from "../JobsContext";
-import { toast } from "sonner";
+import { ErrorBanner, ModalScroll } from "../ui";
+import { usePaperLook } from "../theme";
+import { PaperEmpty } from "../paper/parts";
+import { cn } from "@/lib/utils";
+import { useJobRunner, useJobs } from "../JobsContext";
+import { toast } from "@/components/ui/toast";
 import RunBy from "../run-by";
 import { kpiPill, useKpi } from "../kpi";
+import { FactWarningChip, FactWarnings } from "../FactWarnings";
+import { DiffusionLoader } from "../loaders";
+import "../paper/generate.css";
 
 const CREATIVITY = [
   { key: "inspired", label: "Inspired (new ad, same look)" },
@@ -67,8 +75,9 @@ const MODES = [
   { key: "statics", label: "Statics" },
   { key: "briefs", label: "Briefs" },
 ];
+const STATIC_MODES = [["manual", "Manual tune"], ["strategist", "AI Strategist"]];
 
-function useGenerationHistory(productId, kind) {
+export function useGenerationHistory(productId, kind) {
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(Boolean(productId));
   const [error, setError] = useState(null);
@@ -147,6 +156,11 @@ const isJobActive = (job) => Boolean(job) && (job.status == null || job.status =
 
 export default function GenerateView({ ctx }) {
   const { selectedProductId } = ctx;
+  // The paper look arranges the same pieces differently (see the end of this component).
+  const paper = usePaperLook();
+  // Opened from the job tracker: outline what that job made, this visit only.
+  const [highlight] = useState(() => ctx.peekResultHighlight?.() || null);
+  useEffect(() => { ctx.clearResultHighlight?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const models = useRunModels(selectedProductId);
   const [mode, setMode] = useState(() => {
     try {
@@ -170,6 +184,19 @@ export default function GenerateView({ ctx }) {
   const staticRequest = useRef(0);
   const bulkSession = useRef(0);
   const [bulkAction, setBulkAction] = useState(null);
+  const [launchConfirm, setLaunchConfirm] = useState(false);
+  const navigate = useNavigate();
+  // Opens the launcher with the selected images (what each card shows) and this account selected.
+  const launchSelected = () => {
+    const chosen = items.filter((item) => selectedImages.has(item.id));
+    const creativeImages = chosen.map((item, index) => {
+      const version = shownVersion(item, versionPick);
+      const ratio = (version.briefMeta || item.briefMeta)?.aspect_ratio?.replace(":", "x");
+      return { id: version.id, name: [item.formatSlug || "generated-ad", ratio, index + 1].filter(Boolean).join("-") };
+    });
+    setLaunchConfirm(false);
+    navigate("/", { state: { creativeImages, adAccountId: ctx.selectedBrand?.metaAdAccountId || undefined } });
+  };
   const [selectedImages, setSelectedImages] = useState(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkProgress, setBulkProgress] = useState(0);
@@ -185,6 +212,10 @@ export default function GenerateView({ ctx }) {
 
   const [generationMode, setGenerationMode] = useState("manual");
   const [visualSelection, setVisualSelection] = useState(null);
+  // Paper: "What each image is built from" opens on demand.
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  // Paper: the shape of the run just started ({ count, ratios }), for its placeholder tiles.
+  const [pendingRun, setPendingRun] = useState(null);
 
   const [formatSlug, setFormatSlug] = useState("");
   const [creativityMode, setCreativityMode] = useState("inspired");
@@ -299,6 +330,7 @@ export default function GenerateView({ ctx }) {
         userInputs: generationMode === "manual" && Object.keys(cleanedInputs).length ? cleanedInputs : undefined,
       });
       start(jobId);
+      setPendingRun({ count: variationCount, ratios: aspectRatio ? aspectRatio.split("+") : [null] });
       models.reset(RUN_OPERATIONS.statics);
     } catch (error) {
       setErr(error.message);
@@ -320,12 +352,65 @@ export default function GenerateView({ ctx }) {
     }
   };
 
-  const rate = async (id, rating) => {
+  // A rating belongs to one version of an ad (the original or an edit).
+  // A thumb saves at once; the note (optional, from the popup) follows. Both
+  // shape later statics for this product (the backend's feedback block).
+  // `rating` null removes your reaction and its note.
+  const rate = async (id, rating, note) => {
     try {
-      await creativeApi.rateGenerated(id, rating);
-      setItems((current) => current.map((item) => (item.id === id ? { ...item, myRating: rating } : item)));
-    } catch (error) { setErr(error.message); }
+      if (rating) await creativeApi.rateGenerated(id, rating, note); else await creativeApi.unrateGenerated(id);
+      const patch = rating ? { myRating: rating, ...(note !== undefined ? { myNote: note || null } : {}) } : { myRating: null, myNote: null };
+      setItems((current) => current.map((item) => ({
+        ...item,
+        ...(item.id === id ? patch : {}),
+        ...(item.versions ? { versions: item.versions.map((version) => (version.id === id ? { ...version, ...patch } : version)) } : {}),
+      })));
+      return true;
+    } catch (error) { setErr(error.message); return false; }
   };
+
+  // ── Edits ("change only this") ──
+  // Which version each card shows, when it isn't the latest: { adId: versionId }.
+  const [versionPick, setVersionPick] = useState({});
+  const pickVersion = useCallback((adId, versionId) => setVersionPick((current) => ({ ...current, [adId]: versionId })), []);
+  const { jobs: allJobs, track } = useJobs();
+  const editJobs = useMemo(() => Object.values(allJobs).filter((item) => (item.type || item.meta?.kind) === "edit_ad" && item.meta?.productId === selectedProductId), [allJobs, selectedProductId]);
+  const isActive = (item) => item.status == null || item.status === "queued" || item.status === "running";
+  // The ad (original) a job's edited version belongs to.
+  const adOfVersion = (versionId) => items.find((item) => versionsOf(item).some((version) => version.id === versionId))?.id;
+  const editingAds = new Set(editJobs.filter(isActive).map((item) => adOfVersion(item.adId)).filter(Boolean));
+
+  const requestEdit = async (item, version, note, includePair) => {
+    try {
+      const { jobId, twin } = await creativeApi.editGenerated(version.id, note, includePair);
+      const meta = { kind: "edit_ad", brandId: ctx.selectedBrandId, productId: selectedProductId };
+      track(jobId, meta, { adId: version.id });
+      // The paired version (when ticked) gets the same edit as its own job.
+      if (twin?.jobId) track(twin.jobId, meta, { adId: twin.adId });
+      return true;
+    } catch (error) { setErr(error.message); return false; }
+  };
+
+  // When an edit finishes, reload just that ad and show its newest version.
+  const watchedEdits = useRef(new Set());
+  const finishedEdits = useRef(new Set());
+  useEffect(() => {
+    for (const item of editJobs) {
+      if (isActive(item)) { watchedEdits.current.add(item.id); continue; }
+      if (!watchedEdits.current.has(item.id) || finishedEdits.current.has(item.id)) continue;
+      finishedEdits.current.add(item.id);
+      const adId = item.result?.rootId || adOfVersion(item.adId);
+      if (item.status !== "completed" || !adId) continue;
+      creativeApi.getGeneratedOne(selectedProductId, adId).then((response) => {
+        const fresh = response.items?.[0];
+        if (!fresh) return;
+        setItems((current) => current.map((existing) => (existing.id === adId ? fresh : existing)));
+        setVersionPick((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== adId)));
+      }).catch((error) => setErr(error.message));
+    }
+    // Runs when a job changes state; the lookups read the latest render's items.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editJobs]);
 
   const toggleImage = (id) => setSelectedImages((current) => {
     const next = new Set(current);
@@ -364,6 +449,8 @@ export default function GenerateView({ ctx }) {
   const runBulkAction = async () => {
     const chosen = items.filter((item) => selectedImages.has(item.id));
     if (!chosen.length || bulkBusy) return;
+    // Launch: confirm first; the launcher then fetches the images itself.
+    if (bulkAction === "launch") { setLaunchConfirm(true); return; }
     const session = bulkSession.current;
     const isCurrent = () => session === bulkSession.current;
     setBulkBusy(true);
@@ -374,7 +461,10 @@ export default function GenerateView({ ctx }) {
       let failures;
       if (bulkAction === "download") {
         const { downloadGeneratedImages } = await import("../downloadGeneratedImages");
-        failures = await downloadGeneratedImages(chosen, (count) => { if (isCurrent()) setBulkProgress(count); }, isCurrent);
+        // Download what each card shows; report a failure against the ad itself.
+        const shown = chosen.map((item) => { const version = shownVersion(item, versionPick); return { ...version, briefMeta: version.briefMeta || item.briefMeta, adId: item.id }; });
+        failures = (await downloadGeneratedImages(shown, (count) => { if (isCurrent()) setBulkProgress(count); }, isCurrent))
+          .map((failure) => ({ ...failure, id: shown.find((version) => version.id === failure.id)?.adId || failure.id }));
       } else {
         const limit = pLimit(4);
         const results = await Promise.all(chosen.map((item) => limit(async () => {
@@ -411,9 +501,21 @@ export default function GenerateView({ ctx }) {
     : generationMode === "strategist" || (formatSlug && hasFilledInputs) ? "template" : "reference";
   const imageItems = items;
   const generationActive = job && (job.status == null || job.status === "queued" || job.status === "running");
+  // A run started elsewhere (a brief, Weekly, a competitor ad) has no known shape: square
+  // tiles, as many as the job reports (one until it says).
+  useEffect(() => { if (!generationActive) setPendingRun(null); }, [generationActive]);
+  const pendingTiles = generationActive ? Array.from({ length: pendingRun?.count || Number(job?.progress?.total) || 1 }, () => pendingRun?.ratios || [null]) : null;
 
   // The Statics / Briefs switcher sits at the top of each workspace's sidebar.
-  const modeSwitcher = (
+  const modeSwitcher = paper ? (
+    <div className="csp-pills csp-switch" role="group" aria-label="Generate mode">
+      {MODES.map((item) => (
+        <button key={item.key} type="button" onClick={() => setMode(item.key)} className={cn("csp-pill", mode === item.key && "is-active")} aria-pressed={mode === item.key}>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  ) : (
     <div className="cs-generate-switcher is-sidebar" aria-label="Generate mode">
       {MODES.map((item) => (
         <button
@@ -429,6 +531,189 @@ export default function GenerateView({ ctx }) {
     </div>
   );
 
+  // ── Pieces both looks share. Each look arranges them in its own way below. ──
+  // What each image is built from.
+  const layoutLine = layoutSummary(staticPath, visualSelection?.layout, generationMode === "manual" ? selectedFormat : null);
+  const lookLine = visualSelection?.layout?.exampleCount ? `${visualSelection.layout.exampleCount} brand example${visualSelection.layout.exampleCount === 1 ? "" : "s"} (type, colors, photo style)` : "no brand examples selected";
+  const productLine = visualSelection?.layout?.productCount ? `${visualSelection.layout.productCount} product image${visualSelection.layout.productCount === 1 ? "" : "s"}` : "no product images selected";
+
+  const conceptWarning = visualSelection?.conceptReferenceIds.length > variationCount && <Hint classic="text-xs text-amber-800" tone="warn" loose>Increase variations to use all selected concept references.</Hint>;
+  const generateButton = (
+    <button type="button" onClick={runStatics} disabled={bulkBusy || !selectedProductId || !visualSelection?.ready || visualSelection.productId !== selectedProductId || generationActive || visualSelection.conceptReferenceIds.length > variationCount} className={paper ? "cs-primary-button" : "cs-primary-button w-full"}>
+      Generate Ads
+    </button>
+  );
+  const visualPicker = <VisualInspiration key={selectedProductId || "none"} productId={selectedProductId} clientId={ctx.selectedBrandId} onChange={handleVisualChange} />;
+
+  const formatField = generationMode === "manual" && (formatsLoading ? (
+    <SidebarLoading compact label="Loading formats…" />
+  ) : (
+    <SidebarSelect
+      compact
+      label="Format"
+      value={formatSlug || "auto"}
+      onChange={(value) => { setFormatSlug(value === "auto" ? "" : value); setUserInputs({}); }}
+      options={[{ key: "auto", label: "Auto format" }, ...formats.map((format) => ({ key: format.slug, label: format.category, group: format.groupLabel }))]}
+    />
+  ));
+  const variationsField = <SidebarNumber compact label="Variations" value={variationCount} min={1} max={8} onChange={setVariationCount} />;
+  const creativityField = staticPath !== "template" && <>
+    <SidebarSelect compact label="Creativity" value={creativityMode} onChange={setCreativityMode} options={CREATIVITY} help={CREATIVITY_HELP[creativityMode]} />
+    {!paper && <Hint classic="-mt-2 text-xs text-stone-500">{CREATIVITY_HELP[creativityMode]}</Hint>}
+  </>;
+  const aspectField = <>
+    <SidebarSelect compact label="Aspect ratio" value={aspectRatio || "reference"} onChange={(value) => setAspectRatio(value === "reference" ? "" : value)}
+      options={ASPECT.map((option) => option.key === "reference" ? { ...option, label: staticPath !== "template" ? "Match layout reference" : "Square (1:1)" } : option)}
+      help={aspectRatio.includes("+") ? `Each variation makes a matching pair (${variationCount * 2} images). The portrait copy uses the original’s model and quality.` : null} />
+    {!paper && aspectRatio.includes("+") && <Hint classic="-mt-2 text-xs text-stone-500">Each variation makes a matching pair ({variationCount * 2} images). The portrait copy uses the original’s model and quality.</Hint>}
+  </>;
+  const productionField = generationMode === "strategist" ? (
+    paper ? <span className="csp-gn-optnote" title="The strategist picks UGC or studio per image and mixes them across the batch."><span className="csp-pick__prefix">Production</span>Picked per image</span>
+    : <Hint classic="text-xs text-stone-500" loose><strong className={paper ? undefined : "font-medium text-[#4f3329]"}>Production:</strong> the strategist picks UGC or studio per image and mixes them across the batch.</Hint>
+  ) : <>
+    <SidebarSelect compact label="Production" value={productionStyle} onChange={setProductionStyle} options={PRODUCTION} help={PRODUCTION_HELP[productionStyle]} />
+    {!paper && <Hint classic="-mt-2 text-xs text-stone-500">{PRODUCTION_HELP[productionStyle]}</Hint>}
+  </>;
+  const modelControls = <RunModelControls models={models} operations={RUN_OPERATIONS.statics} disabled={Boolean(generationActive || filling)} />;
+  const conceptInputs = generationMode === "manual" && inputFields.length > 0 && (
+    <div className={paper ? "csp-gn-group" : "cs-generate-sidebar__group space-y-3"}>
+      <div className={paper ? "csp-gn-group__head" : "flex items-center justify-between gap-2"}>
+        <span className={paper ? "csp-subhead" : "text-xs font-semibold text-[#6c3403]"}>Concept inputs</span>
+        <button type="button" onClick={autofill} disabled={filling || !formatSlug} className={paper ? "csp-btn is-quiet is-small" : "cs-generate-autofill"}>
+          <Sparkles className="h-3.5 w-3.5" /> {filling ? "Filling…" : "Auto-fill"}
+        </button>
+      </div>
+      {inputFields.map((field) => (
+        <SidebarInput
+          key={field.key}
+          label={field.label || field.key}
+          type={field.type}
+          placeholder={field.placeholder}
+          value={userInputs[field.key] ?? ""}
+          onChange={(value) => setUserInputs((current) => ({ ...current, [field.key]: value }))}
+        />
+      ))}
+    </div>
+  );
+
+  // Launch, download or delete several images at once.
+  const showBulk = !generationActive && (imageItems.length > 0 || bulkMessage);
+  const allChecked = nextStaticOffset == null && items.length > 0 && items.every((item) => selectedImages.has(item.id)) ? true : selectedImages.size > 0 ? "indeterminate" : false;
+  const bulkStatus = bulkBusy && !bulkMessage ? `${bulkAction === "delete" ? "Deleting" : "Downloading"} ${bulkProgress}/${selectedImages.size}…` : bulkMessage;
+  const bulkIcon = bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : bulkAction === "delete" ? <Trash2 className="h-4 w-4" /> : bulkAction === "launch" ? <Rocket className="h-4 w-4" /> : <Download className="h-4 w-4" />;
+  const bulkVerb = bulkAction === "delete" ? "Delete" : bulkAction === "launch" ? "Launch" : "Download";
+  const cancelBulk = () => { setBulkAction(null); setSelectedImages(new Set()); setBulkMessage(""); };
+  const beginBulk = (action) => { setBulkAction(action); setBulkMessage(""); };
+
+  const staticResults = !selectedProductId ? (
+    <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a brand and product above to configure and generate static ads." />
+  ) : formatsLoading || (generatedLoading && imageItems.length === 0) ? (
+    <GenerateLoading label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
+  ) : generationActive && imageItems.length === 0 && !paper ? (
+    <GenerateLoading label="Generating static variations…" />
+  ) : imageItems.length === 0 && !generationActive ? (
+    <WorkspaceEmpty icon={Flame} title="No generated ads yet" hint={paper ? "Choose your settings above and generate the first variations." : "Choose your settings in the sidebar and generate the first variations."} />
+  ) : (
+    <>
+      {generationActive && <GeneratingNotice label="Generating static variations… new images will appear at the top." />}
+      <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy}
+        pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} dated={paper} pending={pendingTiles} />
+    </>
+  );
+  const launchDialog = (
+    <Dialog open={launchConfirm} onOpenChange={setLaunchConfirm}>
+      <DialogContent hideClose disableSlide aria-describedby={undefined} className={paper ? "csp-scope csp-dialog max-w-md" : "max-w-md rounded-[24px] bg-white p-6 sm:rounded-[24px]"} overlayClassName="bg-black/40">
+        <DialogTitle className={paper ? undefined : "text-lg font-semibold text-[#30150a]"}>Launch {selectedImages.size} image{selectedImages.size === 1 ? "" : "s"}?</DialogTitle>
+        <p className={paper ? undefined : "mt-2 text-sm text-stone-600"}>
+          You&apos;ll go to the launcher with {selectedImages.size === 1 ? "this image" : "these images"} added to the media preview
+          {ctx.selectedBrand?.name ? <> and <strong>{ctx.selectedBrand.name}</strong> selected as the ad account</> : null}. Pick the campaign, ad set and copy there.
+        </p>
+        <div className={paper ? "csp-dialog__actions" : "cs-gen-inputs__actions mt-5"}>
+          <button type="button" className={paper ? "csp-btn is-quiet" : "cs-weekly-static-button"} onClick={() => setLaunchConfirm(false)}>Cancel</button>
+          <button type="button" className="cs-primary-button" onClick={launchSelected}><Rocket className="h-4 w-4" />Go to launcher</button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+  const loadMoreStatics = nextStaticOffset != null && !generationActive && (
+    <button type="button" onClick={() => load(selectedProductId, nextStaticOffset)} disabled={generatedLoading || bulkBusy} className={paper ? "csp-btn is-quiet csp-gn-more" : "cs-library-action mt-4 self-start"}>
+      {generatedLoading ? "Loading…" : "Load more statics"}
+    </button>
+  );
+  const briefPanel = mode === "briefs" && <BriefPanel key={selectedProductId} productId={selectedProductId} clientId={ctx.selectedBrandId} highlight={highlight} />;
+
+  // Paper: a row of options on top, then a full-width results card. The image
+  // sources sit with the options and the bulk actions head the results.
+  if (paper) {
+    return (
+      <ModeSwitcherContext.Provider value={modeSwitcher}>
+        <div className="csp-fill csp-gn">
+          {mode === "statics" && (
+            <GenerateWorkspace
+              isStatics
+              title="Generated ads"
+              headActions={showBulk && (
+                <div className="csp-gn-bulk">
+                  {bulkAction && <label className="csp-gn-bulk__all">
+                    <Checkbox className="csp-gn-checkbox" checked={allChecked} onCheckedChange={(checked) => selectAllImages(checked === true)} disabled={bulkBusy || generatedLoading} />
+                    Select all <span>({selectedImages.size} selected)</span>
+                  </label>}
+                  <span role="status" className="csp-muted">{bulkStatus}</span>
+                  {bulkAction ? <>
+                    <button type="button" className="csp-btn is-quiet is-small" disabled={bulkBusy} onClick={cancelBulk}>Cancel</button>
+                    <button type="button" className={cn("csp-btn is-small", bulkAction === "delete" ? "csp-gn-danger" : "is-accent")} disabled={bulkBusy || generatedLoading || selectedImages.size === 0} onClick={runBulkAction}>
+                      {bulkIcon}
+                      {bulkVerb} selected ({selectedImages.size})
+                    </button>
+                  </> : imageItems.length > 0 && <>
+                    <button type="button" className="csp-btn is-raised is-small" disabled={generatedLoading} onClick={() => beginBulk("launch")}><Rocket aria-hidden="true" /> Launch</button>
+                    <button type="button" className="csp-btn is-raised is-small" disabled={generatedLoading} onClick={() => beginBulk("download")}><Download aria-hidden="true" /> Download</button>
+                    <button type="button" className="csp-btn is-quiet is-small csp-gn-quiet-danger" disabled={generatedLoading} onClick={() => beginBulk("delete")}><Trash2 aria-hidden="true" /> Delete</button>
+                  </>}
+                </div>
+              )}
+              sidebarFooter={<>{conceptWarning}{generateButton}</>}
+              sidebar={<>
+                <div className="csp-pills csp-gn-seg" role="group" aria-label="Who plans the batch">
+                  {STATIC_MODES.map(([value, label]) => <button key={value} type="button" aria-pressed={generationMode === value} className={cn("csp-pill", generationMode === value && "is-active")} onClick={() => setGenerationMode(value)}>{label}</button>)}
+                </div>
+                <span className="csp-gn-opt csp-gn-visualopt">{visualPicker}</span>
+                {formatField}
+                {variationsField}
+                {creativityField}
+                {aspectField}
+                {productionField}
+                <ModelsOpt models={models} operations={RUN_OPERATIONS.statics}>{modelControls}</ModelsOpt>
+              </>}
+              extras={<>
+                <div className={cn("csp-gn-sources", sourcesOpen && "is-open")}>
+                  <button type="button" className="csp-gn-sources__toggle" aria-expanded={sourcesOpen} aria-controls="csp-gn-sources-body" onClick={() => setSourcesOpen((value) => !value)}>
+                    <ChevronDown aria-hidden="true" />
+                    <span className="csp-head-font">What each image is built from</span>
+                  </button>
+                  <p className="csp-hint">{STATIC_MODE_HELP[generationMode]}</p>
+                  {sourcesOpen && (
+                    <dl id="csp-gn-sources-body" className="csp-gn-sources__body">
+                      <div><dt>Layout</dt><dd>{layoutLine}</dd></div>
+                      <div><dt>Look</dt><dd>{lookLine}</dd></div>
+                      <div><dt>Product</dt><dd>{productLine}</dd></div>
+                    </dl>
+                  )}
+                </div>
+                {conceptInputs}
+              </>}
+            >
+              {staticResults}
+              {launchDialog}
+              {loadMoreStatics}
+            </GenerateWorkspace>
+          )}
+          {briefPanel}
+        </div>
+      </ModeSwitcherContext.Provider>
+    );
+  }
+
   return (
     <ModeSwitcherContext.Provider value={modeSwitcher}>
     <div className="cs-generate-view">
@@ -437,35 +722,34 @@ export default function GenerateView({ ctx }) {
         <GenerateWorkspace
           isStatics
           sidebarFooter={(              <div className="space-y-3">
-                {visualSelection?.conceptReferenceIds.length > variationCount && <p className="text-xs text-amber-800">Increase variations to use all selected concept references.</p>}
-                <button type="button" onClick={runStatics} disabled={bulkBusy || !selectedProductId || !visualSelection?.ready || visualSelection.productId !== selectedProductId || generationActive || visualSelection.conceptReferenceIds.length > variationCount} className="cs-primary-button w-full">
-                  Generate Ads
-                </button>
-                <VisualInspiration key={selectedProductId || "none"} productId={selectedProductId} clientId={ctx.selectedBrandId} onChange={handleVisualChange} />
+                {conceptWarning}
+                {generateButton}
+                {visualPicker}
               </div>
           )}
-          footer={!generationActive && (imageItems.length > 0 || bulkMessage) && <div className="cs-generate-bulk-actions">
+          footer={showBulk && <div className="cs-generate-bulk-actions">
             {bulkAction && <label className="mr-auto flex items-center gap-2 text-xs">
-              <Checkbox className="cs-generate-checkbox" checked={nextStaticOffset == null && items.length > 0 && items.every((item) => selectedImages.has(item.id)) ? true : selectedImages.size > 0 ? "indeterminate" : false} onCheckedChange={(checked) => selectAllImages(checked === true)} disabled={bulkBusy || generatedLoading} />
+              <Checkbox className="cs-generate-checkbox" checked={allChecked} onCheckedChange={(checked) => selectAllImages(checked === true)} disabled={bulkBusy || generatedLoading} />
               Select all <span className="text-stone-500">({selectedImages.size} selected)</span>
             </label>}
-            <span role="status" className="text-xs text-stone-500">{bulkBusy && !bulkMessage ? `${bulkAction === "delete" ? "Deleting" : "Downloading"} ${bulkProgress}/${selectedImages.size}…` : bulkMessage}</span>
+            <span role="status" className="text-xs text-stone-500">{bulkStatus}</span>
             {bulkAction ? <>
-              <button type="button" className="cs-library-action" disabled={bulkBusy} onClick={() => { setBulkAction(null); setSelectedImages(new Set()); setBulkMessage(""); }}>Cancel</button>
+              <button type="button" className="cs-library-action" disabled={bulkBusy} onClick={cancelBulk}>Cancel</button>
               <button type="button" className={`cs-library-action ${bulkAction === "delete" ? "is-archive" : ""}`} disabled={bulkBusy || generatedLoading || selectedImages.size === 0} onClick={runBulkAction}>
-                {bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : bulkAction === "delete" ? <Trash2 className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-                {bulkAction === "delete" ? "Delete" : "Download"} selected ({selectedImages.size})
+                {bulkIcon}
+                {bulkVerb} selected ({selectedImages.size})
               </button>
             </> : imageItems.length > 0 && <>
-              <button type="button" className="cs-library-action" disabled={generatedLoading} onClick={() => { setBulkAction("download"); setBulkMessage(""); }}><Download className="h-4 w-4" /> Download</button>
-              <button type="button" className="cs-library-action is-archive" disabled={generatedLoading} onClick={() => { setBulkAction("delete"); setBulkMessage(""); }}><Trash2 className="h-4 w-4" /> Delete</button>
+              <button type="button" className="cs-library-action" disabled={generatedLoading} onClick={() => beginBulk("launch")}><Rocket className="h-4 w-4" /> Launch</button>
+              <button type="button" className="cs-library-action" disabled={generatedLoading} onClick={() => beginBulk("download")}><Download className="h-4 w-4" /> Download</button>
+              <button type="button" className="cs-library-action is-archive" disabled={generatedLoading} onClick={() => beginBulk("delete")}><Trash2 className="h-4 w-4" /> Delete</button>
             </>}
           </div>}
           sidebar={(
             <>
               <div className="space-y-4">
                 <div className="cs-strategy-toggle" aria-label="Static generation mode">
-                  {[['manual', 'Manual tune'], ['strategist', 'AI Strategist']].map(([value, label]) => <button key={value} type="button" aria-pressed={generationMode === value} className={generationMode === value ? "is-active" : ""} onClick={() => setGenerationMode(value)}>{label}</button>)}
+                  {STATIC_MODES.map(([value, label]) => <button key={value} type="button" aria-pressed={generationMode === value} className={generationMode === value ? "is-active" : ""} onClick={() => setGenerationMode(value)}>{label}</button>)}
                 </div>
                 <p className="cs-generate-sidebar-description">{STATIC_MODE_HELP[generationMode]}</p>
                 <TooltipProvider delayDuration={150}>
@@ -477,89 +761,35 @@ export default function GenerateView({ ctx }) {
                     </TooltipTrigger>
                     <TooltipContent side="right" align="start" className="max-w-[280px] rounded-xl border border-stone-200 bg-white p-3 text-stone-700 shadow-lg">
                       <ul className="cs-generate-sources">
-                        <li><strong>Layout:</strong> {layoutSummary(staticPath, visualSelection?.layout, generationMode === "manual" ? selectedFormat : null)}</li>
-                        <li><strong>Look:</strong> {visualSelection?.layout?.exampleCount ? `${visualSelection.layout.exampleCount} brand example${visualSelection.layout.exampleCount === 1 ? "" : "s"} (type, colors, photo style)` : "no brand examples selected"}</li>
-                        <li><strong>Product:</strong> {visualSelection?.layout?.productCount ? `${visualSelection.layout.productCount} product image${visualSelection.layout.productCount === 1 ? "" : "s"}` : "no product images selected"}</li>
+                        <li><strong>Layout:</strong> {layoutLine}</li>
+                        <li><strong>Look:</strong> {lookLine}</li>
+                        <li><strong>Product:</strong> {productLine}</li>
                       </ul>
                       <p className="mt-2 text-xs text-stone-500">Change any of these in Visual inspiration, under Generate Ads.</p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
-                {generationMode === "manual" && (formatsLoading ? (
-                  <SidebarLoading label="Loading formats…" />
-                ) : (
-                  <SidebarSelect
-                    label="Format"
-                    value={formatSlug || "auto"}
-                    onChange={(value) => { setFormatSlug(value === "auto" ? "" : value); setUserInputs({}); }}
-                    options={[{ key: "auto", label: "Auto format" }, ...formats.map((format) => ({ key: format.slug, label: format.category, group: format.groupLabel }))]}
-                  />
-                ))}
-                <SidebarNumber label="Variations" value={variationCount} min={1} max={8} onChange={setVariationCount} />
-                {staticPath !== "template" && <>
-                  <SidebarSelect label="Creativity" value={creativityMode} onChange={setCreativityMode} options={CREATIVITY} />
-                  <p className="-mt-2 text-xs text-stone-500">{CREATIVITY_HELP[creativityMode]}</p>
-                </>}
-                <SidebarSelect label="Aspect ratio" value={aspectRatio || "reference"} onChange={(value) => setAspectRatio(value === "reference" ? "" : value)}
-                  options={ASPECT.map((option) => option.key === "reference" ? { ...option, label: staticPath !== "template" ? "Match layout reference" : "Square (1:1)" } : option)} />
-                {aspectRatio.includes("+") && <p className="-mt-2 text-xs text-stone-500">Each variation makes a matching pair ({variationCount * 2} images). The portrait copy uses the original’s model and quality.</p>}
-                {generationMode === "strategist" ? (
-                  <p className="text-xs text-stone-500"><strong className="font-medium text-[#4f3329]">Production:</strong> the strategist picks UGC or studio per image and mixes them across the batch.</p>
-                ) : <>
-                  <SidebarSelect label="Production" value={productionStyle} onChange={setProductionStyle} options={PRODUCTION} />
-                  <p className="-mt-2 text-xs text-stone-500">{PRODUCTION_HELP[productionStyle]}</p>
-                </>}
-                <RunModelControls models={models} operations={RUN_OPERATIONS.statics} disabled={Boolean(generationActive || filling)} />
+                {formatField}
+                {variationsField}
+                {creativityField}
+                {aspectField}
+                {productionField}
+                {modelControls}
 
-                {generationMode === "manual" && inputFields.length > 0 && (
-                  <div className="cs-generate-sidebar__group space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#6c3403]">Concept inputs</span>
-                      <button type="button" onClick={autofill} disabled={filling || !formatSlug} className="cs-generate-autofill">
-                        <Sparkles className="h-3.5 w-3.5" /> {filling ? "Filling…" : "Auto-fill"}
-                      </button>
-                    </div>
-                    {inputFields.map((field) => (
-                      <SidebarInput
-                        key={field.key}
-                        label={field.label || field.key}
-                        type={field.type}
-                        placeholder={field.placeholder}
-                        value={userInputs[field.key] ?? ""}
-                        onChange={(value) => setUserInputs((current) => ({ ...current, [field.key]: value }))}
-                      />
-                    ))}
-                  </div>
-                )}
+                {conceptInputs}
               </div>
 
             </>
           )}
         >
-          {!selectedProductId ? (
-            <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a brand and product above to configure and generate static ads." />
-          ) : formatsLoading || (generatedLoading && imageItems.length === 0) ? (
-            <GenerateLoading label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
-          ) : generationActive && imageItems.length === 0 ? (
-            <GenerateLoading label="Generating static variations…" />
-          ) : imageItems.length === 0 ? (
-            <WorkspaceEmpty icon={Flame} title="No generated ads yet" hint="Choose your settings in the sidebar and generate the first variations." />
-          ) : (
-            <>
-              {generationActive && <GeneratingNotice label="Generating static variations… new images will appear at the top." />}
-              <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy} />
-            </>
-          )}
-          {nextStaticOffset != null && !generationActive && (
-            <button type="button" onClick={() => load(selectedProductId, nextStaticOffset)} disabled={generatedLoading || bulkBusy} className="cs-library-action mt-4 self-start">
-              {generatedLoading ? "Loading…" : "Load more statics"}
-            </button>
-          )}
+          {staticResults}
+          {launchDialog}
+          {loadMoreStatics}
 
         </GenerateWorkspace>
       )}
 
-      {mode === "briefs" && <BriefPanel key={selectedProductId} productId={selectedProductId} clientId={ctx.selectedBrandId} />}
+      {briefPanel}
     </div>
     </ModeSwitcherContext.Provider>
   );
@@ -581,7 +811,8 @@ const BRIEF_FORMAT_HELP = {
   ugc: "A brief to hand an outside creator who will film new footage: who they're talking to, hook ideas, talking points with shots, your top videos and shoot requirements. Written for one persona.",
 };
 
-function BriefPanel({ productId, clientId }) {
+function BriefPanel({ productId, clientId, highlight = null }) {
+  const paper = usePaperLook();
   const models = useRunModels(productId);
   const [format, setFormat] = useState("video");
   const [reference, setReference] = useState(null);
@@ -605,6 +836,21 @@ function BriefPanel({ productId, clientId }) {
     onComplete: () => history.refreshLatest(),
   });
   const busy = starting || isJobActive(job) || isJobActive(scriptsJob);
+  const { track } = useJobs();
+  // Static brief → static ad. The planner keeps the brief's format, headlines
+  // and on-image copy (same path as Weekly → Generate Static). Older briefs
+  // saved only on a weekly idea go through that idea instead.
+  const generateStatic = async (entry) => {
+    try {
+      const aiSelections = models.forRun(RUN_OPERATIONS.weeklyStatic);
+      const { jobId } = entry.legacyWeekly && entry.ideaId
+        ? await creativeApi.generateIdeaStatic(entry.ideaId, productId, aiSelections)
+        : await creativeApi.runGenerate({ productId, briefBatchId: entry.batchId, briefIndex: entry.index, aiSelections });
+      track(jobId, { kind: "generate_ad", productId, ...(entry.ideaId ? { ideaId: entry.ideaId } : {}) });
+      toast.success("Making the static. It will appear under Statics when it's done.");
+      return true;
+    } catch (e) { toast.error(e.message); return false; }
+  };
   const isUgc = format === "ugc";
   const runningCount = job?.progress?.total || (isUgc ? 1 : count);
 
@@ -645,41 +891,62 @@ function BriefPanel({ productId, clientId }) {
   const buttonLabel = isUgc ? "Generate UGC Brief"
     : `Generate ${count} ${format === "video" ? "Video Brief" : format === "script" ? "Video Script" : format === "static" ? "Static Brief" : "Brief"}${count === 1 ? "" : "s"}`;
 
+  const modelControls = <RunModelControls models={models} operations={RUN_OPERATIONS.brief} disabled={busy} />;
+
+  const personaField = personasLoading ? (
+    <SidebarLoading compact label="Persona" />
+  ) : (
+    <SidebarSelect
+      compact
+      label={isUgc ? "Persona (required)" : "Persona"}
+      value={persona || "auto"}
+      onChange={(value) => setPersona(value === "auto" ? "" : value)}
+      options={[{ key: "auto", label: isUgc ? "Choose a persona" : "Auto persona" }, ...personas.map((item) => ({ key: item, label: item }))]}
+    />
+  );
+  const personaWarning = isUgc && !persona && !personasLoading && <Hint classic="text-xs text-amber-800" tone="warn" loose={paper}>{personas.length ? "A UGC brief is written for one person. Pick a persona." : "No personas yet. Run Research for this product first."}</Hint>;
+  const countHelp = !isUgc && count > 1 ? (format === "script" ? "Each script uses a different hook, arc and proof." : format === "video" && reference ? "Each one is a different take on the reference ad." : "Each one gets a different concept, and none repeat what this product already has.") : null;
+  const notesLabel = isUgc ? "Notes for the creator brief (optional)" : "Direction (optional)";
+  const notesPlaceholder = isUgc ? "e.g. lean into the travel use case; no gym footage" : "e.g. lean into the new bundle offer";
+
   return (
     <GenerateWorkspace
-      sidebar={(
+      title="Briefs and scripts"
+      extras={<p className="csp-hint">{BRIEF_FORMAT_HELP[format]}</p>}
+      sidebar={paper ? (
+        <>
+          <SidebarSelect compact label="Format" value={format} onChange={setFormat} options={BRIEF_FORMATS} />
+          {format === "video" && <ReferenceAdField compact value={reference} onChange={setReference} productId={productId} clientId={clientId} disabled={busy} />}
+          {!isUgc && <SidebarNumber compact label="Count" value={count} min={1} max={8} onChange={setCount} help={countHelp} />}
+          {personaField}
+          {personaWarning}
+          <NotesOpt label={isUgc ? "Notes" : "Direction"} title={notesLabel} placeholder={notesPlaceholder} value={notes} onChange={setNotes} />
+          <ModelsOpt models={models} operations={RUN_OPERATIONS.brief}>{modelControls}</ModelsOpt>
+        </>
+      ) : (
         <>
           <div className="space-y-4">
             <SidebarSelect label="Format" value={format} onChange={setFormat} options={BRIEF_FORMATS} />
-            <p className="cs-generate-sidebar-description">{BRIEF_FORMAT_HELP[format]}</p>
+            <Hint classic="cs-generate-sidebar-description">{BRIEF_FORMAT_HELP[format]}</Hint>
             {format === "video" && <ReferenceAdField value={reference} onChange={setReference} productId={productId} clientId={clientId} disabled={busy} />}
             {!isUgc && <SidebarNumber label="Count" value={count} min={1} max={8} onChange={setCount} />}
-            {personasLoading ? (
-              <SidebarLoading label="Persona" />
-            ) : (
-              <SidebarSelect
-                label={isUgc ? "Persona (required)" : "Persona"}
-                value={persona || "auto"}
-                onChange={(value) => setPersona(value === "auto" ? "" : value)}
-                options={[{ key: "auto", label: isUgc ? "Choose a persona" : "Auto persona" }, ...personas.map((item) => ({ key: item, label: item }))]}
-              />
-            )}
-            {isUgc && !persona && !personasLoading && <p className="text-xs text-amber-800">{personas.length ? "A UGC brief is written for one person. Pick a persona." : "No personas yet. Run Research for this product first."}</p>}
-            {!isUgc && count > 1 && <p className="text-xs text-stone-500">{format === "script" ? "Each script uses a different hook, arc and proof." : format === "video" && reference ? "Each one is a different take on the reference ad." : "Each one gets a different concept, and none repeat what this product already has."}</p>}
-            <SidebarInput label={isUgc ? "Notes for the creator brief (optional)" : "Direction (optional)"} type="textarea" value={notes} onChange={setNotes}
-              placeholder={isUgc ? "e.g. lean into the travel use case; no gym footage" : "e.g. lean into the new bundle offer"} />
-            <RunModelControls models={models} operations={RUN_OPERATIONS.brief} disabled={busy} />
+            {personaField}
+            {personaWarning}
+            {countHelp && <Hint classic="text-xs text-stone-500">{countHelp}</Hint>}
+            <SidebarInput label={notesLabel} type="textarea" value={notes} onChange={setNotes} placeholder={notesPlaceholder} />
+            {modelControls}
           </div>
         </>
       )}
       sidebarFooter={(
-        <button type="button" onClick={run} disabled={!productId || busy || personasLoading || history.loading || Boolean(history.error) || (isUgc && !persona)} className="cs-primary-button w-full">
+        <button type="button" onClick={run} disabled={!productId || busy || personasLoading || history.loading || Boolean(history.error) || (isUgc && !persona)} className={paper ? "cs-primary-button" : "cs-primary-button w-full"}>
           {busy ? (isUgc ? "Writing UGC Brief…" : `Writing ${runningCount}…`) : buttonLabel}
         </button>
       )}
     >
       <ErrorBanner message={err} />
-      <HistoryControls history={history} disabled={busy} />
+      {/* Paper keeps "load older" under the results; a load error still shows on top. */}
+      {(!paper || history.error) && <HistoryControls history={history} disabled={busy} />}
       {!productId ? (
         <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a product above before generating briefs." />
       ) : history.loading && batches.length === 0 ? (
@@ -687,19 +954,46 @@ function BriefPanel({ productId, clientId }) {
       ) : busy && batches.length === 0 ? (
         <GenerateLoading label="Writing… it will appear here when it's done." />
       ) : batches.length === 0 ? (
-        <WorkspaceEmpty icon={ClipboardList} title="No briefs yet" hint="Pick a format in the sidebar: video script, static brief or a UGC creator brief." />
+        <WorkspaceEmpty icon={ClipboardList} title="No briefs yet" hint={paper ? "Pick a format above: video brief, video script, static brief or a UGC creator brief." : "Pick a format in the sidebar: video script, static brief or a UGC creator brief."} />
       ) : (
         <>
           {busy && <GeneratingNotice label="Writing… new briefs will appear at the top." />}
-          <TextResultsGrid entries={toTextEntries(batches)} />
+          <TextResultsGrid entries={toTextEntries(batches)} highlight={highlight} dated={paper} onGenerateStatic={generateStatic} />
         </>
       )}
+      {paper && !history.error && <HistoryControls history={history} disabled={busy} />}
     </GenerateWorkspace>
   );
 }
 
-function GenerateWorkspace({ sidebar, sidebarFooter, children, isStatics = false, footer }) {
+function GenerateWorkspace({ sidebar, sidebarFooter, children, isStatics = false, footer, title = "Results", headActions = null, extras = null }) {
   const modeSwitcher = useContext(ModeSwitcherContext);
+  const paper = usePaperLook();
+  // Paper: the options sit in a row on the canvas (wrapping when needed), the
+  // results card below takes the full width and scrolls inside itself.
+  if (paper) {
+    return (
+      <div className="csp-gn-work">
+        <section className="csp-gn-opts" aria-label="Settings">
+          <div className="csp-gn-opts__row is-top">
+            {modeSwitcher}
+            {sidebarFooter && <div className="csp-gn-opts__run">{sidebarFooter}</div>}
+          </div>
+          <div className="csp-gn-opts__row">{sidebar}</div>
+          {extras}
+        </section>
+        <section className={cn("csp-card csp-gn-results", isStatics && "is-statics")} aria-label={title}>
+          <header className="csp-gn-results__head">
+            <h2>{title}</h2>
+            {headActions}
+          </header>
+          <ScrollArea className="csp-gn-scroll" viewportClassName="csp-gn-viewport">
+            <div className="csp-gn-results__body">{children}</div>
+          </ScrollArea>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="cs-generate-layout">
       <aside className="cs-generate-sidebar">
@@ -720,6 +1014,8 @@ function GenerateWorkspace({ sidebar, sidebarFooter, children, isStatics = false
 }
 
 function WorkspaceEmpty({ icon: Icon, title, hint }) {
+  const paper = usePaperLook();
+  if (paper) return <div className="csp-gn-blank"><PaperEmpty icon={Icon} title={title} hint={hint} /></div>;
   return (
     <div className="flex min-h-[420px] flex-col items-center justify-center text-center">
       <span className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-[#ffe9d6] text-[#6c3403]">
@@ -732,6 +1028,8 @@ function WorkspaceEmpty({ icon: Icon, title, hint }) {
 }
 
 function GenerateLoading({ label }) {
+  const paper = usePaperLook();
+  if (paper) return <div className="csp-loading csp-gn-blank" role="status"><Loader2 className="animate-spin" /><span>{label}</span></div>;
   return (
     <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 text-sm text-neutral-500">
       <Loader2 className="h-6 w-6 animate-spin text-[#6c3403]" />
@@ -742,15 +1040,83 @@ function GenerateLoading({ label }) {
 
 // Shown above existing results while a run is in progress, so they stay visible.
 function GeneratingNotice({ label }) {
+  const paper = usePaperLook();
   return (
-    <div role="status" className="mb-4 flex items-center gap-2 rounded-2xl border border-[#6c3403]/25 bg-[#ffe9d6] px-4 py-3 text-xs font-medium text-[#6c3403]">
+    <div role="status" className={paper ? "csp-banner is-info" : "mb-4 flex items-center gap-2 rounded-2xl border border-[#6c3403]/25 bg-[#ffe9d6] px-4 py-3 text-xs font-medium text-[#6c3403]"}>
       <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
       <span>{label}</span>
     </div>
   );
 }
 
-function SidebarSelect({ label, value, onChange, options }) {
+/** A short note under a field. `loose` notes stand on their own; the rest sit close to the field above. */
+function Hint({ classic, tone, loose = false, children }) {
+  const paper = usePaperLook();
+  return <p className={paper ? cn("csp-hint", !loose && "csp-gn-hint", tone === "warn" && "csp-gn-warn") : classic}>{children}</p>;
+}
+
+/** Paper options row: a small "i" that explains the control beside it. */
+function OptHelp({ text }) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="csp-gn-help" aria-label={text}><Info aria-hidden="true" /></button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="start" className="csp-scope csp-gn-tip">{text}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/** Paper options row: optional direction for the run, typed in a small popup. */
+function NotesOpt({ label, title, placeholder, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const text = value.trim();
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className={cn("csp-pick csp-gn-notesbtn", text && "has-text")} title={text || title}>
+          <span><span className="csp-pick__prefix">{label}</span>{text || "Add"}</span>
+          <Pencil aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-pop csp-gn-notes">
+        <p className="csp-gn-notes__title">{title}</p>
+        <textarea autoFocus rows={5} value={value} onChange={(event) => onChange(event.target.value)} aria-label={title} placeholder={placeholder} />
+        <div className="csp-gn-notes__foot">
+          {text && <button type="button" className="csp-btn is-quiet is-small" onClick={() => onChange("")}>Clear</button>}
+          <button type="button" className="csp-btn is-primary is-small" onClick={() => setOpen(false)}>Done</button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+NotesOpt.propTypes = { label: PropTypes.string.isRequired, title: PropTypes.string.isRequired, placeholder: PropTypes.string, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
+
+/** Paper options row: the run's model choices, opened from a pill. */
+function ModelsOpt({ models, operations, children }) {
+  const count = operations.filter((id) => models.selections?.[id]).length;
+  // The control is a <details>; inside the popup it is always open (its summary is hidden).
+  const openDetails = (node) => { const details = node?.querySelector("details"); if (details) details.open = true; };
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="csp-pick">
+          <span><span className="csp-pick__prefix">Models</span>{count ? `${count} override${count === 1 ? "" : "s"}` : "Saved defaults"}</span>
+          <ChevronDown aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-pop">
+        <div ref={openDetails} className="csp-models csp-gn-models">{children}</div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** `compact` (paper only): a pill for the options row, its label inside the trigger. */
+function SidebarSelect({ label, value, onChange, options, compact = false, help = null }) {
+  const paper = usePaperLook();
   // Options carrying a `group` render under headed groups, in first-seen order.
   const groups = [];
   for (const option of options) {
@@ -758,26 +1124,53 @@ function SidebarSelect({ label, value, onChange, options }) {
     if (last && last.label === (option.group || null)) last.options.push(option);
     else groups.push({ label: option.group || null, options: [option] });
   }
+  const menu = (
+    <SelectContent className="cs-select-content bg-white">
+      {groups.map((group, index) => group.label ? (
+        <SelectGroup key={`${group.label}-${index}`}>
+          <SelectLabel className="cs-select-group-label">{group.label}</SelectLabel>
+          {group.options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}
+        </SelectGroup>
+      ) : group.options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>))}
+    </SelectContent>
+  );
+  if (paper && compact) {
+    return (
+      <span className="csp-gn-opt">
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger className="csp-pick" aria-label={label}><span><span className="csp-pick__prefix">{label}</span><SelectValue /></span></SelectTrigger>
+          {menu}
+        </Select>
+        {help && <OptHelp text={help} />}
+      </span>
+    );
+  }
   return (
     <Field label={label}>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="cs-generate-control w-full px-4">
+        <SelectTrigger className={paper ? "csp-pick csp-gn-pickfull" : "cs-generate-control w-full px-4"}>
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className="cs-select-content bg-white">
-          {groups.map((group, index) => group.label ? (
-            <SelectGroup key={`${group.label}-${index}`}>
-              <SelectLabel className="cs-select-group-label">{group.label}</SelectLabel>
-              {group.options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}
-            </SelectGroup>
-          ) : group.options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>))}
-        </SelectContent>
+        {menu}
       </Select>
     </Field>
   );
 }
 
-function SidebarNumber({ label, value, min, max, onChange }) {
+function SidebarNumber({ label, value, min, max, onChange, compact = false, help = null }) {
+  const paper = usePaperLook();
+  const change = (event) => onChange(Math.max(min, Math.min(max, Number(event.target.value) || min)));
+  if (paper && compact) {
+    return (
+      <span className="csp-gn-opt">
+        <label className="csp-gn-num">
+          <span className="csp-pick__prefix">{label}</span>
+          <input type="number" min={min} max={max} value={value} onChange={change} />
+        </label>
+        {help && <OptHelp text={help} />}
+      </span>
+    );
+  }
   return (
     <Field label={label}>
       <input
@@ -785,17 +1178,19 @@ function SidebarNumber({ label, value, min, max, onChange }) {
         min={min}
         max={max}
         value={value}
-        onChange={(event) => onChange(Math.max(min, Math.min(max, Number(event.target.value) || min)))}
-        className="cs-generate-control w-full px-4"
+        onChange={change}
+        className={paper ? "csp-input" : "cs-generate-control w-full px-4"}
       />
     </Field>
   );
 }
 
-function SidebarLoading({ label }) {
+function SidebarLoading({ label, compact = false }) {
+  const paper = usePaperLook();
+  if (paper && compact) return <span className="csp-gn-num is-loading" role="status"><span className="csp-pick__prefix">{label}</span><Loader2 /></span>;
   return (
     <Field label={label}>
-      <div className="cs-generate-control flex w-full items-center gap-2 px-4 text-xs font-normal text-neutral-400">
+      <div className={paper ? "csp-input csp-gn-loadingfield" : "cs-generate-control flex w-full items-center gap-2 px-4 text-xs font-normal text-neutral-400"}>
         <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
       </div>
     </Field>
@@ -803,28 +1198,94 @@ function SidebarLoading({ label }) {
 }
 
 function SidebarInput({ label, type, value, onChange, placeholder }) {
+  const paper = usePaperLook();
   return (
     <Field label={label}>
       {type === "textarea" ? (
-        <textarea value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || ""} className="cs-generate-textarea w-full" />
+        <textarea value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || ""} className={paper ? "csp-textarea" : "cs-generate-textarea w-full"} />
       ) : (
-        <input type={type === "number" ? "number" : "text"} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || ""} className="cs-generate-control w-full px-4" />
+        <input type={type === "number" ? "number" : "text"} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || ""} className={paper ? "csp-input" : "cs-generate-control w-full px-4"} />
       )}
     </Field>
   );
 }
 
 function Field({ label, children }) {
+  const paper = usePaperLook();
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-[#4f3329]">{label}</span>
+    <label className={paper ? "csp-field" : "block"}>
+      <span className={paper ? "csp-label" : "mb-1.5 block text-xs font-medium text-[#4f3329]"}>{label}</span>
       {children}
     </label>
   );
 }
 
-function GenerationGrid({ items, rate, selecting, selected, toggle, disabled }) {
-  const [preview, setPreview] = useState(null);
+// An ad and its edits. versions[0] is the original; each edit follows in order.
+/** Whether something was made by the job opened from the tracker (its run window). */
+const madeIn = (highlight, createdAt) => {
+  if (!highlight || !createdAt) return false;
+  const at = new Date(createdAt).getTime();
+  return at >= highlight.since && at <= highlight.until;
+};
+export const versionsOf = (item) => (item.versions?.length ? item.versions : [item]);
+/** The version a card shows: the one picked in the expanded view, else the latest. */
+const shownVersion = (item, pick) => {
+  const versions = versionsOf(item);
+  return versions.find((version) => version.id === pick?.[item.id]) || versions[versions.length - 1];
+};
+/** What the finished-image check and the claim check flagged, as plain lines. */
+const imageWarnings = (version) => [
+  ...(version.briefMeta?.image_check?.issues || []).map((issue) => issue.detail),
+  ...(version.briefMeta?.fact_flags || []),
+].filter((line) => typeof line === "string" && line);
+
+/** "Today", "Yesterday" or the date, for the day headings in the paper history. */
+const dayLabel = (createdAt) => {
+  const date = new Date(createdAt);
+  if (!createdAt || Number.isNaN(date.getTime())) return "Earlier";
+  const startOf = (value) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const now = new Date();
+  const days = Math.round((startOf(now) - startOf(date)) / 86400000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return date.toLocaleDateString("en-US", { month: "long", day: "numeric", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+};
+/** A list of [label, entries] pairs in first-seen order (the lists arrive newest first). */
+const byDay = (list, dateOf) => {
+  const days = new Map();
+  for (const entry of list) {
+    const label = dayLabel(dateOf(entry));
+    if (!days.has(label)) days.set(label, []);
+    days.get(label).push(entry);
+  }
+  return Array.from(days);
+};
+
+// Class names of an image tile and its popups, per look. The markup is shared.
+const SHOT_CLASSIC = {
+  card: "cs-generate-image-card", spinner: "text-[#6c3403]", missing: "text-stone-500", editing: "cs-generate-editing",
+  select: "cs-generate-image-select", checkbox: "cs-generate-checkbox", check: "cs-generate-check-badge", version: "cs-generate-version-badge",
+  fab: "cs-generate-rating", edit: "cs-generate-edit",
+  editNote: "cs-generate-edit-note w-[min(400px,calc(100vw-24px))] rounded-[18px] p-4 pb-3", rateNote: "cs-generate-edit-note w-[min(360px,calc(100vw-24px))] rounded-[18px] p-4 pb-3",
+  foot: "cs-generate-edit-note__footer", hint: "cs-generate-edit-note__hint", cancel: "cs-generate-edit-note__cancel", apply: "cs-generate-edit-note__apply", undo: "cs-generate-edit-note__undo",
+};
+const SHOT_PAPER = {
+  card: "csp-gn-shot", spinner: "text-[color:var(--csp-ink-45)]", missing: "text-[color:var(--csp-ink-60)]", editing: "csp-gn-editing",
+  select: "csp-gn-select", checkbox: "csp-gn-checkbox", check: "csp-gn-badge is-check", version: "csp-gn-badge is-version",
+  fab: "csp-gn-fab", edit: "is-edit",
+  editNote: "csp-scope csp-gn-note", rateNote: "csp-scope csp-gn-note is-rating",
+  foot: "csp-gn-note__foot", hint: "csp-gn-note__hint", cancel: "csp-btn is-quiet is-small", apply: "csp-btn is-primary is-small csp-gn-note__apply", undo: "csp-btn is-quiet is-small csp-gn-quiet-danger csp-gn-note__undo",
+};
+
+/**
+ * The generated images, pairs kept together; a tile opens the full image.
+ * `dated` (paper look only) splits them under day headings. `pending` (paper
+ * look only) is the run in progress: one entry per variation, each a list of
+ * aspect ratios (two for a pair), drawn as placeholder tiles ahead of the rest.
+ */
+export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, pending = null }) {
+  const paper = usePaperLook();
+  const [previewId, setPreviewId] = useState(null);
   const groups = new Map();
   for (const item of items) {
     const key = item.briefMeta?.pair_id || item.id;
@@ -832,28 +1293,79 @@ function GenerationGrid({ items, rate, selecting, selected, toggle, disabled }) 
     groups.get(key).push(item);
   }
   // Match the visual group order, including square/portrait pairs.
-  const previewItems = Array.from(groups.values()).flatMap((group) => [...group].sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16"))).filter((item) => item.imageUrl);
-  const navigatePreview = (direction) => {
-    setPreview((current) => {
-      const index = previewItems.findIndex((item) => item.id === current?.id);
-      return previewItems[(index + direction + previewItems.length) % previewItems.length] || current;
-    });
+  const previewItems = Array.from(groups.values()).flatMap((group) => [...group].sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16"))).filter((item) => shownVersion(item, pick).imageUrl);
+  const preview = previewItems.find((item) => item.id === previewId) || null;
+  // Looking at an older version is for the expanded view only: leaving it
+  // (closing, or moving to another image) puts the card back on the latest.
+  const leavePreview = (nextId) => {
+    if (previewId && previewId !== nextId) setPick(previewId, null);
+    setPreviewId(nextId);
   };
-  return (
-    <><div className={`cs-generate-gallery ${items.some((item) => item.briefMeta?.pair_id) ? "has-pairs" : ""}`}>
-      {Array.from(groups, ([key, group]) => <div key={key} className={group.length > 1 ? "cs-generate-pair" : undefined}>
-        {group.sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16")).map((item) => <div key={item.id}>
-          <GeneratedImage item={item} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled} onPreview={setPreview} />
+  const navigatePreview = (direction) => {
+    const index = previewItems.findIndex((item) => item.id === previewId);
+    leavePreview(previewItems[(index + direction + previewItems.length) % previewItems.length]?.id ?? previewId);
+  };
+  const versions = preview ? versionsOf(preview) : [];
+  const current = preview ? shownVersion(preview, pick) : null;
+  const warnings = current ? imageWarnings(current) : [];
+  const hasBar = versions.length > 1 || warnings.length > 0;
+  // One ad, or a square and its portrait copy side by side.
+  const renderGroup = ([key, group]) => <div key={key} className={group.length > 1 ? (paper ? "csp-gn-pair" : "cs-generate-pair") : undefined}>
+    {group.sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16")).map((item) => <div key={item.id}>
+      <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
+        onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)} isNew={versionsOf(item).some((version) => madeIn(highlight, version.createdAt))}
+        pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
 
+    </div>)}
+  </div>;
+  const pendingGallery = paper && pending?.length > 0 && (
+    <div className="csp-gn-gallery">
+      {pending.map((ratios, index) => <div key={index} className={ratios.length > 1 ? "csp-gn-pair" : undefined}>
+        {ratios.map((ratio, ratioIndex) => <div key={ratioIndex}>
+          <div className="csp-gn-shot csp-gn-pending" style={{ aspectRatio: /^\d+:\d+$/.test(ratio || "") ? ratio.replace(":", " / ") : "1 / 1" }}><DiffusionLoader /></div>
         </div>)}
       </div>)}
     </div>
-    <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
+  );
+  const gallery = !paper ? (
+    <div className={`cs-generate-gallery ${items.some((item) => item.briefMeta?.pair_id) ? "has-pairs" : ""}`}>
+      {Array.from(groups, renderGroup)}
+    </div>
+  ) : dated ? (
+    <div className="csp-gn-days">
+      {pendingGallery && <section><h3 className="csp-gn-day">Generating <span>({pending.reduce((count, ratios) => count + ratios.length, 0)})</span></h3>{pendingGallery}</section>}
+      {byDay(Array.from(groups), ([, group]) => group[0]?.createdAt).map(([label, dayGroups]) => (
+        <section key={label}>
+          <h3 className="csp-gn-day">{label} <span>({dayGroups.reduce((count, [, group]) => count + group.length, 0)})</span></h3>
+          <div className="csp-gn-gallery">{dayGroups.map(renderGroup)}</div>
+        </section>
+      ))}
+    </div>
+  ) : (
+    <>{pendingGallery}<div className="csp-gn-gallery">{Array.from(groups, renderGroup)}</div></>
+  );
+  return (
+    <>{gallery}
+    <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) leavePreview(null); }}>
       <DialogContent hideClose disableSlide aria-describedby={undefined} onKeyDown={(event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); navigatePreview(event.key === "ArrowLeft" ? -1 : 1); }
       }} overlayClassName="bg-black/80" className="w-auto max-w-[95vw] gap-0 border-0 bg-transparent p-0 shadow-none outline-none">
         <DialogTitle className="sr-only">Generated image preview</DialogTitle>
-        {preview && <img src={preview.imageUrl} alt={preview.formatSlug || "Generated ad"} className="block max-h-[90dvh] max-w-[95vw] object-contain" />}
+        {current && <div className="flex flex-col items-center gap-3">
+          <img key={current.id} src={current.imageUrl} alt={preview.formatSlug || "Generated ad"} className={`block max-w-[95vw] object-contain ${hasBar ? "max-h-[76dvh]" : "max-h-[90dvh]"}`} />
+          {hasBar && <div className="cs-image-preview-bar">
+            {versions.length > 1 && <div className="cs-image-preview-versions" role="tablist" aria-label="Versions of this ad">
+              {versions.map((version, index) => (
+                <button key={version.id} type="button" role="tab" aria-selected={version.id === current.id} title={version.editNote ? `Edit: ${version.editNote}` : "Original"}
+                  className={version.id === current.id ? "is-active" : ""} onClick={() => setPick(preview.id, version.id)}>v{index + 1}</button>
+              ))}
+            </div>}
+            {versions.length > 1 && <p className="cs-image-preview-note">{current.editNote ? <>Edit: “{current.editNote}”</> : "Original"}</p>}
+            {warnings.length > 0 && <ul className="cs-image-preview-warnings">
+              {warnings.map((line) => <li key={line}><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{line}</span></li>)}
+            </ul>}
+          </div>}
+        </div>}
         {previewItems.length > 1 && <>
           <button type="button" aria-label="Previous image" className="cs-image-preview-nav is-previous" onClick={() => navigatePreview(-1)}><ChevronLeft size={24} /></button>
           <button type="button" aria-label="Next image" className="cs-image-preview-nav is-next" onClick={() => navigatePreview(1)}><ChevronRight size={24} /></button>
@@ -863,38 +1375,149 @@ function GenerationGrid({ items, rate, selecting, selected, toggle, disabled }) 
   );
 }
 
-function GeneratedImage({ item, rate, selecting, selected, toggle, disabled, onPreview }) {
-  const [loaded, setLoaded] = useState(false);
+function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio, isNew = false }) {
+  const c = usePaperLook() ? SHOT_PAPER : SHOT_CLASSIC;
+  const [loadedId, setLoadedId] = useState(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
+  // Paired ads (1:1 or 4:5 with a 9:16): whether the edit goes to the other one too.
+  const [withPair, setWithPair] = useState(true);
+  const loaded = loadedId === current.id;
+  const versions = versionsOf(item);
+  const warnings = imageWarnings(current);
+  const meta = current.briefMeta || item.briefMeta;
+  const submit = async (event) => {
+    event?.preventDefault();
+    if (note.trim().length < 3 || sending) return;
+    setSending(true);
+    const started = await onEdit(item, current, note.trim(), Boolean(pairRatio) && withPair);
+    setSending(false);
+    if (started) { setNote(""); setNoteOpen(false); }
+  };
   return (
-    <article className="cs-generate-image-card group relative aspect-square" style={item.briefMeta?.aspect_ratio ? { aspectRatio: item.briefMeta.aspect_ratio.replace(":", " / ") }
-      : /^\d+x\d+$/.test(item.briefMeta?.actual_size || "") ? { aspectRatio: item.briefMeta.actual_size.replace("x", " / ") } : undefined}>
-      {!loaded && item.imageUrl && <div className="absolute inset-0 grid place-items-center"><Loader2 className="h-5 w-5 animate-spin text-[#6c3403]" /></div>}
-      {!item.imageUrl && <div className="absolute inset-0 grid place-items-center text-xs text-stone-500">Preview unavailable</div>}
-      {item.imageUrl && <button type="button" className="absolute inset-0 h-full w-full cursor-zoom-in" aria-label="View full image" onClick={() => onPreview(item)} disabled={selecting}><img
-        src={item.imageUrl}
+    <article className={`${c.card} group relative aspect-square ${isNew ? "is-new" : ""}`} style={meta?.aspect_ratio ? { aspectRatio: meta.aspect_ratio.replace(":", " / ") }
+      : /^\d+x\d+$/.test(meta?.actual_size || "") ? { aspectRatio: meta.actual_size.replace("x", " / ") } : undefined}>
+      {!loaded && current.imageUrl && <div className="absolute inset-0 grid place-items-center"><Loader2 className={`h-5 w-5 animate-spin ${c.spinner}`} /></div>}
+      {!current.imageUrl && <div className={`absolute inset-0 grid place-items-center text-xs ${c.missing}`}>Preview unavailable</div>}
+      {current.imageUrl && <button type="button" className="absolute inset-0 h-full w-full cursor-zoom-in" aria-label={versions.length > 1 ? "View full image and switch versions" : "View full image"} onClick={onPreview} disabled={selecting}><img
+        key={current.id}
+        src={current.imageUrl}
         loading="lazy"
         alt={item.formatSlug || "Generated ad"}
-        onLoad={() => setLoaded(true)}
-        onError={() => setLoaded(true)}
+        onLoad={() => setLoadedId(current.id)}
+        onError={() => setLoadedId(current.id)}
         className={`h-full w-full object-contain transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
       /></button>}
-      {selecting && <label className={`cs-generate-image-select ${selected ? "is-selected" : ""}`}>
-        <Checkbox className="cs-generate-checkbox" aria-label={`Select ${item.formatSlug || "image"} ${item.briefMeta?.aspect_ratio || ""} ${item.id}`} checked={selected} onCheckedChange={() => toggle(item.id)} disabled={disabled} />
+      {editing && <div className={c.editing} role="status"><Loader2 className="h-4 w-4 animate-spin" /> Applying edit…</div>}
+      {selecting && <label className={`${c.select} ${selected ? "is-selected" : ""}`}>
+        <Checkbox className={c.checkbox} aria-label={`Select ${item.formatSlug || "image"} ${item.briefMeta?.aspect_ratio || ""} ${item.id}`} checked={selected} onCheckedChange={() => toggle(item.id)} disabled={disabled} />
       </label>}
+      {!selecting && warnings.length > 0 && <span className={c.check} title={warnings.join("\n")} aria-label={`${warnings.length} thing${warnings.length === 1 ? "" : "s"} to check: ${warnings.join("; ")}`}>
+        <AlertTriangle className="h-3 w-3" /> {warnings.length}
+      </span>}
+      {/* The note opens as a popover beside the image, so it can be larger than
+          the card. Clicking anywhere else (another pencil included) closes it,
+          which also keeps it to one open at a time. */}
+      {!selecting && !editing && current.imageUrl && <Popover open={noteOpen} onOpenChange={(open) => { if (!sending) setNoteOpen(open); }}>
+        <PopoverTrigger asChild>
+          <button type="button" className={`${c.fab} ${c.edit} ${noteOpen ? "is-open" : ""}`} aria-label="Edit this image" title="Edit this image">
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={12} className={c.editNote}>
+          <form onSubmit={submit}>
+            <textarea autoFocus rows={6} maxLength={500} value={note} disabled={sending} aria-label="What should change" placeholder="What should change? Everything else stays the same."
+              onChange={(event) => setNote(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) submit(event); }} />
+            <div className={c.foot}>
+              {pairRatio && <label className={c.hint}>
+                <input type="checkbox" checked={withPair} disabled={sending} onChange={(event) => setWithPair(event.target.checked)} />
+                Also edit the {pairRatio === "other" ? "paired" : pairRatio} version
+              </label>}
+              <button type="button" className={c.cancel} onClick={() => setNoteOpen(false)} disabled={sending}>Cancel</button>
+              <button type="submit" className={c.apply} disabled={sending || note.trim().length < 3}>
+                {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Apply edit"}
+              </button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>}
+      {!selecting && versions.length > 1 && <span className={c.version} aria-label={`Version ${versions.indexOf(current) + 1} of ${versions.length}`}>{versions.indexOf(current) + 1}/{versions.length}</span>}
       {!selecting && <div className="absolute bottom-3 right-3 flex items-center gap-2 opacity-90 transition-opacity group-hover:opacity-100">
-        <button type="button" onClick={() => rate(item.id, "up")} className={`cs-generate-rating is-up ${item.myRating === "up" ? "is-active" : ""}`} aria-label="Thumbs up" aria-pressed={item.myRating === "up"}>
-          <ThumbsUp className="h-3.5 w-3.5" />
-        </button>
-        <button type="button" onClick={() => rate(item.id, "down")} className={`cs-generate-rating is-down ${item.myRating === "down" ? "is-active" : ""}`} aria-label="Thumbs down" aria-pressed={item.myRating === "down"}>
-          <ThumbsDown className="h-3.5 w-3.5" />
-        </button>
+        <RatingButton version={current} rating="up" rate={rate} />
+        <RatingButton version={current} rating="down" rate={rate} />
       </div>}
     </article>
   );
 }
 
-function ResultSection({ title, children }) {
-  return <div className="cs-generate-result"><p className="mb-2 text-xs font-semibold text-[#6c3403]">{title}</p>{children}</div>;
+/**
+ * Thumbs up or down on a generated image. The click saves the rating, then a
+ * popup (like the edit note) asks why, optionally. The note is what lets later
+ * statics for this product learn what to repeat or avoid.
+ */
+function RatingButton({ version, rating, rate }) {
+  const c = usePaperLook() ? SHOT_PAPER : SHOT_CLASSIC;
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const active = version.myRating === rating;
+  const up = rating === "up";
+  const click = () => {
+    setNote(active ? version.myNote || "" : "");
+    setOpen(true);
+    if (!active) rate(version.id, rating);
+  };
+  const undo = async () => {
+    setSaving(true);
+    const ok = await rate(version.id, null);
+    setSaving(false);
+    if (ok) { setNote(""); setOpen(false); }
+  };
+  const save = async (event) => {
+    event?.preventDefault();
+    setSaving(true);
+    const ok = await rate(version.id, rating, note.trim());
+    setSaving(false);
+    if (ok) { setOpen(false); if (note.trim()) toast.success("Thanks. Future ads for this product will take that into account."); }
+  };
+  const Icon = up ? ThumbsUp : ThumbsDown;
+  return (
+    <Popover open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
+      <PopoverTrigger asChild>
+        <button type="button" onClick={click} className={`${c.fab} is-${rating} ${active ? "is-active" : ""}`} aria-label={up ? "Thumbs up" : "Thumbs down"} aria-pressed={active}>
+          <Icon className="h-3.5 w-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="end" sideOffset={10} collisionPadding={12} className={c.rateNote}>
+        <form onSubmit={save}>
+          <textarea autoFocus rows={4} maxLength={500} value={note} disabled={saving} aria-label={up ? "What worked" : "What's off"}
+            placeholder={up ? "What worked? Optional, but it helps future ads for this product." : "What's off? Optional, but it helps future ads for this product avoid it."}
+            onChange={(event) => setNote(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) save(event); }} />
+          <div className={c.foot}>
+            {active && <button type="button" className={c.undo} disabled={saving} onClick={undo}>Remove reaction</button>}
+            <button type="button" className={c.cancel} onClick={() => setOpen(false)} disabled={saving}>Skip</button>
+            <button type="submit" className={c.apply} disabled={saving || !note.trim()}>
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save note"}
+            </button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+RatingButton.propTypes = { version: PropTypes.object.isRequired, rating: PropTypes.oneOf(["up", "down"]).isRequired, rate: PropTypes.func.isRequired };
+
+function ResultSection({ title, children, copyText = null }) {
+  const paper = usePaperLook();
+  return (
+    <div className={paper ? "csp-gn-block" : "cs-generate-result"}>
+      <p className={paper ? "csp-subhead" : "mb-2 flex items-center gap-1 text-xs font-semibold text-[#6c3403]"}>{title}{copyText && <CopyIcon text={copyText} label={`Copy ${String(title).toLowerCase()}`} />}</p>
+      {children}
+    </div>
+  );
 }
 
 /** "problem_aware" → "Problem aware". */
@@ -907,11 +1530,14 @@ const sentenceLabel = (value) => {
  * One entry per script or brief across every saved batch (newest first):
  * Scripts batches hold `items[]`, Briefs batches hold one `data`.
  */
-function toTextEntries(batches) {
+export function toTextEntries(batches) {
   return batches.flatMap((batch) => {
     const pieces = Array.isArray(batch.items) ? batch.items : batch.data ? [batch.data] : [];
     return pieces.map((piece, index) => ({
       key: `${batch.id}:${index}`,
+      batchId: batch.id,
+      index,
+      ideaId: batch.ideaId || null,
       concept: piece?.concept || {},
       brief: piece?.brief || {},
       createdAt: batch.createdAt,
@@ -931,28 +1557,38 @@ const FORMAT_LABELS = { video: "Video brief", script: "Video script", static: "S
 
 /** "Based on" line for a brief built on a reference ad. */
 function ReferenceLine({ reference }) {
+  const paper = usePaperLook();
   if (!reference) return null;
-  return <span className="text-xs text-stone-600"><strong className="font-semibold text-stone-700">{reference.kind === "upload" ? "Remakes:" : "Based on:"}</strong> {reference.name}</span>;
+  return <span className={paper ? "csp-gn-brief__line" : "text-xs text-stone-600"}><strong className={paper ? undefined : "font-semibold text-stone-700"}>{reference.kind === "upload" ? "Remakes:" : "Based on:"}</strong> {reference.name}</span>;
 }
 ReferenceLine.propTypes = { reference: PropTypes.object };
 
 /** The reference ad block in the full brief popup. */
 function ReferenceBlock({ reference }) {
   const kpi = useKpi();
+  const paper = usePaperLook();
   if (!reference) return null;
   const money = (value) => `$${Math.round(value).toLocaleString()}`;
-  const stats = reference.kind === "upload"
-    ? "Uploaded video, remade for this brand. The video isn't stored, so there's no link to it."
-    : [reference.spend != null && `${money(reference.spend)} spend`, kpiPill(kpi, reference), "this brief is a new version of it"].filter(Boolean).join(" · ");
+  // A tracked brand's ad from Inspiration: an "upload" row that points back to the Ad Library.
+  const fromAdLibrary = reference.source === "ad_library";
+  const stats = fromAdLibrary
+    ? `${reference.brandName ? `${reference.brandName}'s ad` : "A tracked brand's ad"} from the Ad Library, remade for this brand.`
+    : reference.kind === "upload"
+      ? (reference.imageUrl ? "Uploaded ad, remade for this brand." : "Uploaded video, remade for this brand. The video isn't stored, so there's no link to it.")
+      : [reference.spend != null && `${money(reference.spend)} spend`, kpiPill(kpi, reference), "this brief is a new version of it"].filter(Boolean).join(" · ");
+  const link = fromAdLibrary && reference.adLibraryUrl ? reference.adLibraryUrl : reference.imageUrl;
   return (
     <ResultSection title="Reference ad">
       <div className="flex items-center gap-3">
         {reference.imageUrl
-          ? <a href={reference.imageUrl} target="_blank" rel="noreferrer" className="shrink-0"><img src={reference.imageUrl} alt="" className="h-16 w-16 rounded-xl object-cover" /></a>
-          : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-stone-100 text-[10px] text-stone-400">Video</span>}
+          ? <a href={link} target="_blank" rel="noreferrer" className="shrink-0"><img src={reference.imageUrl} alt="" className="h-16 w-16 rounded-xl object-cover" /></a>
+          : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-stone-100 text-[10px] text-stone-400">{reference.mediaType === "image" ? "Image" : "Video"}</span>}
         <div className="min-w-0">
-          <p className="truncate font-medium text-stone-800" title={reference.name}>{reference.name}</p>
-          <p className="text-xs text-stone-500">{stats}</p>
+          <p className={paper ? "truncate font-semibold" : "truncate font-medium text-stone-800"} title={reference.name}>{reference.name}</p>
+          <p className={paper ? "csp-hint" : "text-xs text-stone-500"}>
+            {stats}
+            {fromAdLibrary && reference.adLibraryUrl && <> <a href={reference.adLibraryUrl} target="_blank" rel="noreferrer" className={paper ? "underline underline-offset-2" : "text-[#6c3403] underline underline-offset-2"}>Open in Ad Library</a></>}
+          </p>
         </div>
       </div>
     </ResultSection>
@@ -1015,27 +1651,60 @@ function UgcDocument({ markdown }) {
     : block.type === "h3" ? <h3 key={block.key}>{block.content}</h3> : <p key={block.key}>{block.content}</p>)}</div>;
 }
 
-function CopyButton({ text }) {
+/** Small copy icon beside a section title or line. */
+function CopyIcon({ text, label = "Copy" }) {
+  const paper = usePaperLook();
   const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }
+  const copy = async (event) => {
+    event.stopPropagation();
+    try { await navigator.clipboard.writeText(String(text || "").trim()); setCopied(true); window.setTimeout(() => setCopied(false), 1400); if (paper) toast.success("Copied"); }
     catch { toast.error("Couldn't copy — select the text instead."); }
   };
-  return <button type="button" onClick={copy} className="cs-library-action">{copied ? "Copied" : "Copy brief"}</button>;
+  return (
+    <button type="button" onClick={copy} className={paper ? "csp-gn-copy" : "cs-copy-icon"} aria-label={copied ? "Copied" : label} title={copied ? "Copied" : label}>
+      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
+  );
+}
+CopyIcon.propTypes = { text: PropTypes.string, label: PropTypes.string };
+
+function CopyButton({ text }) {
+  const paper = usePaperLook();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1600); if (paper) toast.success("Copied"); }
+    catch { toast.error("Couldn't copy — select the text instead."); }
+  };
+  return <button type="button" onClick={copy} className={paper ? "csp-btn is-raised is-small" : "cs-library-action"}>{paper && (copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />)}{copied ? "Copied" : "Copy brief"}</button>;
 }
 
-/** Two-column masonry of script/brief cards; a card opens the full piece. */
-function TextResultsGrid({ entries }) {
+/**
+ * Two-column masonry of script/brief cards; a card opens the full piece.
+ * `dated` (paper look only) splits them under day headings.
+ */
+export function TextResultsGrid({ entries, highlight = null, dated = false, onGenerateStatic = null }) {
+  const paper = usePaperLook();
   const [open, setOpen] = useState(null);
   // Alternate cards between two columns so the newest read left → right.
-  const columns = [entries.filter((_, index) => index % 2 === 0), entries.filter((_, index) => index % 2 === 1)];
-  return <>
-    <div className="cs-generate-text-grid">
-      {columns.map((column, columnIndex) => <div key={columnIndex} className="cs-generate-text-grid__column">
-        {column.map((entry) => <TextResultCard key={entry.key} entry={entry} onOpen={() => setOpen(entry)} />)}
+  const masonry = (list) => (
+    <div className={paper ? "csp-masonry csp-gn-briefs" : "cs-generate-text-grid"}>
+      {[list.filter((_, index) => index % 2 === 0), list.filter((_, index) => index % 2 === 1)].map((column, columnIndex) => <div key={columnIndex} className={paper ? "csp-masonry__col" : "cs-generate-text-grid__column"}>
+        {column.map((entry) => <TextResultCard key={entry.key} entry={entry} onOpen={() => setOpen(entry)} isNew={madeIn(highlight, entry.createdAt)} />)}
       </div>)}
     </div>
-    <TextResultDialog entry={open} onClose={() => setOpen(null)} />
+  );
+  return <>
+    {paper && dated ? (
+      <div className="csp-gn-days">
+        {byDay(entries, (entry) => entry.createdAt).map(([label, dayEntries]) => (
+          <section key={label}>
+            <h3 className="csp-gn-day">{label} <span>({dayEntries.length})</span></h3>
+            {masonry(dayEntries)}
+          </section>
+        ))}
+      </div>
+    ) : masonry(entries)}
+    <TextResultDialog entry={open} onClose={() => setOpen(null)} onGenerateStatic={onGenerateStatic} />
   </>;
 }
 
@@ -1047,99 +1716,144 @@ function briefSnippet(brief) {
 }
 
 /** Format pill with its own color (video / static / UGC). */
+const FORMAT_TAGS = { video: "is-video", script: "is-good", static: "is-static", ugc: "is-accent" };
 function FormatTag({ format }) {
+  const paper = usePaperLook();
   if (!format) return null;
-  return <span className={`cs-format-tag is-${format}`}>{FORMAT_LABELS[format] || sentenceLabel(format)}</span>;
+  return <span className={paper ? cn("csp-tag", FORMAT_TAGS[format]) : `cs-format-tag is-${format}`}>{FORMAT_LABELS[format] || sentenceLabel(format)}</span>;
 }
 
-function TextResultCard({ entry, onOpen }) {
+// Class names of a brief card, per look. The markup is shared.
+const BRIEF_CLASSIC = {
+  card: "cs-generate-text-card", head: "contents", body: "contents", title: "cs-generate-text-card__title", tags: "flex flex-wrap gap-1.5", line: "text-xs text-stone-600", label: "font-semibold text-stone-700",
+  hook: "cs-generate-text-card__hook", summary: "cs-generate-text-card__summary", snippet: "cs-generate-text-card__snippet", meta: "cs-generate-text-card__meta",
+  open: "ml-auto inline-flex items-center gap-0.5 font-medium text-[#6c3403]",
+};
+const BRIEF_PAPER = {
+  card: "csp-gn-brief csp-cc", head: "csp-cc__head", body: "csp-gn-brief__body", title: "csp-gn-brief__title", tags: "csp-tagrow", line: "csp-gn-brief__line", label: undefined,
+  hook: "csp-gn-brief__hook", summary: "csp-gn-brief__summary", snippet: "csp-gn-brief__snippet", meta: "csp-gn-brief__meta",
+  open: "csp-gn-brief__open",
+};
+
+function TextResultCard({ entry, onOpen, isNew = false }) {
+  const c = usePaperLook() ? BRIEF_PAPER : BRIEF_CLASSIC;
   const { concept, brief } = entry;
   const format = formatOf(entry);
   const lead = brief.hooks?.[0] ? { label: "Hook", text: brief.hooks[0] } : brief.headlines?.[0] ? { label: "Headline", text: brief.headlines[0] } : null;
   const snippet = brief.ugc_markdown ? ugcOverview(brief.ugc_markdown) : briefSnippet(brief);
   const date = new Date(entry.createdAt);
   return (
-    <button type="button" onClick={onOpen} className="cs-generate-text-card">
-      <span className="cs-generate-text-card__title">{concept.concept_name || "Untitled concept"}</span>
-      <span className="flex flex-wrap gap-1.5">
-        <FormatTag format={format} />
-        {concept.persona_label && <Tag>{concept.persona_label}</Tag>}
-        {concept.awareness_stage && <Tag>{sentenceLabel(concept.awareness_stage)}</Tag>}
-        {entry.fromWeekly && <Tag>From Weekly Strategy</Tag>}
-        {entry.fromInsights && <Tag>From Insights</Tag>}
+    <button type="button" onClick={onOpen} className={`${c.card} ${isNew ? "is-new" : ""}`}>
+      {/* Paper: the title and pills sit on a raised band, like a weekly concept. */}
+      <span className={c.head}>
+        <span className={c.title}>{concept.concept_name || "Untitled concept"}</span>
+        <span className={c.tags}>
+          <FormatTag format={format} />
+          {concept.persona_label && <Tag>{concept.persona_label}</Tag>}
+          {concept.awareness_stage && <Tag>{sentenceLabel(concept.awareness_stage)}</Tag>}
+          {entry.fromWeekly && <Tag>From Weekly Ideas</Tag>}
+          {entry.fromInsights && <Tag>From Insights</Tag>}
+          <FactWarningChip brief={brief} />
+        </span>
       </span>
+      <span className={c.body}>
       <ReferenceLine reference={entry.reference} />
-      {concept.angle && <span className="text-xs text-stone-600"><strong className="font-semibold text-stone-700">Angle:</strong> {concept.angle}</span>}
-      {lead && <span className="cs-generate-text-card__hook"><strong>{lead.label}:</strong> “{lead.text}”</span>}
-      {(concept.concept_direction || concept.hypothesis) && !brief.ugc_markdown && <span className="cs-generate-text-card__summary"><strong>Description:</strong> {concept.concept_direction || concept.hypothesis}</span>}
-      {snippet && <span className="cs-generate-text-card__snippet"><strong>{brief.ugc_markdown ? "Overview" : brief.script ? "Script" : "Brief"}:</strong> {snippet}</span>}
-      <span className="cs-generate-text-card__meta">
+      {concept.angle && <span className={c.line}><strong className={c.label}>Angle:</strong> {concept.angle}</span>}
+      {lead && <span className={c.hook}><strong>{lead.label}:</strong> “{lead.text}”</span>}
+      {(concept.concept_direction || concept.hypothesis) && !brief.ugc_markdown && <span className={c.summary}><strong>Description:</strong> {concept.concept_direction || concept.hypothesis}</span>}
+      {snippet && <span className={c.snippet}><strong>{brief.ugc_markdown ? "Overview" : brief.script ? "Script" : "Brief"}:</strong> {snippet}</span>}
+      <span className={c.meta}>
         {Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
         {entry.createdBy && <>{" "}<RunBy uid={entry.createdBy} /></>}
-        <span className="ml-auto inline-flex items-center gap-0.5 font-medium text-[#6c3403]">View full <ChevronRight className="h-3 w-3" /></span>
+        <span className={c.open}>View full <ChevronRight className="h-3 w-3" /></span>
+      </span>
       </span>
     </button>
   );
 }
 
-function TextResultDialog({ entry, onClose }) {
+function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
+  const [starting, setStarting] = useState(false);
+  const paper = usePaperLook();
   const concept = entry?.concept || {};
   const brief = entry?.brief || {};
   const format = entry ? formatOf(entry) : null;
+  const hintClass = paper ? "csp-hint" : "text-xs text-stone-500";
+  // The brief itself; each look wraps it in its own popup below.
+  const body = entry && <>
+    <div className={paper ? "csp-cc csp-cc__head csp-gn-doc__head" : "flex items-start gap-3"}>
+      <div className={paper ? undefined : "min-w-0 flex-1 space-y-2"}>
+        <DialogTitle className={paper ? undefined : "text-lg font-semibold text-[#30150a]"}>{concept.concept_name || "Untitled concept"}</DialogTitle>
+        <div className={paper ? "csp-tagrow" : "flex flex-wrap gap-1.5"}>
+          <FormatTag format={format} />
+          {concept.persona_label && <Tag>{concept.persona_label}</Tag>}
+          {concept.awareness_stage && <Tag>{sentenceLabel(concept.awareness_stage)}</Tag>}
+        </div>
+        {entry.legacyWeekly && <p className={hintClass}>{entry.productUnspecified ? "Saved from Weekly Ideas at brand level; the original product and date weren't recorded." : "Saved from Weekly Ideas; the original generation date wasn't recorded."}</p>}
+      </div>
+      <button type="button" onClick={onClose} aria-label="Close" className={paper ? "csp-icon-btn" : "cs-generate-dialog-close"}><X className="h-4 w-4" /></button>
+    </div>
+    {(concept.hypothesis || concept.angle || concept.concept_direction) && <div className={paper ? "csp-gn-block is-facts" : "cs-generate-result space-y-2"}>
+      {concept.angle && <p><strong>Angle:</strong> {concept.angle}</p>}
+      {concept.hypothesis && <p><strong>Hypothesis:</strong> {concept.hypothesis}</p>}
+      {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction} <CopyIcon text={concept.concept_direction} label="Copy description" /></p>}
+    </div>}
+    <ReferenceBlock reference={entry.reference} />
+    <FactWarnings brief={brief} />
+    {brief.hooks?.length > 0 && <ResultSection title="Hooks"><ul className="list-disc space-y-1 pl-5">{brief.hooks.map((hook, index) => <li key={index}>{hook}</li>)}</ul></ResultSection>}
+    {brief.headlines?.length > 0 && <ResultSection title={`Headline iterations (${brief.headlines.length}x)`} copyText={brief.headlines.join("\n")}><p className={paper ? "csp-hint" : "mb-1.5 text-xs text-stone-500"}>Each line is its own version of the ad to test, not one headline.</p><ul className="list-disc space-y-1 pl-5">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ul></ResultSection>}
+    {brief.script && <ResultSection title="Script" copyText={brief.script}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}
+    {brief.static_brief && <ResultSection title="Static brief" copyText={brief.static_brief}><pre className="whitespace-pre-wrap font-sans">{brief.static_brief}</pre></ResultSection>}
+    {format === "static" && onGenerateStatic && (
+      <div className={paper ? "csp-gn-doc__bar" : "flex flex-wrap items-center gap-3"}>
+        <button type="button" disabled={starting} className="cs-primary-button"
+          onClick={async () => { setStarting(true); try { if (await onGenerateStatic(entry)) onClose(); } finally { setStarting(false); } }}>
+          {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{starting ? "Starting…" : "Generate static"}
+        </button>
+        <span className={hintClass}>Makes the ad from this brief: its format, headlines and on-image copy. It appears under Statics.</span>
+      </div>
+    )}
+    {brief.ugc_markdown && <>
+      <div className={paper ? "csp-gn-doc__bar" : "flex flex-wrap items-center gap-3"}>
+        <CopyButton text={brief.ugc_plain || brief.ugc_markdown} />
+        <span className={hintClass}>
+          {brief.ugc_meta?.videos_included ? `Video links work until ${new Date(brief.ugc_meta.video_links_expire_at).toLocaleDateString("en-US", { dateStyle: "medium" })}.` : `Top videos left out: fewer than ${brief.ugc_meta?.min_videos ?? 4} saved video ads for this product.`}
+          {brief.ugc_meta?.generated_hooks > 0 ? " This persona had no hooks yet, so new ones were written." : ""}
+        </span>
+      </div>
+      <UgcDocument markdown={brief.ugc_markdown} />
+    </>}
+  </>;
   return (
     <Dialog open={Boolean(entry)} onOpenChange={(value) => { if (!value) onClose(); }}>
-      {/* overflow-hidden clips the scrollbar to the rounded popup; the close
-          button lives in the scrolling header so it never sits over the text. */}
+      {paper ? (
+        <DialogContent hideClose disableSlide aria-describedby={undefined} className="csp-scope csp-dialog is-scroll csp-gn-doc" overlayClassName="bg-black/40">
+          {entry && <ModalScroll>{body}</ModalScroll>}
+        </DialogContent>
+      ) : (
+      /* overflow-hidden clips the scrollbar to the rounded popup; the close
+         button lives in the scrolling header so it never sits over the text. */
       <DialogContent hideClose disableSlide aria-describedby={undefined} className="max-w-2xl overflow-hidden rounded-[28px] bg-white p-0 sm:rounded-[28px]" overlayClassName="bg-black/40">
         {entry && <ScrollArea className="max-h-[85dvh]" viewportClassName="max-h-[85dvh]">
           <div className="space-y-4 p-6">
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1 space-y-2">
-                <DialogTitle className="text-lg font-semibold text-[#30150a]">{concept.concept_name || "Untitled concept"}</DialogTitle>
-                <div className="flex flex-wrap gap-1.5">
-                  <FormatTag format={format} />
-                  {concept.persona_label && <Tag>{concept.persona_label}</Tag>}
-                  {concept.awareness_stage && <Tag>{sentenceLabel(concept.awareness_stage)}</Tag>}
-                </div>
-                {entry.legacyWeekly && <p className="text-xs text-stone-500">{entry.productUnspecified ? "Saved from Weekly Strategy at brand level; the original product and date weren't recorded." : "Saved from Weekly Strategy; the original generation date wasn't recorded."}</p>}
-              </div>
-              <button type="button" onClick={onClose} aria-label="Close" className="cs-generate-dialog-close"><X className="h-4 w-4" /></button>
-            </div>
-            {(concept.hypothesis || concept.angle || concept.concept_direction) && <div className="cs-generate-result space-y-2">
-              {concept.angle && <p><strong>Angle:</strong> {concept.angle}</p>}
-              {concept.hypothesis && <p><strong>Hypothesis:</strong> {concept.hypothesis}</p>}
-              {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction}</p>}
-            </div>}
-            <ReferenceBlock reference={entry.reference} />
-            {brief.hooks?.length > 0 && <ResultSection title="Hooks"><ul className="list-disc space-y-1 pl-5">{brief.hooks.map((hook, index) => <li key={index}>{hook}</li>)}</ul></ResultSection>}
-            {brief.headlines?.length > 0 && <ResultSection title="Headlines"><ul className="list-disc space-y-1 pl-5">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ul></ResultSection>}
-            {brief.script && <ResultSection title="Script"><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}
-            {brief.static_brief && <ResultSection title="Static brief"><pre className="whitespace-pre-wrap font-sans">{brief.static_brief}</pre></ResultSection>}
-            {brief.ugc_markdown && <>
-              <div className="flex flex-wrap items-center gap-3">
-                <CopyButton text={brief.ugc_plain || brief.ugc_markdown} />
-                <span className="text-xs text-stone-500">
-                  {brief.ugc_meta?.videos_included ? `Video links work until ${new Date(brief.ugc_meta.video_links_expire_at).toLocaleDateString("en-US", { dateStyle: "medium" })}.` : `Top videos left out: fewer than ${brief.ugc_meta?.min_videos ?? 4} saved video ads for this product.`}
-                  {brief.ugc_meta?.generated_hooks > 0 ? " This persona had no hooks yet, so new ones were written." : ""}
-                </span>
-              </div>
-              <UgcDocument markdown={brief.ugc_markdown} />
-            </>}
+            {body}
           </div>
         </ScrollArea>}
       </DialogContent>
+      )}
     </Dialog>
   );
 }
 
 function HistoryControls({ history, disabled }) {
+  const paper = usePaperLook();
   return (
     <>
       <ErrorBanner message={history.error} />
       {history.error ? (
-        <button type="button" onClick={history.retry} disabled={disabled || history.loading} className="cs-library-action mb-4">Retry loading history</button>
+        <button type="button" onClick={history.retry} disabled={disabled || history.loading} className={paper ? "csp-btn is-outline is-small self-start" : "cs-library-action mb-4"}>Retry loading history</button>
       ) : history.nextOffset != null && (
-        <button type="button" onClick={history.loadMore} disabled={disabled || history.loading} className="cs-library-action mb-4">
+        <button type="button" onClick={history.loadMore} disabled={disabled || history.loading} className={paper ? "csp-btn is-quiet csp-gn-more" : "cs-library-action mb-4"}>
           {history.loading ? "Loading…" : "Load older generations"}
         </button>
       )}
@@ -1148,28 +1862,34 @@ function HistoryControls({ history, disabled }) {
 }
 
 function Tag({ children }) {
-  return <span className="rounded-full border border-[#6c3403]/20 bg-[#ffe9d6] px-2 py-0.5 text-[10px] font-medium text-[#6c3403]">{children}</span>;
+  const paper = usePaperLook();
+  return <span className={paper ? "csp-tag" : "rounded-full border border-[#6c3403]/20 bg-[#ffe9d6] px-2 py-0.5 text-[10px] font-medium text-[#6c3403]"}>{children}</span>;
 }
 
 GenerateView.propTypes = { ctx: PropTypes.object.isRequired };
-GenerateWorkspace.propTypes = { sidebarFooter: PropTypes.node, sidebar: PropTypes.node.isRequired, children: PropTypes.node.isRequired, isStatics: PropTypes.bool, footer: PropTypes.node };
+GenerateWorkspace.propTypes = { sidebarFooter: PropTypes.node, sidebar: PropTypes.node.isRequired, children: PropTypes.node.isRequired, isStatics: PropTypes.bool, footer: PropTypes.node, title: PropTypes.string, headActions: PropTypes.node, extras: PropTypes.node };
+OptHelp.propTypes = { text: PropTypes.string.isRequired };
+ModelsOpt.propTypes = { models: PropTypes.object.isRequired, operations: PropTypes.arrayOf(PropTypes.string).isRequired, children: PropTypes.node.isRequired };
+Hint.propTypes = { classic: PropTypes.string, tone: PropTypes.string, loose: PropTypes.bool, children: PropTypes.node };
 WorkspaceEmpty.propTypes = { icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, hint: PropTypes.string.isRequired };
 GenerateLoading.propTypes = { label: PropTypes.string.isRequired };
 GeneratingNotice.propTypes = { label: PropTypes.string.isRequired };
-SidebarSelect.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, options: PropTypes.array.isRequired };
-SidebarNumber.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.number.isRequired, min: PropTypes.number.isRequired, max: PropTypes.number.isRequired, onChange: PropTypes.func.isRequired };
-SidebarLoading.propTypes = { label: PropTypes.string.isRequired };
+SidebarSelect.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, options: PropTypes.array.isRequired, compact: PropTypes.bool, help: PropTypes.string };
+SidebarNumber.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.number.isRequired, min: PropTypes.number.isRequired, max: PropTypes.number.isRequired, onChange: PropTypes.func.isRequired, compact: PropTypes.bool, help: PropTypes.string };
+SidebarLoading.propTypes = { label: PropTypes.string.isRequired, compact: PropTypes.bool };
 SidebarInput.propTypes = { label: PropTypes.string.isRequired, type: PropTypes.string, value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired, onChange: PropTypes.func.isRequired, placeholder: PropTypes.string };
 Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
-GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.instanceOf(Set).isRequired, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool };
-GeneratedImage.propTypes = { item: PropTypes.object.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
+GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.instanceOf(Set).isRequired, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool,
+  pick: PropTypes.object.isRequired, setPick: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired, editing: PropTypes.instanceOf(Set).isRequired, highlight: PropTypes.object, dated: PropTypes.bool, pending: PropTypes.array };
+GeneratedImage.propTypes = { item: PropTypes.object.isRequired, current: PropTypes.shape({ id: PropTypes.string.isRequired, imageUrl: PropTypes.string, briefMeta: PropTypes.object, myRating: PropTypes.string }).isRequired,
+  onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
 ResultSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
-TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired };
-TextResultCard.propTypes = { entry: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired };
+TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired, highlight: PropTypes.object, dated: PropTypes.bool };
+TextResultCard.propTypes = { entry: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, isNew: PropTypes.bool };
 FormatTag.propTypes = { format: PropTypes.string };
 TextResultDialog.propTypes = { entry: PropTypes.object, onClose: PropTypes.func.isRequired };
 UgcDocument.propTypes = { markdown: PropTypes.string.isRequired };
 CopyButton.propTypes = { text: PropTypes.string.isRequired };
 HistoryControls.propTypes = { history: PropTypes.object.isRequired, disabled: PropTypes.bool };
 Tag.propTypes = { children: PropTypes.node };
-BriefPanel.propTypes = { productId: PropTypes.string, clientId: PropTypes.string };
+BriefPanel.propTypes = { productId: PropTypes.string, clientId: PropTypes.string, highlight: PropTypes.object };

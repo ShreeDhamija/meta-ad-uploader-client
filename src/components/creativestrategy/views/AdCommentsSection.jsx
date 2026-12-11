@@ -4,13 +4,15 @@
 // themselves. Research only: no hook, copy or strategy prompt reads this.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import { ExternalLink, EyeOff, Heart, ImageOff, Loader2, MessageCircle, Plus, RefreshCw, Repeat } from "lucide-react";
+import { ExternalLink, EyeOff, Heart, ImageOff, Loader2, MessageCircle, Plus, RefreshCw, Repeat } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import { AdMediaProvider, AdThumbImg } from "../meta-media";
 import { ResearchSectionBody } from "./ResearchSections";
+import { usePaperLook } from "../theme";
+import { ResearchRow } from "../paper/research-parts";
 
 const PLATFORMS = ["instagram", "facebook"];
 const PLATFORM_LABEL = { instagram: "Instagram", facebook: "Facebook" };
@@ -28,6 +30,7 @@ const formatDate = (value) => {
 };
 
 export default function AdCommentsSection({ productId }) {
+  const paper = usePaperLook();
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [open, setOpen] = useState(false);
@@ -58,13 +61,70 @@ export default function AdCommentsSection({ productId }) {
   const read = ads.reduce((sum, ad) => sum + ad.fetched, 0);
   const readOn = (platform) => ads.reduce((sum, ad) => sum + (ad.platforms?.[platform]?.fetched || 0), 0);
 
+  const toggle = () => setOpen((current) => !current);
+  const lead = "Reads the comments under your top-spending and most-discussed ads. For research only: it does not change hooks, copy or weekly strategy.";
+  // The opened section; the same in both looks apart from the button style.
+  const body = (
+    <>
+      <div className="cs-adc-toolbar">
+        <dl className="cs-adc-stats">
+          <div><dd>{ads.length.toLocaleString()}</dd><dt>Ads read</dt></div>
+          <div>
+            <dd>{read.toLocaleString()}</dd>
+            <dt>Comments <small>({PLATFORMS.map((platform) => `${PLATFORM_LABEL[platform]} ${readOn(platform).toLocaleString()}`).join(", ")})</small></dt>
+          </div>
+        </dl>
+        <button type="button" onClick={refresh} disabled={running} className={paper ? "csp-btn is-raised csp-rs-btn" : "cs-research-add-button"}>
+          {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          {running ? "Reading comments…" : ads.length ? "Refresh comments" : "Read ad comments"}
+        </button>
+      </div>
+      <ErrorBanner message={err} />
+      {paper && intel && <h4 className="cs-adc-heading is-first">What the comments say</h4>}
+      {intel && <ResearchSectionBody type="ad_comment_sentiment" data={intel} />}
+      {ads.length > 0 && (
+        <AdMediaProvider productId={productId}>
+          <h4 className="cs-adc-heading">Ads read ({ads.length})</h4>
+          <div className="cs-adc-ads">
+            {ads.map((ad) => <AdCard key={ad.adId} ad={ad} onOpen={() => setViewAd(ad)} />)}
+          </div>
+          <CommentsDialog productId={productId} ad={viewAd} onOpenChange={(next) => !next && setViewAd(null)} />
+        </AdMediaProvider>
+      )}
+      {data && !ads.length && !running && <p className="cs-research-muted">No comments have been read for this product yet.</p>}
+    </>
+  );
+
+  // Paper: a white card like the other research sections; csp-rs-prose restyles the body.
+  if (paper) {
+    return (
+      <ResearchRow
+        id="rs-ad_comments"
+        open={open}
+        onToggle={toggle}
+        icon={<MessageCircle />}
+        title="Ad comments"
+        description={lead}
+        facts={(ads.length > 0 || data?.updatedAt) && (
+          <span className="csp-rs-row__facts">
+            {ads.length > 0 && <span className="csp-tag is-plain">{plural(ads.length, "ad")} read</span>}
+            {ads.length > 0 && <span className="csp-tag is-plain">{plural(read, "comment")}</span>}
+            {data?.updatedAt && <span className="csp-rs-row__when">Last run {formatDate(data.updatedAt)}</span>}
+          </span>
+        )}
+      >
+        <div className="csp-rs-prose">{body}</div>
+      </ResearchRow>
+    );
+  }
+
   return (
     <article className={`cs-research-intel ${open ? "is-open" : ""}`}>
-      <button type="button" onClick={() => setOpen((current) => !current)} className="cs-research-intel__header" aria-expanded={open}>
+      <button type="button" onClick={toggle} className="cs-research-intel__header" aria-expanded={open}>
         <div>
           <h3 className="flex items-center gap-2"><MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />Ad comments</h3>
           <p>
-            <span>Reads the comments under your top-spending and most-discussed ads. For research only: it does not change hooks, copy or weekly strategy.</span>
+            <span>{lead}</span>
             {data?.updatedAt && <span>Last Run: {formatDate(data.updatedAt)}</span>}
           </p>
         </div>
@@ -72,31 +132,7 @@ export default function AdCommentsSection({ productId }) {
       </button>
       {open && (
         <div className="cs-research-intel__body">
-          <div className="cs-adc-toolbar">
-            <dl className="cs-adc-stats">
-              <div><dd>{ads.length.toLocaleString()}</dd><dt>Ads read</dt></div>
-              <div>
-                <dd>{read.toLocaleString()}</dd>
-                <dt>Comments <small>({PLATFORMS.map((platform) => `${PLATFORM_LABEL[platform]} ${readOn(platform).toLocaleString()}`).join(", ")})</small></dt>
-              </div>
-            </dl>
-            <button type="button" onClick={refresh} disabled={running} className="cs-research-add-button">
-              {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-              {running ? "Reading comments…" : ads.length ? "Refresh comments" : "Read ad comments"}
-            </button>
-          </div>
-          <ErrorBanner message={err} />
-          {intel && <ResearchSectionBody type="ad_comment_sentiment" data={intel} />}
-          {ads.length > 0 && (
-            <AdMediaProvider productId={productId}>
-              <h4 className="cs-adc-heading">Ads read ({ads.length})</h4>
-              <div className="cs-adc-ads">
-                {ads.map((ad) => <AdCard key={ad.adId} ad={ad} onOpen={() => setViewAd(ad)} />)}
-              </div>
-              <CommentsDialog productId={productId} ad={viewAd} onOpenChange={(next) => !next && setViewAd(null)} />
-            </AdMediaProvider>
-          )}
-          {data && !ads.length && !running && <p className="cs-research-muted">No comments have been read for this product yet.</p>}
+          {body}
         </div>
       )}
     </article>
@@ -129,6 +165,7 @@ function PlatformLine({ platform, thread }) {
 }
 
 function AdCard({ ad, onOpen }) {
+  const paper = usePaperLook();
   return (
     <article className="cs-adc-ad">
       <AdThumb ad={ad} />
@@ -141,7 +178,7 @@ function AdCard({ ad, onOpen }) {
         <ul className="cs-adc-platforms">
           {PLATFORMS.map((platform) => <PlatformLine key={platform} platform={platform} thread={ad.platforms?.[platform]} />)}
         </ul>
-        <button type="button" onClick={onOpen} disabled={!ad.fetched} className="cs-research-add-button">
+        <button type="button" onClick={onOpen} disabled={!ad.fetched} className={paper ? "csp-btn is-raised is-small csp-rs-btn" : "cs-research-add-button"}>
           {ad.fetched ? `View ${plural(ad.fetched, "comment")}` : "No comments read"}
         </button>
       </div>
@@ -186,6 +223,7 @@ function Comment({ comment, postLink, reply = false }) {
 }
 
 function CommentsDialog({ productId, ad, onOpenChange }) {
+  const paper = usePaperLook();
   const [comments, setComments] = useState(null);
   const [err, setErr] = useState(null);
   const [platform, setPlatform] = useState("all");
@@ -206,8 +244,8 @@ function CommentsDialog({ productId, ad, onOpenChange }) {
 
   return (
     <Dialog open={Boolean(ad)} onOpenChange={onOpenChange}>
-      <DialogContent disableSlide overlayClassName="bg-black/35 backdrop-blur-[1px]" className="cs-research-modal sm:max-w-[820px]">
-        <DialogHeader className="cs-research-modal__header">
+      <DialogContent disableSlide overlayClassName="bg-black/35 backdrop-blur-[1px]" className={paper ? "csp-scope csp-dialog csp-rs-dialog sm:max-w-[820px]" : "cs-research-modal sm:max-w-[820px]"}>
+        <DialogHeader className={paper ? "csp-rs-dialog__head csp-rs-prose" : "cs-research-modal__header"}>
           <div className="cs-adc-dialog-head">
             {ad && <AdThumb ad={ad} />}
             <div>
@@ -221,7 +259,7 @@ function CommentsDialog({ productId, ad, onOpenChange }) {
             </div>
           </div>
         </DialogHeader>
-        <div className="cs-research-modal__scroll">
+        <div className={paper ? "csp-rs-dialog__body csp-rs-prose" : "cs-research-modal__scroll"}>
           <ErrorBanner message={err} />
           {comments == null && !err && <p className="cs-research-muted">Loading comments…</p>}
           {comments && (

@@ -2,14 +2,16 @@
 // The existing weekly APIs are retained behind the shared Creative Strategy UI.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import {
-  ChevronRight, CircleCheck, CircleX, ClipboardList, ExternalLink, ImagePlus, Loader2, MousePointerClick, Zap,
-} from "lucide-react";
-import { toast } from "sonner";
-import { kpiPill, useKpi } from "../kpi";
+import { CircleCheck, CircleX, ClipboardList, ImagePlus, Loader2, MousePointerClick } from "../icons";
+import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
-import { AdMediaProvider, AdThumbImg } from "../meta-media";
-import AdDetailDrawer, { adsManagerAdUrl } from "./AdDetailDrawer";
+import { AdMediaProvider } from "../meta-media";
+import AdDetailDrawer from "./AdDetailDrawer";
+import WeeklyBoard from "../paper/WeeklyBoard";
+import {
+  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptStatics, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
+  conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tierGroupOf, weekStartOf,
+} from "./weekly-parts";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
@@ -17,47 +19,14 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
 import { useJobRunner, useJobs } from "../JobsContext";
 import RunBy from "../run-by";
+import { FactWarnings } from "../FactWarnings";
 
 const isActive = (job) => job.status == null || job.status === "queued" || job.status === "running";
 
-// Production shape from the strategist (required on every concept): who has
-// to make it, and does it need a camera? Ported from the source app.
-const PRODUCTION_NOTES = {
-  edit_only: { label: "Edit only", hint: "Makeable from footage and assets we already have — no creator needed." },
-  partial_reshoot: { label: "Partial reshoot", hint: "Mostly existing material, but one new beat has to be captured." },
-  new_shoot: { label: "New shoot", hint: "Needs a content creator to film new footage before editing." },
-};
-const UGC_FILTER = "__ugc__";
-const productionKey = (value) => String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-/** "UGC" = a new shoot whose output isn't a static (a creator in front of a camera). */
-const isUgcShoot = (idea) => productionKey(idea.productionNote) === "new_shoot" && !/static|image|carousel/i.test(idea.format ?? "");
+// A filter is "all", one value (classic look) or a list of values (paper look).
+const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
 const ALL_FILTERS = { persona: "all", angle: "all", format: "all", awareness: "all", production: "all" };
-
-const TIERS = [
-  { key: "all", label: "All" },
-  { key: "iteration", label: "Iterations" },
-  { key: "format_transformation", label: "Format Flips" },
-  { key: "inspired", label: "Inspired" },
-  { key: "big_swing", label: "Big Swings" },
-  { key: "net_new", label: "Net-new" },
-];
-
-// The board's two halves: concepts that trace back to a running ad, and fresh
-// ones with no ad behind them (the latest analysis's gap ideas land here).
-const CONCEPT_GROUPS = [
-  { key: "ads", title: "Built on your ads", hint: "Iterations, format flips and big swings on ads already running. Each one traces back to a real ad and its results." },
-  { key: "fresh", title: "Fresh concepts to test", hint: "New ideas with no existing ad behind them: gaps found in the latest ad analysis, empty persona × awareness cells and borrowed inspiration. Lower confidence, more upside." },
-];
-const AD_BASED_TIERS = new Set(["iteration", "format_transformation", "big_swing"]);
-const conceptGroupOf = (idea) => (idea.tier ? (AD_BASED_TIERS.has(idea.tier) ? "ads" : "fresh") : idea.conceptType === "iteration" ? "ads" : "fresh");
-/** Fresh concepts developed from an ad-analysis gap idea cite "seed:<name>". */
-const isAnalysisIdea = (idea) => /^seed:/i.test(String(idea.referenceSource ?? ""));
-
-const STATUSES = [
-  { key: "pending", label: "Pending" },
-  { key: "approved", label: "Approved" },
-  { key: "rejected", label: "Dismissed" },
-];
+const IDEA_PAGE = 200;
 
 export default function WeeklyView({ ctx }) {
   const {
@@ -69,12 +38,24 @@ export default function WeeklyView({ ctx }) {
   currentBrand.current = selectedBrandId;
   const loadRequest = useRef(0);
   const [ideas, setIdeas] = useState([]);
+  // How many concepts the board loads (newest first). "Load older concepts"
+  // raises it a page at a time; reloads keep it so older weeks stay put.
+  const ideaLimit = useRef(IDEA_PAGE);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [run, setRun] = useState(null);
   const [schedule, setSchedule] = useState(null);
   const [err, setErr] = useState(null);
   const [tier, setTier] = useState("all");
+  // "ads" or "fresh"; null until the user picks a tab, so the board opens on
+  // whichever tab has concepts.
+  const [group, setGroup] = useState(null);
   const [status, setStatusFilter] = useState("pending");
   const [filters, setFilters] = useState(ALL_FILTERS);
+  // The brand's products and the one the board is narrowed to. Concepts are
+  // written per brand; the server works out which product(s) each belongs to.
+  const [products, setProducts] = useState([]);
+  const [productFilter, setProductFilter] = useState("all");
   const [startingBrief, setStartingBrief] = useState(null);
   const [startingStatic, setStartingStatic] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -84,9 +65,11 @@ export default function WeeklyView({ ctx }) {
   const [anchorDrawerAd, setAnchorDrawerAd] = useState(null);
   const [openingAnchor, setOpeningAnchor] = useState(null);
 
-  const openAnchor = async (adId) => {
+  // Keyed by the card (idea id): several cards can build on the same ad, and
+  // only the one that was clicked shows the spinner.
+  const openAnchor = async (adId, ideaId) => {
     if (!selectedProductId || !adId || openingAnchor) return;
-    setOpeningAnchor(adId);
+    setOpeningAnchor(ideaId);
     try {
       const { ad } = await creativeApi.getInsightAd(selectedProductId, adId);
       setAnchorDrawerAd(ad);
@@ -102,9 +85,11 @@ export default function WeeklyView({ ctx }) {
     if (!brandId) { setIdeas([]); setRun(null); return; }
     if (!silent) setLoading(true);
     try {
-      const response = await creativeApi.getWeekly(brandId);
+      const response = await creativeApi.getWeekly(brandId, ideaLimit.current);
       if (currentBrand.current !== brandId || request !== loadRequest.current) return;
       setIdeas(response.ideas || []);
+      setHasMore(Boolean(response.hasMore));
+      setProducts(response.products || []);
       setRun(response.latestRun || null);
       setSchedule(response.schedule || null);
     } catch (error) {
@@ -116,6 +101,11 @@ export default function WeeklyView({ ctx }) {
 
   useEffect(() => {
     setIdeas([]);
+    setProducts([]);
+    setProductFilter("all");
+    setGroup(null);
+    ideaLimit.current = IDEA_PAGE;
+    setHasMore(false);
     setRun(null);
     setSchedule(null);
     setErr(null);
@@ -145,6 +135,17 @@ export default function WeeklyView({ ctx }) {
       startWeekly(jobId); models.reset(RUN_OPERATIONS.weekly);
     } catch (error) {
       setErr(error.message);
+    }
+  };
+
+  const loadOlder = async () => {
+    if (!selectedBrandId || loadingMore) return;
+    ideaLimit.current += IDEA_PAGE;
+    setLoadingMore(true);
+    try {
+      await load(selectedBrandId, { silent: true });
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -194,13 +195,19 @@ export default function WeeklyView({ ctx }) {
     load(selectedBrandId, { silent: true });
   }, [finishedBriefKey, load, selectedBrandId]);
 
+  // With a product picked in the filter, briefs and statics are made for it.
+  const showProductFilter = products.length > 1;
+  const activeProduct = showProductFilter && productFilter !== "all" && products.some((product) => product.id === productFilter) ? productFilter : null;
+  const chosenProductId = activeProduct || undefined;
+
   const makeBrief = async (id) => {
     setErr(null);
     setStartingBrief(id);
     try {
-      const { jobId } = await creativeApi.generateBrief(id, undefined, models.forRun(RUN_OPERATIONS.weeklyBrief));
+      const { jobId } = await creativeApi.generateBrief(id, chosenProductId, models.forRun(RUN_OPERATIONS.weeklyBrief));
       models.reset(RUN_OPERATIONS.weeklyBrief);
-      track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, ideaId: id });
+      // The product lets "View results" open the brief under Generate → Briefs for it.
+      track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, productId: chosenProductId || selectedProductId || undefined, ideaId: id });
     } catch (error) {
       setErr(error.message);
     } finally {
@@ -212,7 +219,7 @@ export default function WeeklyView({ ctx }) {
     setErr(null);
     setStartingStatic(id);
     try {
-      const { jobId, productId } = await creativeApi.generateIdeaStatic(id, undefined, models.forRun(RUN_OPERATIONS.weeklyStatic));
+      const { jobId, productId } = await creativeApi.generateIdeaStatic(id, chosenProductId, models.forRun(RUN_OPERATIONS.weeklyStatic));
       models.reset(RUN_OPERATIONS.weeklyStatic);
       track(jobId, { kind: "generate_ad", brandId: selectedBrandId, productId, ideaId: id });
     } catch (error) {
@@ -222,40 +229,83 @@ export default function WeeklyView({ ctx }) {
     }
   };
 
-  const byStatus = ideas.filter((idea) => (
+  const inProduct = activeProduct ? ideas.filter((idea) => (idea.productIds || []).includes(activeProduct)) : ideas;
+  const inStatus = (idea) => (
     status === "pending" ? (idea.status ?? "pending") === "pending"
       : status === "approved" ? idea.status === "approved" || idea.status === "sent_to_inspo"
-        : idea.status === "rejected"
-  ));
-  const tierCounts = TIERS.reduce((result, item) => {
-    result[item.key] = item.key === "all" ? byStatus.length : byStatus.filter((idea) => idea.tier === item.key).length;
-    return result;
-  }, {});
+        : idea.status === status
+  );
+  const byStatus = inProduct.filter(inStatus);
   const statusCounts = {
-    pending: ideas.filter((idea) => (idea.status ?? "pending") === "pending").length,
-    approved: ideas.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
-    rejected: ideas.filter((idea) => idea.status === "rejected").length,
+    pending: inProduct.filter((idea) => (idea.status ?? "pending") === "pending").length,
+    approved: inProduct.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
+    rejected: inProduct.filter((idea) => idea.status === "rejected").length,
+    archived: inProduct.filter((idea) => idea.status === "archived").length,
   };
-  const unique = (key) => [...new Set(ideas.map((idea) => idea[key]).filter(Boolean))];
+  const unique = (key) => [...new Set(inProduct.map((idea) => idea[key]).filter(Boolean))];
   const options = {
     persona: unique("targetPersona"),
     angle: unique("suggestedAngle"),
     format: unique("format"),
     awareness: unique("awarenessStage"),
-    production: [...Object.keys(PRODUCTION_NOTES).filter((key) => ideas.some((idea) => productionKey(idea.productionNote) === key)),
-      ...(ideas.some(isUgcShoot) ? [UGC_FILTER] : [])],
+    production: [...Object.keys(PRODUCTION_NOTES).filter((key) => inProduct.some((idea) => productionKey(idea.productionNote) === key)),
+      ...(inProduct.some(isUgcShoot) ? [UGC_FILTER] : [])],
   };
-  const shown = byStatus.filter((idea) =>
-    (tier === "all" || idea.tier === tier) &&
-    (filters.persona === "all" || idea.targetPersona === filters.persona) &&
-    (filters.angle === "all" || idea.suggestedAngle === filters.angle) &&
-    (filters.format === "all" || idea.format === filters.format) &&
-    (filters.awareness === "all" || idea.awarenessStage === filters.awareness) &&
-    (filters.production === "all" || (filters.production === UGC_FILTER ? isUgcShoot(idea) : productionKey(idea.productionNote) === filters.production)));
-  const conceptGroups = CONCEPT_GROUPS.map((group) => {
-    const items = shown.filter((idea) => conceptGroupOf(idea) === group.key);
-    return { ...group, items, columns: [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)] };
-  }).filter((group) => group.items.length > 0);
+  const filterTests = {
+    persona: (idea, value) => idea.targetPersona === value,
+    angle: (idea, value) => idea.suggestedAngle === value,
+    format: (idea, value) => idea.format === value,
+    awareness: (idea, value) => idea.awarenessStage === value,
+    production: (idea, value) => (value === UGC_FILTER ? isUgcShoot(idea) : productionKey(idea.productionNote) === value),
+  };
+  // `skip` leaves one filter out, to list the values that filter could still pick.
+  const passesFilters = (idea, skip = null) => Object.keys(filterTests).every((key) => key === skip || pickedOf(filters[key]).length === 0 || pickedOf(filters[key]).some((value) => filterTests[key](idea, value)));
+  const filtered = byStatus.filter((idea) => passesFilters(idea));
+  // "Built on your ads" / "Fresh concepts" tabs. Counts follow the status and
+  // filters but not the concept type, which lives inside a tab.
+  const conceptTabs = CONCEPT_GROUPS.map((item) => ({ ...item, count: filtered.filter((idea) => conceptGroupOf(idea) === item.key).length }));
+  const activeGroup = group ?? (conceptTabs[0].count || !conceptTabs[1].count ? "ads" : "fresh");
+  const inGroup = filtered.filter((idea) => conceptGroupOf(idea) === activeGroup);
+  const groupTiers = TIERS.filter((item) => item.key === "all" || tierGroupOf(item.key) === activeGroup);
+  const activeTier = groupTiers.some((item) => item.key === tier) ? tier : "all";
+  const tierCounts = groupTiers.reduce((result, item) => {
+    result[item.key] = item.key === "all" ? inGroup.length : inGroup.filter((idea) => idea.tier === item.key).length;
+    return result;
+  }, {});
+  const shown = inGroup.filter((idea) => activeTier === "all" || idea.tier === activeTier);
+  const pickGroup = (key) => { setGroup(key); setTier("all"); };
+  // Paper filter popup: each dropdown lists only the values found in the
+  // concepts on the page (this status, tab and type, and every other filter).
+  const onPage = (idea, skip) => inStatus(idea) && conceptGroupOf(idea) === activeGroup && (activeTier === "all" || idea.tier === activeTier) && passesFilters(idea, skip);
+  const pageValues = (key, values) => {
+    const pool = inProduct.filter((idea) => onPage(idea, key));
+    const found = values(pool);
+    return [...found, ...pickedOf(filters[key]).filter((value) => !found.includes(value))];
+  };
+  const uniqueIn = (field) => (pool) => [...new Set(pool.map((idea) => idea[field]).filter(Boolean))];
+  const pageOptions = {
+    persona: pageValues("persona", uniqueIn("targetPersona")),
+    angle: pageValues("angle", uniqueIn("suggestedAngle")),
+    format: pageValues("format", uniqueIn("format")),
+    awareness: pageValues("awareness", uniqueIn("awarenessStage")),
+    production: pageValues("production", (pool) => [
+      ...Object.keys(PRODUCTION_NOTES).filter((key) => pool.some((idea) => productionKey(idea.productionNote) === key)),
+      ...(pool.some(isUgcShoot) ? [UGC_FILTER] : []),
+    ]),
+  };
+  const pageIdeas = ideas.filter((idea) => onPage(idea, null));
+  const pageProducts = products.filter((product) => product.id === activeProduct || pageIdeas.some((idea) => (idea.productIds || []).includes(product.id)));
+  // Each tab's concepts split by the week they were written, newest first.
+  const timeZone = schedule?.timeZone || WEEK_TIME_ZONE;
+  const weeks = groupByWeek(shown, timeZone);
+  // The newest week's review progress (the paper look's summary strip).
+  const latestWeekKey = inProduct.length ? weekStartOf(inProduct.reduce((latest, idea) => (String(idea.createdAt) > String(latest.createdAt) ? idea : latest)).createdAt, timeZone) : null;
+  const latestWeekIdeas = inProduct.filter((idea) => weekStartOf(idea.createdAt, timeZone) === latestWeekKey);
+  const latestWeek = {
+    label: groupByWeek(latestWeekIdeas.slice(0, 1), timeZone)[0]?.label || "This week",
+    total: latestWeekIdeas.length,
+    reviewed: latestWeekIdeas.filter((idea) => (idea.status ?? "pending") !== "pending").length,
+  };
   const lastRunAt = run?.startedAt || run?.completedAt;
   const lastRunDate = lastRunAt ? new Date(lastRunAt) : null;
   const lastRunLabel = lastRunDate && !Number.isNaN(lastRunDate.getTime()) ? lastRunDate.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not run yet";
@@ -263,9 +313,37 @@ export default function WeeklyView({ ctx }) {
   const nextRunLabel = nextRunAt ? new Date(nextRunAt).toLocaleString("en-AU", {
     timeZone: schedule.timeZone, dateStyle: "medium", timeStyle: "short",
   }) : null;
-  const filtersActive = Object.values(filters).some((value) => value !== "all");
+  const filtersActive = Object.values(filters).some((value) => pickedOf(value).length > 0) || Boolean(activeProduct);
+  const clearFilters = () => { setFilters(ALL_FILTERS); setProductFilter("all"); };
+  const unassigned = showProductFilter ? ideas.filter((idea) => !(idea.productIds || []).length).length : 0;
   const weeklyPhase = weeklyJob?.progress?.phase;
 
+  // The paper look draws the same board from the same state, in its own layout.
+  if (ctx.theme === "paper") {
+    return (
+      <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
+        <WeeklyBoard board={{
+          selectedBrandId, selectedProductId, adAccountId, renderHeaderActions, models,
+          ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive: Boolean(jobActive), weeklyPhase,
+          conceptTabs, activeGroup, setGroup: pickGroup, groupTiers, hasMore, loadingMore, loadOlder,
+          status, setStatus: setStatusFilter, statusCounts, tier: activeTier, setTier, tierCounts,
+          filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,
+          products, showProductFilter, activeProduct, setProductFilter, unassigned,
+          run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
+          runStrategy, approve, updateStatus, makeBrief, makeStatic,
+          briefing, generatingStatics, updating, startingBrief, startingStatic,
+          openAnchor: selectedProductId ? openAnchor : null, openingAnchor,
+        }} />
+        <AdDetailDrawer
+          ad={anchorDrawerAd}
+          onClose={() => setAnchorDrawerAd(null)}
+          productId={selectedProductId}
+          sourceAd={anchorDrawerAd}
+          adAccountId={adAccountId}
+        />
+      </AdMediaProvider>
+    );
+  }
 
   return (
     <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
@@ -279,6 +357,8 @@ export default function WeeklyView({ ctx }) {
           </button>
           {selectedBrandId && <div className="space-y-1 text-right text-[11px] text-neutral-500">
             <p>Last run: {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}{lastRunAt && run?.by && <>{" "}<RunBy uid={run.by.uid} auto={run.by.auto} /></>}</p>
+            {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
+            {run?.summary?.sizing?.reason && <p title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{run.summary.sizing.reason}</p>}
             <p>Next run: {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time> (Sydney time)</> : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}</p>
           </div>}
           </div>
@@ -308,9 +388,19 @@ export default function WeeklyView({ ctx }) {
               <div className="cs-weekly-filters">
                 <div className="cs-weekly-switchers-row">
                   <SegmentedFilter items={STATUSES} value={status} onChange={setStatusFilter} counts={statusCounts} />
-                  <SegmentedFilter items={TIERS} value={tier} onChange={setTier} counts={tierCounts} compact />
                 </div>
-                <div className="cs-weekly-dropdown-row">
+                <div className={`cs-weekly-dropdown-row ${showProductFilter ? "has-product" : ""}`}>
+                  {showProductFilter && (
+                    <Select value={activeProduct || "all"} onValueChange={setProductFilter}>
+                      <SelectTrigger className="cs-weekly-filter-select w-full px-3" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
+                        <SelectValue placeholder="Product" />
+                      </SelectTrigger>
+                      <SelectContent className="cs-select-content bg-white">
+                        <SelectItem value="all">Product: All</SelectItem>
+                        {products.map((product) => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )}
                   {[
                     ["persona", "Persona", options.persona],
                     ["angle", "Angle", options.angle],
@@ -318,7 +408,7 @@ export default function WeeklyView({ ctx }) {
                     ["awareness", "Awareness", options.awareness],
                     ["production", "Production", options.production],
                   ].map(([key, label, values]) => (
-                    <Select key={key} value={filters[key]} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
+                    <Select key={key} value={pickedOf(filters[key])[0] ?? "all"} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
                       <SelectTrigger className="cs-weekly-filter-select w-full px-3">
                         <SelectValue placeholder={label} />
                       </SelectTrigger>
@@ -329,21 +419,49 @@ export default function WeeklyView({ ctx }) {
                     </Select>
                   ))}
                   {filtersActive && (
-                    <button type="button" onClick={() => setFilters(ALL_FILTERS)} className="cs-weekly-clear">Clear filters</button>
+                    <button type="button" onClick={clearFilters} className="cs-weekly-clear">Clear filters</button>
                   )}
                 </div>
               </div>
 
+              {/* Built on your ads / Fresh concepts, then the concept types inside the tab. */}
+              <div className="cs-weekly-tabbar">
+              <div className="cs-weekly-tabs" role="tablist" aria-label="Concept source">
+                {conceptTabs.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeGroup === item.key}
+                    onClick={() => pickGroup(item.key)}
+                    className={`cs-weekly-tabs__item ${activeGroup === item.key ? "is-active" : ""}`}
+                  >
+                    {item.title} <span>{item.count}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="cs-weekly-tabs__hint">{conceptTabs.find((item) => item.key === activeGroup)?.hint}</p>
+              <SegmentedFilter items={groupTiers} value={activeTier} onChange={setTier} counts={tierCounts} compact />
+              </div>
+
               {shown.length === 0 ? (
-                <EmptyState icon={MousePointerClick} title="Nothing here" hint={filtersActive ? "No concepts match these filters." : `No ${status} concepts in this tier.`} />
-              ) : conceptGroups.map((group) => (
-                <section key={group.key} className="cs-weekly-group">
-                  <header className="cs-weekly-group__header">
-                    <h2>{group.title} <span>{group.items.length}</span></h2>
-                    <p>{group.hint}</p>
-                  </header>
+                <EmptyState
+                  icon={MousePointerClick}
+                  title="Nothing here"
+                  hint={filtersActive ? "No concepts match these filters."
+                    : inGroup.length ? `No ${STATUSES.find((item) => item.key === status)?.label.toLowerCase()} concepts of this type.`
+                      : `No ${STATUSES.find((item) => item.key === status)?.label.toLowerCase()} concepts in this tab.`}
+                />
+              ) : <div className="cs-weekly-weeks">{weeks.map((week) => (
+                <section key={week.key} className="cs-weekly-week" aria-label={week.date ? `${week.label}, ${week.date}` : week.label}>
+                  <div className="cs-weekly-week__divider">
+                    <h3>{week.label}</h3>
+                    {week.date && <span className="cs-weekly-week__date">{week.date}</span>}
+                    <span className="cs-weekly-week__count">{week.items.length}</span>
+                    <i aria-hidden="true" />
+                  </div>
                   <div className="cs-weekly-grid">
-                    {group.columns.map((column, columnIndex) => (
+                    {[week.items.filter((_, index) => index % 2 === 0), week.items.filter((_, index) => index % 2 === 1)].map((column, columnIndex) => (
                       <div key={columnIndex} className="cs-weekly-grid__column">
                         {column.map((idea) => (
                           <ConceptCard
@@ -366,7 +484,15 @@ export default function WeeklyView({ ctx }) {
                     ))}
                   </div>
                 </section>
-              ))}
+              ))}</div>}
+              {hasMore && (
+                <div className="cs-weekly-more">
+                  <button type="button" onClick={loadOlder} disabled={loadingMore} className="cs-weekly-more__button">
+                    {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {loadingMore ? "Loading…" : "Load older concepts"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>
@@ -387,7 +513,7 @@ function SegmentedFilter({ items, value, onChange, counts, compact = false }) {
   return (
     <div className={`cs-weekly-switcher ${compact ? "is-compact" : ""}`}>
       {items.map((item) => (
-        <button key={item.key} type="button" onClick={() => onChange(item.key)} className={`cs-weekly-switcher__item ${value === item.key ? "is-active" : ""}`}>
+        <button key={item.key} type="button" title={item.hint} onClick={() => onChange(item.key)} className={`cs-weekly-switcher__item ${value === item.key ? "is-active" : ""}`}>
           {item.label} <span>{counts[item.key] || 0}</span>
         </button>
       ))}
@@ -395,13 +521,14 @@ function SegmentedFilter({ items, value, onChange, counts, compact = false }) {
   );
 }
 
-function ConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null }) {
+export function ConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null }) {
   const writing = briefing.has(idea.id);
   const isStatic = idea.format === "static";
   const statics = idea.statics || [];
   const generatingStatic = generatingStatics.has(idea.id);
   const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
   const rejected = idea.status === "rejected";
+  const archived = idea.status === "archived";
   const approving = updating === `${idea.id}:approved`;
   const rejecting = updating === `${idea.id}:rejected`;
   const resetting = updating === `${idea.id}:pending`;
@@ -415,6 +542,7 @@ function ConceptCard({ idea, brief, briefing, generatingStatics, updating, appro
           {isAnalysisIdea(idea) && <span className="cs-weekly-pill" title={`Developed from the ad analysis idea "${String(idea.referenceSource).replace(/^seed:\s*/i, "")}"`}>From ad analysis gap</span>}
           {approved && <span className="cs-weekly-pill is-status is-approved">Approved</span>}
           {rejected && <span className="cs-weekly-pill is-status">Dismissed</span>}
+          {archived && <span className="cs-weekly-pill is-status" title="Left pending for 4 weeks">Archived</span>}
         </div>
       </header>
 
@@ -436,7 +564,7 @@ function ConceptCard({ idea, brief, briefing, generatingStatics, updating, appro
         </div>
 
         {/* The ad this concept builds on sits just above the actions. */}
-        <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.anchorAdId} adAccountId={adAccountId} />
+        <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId} />
 
         <div className={`${idea.anchorAdId ? "mt-3" : "mt-5"} flex flex-wrap items-center gap-3`}>
           {isStatic && (
@@ -463,102 +591,20 @@ function ConceptCard({ idea, brief, briefing, generatingStatics, updating, appro
                 {rejecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CircleX className="h-4 w-4" />} Dismiss
               </button>
             )}
-            {(approved || rejected) && (
+            {(approved || rejected || archived) && (
               <button type="button" onClick={() => updateStatus(idea.id, "pending")} disabled={Boolean(updating)} className="cs-weekly-reset">
-                {resetting ? "Resetting…" : "Reset"}
+                {resetting ? (archived ? "Restoring…" : "Resetting…") : archived ? "Restore" : "Reset"}
               </button>
             )}
           </div>
         </div>
 
         {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
+        {brief && <FactWarnings brief={brief} className="mb-2" />}
         {brief && <Brief brief={brief} />}
       </div>
     </article>
   );
-}
-
-const ANCHOR_LABELS = { iteration: "Iterates on", format_transformation: "Format flip of", big_swing: "Big swing on" };
-const anchorMoney = (n) => `$${Math.round(Number(n) || 0).toLocaleString()}`;
-
-/**
- * The ad an anchored concept builds on, by its real Meta ad name. Opens that
- * ad's full analysis in the Insights drawer; an ad no longer in Insights
- * keeps its saved name and links to Ads Manager instead.
- */
-function AnchorAdRow({ idea, onOpen = null, opening = false, adAccountId = null }) {
-  // The account's main metric: ROAS for a ROAS account, else CPA.
-  const kpi = useKpi();
-  if (!idea.anchorAdId) return null;
-  const ad = idea.anchorAd;
-  const name = ad?.adName || idea.anchorAdName || "Unnamed ad";
-  const label = ANCHOR_LABELS[idea.tier] || "Built on";
-  const managerUrl = adsManagerAdUrl(adAccountId, idea.anchorAdId);
-  const stats = ad ? [
-    Number(ad.spend) > 0 && `${anchorMoney(ad.spend)} spend`,
-    kpiPill(kpi, ad),
-  ].filter(Boolean) : [];
-  const thumb = <AdThumbImg ad={ad} className="cs-weekly-anchor__thumb" fallback={<span className="cs-weekly-anchor__thumb is-empty"><Zap className="h-4 w-4" /></span>} />;
-  const text = <span className="min-w-0 flex-1">
-    <span className="cs-weekly-anchor__label">{label}</span>
-    <span className="cs-weekly-anchor__name" title={name}>{name}</span>
-    {ad ? stats.length > 0 && <span className="cs-weekly-anchor__meta">{stats.join(" · ")}</span>
-      : <span className="cs-weekly-anchor__meta">No longer in Insights</span>}
-  </span>;
-
-  if (ad && onOpen) {
-    return <button type="button" className="cs-weekly-anchor is-link" onClick={() => onOpen(idea.anchorAdId)} disabled={opening} title="Open this ad's analysis">
-      {thumb}{text}
-      {opening ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
-    </button>;
-  }
-  return <div className="cs-weekly-anchor">
-    {ad ? thumb : <span className="cs-weekly-anchor__thumb is-empty"><Zap className="h-4 w-4" /></span>}{text}
-    {managerUrl && <a href={managerUrl} target="_blank" rel="noopener noreferrer" className="cs-weekly-anchor__external" title="Open in Ads Manager">
-      <ExternalLink className="h-4 w-4" />
-    </a>}
-  </div>;
-}
-
-/** Statics made from this concept (newest first). Each is also in Generate → Statics. */
-function ConceptStatics({ statics, generating }) {
-  return (
-    <div>
-      <div className="cs-weekly-statics">
-        {generating && (
-          <div className="cs-weekly-static is-pending" role="status">
-            <Loader2 className="h-5 w-5 animate-spin" />
-            Generating static…
-          </div>
-        )}
-        {statics.map((item) => (
-          <a key={item.id} href={item.imageUrl || undefined} target="_blank" rel="noreferrer" className="cs-weekly-static" title="Open full size">
-            {item.imageUrl ? <img src={item.imageUrl} alt="Static generated from this concept" loading="lazy" /> : <span className="text-[10.5px] text-[#8a746c]">Image unavailable</span>}
-          </a>
-        ))}
-      </div>
-      {statics.length > 0 && <p className="cs-weekly-statics-note">Also saved in Generate → Statics.</p>}
-    </div>
-  );
-}
-
-function Brief({ brief }) {
-  return (
-    <div className="cs-weekly-brief-result">
-      {brief.hooks?.length > 0 && <BriefSection title="Hooks"><ol className="ml-4 list-decimal">{brief.hooks.map((hook, index) => <li key={index}>{hook}</li>)}</ol></BriefSection>}
-      {brief.script && <BriefSection title="Script"><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></BriefSection>}
-      {brief.headlines?.length > 0 && <BriefSection title="Headlines"><ol className="ml-4 list-decimal">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ol></BriefSection>}
-      {brief.static_brief && <BriefSection title="Static Brief"><pre className="whitespace-pre-wrap font-sans">{brief.static_brief}</pre></BriefSection>}
-    </div>
-  );
-}
-
-function BriefSection({ title, children }) {
-  return <div><p className="font-semibold text-[#3b170b]">{title}</p>{children}</div>;
-}
-
-function formatTier(value) {
-  return TIERS.find((tier) => tier.key === value)?.label || value || "Concept";
 }
 
 WeeklyView.propTypes = { ctx: PropTypes.object.isRequired };
@@ -577,7 +623,3 @@ ConceptCard.propTypes = {
   openingAnchor: PropTypes.string,
   adAccountId: PropTypes.string,
 };
-AnchorAdRow.propTypes = { idea: PropTypes.object.isRequired, onOpen: PropTypes.func, opening: PropTypes.bool, adAccountId: PropTypes.string };
-ConceptStatics.propTypes = { statics: PropTypes.array.isRequired, generating: PropTypes.bool.isRequired };
-Brief.propTypes = { brief: PropTypes.object.isRequired };
-BriefSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };

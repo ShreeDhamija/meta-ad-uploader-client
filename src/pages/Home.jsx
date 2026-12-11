@@ -170,6 +170,17 @@ const draftMediaKey = (file) => {
     return file?.uniqueId || file?.name;
 };
 
+/** Re-encodes a webp image as png (Meta rejects webp uploads). */
+async function webpToPng(blob) {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    bitmap.close?.();
+    return new Promise((resolve, reject) => canvas.toBlob((png) => (png ? resolve(png) : reject(new Error("png conversion failed"))), "image/png"));
+}
+
 export default function Home() {
     const { isLoggedIn, userName, userId, handleLogout, authLoading } = useAuth()
     const { showMessenger, hideMessenger } = useIntercom();
@@ -873,6 +884,48 @@ export default function Home() {
 
         // Clear router state so a refresh or re-mount doesn't re-seed.
         navigate(location.pathname, { replace: true, state: null });
+    }, [location.state]);
+
+    // Seed launcher state when arriving from Creative Strategy → Generate → Statics
+    // ("Launch selected"). Each image is fetched from the creative service and
+    // added as a local File, exactly as if it had been uploaded here.
+    useEffect(() => {
+        const payload = location.state?.creativeImages;
+        if (!Array.isArray(payload) || payload.length === 0) return;
+
+        const incomingAdAccount = location.state?.adAccountId;
+        if (incomingAdAccount && incomingAdAccount !== selectedAdAccount) {
+            setSelectedAdAccount(incomingAdAccount);
+        }
+        // Clear router state so a refresh or re-mount doesn't re-seed.
+        navigate(location.pathname, { replace: true, state: null });
+
+        const toastId = toast.loading(`Importing ${payload.length} image${payload.length === 1 ? "" : "s"} from Creative Strategy…`);
+        const limit = pLimit(3);
+        (async () => {
+            const { creativeApi } = await import("@/lib/creativeApi");
+            const results = await Promise.all(payload.map((item, index) => limit(async () => {
+                try {
+                    let blob = await creativeApi.downloadGenerated(item.id);
+                    // Meta does not take webp: convert it to png first.
+                    if (blob.type === "image/webp") blob = await webpToPng(blob);
+                    const extension = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif" }[blob.type] || "png";
+                    const base = String(item.name || `generated-ad-${index + 1}`).replace(/\.[a-z0-9]+$/i, "");
+                    const file = new File([blob], `${base}.${extension}`, { type: blob.type || "image/png", lastModified: Date.now() });
+                    file.uniqueId = `${file.name}-${file.lastModified}-${uuidv4()}`;
+                    return file;
+                } catch (error) {
+                    console.error("Creative Strategy import failed:", item.id, error);
+                    return null;
+                }
+            })));
+            const imported = results.filter(Boolean);
+            if (imported.length) setFiles((prev) => [...prev, ...imported]);
+            const failed = payload.length - imported.length;
+            if (failed === 0) toast.success(`${imported.length} image${imported.length === 1 ? "" : "s"} imported`, { id: toastId });
+            else if (imported.length) toast.warning(`${imported.length} imported, ${failed} could not be fetched`, { id: toastId });
+            else toast.error("Couldn't import the images from Creative Strategy", { id: toastId });
+        })();
     }, [location.state]);
 
     // Seed launcher state when arriving from Analytics "Flex Ads — Winner Bundle".

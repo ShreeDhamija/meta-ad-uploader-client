@@ -7,7 +7,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "./icons";
+import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { isCurrentSessionResult } from "./job-notifications";
 import { timeProgress } from "./job-estimates";
@@ -77,6 +78,28 @@ export function JobsProvider({ children, userId }) {
   const unreadResults = Object.values(jobs).filter((job) =>
     isVisible(job) && jobOutcome(job) && jobOutcome(job) !== "cancelled" && Math.max(job.finishedAt || 0, job.startedAt || 0) > clearedAt && isCurrentSessionResult(job, sessionStartedAt.current, sessionJobs.current) && !readResults.has(resultKey(job)));
   const unreadStatus = unreadResults.some((job) => jobOutcome(job) === "failed") ? "failed" : unreadResults.length ? "completed" : null;
+  // The tracker registers how a result opens ({ resultTabFor, onOpenResult }), for the toast's View button.
+  const resultOpener = useRef(null);
+  const setResultOpener = useCallback((opener) => { resultOpener.current = opener; }, []);
+  // Each result that lands during this visit is announced once, as it lands.
+  const announced = useRef(new Set());
+  useEffect(() => {
+    for (const job of unreadResults) {
+      const key = resultKey(job);
+      if (announced.current.has(key)) continue;
+      announced.current.add(key);
+      const where = [job.meta?.accountName, job.meta?.productName].filter(Boolean).join(" · ") || undefined;
+      if (jobOutcome(job) === "failed") toast.error(`${jobTitle(job)} failed`, { description: where ? `${where}. Details are in Job history.` : "Details are in Job history." });
+      else {
+        // Same destination as "View results" in the job tracker, when this job has one.
+        const tab = resultOpener.current?.resultTabFor?.(job);
+        toast.success(`${jobTitle(job)} finished`, {
+          description: where,
+          ...(tab ? { action: { label: "View", onClick: () => resultOpener.current?.onOpenResult?.(job, tab) } } : {}),
+        });
+      }
+    }
+  });
   const markResultsRead = useCallback(() => {
     setReadResults((current) => {
       const next = new Set(current);
@@ -201,7 +224,7 @@ export function JobsProvider({ children, userId }) {
   const trackerJobs = useMemo(() => ({ ...Object.fromEntries(Object.entries(visibleJobs).filter(([, job]) =>
     ACTIVE(job.status) || Math.max(job.finishedAt || 0, job.startedAt || 0) > clearedAt)), ...waitingJobs }), [visibleJobs, waitingJobs, clearedAt]);
   const unreadErrors = unreadResults.filter((job) => jobOutcome(job) === "failed").length;
-  const value = useMemo(() => ({ jobs: visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead }), [visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead]);
+  const value = useMemo(() => ({ jobs: visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead, setResultOpener }), [setResultOpener, visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead]);
   return <JobsContext.Provider value={value}>{children}</JobsContext.Provider>;
 }
 JobsProvider.propTypes = { children: PropTypes.node, userId: PropTypes.string };
@@ -272,7 +295,7 @@ const PHASE_LABELS = {
   // generate_ad / scripts / briefs
   gathering_context: "Gathering brand context", planning_concepts: "Planning ad concepts", generating: "Creating images",
   picking_concept: "Picking a concept", writing_brief: "Writing the brief", writing_hooks: "Writing hooks",
-  writing_script: "Writing the script", saving: "Saving",
+  writing_script: "Writing the script", saving: "Saving", editing: "Applying your edit",
   // weekly strategy
   refreshing_knowledge: "Updating cross-account patterns", building_briefing: "Reviewing your account", running_strategist: "Writing this week's concepts", saving_concepts: "Saving concepts",
   // research / ingestion / inspiration
@@ -286,9 +309,9 @@ const PHASE_LABELS = {
 };
 const KIND_LABEL = {
   research: "Product research", analyze_ads: "Ad analysis",
-  generate_ad: "Static ad generation", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
+  generate_ad: "Static ad generation", edit_ad: "Static ad edit", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
   ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", competitor_research: "Competitor research", trending_creative: "Trending creatives", ad_comments: "Ad comments",
-  monthly_review: "Monthly review", cross_account_knowledge: "Cross-account learnings",
+  monthly_review: "Overview refresh", cross_account_knowledge: "Cross-account learnings",
   generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Concept brief",
 };
 
@@ -296,7 +319,7 @@ const KIND_LABEL = {
 export function jobTitle(job) {
   const type = job?.type || job?.meta?.kind;
   if (type === "research" && job?.only === "cross_map") return "Persona mapping";
-  if (type === "analyze_ads" && job?.only === "winners") return "Analyzing Monthly Review winners";
+  if (type === "analyze_ads" && job?.only === "winners") return "Analyzing Overview winners";
   if (type === "generate_ad" && (job?.ideaId || job?.meta?.ideaId)) return "Concept static";
   if (type === "generate_brief" && job?.meta?.label) return job.meta.label;
   return KIND_LABEL[type] || job?.meta?.label || "Background task";
@@ -321,6 +344,7 @@ export function describeJob(job) {
     const detail = type === "analyze_ads" ? `Completed · ${result.analyzed ?? 0} ads analyzed${result.reused ? ` · ${result.reused} matched an analyzed ad` : ""}${result.failed ? ` · ${result.failed} couldn't be analyzed` : ""}${result.deferred ? ` · ${result.deferred} left for the next run` : ""}`
       : type === "generate_ad" && result.ideaId ? "Completed · static added to the concept card and Generate → Statics"
       : type === "generate_ad" ? `Completed · ${result.saved ?? 0} ads saved`
+      : type === "edit_ad" ? `Completed · saved as version ${result.version ?? 2} of the ad`
       : type === "weekly_strategy" ? `Completed · ${result.ideas_generated ?? 0} concepts`
       : type === "monthly_review" && result.status === "ok" ? `Completed · ${result.concepts ?? 0} concepts`
       : type === "generate_scripts" ? `Completed · ${result.count ?? 0} script${result.count === 1 ? "" : "s"} saved to Scripts`
@@ -328,7 +352,7 @@ export function describeJob(job) {
         : result.format === "script" ? `Completed · ${result.count ?? 1} video script${result.count === 1 ? "" : "s"} saved to Briefs`
         : result.reference ? `Completed · built on “${result.reference}”, saved to Briefs`
         : `Completed · ${result.count ?? 1} saved to Briefs`)
-      : type === "weekly_brief" ? "Completed · brief added to the concept card"
+      : type === "weekly_brief" ? "Completed · brief saved to the concept card and Generate"
       : "Completed";
     const errors = [...(Array.isArray(result.errors) ? result.errors : []), ...partialErrors(job)].join("; ");
     return { title, detail: errors ? `${detail} · ${errors}` : detail, pct: 100 };

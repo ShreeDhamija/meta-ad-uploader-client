@@ -1217,6 +1217,215 @@ html body #root .creative-strategy button.cs-generate-switcher__item.is-active {
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
 }
 
+/* Edit button: top right of a generated image. */
+.cs-generate-edit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.cs-generate-edit:hover {
+  background: rgba(49, 11, 0, 0.85);
+}
+
+.cs-generate-edit.is-open {
+  background: rgba(49, 11, 0, 0.9);
+}
+
+/* The edit note: a popover beside the image (not clipped by the card). No box
+   around the text, just a cursor, with the actions underneath. */
+.cs-generate-edit-note {
+  width: min(400px, calc(100vw - 24px));
+  padding: 16px 16px 12px;
+  border: 1px solid rgba(59, 23, 11, 0.22);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.cs-generate-edit-note textarea {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  resize: none;
+  border: 0;
+  padding: 0;
+  color: #292929;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.cs-generate-edit-note textarea:focus,
+.cs-generate-edit-note textarea:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+.cs-generate-edit-note__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cs-generate-edit-note__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  cursor: pointer;
+  color: #6b6b6b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.cs-generate-edit-note__cancel,
+.cs-generate-edit-note__apply {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cs-generate-edit-note__cancel {
+  color: #6b6b6b;
+}
+
+.cs-generate-edit-note__cancel:hover {
+  color: #1d1d1d;
+}
+
+.cs-generate-edit-note__apply {
+  min-width: 92px;
+  color: #fff;
+  background: linear-gradient(0deg, #414141 0%, #000 77.88%);
+}
+
+.cs-generate-edit-note__apply:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* "2/3": how many versions an ad has and which one is showing. */
+.cs-generate-version-badge,
+.cs-generate-check-badge {
+  position: absolute;
+  left: 10px;
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cs-generate-version-badge {
+  bottom: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  background: rgba(49, 11, 0, 0.7);
+}
+
+/* Finished-image check found something to look at. */
+.cs-generate-check-badge {
+  top: 10px;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  background: #fef3c7;
+  pointer-events: auto;
+  cursor: help;
+}
+
+.cs-generate-editing {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  background: rgba(29, 12, 4, 0.55);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Expanded view: version switch, the edit note and anything the check flagged. */
+.cs-image-preview-bar {
+  display: flex;
+  max-width: min(560px, 92vw);
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+}
+
+.cs-image-preview-versions {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.cs-image-preview-versions button {
+  min-width: 40px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cs-image-preview-versions button:hover {
+  color: #fff;
+}
+
+.cs-image-preview-versions button.is-active {
+  color: #1d1d1d;
+  background: #fff;
+}
+
+.cs-image-preview-note {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  text-align: center;
+}
+
+.cs-image-preview-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid #fcd34d;
+  border-radius: 12px;
+  color: #78350f;
+  background: #fef3c7;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.cs-image-preview-warnings li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .cs-generate-rating.is-up:hover,
 .cs-generate-rating.is-up.is-active {
   color: #fff;
@@ -1549,6 +1758,13 @@ html body #root .creative-strategy button.cs-generate-switcher__item.is-active {
   align-items: center;
   gap: 9px;
   padding: 1px 1px 3px;
+}
+
+/* A brand with several products gets a sixth dropdown (Product). */
+@media (min-width: 1280px) {
+  .cs-weekly-dropdown-row.has-product {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .cs-weekly-switcher {
@@ -5544,8 +5760,9 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
 }
 @media (prefers-reduced-motion: reduce) { .cs-onboarding-arrow { animation: none; } }
 /* Keep the dialog clear of the lit sidebar and its arrow. */
-@media (min-width: 768px) { .cs-onboarding-backdrop.is-spotlit { padding-left: 150px; } }
-@media (min-width: 1024px) { .cs-onboarding-backdrop.is-spotlit { padding-left: 360px; } }
+/* The popup stays centered on every step. On wide screens it narrows so the
+   highlighted sidebar tabs and their arrows stay visible beside it. */
+@media (min-width: 1024px) { .cs-onboarding-backdrop > .cs-onboarding { width: min(920px, max(680px, calc(100vw - 660px))); } }
 .cs-onboarding-backdrop > .cs-onboarding { z-index: 1; }
 .cs-onboarding__linked-item { margin-inline: -8px; padding: 4px 8px; border-radius: 10px; cursor: default; transition: background 150ms ease; }
 .cs-onboarding__linked-item:hover { background: rgba(255, 190, 133, 0.22); }
@@ -5706,6 +5923,8 @@ html body #root .creative-strategy button.cs-sm-alert:hover, html body #root .cr
 .cs-sm-toolbar { display: flex; align-items: center; gap: 10px 12px; }
 .cs-sm-toolbar > .cs-weekly-switcher { flex-shrink: 0; }
 .cs-sm-summary { white-space: nowrap; }
+.cs-sm-topspend { margin: 0; color: #6c5a50; font-size: 11.5px; }
+.cs-sm-topspend strong { color: #3b170b; font-weight: 650; }
 .creative-strategy .cs-sm-toolbar button.cs-weekly-filter-select { width: auto; min-width: 216px; flex-shrink: 0; }
 @media (max-width: 1100px) { .cs-sm-toolbar { flex-wrap: wrap; } }
 .cs-sm-toolbar__group { display: flex; min-width: 0; align-items: center; gap: 8px; }
@@ -5727,14 +5946,14 @@ html body #root .creative-strategy button.cs-sm-alert:hover, html body #root .cr
 .cs-sm-layout.has-detail { grid-template-columns: minmax(0, 1fr) 360px; }
 @media (max-width: 1180px) { .cs-sm-layout.has-detail { grid-template-columns: minmax(0, 1fr); } }
 .cs-sm-scroll { min-width: 0; }
-.cs-sm-scroll [data-radix-scroll-area-viewport] { padding: 3px 3px 14px; }
+.cs-sm-scroll [data-radix-scroll-area-viewport] { padding: 3px 3px 14px 0; }
 .cs-sm-grid { position: relative; display: grid; min-width: calc(196px + var(--sm-cols) * 123px); gap: 8px; }
 /* The persona column stays put while the columns scroll under it. */
 /* The pinned cell is a white block that also covers the gaps above, below and
      to its left, so scrolled cards never show around the persona card. The
      shadow belongs to the rounded card inside it. */
-.cs-sm-row > :first-child { position: sticky; left: 0; z-index: 1; margin: -4px 0 -4px -3px; padding: 4px 0 4px 3px; background: var(--cs-surface, #fff); }
-.cs-sm-row > .cs-sm-colhead:first-child { padding: 4px 4px 8px 7px; }
+.cs-sm-row > :first-child { position: sticky; left: 0; z-index: 1; margin: -4px 0; padding: 4px 0; background: var(--cs-surface, #fff); }
+.cs-sm-row > .cs-sm-colhead:first-child { padding: 4px 4px 8px 4px; }
 .cs-sm-pin { display: flex; }
 .cs-sm-pin > .cs-sm-rowhead { flex: 1; min-width: 0; transition: box-shadow 150ms ease; }
 .cs-sm-grid.is-scrolled .cs-sm-pin > .cs-sm-rowhead { box-shadow: 6px 0 14px -4px rgba(59, 23, 11, 0.24); }
@@ -5846,22 +6065,6 @@ html body #root .creative-strategy button.cs-sm-ad__name:hover { color: #b4560d;
 html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: underline; }
 
 /* ── Action board ───────────────────────────────────────────────────────── */
-.cs-sm-split { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 16px; background: #fff; }
-.cs-sm-split h3 { color: #8a746c; font-size: 11px; font-weight: 600; }
-.cs-sm-split__bar { display: flex; height: 14px; overflow: hidden; border-radius: 6px; background: rgba(108, 52, 3, 0.06); }
-.cs-sm-split__bar i { height: 100%; border: 1.5px solid var(--sm-line); background: var(--sm-bg); }
-.cs-sm-split__bar i + i { border-left-width: 0; }
-.cs-sm-split dl { display: flex; flex-wrap: wrap; gap: 4px 18px; color: #51413a; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.cs-sm-split dl div { display: inline-flex; align-items: center; gap: 6px; }
-.cs-sm-split dl i { width: 10px; height: 10px; border: 1.5px solid var(--sm-line); border-radius: 3px; background: var(--sm-bg); }
-.cs-sm-board { display: grid; min-width: 946px; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.cs-sm-board__col { display: grid; gap: 9px; }
-.cs-sm-board__col > header { display: grid; gap: 2px; padding: 0 2px; }
-.cs-sm-board__col > header h3 { display: flex; align-items: center; gap: 7px; color: #30150a; font-size: 13.5px; font-weight: 650; }
-.cs-sm-board__col > header h3 i { width: 12px; height: 12px; border: 1.5px var(--sm-style, solid) var(--sm-line); border-radius: 4px; background: var(--sm-bg); }
-.cs-sm-board__col > header h3 span { color: #8a746c; font-size: 11px; font-weight: 500; }
-.cs-sm-board__col > header p { color: #8a746c; font-size: 11px; }
-.cs-sm-board__empty { padding: 14px; border: 1px dashed rgba(108, 52, 3, 0.26); border-radius: 14px; color: #8a746c; font-size: 11.5px; }
 .cs-sm-card { display: grid; gap: 6px; padding: 12px; border: 1.5px var(--sm-style, solid) var(--sm-line, rgba(108, 52, 3, 0.2)); border-radius: 16px; background: #fff; text-align: left; }
 .cs-sm-card__eyebrow { color: #8a746c; font-size: 10.5px; font-weight: 600; }
 .cs-sm-card h4 { color: #30150a; font-size: 13.5px; font-weight: 650; line-height: 1.3; }
@@ -6014,12 +6217,30 @@ html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: un
 .cs-angle-detail__card { padding: 11px 13px; border: 1px solid rgba(108, 52, 3, 0.16); border-radius: 14px; background: #fff; }
 .cs-angle-detail__persona { color: #30150a; font-size: 13.5px; font-weight: 650; }
 
-/* Weekly board: "Built on your ads" vs "Fresh concepts to test". */
-.cs-weekly-group + .cs-weekly-group { margin-top: 28px; }
-.cs-weekly-group__header { margin-bottom: 12px; }
-.cs-weekly-group__header h2 { display: flex; align-items: center; gap: 8px; color: #30150a; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-.cs-weekly-group__header h2 span { padding: 1px 9px; border-radius: 999px; color: #6c3403; background: var(--cs-peach); font-size: 11px; font-weight: 600; }
-.cs-weekly-group__header p { margin-top: 3px; max-width: 760px; color: #7c6f69; font-size: 12px; line-height: 1.5; }
+/* Weekly board: "Built on your ads" / "Fresh concepts to test" tabs, then each
+   tab's concepts split by the week they were written, a dated rule above each week. */
+.cs-weekly-tabs { display: flex; gap: 24px; margin-top: 6px; overflow-x: auto; border-bottom: 1px solid rgba(108, 52, 3, 0.18); scrollbar-width: none; }
+.cs-weekly-tabs::-webkit-scrollbar { display: none; }
+.cs-weekly-tabs__item { position: relative; cursor: pointer; display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 6px 2px 12px; color: #8a746c; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; transition: color 160ms ease; }
+.cs-weekly-tabs__item::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; border-radius: 2px; background: transparent; content: ""; transition: background-color 160ms ease; }
+.cs-weekly-tabs__item:hover { color: #30150a; }
+.cs-weekly-tabs__item.is-active { color: #30150a; }
+.cs-weekly-tabs__item.is-active::after { background: #6c3403; }
+.cs-weekly-tabs__item span { padding: 1px 9px; border-radius: 999px; color: #6c3403; background: var(--cs-peach); font-size: 11px; font-weight: 600; }
+.cs-weekly-tabs__hint { max-width: 760px; color: #7c6f69; font-size: 12px; line-height: 1.5; }
+.cs-weekly-tabbar { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 6px; }
+.cs-weekly-tabbar > .cs-weekly-tabs { align-self: stretch; margin-top: 0; }
+.cs-weekly-tabbar > .cs-weekly-switcher { margin-top: 4px; }
+.cs-weekly-week + .cs-weekly-week { margin-top: 32px; }
+.cs-weekly-week__divider { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.cs-weekly-week__divider h3 { color: #30150a; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.cs-weekly-week__date { color: #8a746c; font-size: 12px; white-space: nowrap; }
+.cs-weekly-week__count { padding: 0 8px; border-radius: 999px; color: #6c3403; background: rgba(108, 52, 3, 0.08); font-size: 10.5px; font-weight: 600; line-height: 18px; }
+.cs-weekly-more { display: flex; justify-content: center; padding-top: 12px; }
+.cs-weekly-more__button { display: inline-flex; height: 38px; align-items: center; gap: 8px; padding: 0 18px; border: 1px solid rgba(108, 52, 3, 0.34); border-radius: 14px; color: #4f4039; background: #fff; box-shadow: 0 2px 4px rgba(29, 29, 29, 0.07); font-size: 12px; font-weight: 600; cursor: pointer; transition: border-color 160ms ease, transform 160ms ease; }
+.cs-weekly-more__button:hover:not(:disabled) { border-color: rgba(108, 52, 3, 0.62); transform: translateY(-1px); }
+.cs-weekly-more__button:disabled { cursor: default; opacity: 0.6; }
+.cs-weekly-week__divider i { flex: 1; height: 1px; margin-left: 4px; background: rgba(108, 52, 3, 0.22); }
 
 /* Generate → Scripts / Briefs: two-column masonry of cards, full piece in a popup. */
 .cs-generate-text-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
@@ -6157,11 +6378,16 @@ html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: un
 /* The ads list sits straight on the page: no panel behind it. */
 .creative-strategy .cs-intel-panel.cs-comp-flat { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .cs-comp-brands { display: flex; gap: 10px; padding: 3px 3px 12px; }
-.cs-comp-brand { position: relative; width: 224px; flex-shrink: 0; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 16px; background: #fff; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.cs-comp-brand { position: relative; width: 196px; flex-shrink: 0; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 16px; background: #fff; transition: border-color 150ms ease, box-shadow 150ms ease; }
 .cs-comp-brand:hover { border-color: rgba(108, 52, 3, 0.5); }
 .cs-comp-brand.is-selected { border: 1.5px solid rgba(59, 23, 11, 0.62); background: #fffaf4; box-shadow: 0 6px 18px rgba(59, 23, 11, 0.1); }
 .cs-comp-brand.is-paused { opacity: 0.62; }
-.cs-comp-brand__main { display: grid; width: 100%; gap: 12px; padding: 12px; text-align: left; }
+.cs-comp-brand__main { display: grid; width: 100%; gap: 6px; padding: 8px 10px; text-align: left; }
+.cs-comp-brand__foot { color: #8a746c; font-size: 10.5px; font-weight: 500; line-height: 1.3; }
+.cs-comp-brand__foot b { color: #30150a; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cs-comp-brand__foot .is-up { color: #15803d; font-weight: 600; }
+.cs-comp-brand__foot .is-down { color: #b91c1c; font-weight: 600; }
+.cs-comp-brand__foot .is-error { color: #b91c1c; }
 .cs-comp-brand__head { display: flex; min-width: 0; align-items: center; gap: 9px; padding-right: 24px; }
 .cs-comp-brand__name { display: flex; min-width: 0; align-items: center; gap: 4px; color: #30150a; font-size: 12.5px; font-weight: 650; line-height: 1.3; }
 .cs-comp-brand__name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6175,9 +6401,10 @@ html body #root .creative-strategy button.cs-sm-more:hover { text-decoration: un
 .cs-comp-brand__side .is-error { color: #b91c1c; }
 .cs-comp-brand__menu { position: absolute; top: 8px; right: 8px; display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 999px; color: #8a746c; }
 .cs-comp-brand__menu:hover { background: #fdf3ec; color: #6c3403; }
-.cs-comp-add { display: flex; width: 176px; min-height: 108px; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 12px; border: 1px dashed rgba(108, 52, 3, 0.4); border-radius: 16px; color: #6c3403; background: #fffaf4; font-size: 12px; font-weight: 600; text-align: center; }
+.cs-comp-add { display: flex; width: 176px; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 14px; border: 1px dashed rgba(108, 52, 3, 0.4); border-radius: 16px; color: #6c3403; background: #fffaf4; font-size: 12px; font-weight: 600; text-align: center; }
 .cs-comp-add:hover:not(:disabled) { border-color: rgba(108, 52, 3, 0.7); background: #fdf3ec; }
 .cs-comp-add:disabled { cursor: not-allowed; opacity: 0.55; }
+.cs-comp-add__note { color: #8a746c; font-size: 10px; font-weight: 500; line-height: 1.3; }
 .cs-comp-logo { display: grid; flex-shrink: 0; place-items: center; overflow: hidden; border: 1px solid rgba(108, 52, 3, 0.18); border-radius: 999px; color: #8a746c; background: #f6f0ea; font-size: 12px; font-weight: 650; }
 .cs-comp-logo img { width: 100%; height: 100%; object-fit: cover; }
 
@@ -6212,7 +6439,7 @@ button.cs-comp-card:hover { border-color: rgba(108, 52, 3, 0.55); box-shadow: 0 
 .cs-comp-card__details span { color: #8a746c; }
 .cs-comp-card__link { justify-self: start; color: #6c3403; font-size: 11px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 .cs-comp-tag { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 999px; color: #6c4a39; background: #fff; font-size: 10px; font-weight: 600; white-space: nowrap; }
-.cs-comp-tag[data-tier] { font-weight: 700; text-transform: uppercase; }
+.cs-comp-tag[data-tier] { font-weight: 700; }
 .cs-comp-tag[data-tier="proven"] { border-color: #86c79b; color: #14532d; background: #ecfdf3; }
 .cs-comp-tag[data-tier="scaling"] { border-color: #93c5fd; color: #1e3a8a; background: #eff6ff; }
 .cs-comp-tag[data-tier="steady"] { border-color: rgba(108, 52, 3, 0.3); color: #6c3403; background: #fffaf4; }
@@ -6237,7 +6464,11 @@ button.cs-comp-card:hover { border-color: rgba(108, 52, 3, 0.55); box-shadow: 0 
 .cs-comp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
 .cs-comp-note { color: #8a746c; font-size: 11px; line-height: 1.5; }
 
-.cs-comp-search-list { display: grid; max-height: 320px; overflow-y: auto; }
+.cs-comp-search-list { display: grid; min-width: 0; }
+.cs-comp-search-scroll { min-height: 0; }
+.cs-comp-search-scroll__viewport { max-height: 44vh; overflow-x: hidden !important; }
+.cs-comp-search-list__track { visibility: hidden; }
+.cs-comp-search-list button:hover:not(:disabled) .cs-comp-search-list__track, .cs-comp-search-list button:focus-visible .cs-comp-search-list__track { visibility: visible; }
 .cs-comp-search-list button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px solid rgba(108, 52, 3, 0.1); border-radius: 10px; text-align: left; }
 .cs-comp-search-list button:hover:not(:disabled) { background: #fdf3ec; }
 .cs-comp-search-list button:disabled { opacity: 0.6; }
@@ -6280,12 +6511,10 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-comp-tracked__head h2 { color: #3b170b; font-size: 14px; font-weight: 650; }
 .cs-comp-iconbtn { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: 1px solid rgba(108, 52, 3, 0.22); border-radius: 999px; color: #6c4a39; background: #fff; }
 .cs-comp-iconbtn:hover { border-color: rgba(108, 52, 3, 0.62); }
-.cs-comp-brands.is-compact .cs-comp-brand { width: 196px; }
-.cs-comp-brands.is-compact .cs-comp-brand__main { padding: 8px 10px; }
-.cs-comp-brands.is-compact .cs-comp-brand__menu { top: 50%; transform: translateY(-50%); }
-.cs-comp-brands.is-compact .cs-comp-add { min-height: 0; flex-direction: row; gap: 6px; padding: 0 14px; }
 .cs-comp-brandpanel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .cs-comp-brandpanel__head h2 { color: #3b170b; font-size: 14px; font-weight: 650; }
+.cs-comp-brandpanel__sub a { display: inline-flex; align-items: center; gap: 3px; color: #6c3403; font-weight: 500; }
+.cs-comp-brandpanel__sub a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .cs-comp-toolbar__end { margin-left: auto; }
 .cs-comp-filter span[aria-hidden] { font-size: 13px; line-height: 1; }
 .cs-comp-options { min-width: 190px; padding: 4px; }
@@ -6322,7 +6551,6 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 /* Track a brand: fixed top edge, grows downward. */
 .cs-comp-addmodal { position: fixed; z-index: 51; top: 12vh; left: 50%; display: grid; width: min(560px, calc(100vw - 32px)); max-height: 76vh; gap: 12px; overflow: hidden; padding: 18px 20px 20px; border: 1.5px solid rgba(59, 23, 11, 0.62); border-radius: 24px; background: #fffaf4; box-shadow: 0 24px 60px rgba(29, 20, 15, 0.28); outline: none; transform: translateX(-50%); }
 .cs-comp-addmodal__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.cs-comp-addmodal .cs-comp-search-list { max-height: 44vh; }
 
 /* Inspiration, third pass. */
 .cs-comp-modal__scroll { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
@@ -6351,11 +6579,17 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 /* Swipe file: the star on a card, and drawer stat cards sized to their text. */
 .cs-comp-cardwrap { position: relative; display: flex; min-width: 0; }
 .cs-comp-cardwrap > .cs-comp-card { flex: 1; }
-.cs-comp-star { position: absolute; z-index: 1; top: 8px; right: 8px; display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border: 1px solid rgba(108, 52, 3, 0.25); border-radius: 999px; color: #6c3403; background: rgba(255, 250, 244, 0.94); opacity: 0; transition: opacity 120ms ease, transform 120ms ease; }
-.cs-comp-cardwrap:hover .cs-comp-star, .cs-comp-star:focus-visible, .cs-comp-cardwrap.is-starred .cs-comp-star { opacity: 1; }
+.cs-comp-star { position: absolute; z-index: 1; top: 8px; right: 8px; display: inline-flex; width: 27px; height: 27px; align-items: center; justify-content: center; border: 1px solid rgba(108, 52, 3, 0.25); border-radius: 999px; color: #6c3403; background: rgba(255, 250, 244, 0.94); transition: opacity 120ms ease, transform 120ms ease; }
 .cs-comp-star:hover { transform: scale(1.06); }
 .cs-comp-cardwrap.is-starred .cs-comp-star { border-color: #e8a13a; color: #d98a12; }
-@media (hover: none) { .cs-comp-star { opacity: 1; } }
+/* Generate buttons along the foot of a card: the wrapper takes over the card's border. */
+.cs-comp-cardwrap.has-actions { flex-direction: column; overflow: hidden; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 16px; background: #fff; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.cs-comp-cardwrap.has-actions:hover { border-color: rgba(108, 52, 3, 0.55); box-shadow: 0 8px 20px rgba(59, 23, 11, 0.1); }
+.cs-comp-cardwrap.has-actions > .cs-comp-card { border: 0; border-radius: 0; box-shadow: none; transform: none; }
+.cs-comp-card__actions { display: flex; gap: 6px; margin-top: auto; padding: 0 11px 11px; }
+.cs-comp-card__action { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px solid rgba(108, 52, 3, 0.22); border-radius: 999px; color: #6c3403; background: #fffaf4; font-size: 11px; font-weight: 600; }
+.cs-comp-card__action:hover:not(:disabled) { border-color: rgba(108, 52, 3, 0.6); background: #fdf3ec; }
+.cs-comp-card__action:disabled { cursor: not-allowed; opacity: 0.5; }
 /* The swipe file button in the expanded ad: the star turns the card's yellow on hover and when starred. */
 .cs-comp-swipe:hover svg, .cs-comp-swipe.is-starred svg { color: #d98a12; }
 .cs-ad-drawer__stats.cs-comp-stats { display: flex; flex-wrap: wrap; }
@@ -6531,3 +6765,144 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-adc-fold__chevron { margin-left: auto; color: #8a746c; transition: transform 0.15s ease; }
 .cs-adc-fold[open] .cs-adc-fold__chevron { transform: rotate(180deg); }
 .cs-adc-fold__body { padding: 0 16px 16px; }
+
+/* Competitor matrix: the "Compare by" buttons above the grid. */
+.cs-cm-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+
+.cs-cm-by__label {
+  margin-right: 4px;
+  font-size: 12px;
+  color: #8a746c;
+}
+
+/* Competitor ad card: the muted hover preview covers the poster frame. */
+.cs-comp-card__media .cs-comp-card__preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #1d140f; }
+
+/* Persona and notes popup shown before a brief or script is written from an ad. */
+.cs-gen-inputs__field { display: grid; gap: 5px; }
+.cs-gen-inputs__field > span:first-child { color: #4f4039; font-size: 12px; font-weight: 600; }
+.cs-gen-inputs__select { height: 38px; padding: 0 10px; border: 1px solid rgba(108, 52, 3, 0.22); border-radius: 13px; color: #30150a; background: #fff; font-size: 13px; outline: none; }
+.cs-gen-inputs__select:focus { border-color: rgba(108, 52, 3, 0.62); }
+/* Generate-from-an-ad popup: Cancel and Generate share one height. */
+.cs-gen-inputs__actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.cs-gen-inputs__actions .cs-primary-button, .cs-gen-inputs__actions .cs-weekly-static-button { height: 38px; min-height: 38px; padding: 0 16px; border-radius: 13px; font-size: 13px; }
+/* Inspiration: the (i) beside the sort that explains tiers and Strongest signals. */
+.cs-comp-info { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 999px; color: #8a746c; }
+.cs-comp-info:hover { background: #fdf3ec; color: #6c3403; }
+.cs-comp-info__tip.cs-comp-info__tip { display: grid; width: 340px; gap: 8px; padding: 14px 16px; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 16px; color: #4f4039; background: #fff; box-shadow: 0 12px 32px rgba(29, 20, 15, 0.16); font-size: 11.5px; line-height: 1.5; }
+.cs-comp-info__title { color: #30150a; font-size: 12px; font-weight: 650; }
+.cs-comp-info__tip dl { display: grid; gap: 6px; }
+.cs-comp-info__tip dl > div { display: grid; grid-template-columns: 76px 1fr; align-items: start; gap: 8px; }
+/* Generate: what the job opened from the tracker made, outlined for that visit. */
+.cs-generate-image-card.is-new, .cs-generate-text-card.is-new { outline: 2.5px solid #e8a13a; outline-offset: 2px; }
+/* Generate: copy icons beside brief sections and the description. */
+.cs-copy-icon { display: inline-flex; width: 24px; height: 24px; flex-shrink: 0; align-items: center; justify-content: center; vertical-align: middle; margin-left: 4px; border: 1px solid rgba(108, 52, 3, 0.16); border-radius: 999px; color: #6c3403; background: #fdf3ec; }
+.cs-copy-icon:hover { border-color: rgba(108, 52, 3, 0.4); background: #f8e6d6; }
+/* Rating popup: undo your thumbs up/down, at the left of the footer. */
+.cs-generate-edit-note__undo { margin-right: auto; color: #b91c1c; font-size: 12px; font-weight: 500; }
+.cs-generate-edit-note__undo:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }
+/* Monthly Review map: full column name on hover. */
+.cs-sm-colhead__tip.cs-sm-colhead__tip { max-width: 280px; padding: 6px 10px; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 10px; color: #30150a; background: #fff; box-shadow: 0 8px 20px rgba(29, 20, 15, 0.14); font-size: 12px; font-weight: 500; }
+
+/* Overview: sections reuse each tab's own components; these only fit them together. */
+.cs-ov-empty { padding: 14px 16px; border: 1px dashed rgba(108, 52, 3, 0.25); border-radius: 16px; color: #8a746c; background: #fff; font-size: 13px; }
+.cs-ov-untested { display: grid; gap: 16px; padding: 16px 18px; border: 1px solid rgba(108, 52, 3, 0.2); border-radius: 20px; background: #fff; box-shadow: 0 2px 6px rgba(59, 23, 11, 0.05); }
+.cs-ov-untested__row h3 { margin-bottom: 8px; color: #3b170b; font-size: 13px; font-weight: 650; }
+.cs-ov-untested__row h3 span { margin-left: 4px; color: #8a746c; font-weight: 500; }
+/* Library columns, one card at a time: a short header and a fixed card height. */
+.cs-ov-copy__header { display: flex; min-height: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
+.cs-ov-copy .cs-library-column__body { min-height: 0; max-height: none; overflow: visible; }
+.cs-ov-copy .cs-library-card { display: flex; min-height: 184px; flex-direction: column; }
+.cs-ov-copy .cs-library-card > :last-child { margin-top: auto; }
+.cs-ov-copy .cs-library-card p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+/* Competitor ad cards in the Top performers strip. */
+.cs-ov-comp-item { display: flex; width: 196px; flex: 0 0 auto; scroll-snap-align: start; }
+.cs-ov-comp-item > * { width: 100%; }
+/* Overview personas: three to a row, angles as chips. */
+.cs-persona-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1180px) { .cs-persona-grid.is-three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cs-persona-grid.is-three { grid-template-columns: minmax(0, 1fr); } }
+/* Onboarding, last screen: "Connect more accounts" under the Add a product form. */
+.cs-onboarding__link { color: #6d605a; font-size: 13px; text-decoration: underline dotted rgba(108, 52, 3, 0.55); text-underline-offset: 4px; }
+.cs-onboarding__link:hover { color: var(--cs-ink); }
+/* Onboarding, welcome screen: inputs → what we find → outputs, across the popup. */
+.cs-onboarding-flow { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; }
+.cs-onboarding-flow__arrow { display: grid; place-items: center; color: var(--cs-orange-ink, #6c3403); }
+.cs-onboarding-flow__box { padding: 16px 16px 18px; border: 1.5px solid rgba(59, 23, 11, 0.55); border-radius: 22px; background: #fff; box-shadow: 0 4px 10px rgba(59, 23, 11, 0.08); }
+.cs-onboarding-flow__box.is-find { background: var(--cs-peach, #ffe9d6); }
+.cs-onboarding-flow__box.is-out { border-color: var(--cs-orange-ink, #6c3403); background: #fff3e6; box-shadow: 0 6px 16px rgba(108, 52, 3, 0.16); }
+.cs-onboarding-flow__box h3 { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; color: #3b170b; font-size: 14px; font-weight: 700; }
+.cs-onboarding-flow__box ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-onboarding-flow__box li { padding: 4px 10px; border: 1px solid rgba(108, 52, 3, 0.24); border-radius: 999px; color: #6c3403; background: var(--cs-cream, #fffaf4); font-size: 12px; line-height: 1.35; }
+.cs-onboarding-flow__box.is-out li { border-color: rgba(108, 52, 3, 0.4); background: #fff; font-weight: 600; }
+@media (max-width: 767px) {
+  .cs-onboarding-flow { grid-template-columns: minmax(0, 1fr); }
+  .cs-onboarding-flow__arrow { transform: rotate(90deg); }
+}
+
+/* ── Job tracker, round 4 ───────────────────────────────────────────────── */
+/* Finished job: a solid green disc with a white check. */
+.cs-job-ok {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #16a34a;
+}
+.cs-job-ok svg { width: 11px; height: 11px; stroke-width: 2.6; }
+
+/* When a job started: calendar icon + date. */
+.cs-job-date { color: #78716c; font-size: 11px; line-height: 1.4; }
+.cs-job-date > svg { display: inline-block; width: 12px; height: 12px; margin: -2px 4px 0 0; vertical-align: middle; }
+
+/* View results and Clear: squarer than the pills around them. */
+.cs-job-action,
+.cs-job-clear { border-radius: 7px; }
+
+/* The trigger's label can grow to name a job that just started, then eases back. */
+.cs-job-trigger__label {
+  display: inline-block;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: max-width 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cs-job-trigger.is-announcing .cs-job-trigger__label { max-width: 420px; }
+@media (prefers-reduced-motion: reduce) { .cs-job-trigger__label { transition: none; } }
+
+/* Unread success: solid green, white text and icons, nothing showing through. */
+.cs-compact-control.cs-job-trigger.has-success {
+  color: #fff;
+  border-color: #15803d !important;
+  background: #16a34a !important;
+}
+.cs-compact-control.cs-job-trigger.has-success svg { color: #fff; }
+
+/* Job tracker: the label's width is set from its text (JobsIndicator), so a starting job glides the trigger wider and back. */
+.cs-job-trigger__label {
+  max-width: none;
+  transition: width 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cs-job-trigger.is-announcing .cs-job-trigger__label { max-width: none; }
+.cs-compact-control.cs-job-trigger {
+  transition: box-shadow 480ms ease, border-color 480ms ease, background-color 300ms ease, color 300ms ease;
+}
+/* While it names the job: a blue edge and a faint blue glow, gone again at rest. */
+.cs-compact-control.cs-job-trigger.is-announcing {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14), 0 6px 22px rgba(59, 130, 246, 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-job-trigger__label, .cs-compact-control.cs-job-trigger { transition: none; }
+}

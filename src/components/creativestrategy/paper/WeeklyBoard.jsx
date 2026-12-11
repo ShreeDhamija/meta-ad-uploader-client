@@ -1,0 +1,345 @@
+// Weekly Strategy in the "paper" look. Same state and actions as the classic
+// board (WeeklyView owns them and passes `board`); only the layout differs:
+// a summary strip for the week, one row of tabs and dropdowns, then every
+// concept as its own card, shown in full, in a two-column masonry grid.
+import { useLayoutEffect, useRef, useState } from "react";
+import PropTypes from "prop-types";
+import {
+  Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
+} from "../icons";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import RunBy from "../run-by";
+import RunModelControls from "../RunModelControls";
+import { RUN_OPERATIONS } from "../run-model-operations";
+import { FilterChips, PaperEmpty } from "./parts";
+import { FilterDropdown } from "../views/CompetitorAds";
+import "./inspiration.css";
+import PaperConceptCard from "./ConceptCard";
+import { PRODUCTION_NOTES, STATUSES, UGC_FILTER } from "../views/weekly-parts";
+import "./weekly.css";
+
+const STATUS_LABELS = { pending: "To review" };
+const FILTERS = [
+  ["persona", "Persona"],
+  ["angle", "Angle"],
+  ["format", "Format"],
+  ["awareness", "Awareness"],
+  ["production", "Production"],
+];
+const readable = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+// Not shown: the run's sizing note when it only says the account's currency is unknown.
+const CURRENCY_NOTE = /currency is not known/i;
+const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
+const filterLabel = (key, value) => (key === "production" ? productionLabel(value) : key === "format" || key === "awareness" ? readable(value) : value);
+const productionLabel = (value) => (value === UGC_FILTER ? "UGC (creator shoot)" : PRODUCTION_NOTES[value]?.label ?? value);
+
+/** Two columns of cards, one when the board is narrow. Follows the board's own width. */
+function useColumnCount(ref) {
+  const [count, setCount] = useState(2);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return undefined;
+    const update = () => setCount(element.clientWidth >= 760 ? 2 : 1);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return count;
+}
+
+/** Deal items left to right into `count` columns, so reading order runs across the grid. */
+function intoColumns(items, count) {
+  const columns = Array.from({ length: count }, () => []);
+  items.forEach((item, index) => columns[index % count].push(item));
+  return columns;
+}
+
+export default function WeeklyBoard({ board }) {
+  const {
+    selectedBrandId, renderHeaderActions, models,
+    ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive,
+    conceptTabs, activeGroup, setGroup, groupTiers,
+    status, setStatus, statusCounts, tier, setTier, tierCounts,
+    filters, setFilters, pageOptions, pageProducts, filtersActive, clearFilters,
+    showProductFilter, activeProduct, setProductFilter, unassigned,
+    run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
+    runStrategy, startingBrief, startingStatic,
+  } = board;
+  const rootRef = useRef(null);
+  const columnCount = useColumnCount(rootRef);
+  const [showModels, setShowModels] = useState(false);
+
+  const hasIdeas = ideas.length > 0;
+  const total = inProduct.length;
+  // The summary strip covers the newest week only; older weeks sit further down the board.
+  const percent = latestWeek.total ? Math.round((latestWeek.reviewed / latestWeek.total) * 100) : 0;
+  const currentTab = conceptTabs.find((item) => item.key === activeGroup);
+  const otherTab = conceptTabs.find((item) => item.key !== activeGroup);
+  const activeFilterCount = Object.values(filters).reduce((count, value) => count + pickedOf(value).length, 0) + (activeProduct ? 1 : 0);
+  // Every filter that is on, as a removable pill under the toolbar.
+  const filterChips = [
+    ...(activeProduct ? [{ key: "product", label: `Product: ${(board.products || []).find((product) => product.id === activeProduct)?.name || "Selected"}`, onRemove: () => setProductFilter("all") }] : []),
+    ...FILTERS.flatMap(([key, label]) => pickedOf(filters[key]).map((value) => ({
+      key: `${key}:${value}`, label: `${label}: ${filterLabel(key, value)}`,
+      onRemove: () => setFilters((current) => { const left = pickedOf(current[key]).filter((item) => item !== value); return { ...current, [key]: left.length ? left : "all" }; }),
+    }))),
+  ];
+  const narrowed = filtersActive || tier !== "all";
+  const resetNarrowing = () => { clearFilters(); setTier("all"); };
+  // Types with no concepts on the page are left out of the dropdown.
+  const typeOptions = groupTiers.filter((item) => item.key === "all" || item.key === tier || tierCounts[item.key] > 0);
+  const sizingNote = run?.summary?.sizing?.reason;
+  const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
+
+  const runButton = (
+    <button type="button" onClick={runStrategy} disabled={!selectedBrandId || jobActive} className="cs-primary-button">
+      {jobActive && <Loader2 className="h-4 w-4 animate-spin" />}
+      {jobActive ? "Running Strategy…" : "Run Strategy"}
+    </button>
+  );
+
+  const cards = () => {
+    if (!hasIdeas) {
+      if (loading || jobActive) return <BoardSkeleton label={jobActive ? "Writing this week's concepts…" : "Loading concepts…"} columnCount={columnCount} />;
+      return <PaperEmpty icon={Inbox} title="No concepts yet" hint="Run Strategy to write this week's concepts. It needs analyzed ads and completed research for this account." action={runButton} />;
+    }
+    if (shown.length > 0) {
+      return weeks.map((week) => (
+        <section key={week.key} className="csp-wweek" aria-label={week.date ? `${week.label}, ${week.date}` : week.label}>
+          <div className="csp-wweek__rule">
+            <h3 className="csp-head-font">{week.label}</h3>
+            {week.date && <span>{week.date}</span>}
+            <span className="csp-wweek__count" title={`${week.items.length} concept${week.items.length === 1 ? "" : "s"}`}>{week.items.length}</span>
+            <i aria-hidden="true" />
+          </div>
+          <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
+            {intoColumns(week.items, columnCount).map((column, index) => (
+              <div key={index} className="csp-masonry__col">
+                {column.map((idea) => (
+                  <PaperConceptCard
+                    key={idea.id}
+                    idea={idea}
+                    brief={idea.sourceEvidence?.brief_copy}
+                    briefing={board.briefing}
+                    generatingStatics={board.generatingStatics}
+                    updating={board.updating}
+                    approve={board.approve}
+                    updateStatus={board.updateStatus}
+                    makeBrief={board.makeBrief}
+                    makeStatic={board.makeStatic}
+                    openAnchor={board.openAnchor}
+                    openingAnchor={board.openingAnchor}
+                    adAccountId={board.adAccountId}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+      ));
+    }
+    if (narrowed) {
+      return <PaperEmpty icon={SlidersHorizontal} title="Nothing matches" hint="No concepts match these filters." action={<button type="button" className="csp-btn is-outline" onClick={resetNarrowing}><RotateCcw />Clear filters</button>} />;
+    }
+    if (otherTab?.count > 0) {
+      return <PaperEmpty icon={Inbox} title="Nothing in this tab" hint={`No ${statusLabel(status).toLowerCase()} concepts under ${currentTab?.title.toLowerCase()}.`} action={<button type="button" className="csp-btn is-outline" onClick={() => setGroup(otherTab.key)}>See {otherTab.title.toLowerCase()}</button>} />;
+    }
+    if (status === "pending" && total > 0) {
+      return <PaperEmpty icon={PartyPopper} title="All caught up" hint="Every concept has been reviewed. Approved ones are ready for briefs and statics." action={statusCounts.approved > 0 ? <button type="button" className="csp-btn is-outline" onClick={() => setStatus("approved")}>See approved</button> : null} />;
+    }
+    return <PaperEmpty icon={Inbox} title="Nothing here" hint={`No ${statusLabel(status).toLowerCase()} concepts yet.`} />;
+  };
+
+  return (
+    <div className="csp-weekly" ref={rootRef}>
+      {renderHeaderActions(runButton)}
+      {err && <div className="csp-banner is-error" role="alert">{err}</div>}
+      {jobActive && hasIdeas && (
+        <div className="csp-banner is-info" role="status">
+          <Loader2 className="animate-spin" />
+          The strategist is running. This board updates as soon as it finishes.
+        </div>
+      )}
+
+      {!selectedBrandId ? (
+        <PaperEmpty icon={MousePointerClick} title="No account selected" hint="Select an account above to see this week's concepts." />
+      ) : (
+        <>
+          {/* The week at a glance: review progress, last and next run, model choices. */}
+          <section className="csp-card csp-week" aria-label="This week">
+            <div className="csp-week__progress">
+              <p className="csp-eyebrow csp-head-font">{latestWeek.total ? latestWeek.label : "This week"}</p>
+              <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : "No concepts yet"}</p>
+              <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={latestWeek.total} aria-valuenow={latestWeek.reviewed}>
+                <span style={{ width: `${percent}%` }} />
+              </div>
+            </div>
+            <dl className="csp-week__facts">
+              <div>
+                <dt>Last run</dt>
+                <dd>
+                  {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}
+                  {lastRunAt && run?.by && <small><RunBy uid={run.by.uid} auto={run.by.auto} /></small>}
+                </dd>
+              </div>
+              <div>
+                <dt>Next run</dt>
+                <dd>
+                  {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time><small>Sydney time</small></>
+                    : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}
+                </dd>
+              </div>
+            </dl>
+            <button type="button" className={cn("csp-btn is-quiet", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
+              <Cpu />
+              AI models
+            </button>
+            {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
+            {sizingNote && !CURRENCY_NOTE.test(sizingNote) && (
+              <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{sizingNote}</p>
+            )}
+          </section>
+
+          {showModels && (
+            <div className="csp-card csp-models">
+              <RunModelControls models={models} operations={RUN_OPERATIONS.weekly} title="This strategy run" disabled={jobActive} />
+              {hasIdeas && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyBrief} title="Next brief or script" disabled={Boolean(startingBrief)} />}
+              {ideas.some((idea) => idea.format === "static") && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyStatic} title="Next static" disabled={Boolean(startingStatic)} />}
+            </div>
+          )}
+
+          {/* One pinned row: the two concept tabs, then status, type and the filter popup. */}
+          {hasIdeas && (
+            <div className="csp-toolbar csp-wk-bar">
+              <div className="csp-pills csp-switch" role="tablist" aria-label="Concept source">
+                {conceptTabs.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeGroup === item.key}
+                    className={cn("csp-pill", activeGroup === item.key && "is-active")}
+                    onClick={() => setGroup(item.key)}
+                  >
+                    {item.title}
+                    <span>{item.count}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="csp-wk-bar__end">
+                <Select value={status} onValueChange={setStatus}>
+                  <SelectTrigger className="csp-pick csp-wk-pick" aria-label="Review status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end" className="cs-select-content bg-white">
+                    {STATUSES.map((item) => (
+                      <SelectItem key={item.key} value={item.key} title={item.hint}>
+                        {statusLabel(item.key)}<span className="csp-wk-num">{statusCounts[item.key] || 0}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={tier} onValueChange={setTier}>
+                  <SelectTrigger className="csp-pick csp-wk-pick" aria-label="Concept type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end" className="cs-select-content bg-white">
+                    {typeOptions.map((item) => (
+                      <SelectItem key={item.key} value={item.key}>
+                        {item.key === "all" ? "All types" : item.label}<span className="csp-wk-num">{tierCounts[item.key] || 0}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button type="button" className="csp-pick csp-wk-pick is-filters">
+                      <span><SlidersHorizontal />Filters</span>
+                      {activeFilterCount > 0 && <span className="csp-btn__count">{activeFilterCount}</span>}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-pop">
+                    <div className="csp-wk-pop__head">
+                      <p className="csp-subhead">Filters</p>
+                      <button type="button" className="csp-wk-pop__clear" onClick={clearFilters} disabled={!filtersActive}>Clear</button>
+                    </div>
+                    {showProductFilter && pageProducts.length > 0 && (
+                      <div className="csp-wk-field" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
+                        <span>Product</span>
+                        <Select value={activeProduct || "all"} onValueChange={setProductFilter}>
+                          <SelectTrigger className="csp-pick" aria-label="Product"><SelectValue /></SelectTrigger>
+                          <SelectContent className="cs-select-content bg-white">
+                            <SelectItem value="all">All</SelectItem>
+                            {pageProducts.map((product) => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                    {/* A filter with nothing to pick on this page is left out. */}
+                    {FILTERS.filter(([key]) => (pageOptions[key] || []).length > 0).map(([key, label]) => (
+                      <div key={key} className="csp-wk-field">
+                        <FilterDropdown label={label} options={pageOptions[key].map((value) => ({ value, label: filterLabel(key, value) }))}
+                          selected={pickedOf(filters[key])} onChange={(list) => setFilters((current) => ({ ...current, [key]: list.length ? list : "all" }))} />
+                      </div>
+                    ))}
+                    <p className="csp-wk-pop__foot">{shown.length} concept{shown.length === 1 ? "" : "s"} shown</p>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
+          )}
+          {hasIdeas && <FilterChips chips={filterChips} onClear={clearFilters} />}
+          {hasIdeas && currentTab?.hint && <p className="csp-wtabs__hint csp-wk-hint">{currentTab.hint}</p>}
+
+          <div className="csp-weekly__board">{cards()}</div>
+          {hasIdeas && board.hasMore && (
+            <div className="csp-wmore">
+              <button type="button" className="csp-btn is-outline" onClick={board.loadOlder} disabled={board.loadingMore}>
+                {board.loadingMore && <Loader2 className="animate-spin" />}
+                {board.loadingMore ? "Loading…" : "Load older concepts"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One concept, as its own card. Collapsed it is a title, a few lines of
+ * description and a line of facts; the square on the left approves it.
+ * Opening it shows the reasoning, the ad it builds on, and the brief or
+ * statics it has produced.
+ */
+/** Placeholder cards while concepts load or the strategist is writing them. */
+function BoardSkeleton({ label, columnCount }) {
+  return (
+    <section className="csp-wgroup" aria-busy="true">
+      <header className="csp-wgroup__head"><h2 className="csp-head-font">{label}</h2></header>
+      <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
+        {intoColumns([0, 1, 2, 3], columnCount).map((column, index) => (
+          <div key={index} className="csp-masonry__col">
+            {column.map((item) => (
+              <div key={item} className="csp-concept is-skeleton">
+                <span className="csp-skel" style={{ width: 22, height: 22 }} />
+                <div className="csp-concept__body">
+                  <span className="csp-skel" style={{ width: `${52 + item * 9}%`, height: 20 }} />
+                  <span className="csp-skel" style={{ width: "94%", height: 14 }} />
+                  <span className="csp-skel" style={{ width: "68%", height: 14 }} />
+                  {item % 2 === 0 && <span className="csp-skel" style={{ width: "40%", height: 14 }} />}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+WeeklyBoard.propTypes = { board: PropTypes.object.isRequired };
+BoardSkeleton.propTypes = { label: PropTypes.string.isRequired, columnCount: PropTypes.number.isRequired };

@@ -5,10 +5,12 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Check, Link2, Loader2, Star } from "lucide-react";
+import { Check, Link2, Loader2, Star } from "./icons";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import useAdAccountSettings from "@/lib/useAdAccountSettings";
 import { cn } from "@/lib/utils";
+import { usePaperLook } from "./theme";
+import "./paper/products.css";
 
 /** "shop.com/item" → "https://shop.com/item"; the backend needs a scheme. */
 export function normalizeProductUrl(value) {
@@ -36,6 +38,7 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const listRef = useRef(null);
+  const paper = usePaperLook();
 
   const savedLinks = useMemo(() => {
     const seen = new Set();
@@ -86,8 +89,9 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
   };
 
   return (
-    <div className="relative">
+    <div className={paper ? "csp-pr-url relative" : "relative"}>
       <input
+        id={paper ? "cs-pr-product-url" : undefined}
         aria-label="Product URL"
         type="text"
         inputMode="url"
@@ -105,7 +109,7 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
         onFocus={() => setOpen(true)}
         onBlur={(event) => { if (!listRef.current?.contains(event.relatedTarget)) setOpen(false); }}
         onKeyDown={onKeyDown}
-        className={cn("cs-modal-input w-full", invalid && "!border-red-400")}
+        className={paper ? cn("csp-input", invalid && "csp-pr-invalid") : cn("cs-modal-input w-full", invalid && "!border-red-400")}
       />
       {showList && (
         <div ref={listRef} className="cs-url-options" onMouseDown={(event) => event.preventDefault() /* dragging the scrollbar must not blur the input */}>
@@ -144,9 +148,9 @@ export default function ProductUrlField({ value, onChange, adAccountId, disabled
         </div>
       )}
       {invalid ? (
-        <p className="mt-1.5 px-1 text-xs text-red-600">Enter a valid link, like your-store.com/product</p>
+        <p className={paper ? "csp-hint csp-pr-error" : "mt-1.5 px-1 text-xs text-red-600"}>Enter a valid link, like your-store.com/product</p>
       ) : (
-        <p className="mt-1.5 px-1 text-xs leading-5 text-neutral-500">
+        <p className={paper ? "csp-hint" : "mt-1.5 px-1 text-xs leading-5 text-neutral-500"}>
           {adAccountId && !loading && savedLinks.length > 0 ? "Pick a link saved in this ad account's settings, or paste any product page. " : ""}
           Used to automatically build product context, brand guidelines, research, insights, copy, and the first strategy.
         </p>

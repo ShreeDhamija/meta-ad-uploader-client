@@ -1,0 +1,210 @@
+/* Weekly Ideas (paper look). Loads after paper.css and overrides its section 6. */
+
+/* ── The week at a glance: a slim strip, half the old type sizes ──────────── */
+.csp-weekly .csp-week {
+  gap: 8px 28px;
+  padding: 12px 18px;
+}
+
+.csp-weekly .csp-week .csp-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+}
+
+.csp-weekly .csp-week__count {
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 17px;
+  letter-spacing: -0.01em;
+}
+
+.csp-weekly .csp-week .csp-progress__bar {
+  max-width: 320px;
+  height: 4px;
+  margin-top: 7px;
+}
+
+.csp-weekly .csp-week__facts {
+  gap: 24px;
+}
+
+.csp-weekly .csp-week__facts dt {
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.csp-weekly .csp-week__facts dd {
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.csp-weekly .csp-week__facts dd small {
+  font-size: 11px;
+}
+
+.csp-weekly .csp-week > .csp-btn {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.csp-weekly .csp-week > .csp-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* No dividing line above the run note. */
+.csp-weekly .csp-week__note {
+  padding-top: 0;
+  border-top: 0;
+  font-size: 11px;
+}
+
+/* ── One pinned row: concept tabs, then status, type and Filters ─────────── */
+.csp-weekly .csp-wk-bar {
+  gap: 10px 20px;
+  margin-top: 6px;
+}
+
+.csp-weekly .csp-wk-bar .csp-wtabs__list {
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 22px;
+  border-bottom: 0;
+}
+
+.csp-weekly .csp-wk-bar .csp-wtabs__tab {
+  padding: 4px 0 8px;
+  font-size: 17px;
+  line-height: 24px;
+}
+
+/* The list scrolls sideways, so the underline sits inside the tab. */
+.csp-weekly .csp-wk-bar .csp-wtabs__tab::after {
+  bottom: 0;
+}
+
+.csp-wk-bar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-wk-bar button.csp-wk-pick {
+  min-width: 0;
+}
+
+.csp-wk-pick.is-filters > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.csp-wk-pick.is-filters > span:first-child > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--csp-ink-60);
+}
+
+.csp-wk-pick.is-filters .csp-btn__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+
+/* Counts beside a status or type, in the trigger and in the menu (the menu opens outside the app root). */
+.csp-wk-num {
+  margin-left: 7px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+}
+
+.csp-weekly .csp-wk-hint {
+  margin: 2px 0 16px;
+  font-size: 13px;
+}
+
+/* ── Filters popup: a label over each dropdown ────────────────────────────── */
+.csp-wk-pop {
+  display: grid;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  gap: 12px;
+  padding: 16px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+  -webkit-font-smoothing: antialiased;
+}
+
+.csp-wk-pop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.csp-wk-pop__head .csp-subhead {
+  margin: 0;
+  font-size: 14px;
+}
+
+.csp-wk-pop__clear {
+  padding: 2px 4px;
+  border: 0;
+  color: var(--csp-accent-ink);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csp-wk-pop__clear:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.csp-wk-pop__clear:disabled {
+  color: var(--csp-ink-45);
+  cursor: default;
+}
+
+.csp-wk-field {
+  display: grid;
+  gap: 5px;
+}
+
+.csp-wk-field > span {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.csp-wk-pop .csp-wk-field button.csp-pick {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+.csp-wk-pop__foot {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+}
+
+/* Filters popup: each filter is a checkbox dropdown as wide as the popup. */
+.csp-wk-pop .csp-wk-field button.csp-pick.csp-is-filter {
+  justify-content: flex-start;
+}
+
+.csp-wk-pop .csp-wk-field button.csp-pick.csp-is-filter > span:first-child {
+  flex: 1;
+  text-align: left;
+}

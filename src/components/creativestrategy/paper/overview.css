@@ -1,0 +1,1243 @@
+/*
+ * Overview tab, paper look (`csp-ov-` classes). Built on paper.css: headings on
+ * the canvas, white cards, soft dividers.
+ *
+ * 1. Page and toolbar     4. Cell panel (ads, ideas, batches)
+ * 2. Coverage grid        5. Month by month (chart, ranked list, concepts)
+ * 3. Month and personas   6. Popups and narrow windows
+ */
+
+/* ── 1. Page and toolbar ──────────────────────────────────────────────────── */
+.csp-ov-map .csp-toolbar {
+  margin-top: 12px;
+}
+
+/* On the competitor and empty views the toolbar is the first thing on the page. */
+.csp-ov-map > .csp-toolbar:first-child {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.csp-ov-map > .csp-toolbar + .csp-empty,
+.csp-ov-map > .csp-toolbar + .csp-pending,
+.csp-ov-map > .csp-toolbar + .csp-stats {
+  margin-top: 12px;
+}
+
+.csp-ov-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Pickers size to their text instead of filling the row. */
+.creative-strategy button.csp-select.csp-ov-select {
+  width: auto;
+  min-width: 220px;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.csp-ov-notes {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 24px 28px;
+  animation: csp-reveal 180ms var(--csp-ease);
+}
+
+.csp-ov-notes .csp-muted {
+  max-width: 88ch;
+}
+
+.csp-ov-spin {
+  width: 16px;
+  height: 16px;
+  color: var(--csp-ink-45);
+}
+
+/* ── 2. Coverage grid ─────────────────────────────────────────────────────── */
+.csp-ov-board {
+  padding: 20px 20px 12px;
+}
+
+.csp-ov-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.csp-ov-legend .csp-tag {
+  cursor: help;
+}
+
+.csp-ov-scroll {
+  min-width: 0;
+}
+
+.csp-ov-scroll [data-radix-scroll-area-viewport] {
+  padding-bottom: 14px;
+}
+
+.csp-ov-grid {
+  --csp-ov-first: 188px;
+  --csp-ov-gap: 8px;
+  position: relative;
+  display: grid;
+  min-width: calc(var(--csp-ov-first) + var(--sm-cols) * 126px);
+}
+
+.csp-ov-row {
+  display: grid;
+  grid-template-columns: var(--csp-ov-first) repeat(var(--sm-cols), minmax(118px, 1fr));
+  gap: var(--csp-ov-gap);
+  padding: 10px 0;
+}
+
+.csp-ov-row + .csp-ov-row {
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-ov-row.is-head {
+  padding: 0 0 12px;
+}
+
+/* The first column stays put while the rest scrolls under it. */
+.csp-ov-pin {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--csp-surface);
+  transition: box-shadow 150ms ease;
+}
+
+.csp-ov-grid.is-scrolled .csp-ov-pin {
+  box-shadow: 12px 0 14px -12px rgba(var(--csp-shadow-rgb), 0.22);
+}
+
+.csp-ov-colhead {
+  display: grid;
+  min-width: 0;
+  align-content: end;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.csp-ov-colhead strong {
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-ov-colhead span {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-colhead .csp-meter {
+  margin-top: 0;
+}
+
+.csp-ov-rowhead {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 12px 4px 4px;
+}
+
+.csp-ov-rowhead h3 {
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.csp-ov-rowhead p {
+  margin-top: auto;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-rowhead .cs-comp-logo {
+  border: 0;
+  color: var(--csp-ink-60);
+  background: var(--csp-tint);
+}
+
+/* One combination: a soft tile tinted by its verdict. */
+.csp-ov-cell {
+  --csp-bc: transparent;
+  display: flex;
+  min-width: 0;
+  min-height: 112px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1.5px solid var(--csp-bc);
+  border-radius: 15px;
+  color: var(--csp-ink-70);
+  background: var(--csp-wash);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.csp-ov-cell[data-verdict="work"] { background: #e9f6ec; }
+.csp-ov-cell[data-verdict="mixed"] { background: #fcf4da; }
+.csp-ov-cell[data-verdict="bad"] { background: #fdece2; }
+.csp-ov-cell[data-verdict="running"] { background: #e9f2fb; }
+.csp-ov-cell[data-verdict="idea"] { --csp-bc: rgba(var(--csp-accent-rgb), 0.45); border-style: dashed; background: var(--csp-surface); }
+.csp-ov-cell[data-verdict="none"] { --csp-bc: rgba(var(--csp-ink-rgb), 0.18); border-style: dashed; background: transparent; }
+
+/* Hover: a tile with a verdict takes a border in its own colour, under a light shadow. */
+.csp-ov-cell[data-verdict="work"]:hover { --csp-bc: rgba(var(--csp-good-rgb), 0.55); }
+.csp-ov-cell[data-verdict="mixed"]:hover { --csp-bc: rgba(201, 152, 26, 0.7); }
+.csp-ov-cell[data-verdict="bad"]:hover { --csp-bc: rgba(214, 98, 52, 0.6); }
+.csp-ov-cell[data-verdict="running"]:hover { --csp-bc: rgba(64, 134, 196, 0.55); }
+.csp-ov-cell[data-verdict="thin"]:hover { --csp-bc: rgba(var(--csp-ink-rgb), 0.16); }
+
+html body #root .creative-strategy button.csp-ov-cell:hover {
+  border-color: var(--csp-bc) !important;
+  box-shadow: 0 2px 8px rgba(var(--csp-shadow-rgb), 0.06);
+}
+
+html body #root .creative-strategy button.csp-ov-cell.is-selected {
+  --csp-bc: var(--csp-accent);
+  --csp-sh: 0 0 0 2px var(--csp-accent-soft);
+  border-style: solid;
+  border-color: var(--csp-bc) !important;
+  box-shadow: var(--csp-sh) !important;
+}
+
+.csp-ov-cell.is-empty {
+  cursor: default;
+}
+
+.csp-ov-cell__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 3px -3px;
+}
+
+.csp-ov-cell__top .csp-tag {
+  padding-right: 8px;
+  padding-left: 8px;
+  font-size: 11.5px;
+}
+
+/* On a tinted tile the tag sits on white so it stays readable. */
+.csp-ov-cell[data-verdict="work"] .csp-tag.is-good,
+.csp-ov-cell[data-verdict="mixed"] .csp-tag.is-warn,
+.csp-ov-cell[data-verdict="bad"] .csp-tag.is-hot,
+.csp-ov-cell[data-verdict="running"] .csp-tag.is-video {
+  background: rgba(var(--csp-surface-rgb), 0.78);
+}
+
+.csp-ov-cell__num {
+  color: var(--csp-ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 21px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-cell__stat,
+.csp-ov-cell__hint {
+  font-size: 12px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-cell__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.csp-ov-cell__foot .csp-tag {
+  font-size: 11.5px;
+}
+
+.csp-ov-cell__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--csp-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.csp-ov-cell__add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-ov-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.csp-ov-thumbs > span {
+  display: flex;
+  width: 22px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+  color: var(--csp-ink-45);
+  background: rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-ov-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.csp-ov-thumbs small {
+  margin-left: 2px;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* One line down the gap before the first column that has never run. */
+.csp-ov-split {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--csp-ov-first) + var(--csp-ov-gap) / 2 + var(--sm-split) * ((100% - var(--csp-ov-first) - var(--sm-cols) * var(--csp-ov-gap)) / var(--sm-cols) + var(--csp-ov-gap)));
+  width: 0;
+  border-left: 1px dashed rgba(var(--csp-ink-rgb), 0.28);
+  pointer-events: none;
+}
+
+/* ── 3. Month and personas ────────────────────────────────────────────────── */
+.csp-ov-month {
+  padding: 24px 28px;
+}
+
+.csp-ov-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 44px;
+  margin: 0;
+}
+
+.csp-ov-facts dt {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-ov-facts dd {
+  margin: 4px 0 0;
+  color: var(--csp-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 25px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-potential {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.csp-ov-persona {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 24px;
+}
+
+.csp-ov-persona h3 {
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+}
+
+.csp-ov-persona p {
+  color: var(--csp-body);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.csp-ov-persona .csp-btn {
+  margin-top: 8px;
+}
+
+/* ── 4. Cell panel ────────────────────────────────────────────────────────── */
+/* The ad panel's shell (csp-adp), narrower. */
+.csp-adp.csp-ov-panel {
+  width: min(540px, calc(100vw - 24px));
+}
+
+.csp-ov-detail {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.csp-ov-detail .csp-adp__header > .csp-factline {
+  margin-top: 8px;
+}
+
+.csp-ov-detail .csp-adp__body {
+  gap: 28px;
+  padding: 24px 32px 36px;
+}
+
+.csp-ov-detail .csp-adp__section {
+  display: grid;
+  gap: 10px;
+}
+
+.csp-ov-detail .csp-adp__section > h3 {
+  margin-bottom: 2px;
+}
+
+.csp-ov-detail .csp-adp__title,
+.csp-ov-detail .csp-adp__section > h3 {
+  font-family: var(--csp-font-head);
+}
+
+.csp-ov-suggest {
+  display: grid;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(var(--csp-accent-rgb), 0.08);
+}
+
+.csp-ov-suggest strong {
+  color: var(--csp-accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.csp-ov-suggest p {
+  color: var(--csp-prose);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.csp-ov-suggest p.csp-muted {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+}
+
+.csp-ov-angle,
+.csp-ov-idea {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+.csp-ov-angle .csp-ov-idea {
+  background: var(--csp-surface);
+}
+
+.csp-ov-angle h4,
+.csp-ov-idea h4 {
+  color: var(--csp-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.csp-ov-idea > p {
+  margin-top: -6px;
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-ov-idea > p::first-letter {
+  text-transform: uppercase;
+}
+
+.csp-ov-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* One ad in the cell: a beige box, the page's own tone, on the white panel. */
+.csp-ov-ad {
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+}
+
+.csp-ov-ad__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px;
+}
+
+.csp-ov-ad__thumb,
+.csp-ov-concept__thumb {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  color: var(--csp-ink-45);
+  background: rgba(var(--csp-ink-rgb), 0.08);
+  cursor: pointer;
+}
+
+.csp-ov-ad__thumb {
+  width: 64px;
+  height: 80px;
+  border-radius: 12px;
+}
+
+.csp-ov-ad__thumb.is-winner {
+  --csp-sh: inset 0 0 0 2px var(--csp-accent);
+  box-shadow: var(--csp-sh);
+}
+
+.csp-ov-ad__thumb img,
+.csp-ov-concept__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.csp-ov-play {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(38, 33, 28, 0.72);
+}
+
+.csp-ov-play svg {
+  width: 10px;
+  height: 10px;
+  fill: #fff;
+}
+
+.csp-ov-ad__body {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+}
+
+.csp-ov-ad__name {
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  color: var(--csp-ink);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.csp-ov-ad__name:hover {
+  color: var(--csp-accent);
+}
+
+.csp-ov-ad__opener {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--csp-body);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.csp-ov-ad .csp-tag {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* A number that is better or worse than the average. */
+.csp-ov-tone.is-good { color: var(--csp-good-ink); font-weight: 600; }
+.csp-ov-tone.is-bad { color: var(--csp-bad-ink); font-weight: 600; }
+
+.csp-ov-ad__toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--csp-line);
+  color: var(--csp-ink-70);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-ov-ad__toggle:hover {
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.04);
+}
+
+.csp-ov-ad__toggle > span {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.csp-ov-ad__toggle svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  transition: transform 200ms var(--csp-ease);
+}
+
+.csp-ov-ad__toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+/* The batch behind an ad or a concept: one row per variant. */
+.csp-ov-variants {
+  margin: 0;
+  padding: 2px 14px 8px;
+  list-style: none;
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-ov-variants li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  font-size: 13px;
+}
+
+.csp-ov-variants li + li {
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-ov-variants__thumb {
+  display: flex;
+  width: 30px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  color: var(--csp-ink-60);
+  background: rgba(var(--csp-ink-rgb), 0.08);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-variants__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.csp-ov-variants__thumb svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-ov-variants__name {
+  min-width: 0;
+}
+
+.csp-ov-variants__name p {
+  overflow: hidden;
+  color: var(--csp-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-ov-variants li.is-self .csp-ov-variants__name p {
+  font-weight: 600;
+}
+
+.csp-ov-variants small {
+  display: block;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-variants__num {
+  color: var(--csp-ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Competitor cell: one tracked ad per row. */
+.csp-ov-cmlist {
+  display: grid;
+  gap: 8px;
+}
+
+.csp-ov-cmitem {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 10px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 150ms ease;
+}
+
+.csp-ov-cmitem:hover {
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.18);
+}
+
+.csp-ov-cmitem__thumb {
+  width: 64px;
+  height: 80px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-ov-cmitem__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.csp-ov-cmitem__main {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.csp-ov-cmitem__hook {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.csp-ov-cmitem__meta {
+  overflow: hidden;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The shared signal badge, without its outline. */
+.csp-ov-panel .cs-comp-tag {
+  padding: 2px 10px;
+  border: 0;
+  color: var(--csp-ink-70);
+  background: var(--csp-tint);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.csp-ov-panel .cs-comp-tag[data-tier="proven"] { color: var(--csp-good-ink); background: var(--csp-good-bg); }
+.csp-ov-panel .cs-comp-tag[data-tier="scaling"] { color: #235b87; background: #e5f1fb; }
+.csp-ov-panel .cs-comp-tag[data-tier="steady"] { color: var(--csp-warn-ink); background: var(--csp-warn-bg); }
+
+/* ── 5. Month by month ────────────────────────────────────────────────────── */
+.csp-ov-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+
+.csp-ov-meta .csp-factline {
+  font-size: 14px;
+}
+
+.csp-ov-meta .is-warn {
+  color: var(--csp-warn-ink);
+}
+
+.csp-ov > .csp-banner.is-info {
+  margin: 16px 0 0;
+}
+
+.csp-ov-chart {
+  padding: 24px 28px 20px;
+}
+
+.csp-ov-legend.is-chart {
+  gap: 6px 18px;
+  color: var(--csp-ink-70);
+  font-size: 13px;
+}
+
+.csp-ov-legend.is-chart > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.csp-ov-legend i,
+.csp-ov-swatch {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+
+.csp-ov-chart .cs-monthly-tooltip {
+  border: 0;
+  border-radius: 14px;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 12px 32px rgba(var(--csp-shadow-rgb), 0.14), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
+}
+
+.csp-ov-rank {
+  margin-top: 16px;
+}
+
+.csp-ov-rank > h3 {
+  padding: 24px 28px 6px;
+  margin: 0;
+}
+
+.csp-ov-rank .csp-item__head {
+  align-items: center;
+  padding: 18px 24px 18px 28px;
+}
+
+.csp-ov-rank__index {
+  width: 22px;
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-rank .csp-item__title {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.csp-ov-rank .csp-item__desc {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.csp-ov-rank .csp-item__detail {
+  gap: 0;
+  margin: 0;
+  padding: 0 28px 20px 68px;
+  list-style: none;
+}
+
+.csp-ov-rank .csp-item__detail li {
+  padding: 10px 0;
+}
+
+.csp-ov-rank .csp-item__detail li + li {
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-ov-rank .csp-item__detail p {
+  margin-top: 2px;
+  color: var(--csp-ink);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.csp-ov-chart > .csp-muted + .csp-muted,
+.csp-ov-foot {
+  margin-top: 12px;
+}
+
+.csp-ov-months {
+  margin-bottom: 20px;
+}
+
+/* Six numbers read best three to a row. */
+.csp-ov-kpis .csp-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.csp-ov-summary {
+  margin-top: 12px;
+  padding: 28px;
+}
+
+.csp-ov-summary__lead {
+  max-width: 80ch;
+  color: var(--csp-ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.csp-ov-summary__cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px 40px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-ov-summary__cols:empty {
+  display: none;
+}
+
+.csp-ov-summary ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--csp-prose);
+  font-size: 14px;
+  line-height: 1.45;
+  list-style: disc;
+}
+
+.csp-ov-concepts {
+  display: grid;
+  gap: 16px;
+}
+
+.csp-ov-concepts > .csp-btn {
+  justify-self: start;
+}
+
+.csp-ov-concept {
+  overflow: hidden;
+}
+
+.csp-ov-concept__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 24px;
+  padding: 24px 28px;
+}
+
+.csp-ov-concept__thumb {
+  width: 96px;
+  height: 120px;
+  border-radius: 16px;
+}
+
+.csp-ov-concept__thumb:disabled {
+  cursor: default;
+}
+
+.csp-ov-concept__thumb > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.csp-ov-concept__body {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.csp-ov-concept__body h3 {
+  margin-top: -6px;
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 23px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.csp-ov-concept__winner {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--csp-tip);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.csp-ov-concept__winner svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.csp-ov-concept__winner em {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--csp-ink-60);
+  font-style: normal;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-ov-siblings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
+.csp-ov-siblings button {
+  width: 34px;
+  height: 42px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(var(--csp-ink-rgb), 0.08);
+  cursor: pointer;
+}
+
+.csp-ov-siblings img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.csp-ov-concept__stats {
+  display: flex;
+  gap: 32px;
+  margin: 0;
+  text-align: right;
+}
+
+.csp-ov-concept__stats dt {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.csp-ov-concept__stats dd {
+  margin: 2px 0 0;
+  color: var(--csp-ink);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 25px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-concept .csp-ov-ad__toggle {
+  padding: 14px 28px;
+}
+
+.csp-ov-concept .csp-ov-variants {
+  padding: 0 28px 14px;
+}
+
+.csp-ov-concept .csp-ov-variants li {
+  grid-template-columns: 30px minmax(0, 1fr) 150px 72px 56px 72px;
+}
+
+.csp-ov-variants__rank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--csp-ink-45);
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-variants li.is-winner .csp-ov-variants__rank {
+  color: var(--csp-tip);
+}
+
+.csp-ov-variants__rank svg {
+  width: 15px;
+  height: 15px;
+}
+
+.csp-ov-share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-share .csp-meter {
+  margin-top: 0;
+}
+
+/* ── 6. Popups and narrow windows ─────────────────────────────────────────── */
+/* Open outside the app root: white, rounded, fade only. */
+.csp-ov-pop {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+  border: 0;
+  border-radius: 22px;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-ov-pop form {
+  display: flex;
+  gap: 8px;
+}
+
+.csp-ov-pop form .csp-input {
+  width: auto;
+  flex: 1;
+}
+
+.csp-ov-pop .csp-btn {
+  justify-self: center;
+  cursor: pointer;
+}
+
+.csp-ov-pop .is-error {
+  color: var(--csp-danger-ink);
+  font-size: 13px;
+}
+
+.csp-ov-tip {
+  max-width: 320px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 8px 24px rgba(var(--csp-shadow-rgb), 0.14), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.csp-dialog.csp-ov-preview h2 {
+  padding-right: 24px;
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.csp-dialog.csp-ov-preview img {
+  width: 100%;
+  border-radius: 16px;
+  object-fit: contain;
+}
+
+@media (max-width: 1100px) {
+  .csp-ov-concept__main {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .csp-ov-concept__stats {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .csp-ov-concept .csp-ov-variants li {
+    grid-template-columns: 30px minmax(0, 1fr) 64px 48px 64px;
+  }
+
+  .csp-ov-concept .csp-ov-share {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .csp-ov-board {
+    padding: 18px 16px 8px;
+  }
+
+  .csp-ov-grid {
+    --csp-ov-first: 168px;
+  }
+
+  .csp-ov-kpis .csp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .csp-ov-detail .csp-adp__body {
+    padding: 20px 20px 28px;
+  }
+}

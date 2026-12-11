@@ -3,15 +3,19 @@
 // borders, text-xl/sm/xs hierarchy) so every view is consistent: loading
 // states, empty states, section cards, KPI tiles, pills.
 import PropTypes from "prop-types";
-import { CircleDashed, Loader2 } from "lucide-react";
+import { CircleDashed, Loader2 } from "./icons";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { usePaperLook } from "./theme";
+import { PaperEmpty } from "./paper/parts";
 
 // ── Loading ──────────────────────────────────────────────────────────────────
 // Centered spinner + label for tab initiation / async actions.
 export function ViewLoading({ label = "Loading…", className }) {
+  const paper = usePaperLook();
+  if (paper) return <div className={cn("csp-loading", className)} role="status"><Loader2 className="animate-spin" /><p>{label}</p></div>;
   return (
     <div className={cn("flex flex-col items-center justify-center gap-3 py-16 text-neutral-400", className)}>
       <Loader2 className="w-6 h-6 animate-spin text-neutral-500" />
@@ -50,6 +54,35 @@ LoadingCards.propTypes = { count: PropTypes.number, className: PropTypes.string 
 // layout remains visible instead of collapsing into one full-page spinner;
 // only the section currently being computed receives a spinner.
 export function ProgressiveSection({ title, description, active = false, cards = 0, lines = 3, className }) {
+  const paper = usePaperLook();
+  if (paper) {
+    return (
+      <section className={cn("csp-card csp-pending", className)} aria-busy={active}>
+        <header className="csp-pending__head">
+          <div>
+            <h3>{title}</h3>
+            {description && <p>{description}</p>}
+          </div>
+          {active ? <Loader2 className="animate-spin" /> : <CircleDashed />}
+        </header>
+        {cards > 0 ? (
+          <div className="csp-pending__rows is-cards">
+            {Array.from({ length: cards }).map((_, index) => (
+              <div key={index} className="csp-pending__card">
+                <span className="csp-skel" style={{ width: "40%", height: 16 }} />
+                <span className="csp-skel" style={{ width: "100%", height: 12 }} />
+                <span className="csp-skel" style={{ width: "80%", height: 12 }} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="csp-pending__rows">
+            {Array.from({ length: lines }).map((_, index) => <span key={index} className="csp-skel" style={{ width: index === lines - 1 ? "66%" : "100%", height: 12 }} />)}
+          </div>
+        )}
+      </section>
+    );
+  }
   return (
     <section className={cn("rounded-2xl border border-neutral-200 bg-neutral-50/70 p-4 opacity-65 grayscale", className)} aria-busy={active}>
       <header className="mb-4 flex items-start justify-between gap-3">
@@ -85,7 +118,16 @@ ProgressiveSection.propTypes = {
 };
 
 export function PartialResultsNotice({ active, completed = 0, total = 0, label = "sections" }) {
+  const paper = usePaperLook();
   if (!active) return null;
+  if (paper) {
+    return (
+      <div className="csp-banner is-info" role="status">
+        <Loader2 className="animate-spin" />
+        <span><strong>{completed} of {total}</strong> {label} ready. Finished sections are live; the rest fill in as they complete.</span>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs text-blue-800">
       <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
@@ -99,6 +141,8 @@ PartialResultsNotice.propTypes = {
 
 // ── Empty state ──────────────────────────────────────────────────────────────
 export function EmptyState({ icon: Icon, title, hint, action, className }) {
+  const paper = usePaperLook();
+  if (paper) return <PaperEmpty icon={Icon} title={title} hint={hint} action={action} />;
   return (
     <div className={cn("flex flex-col items-center justify-center text-center gap-2 rounded-2xl border border-dashed border-neutral-200 bg-white/50 py-14 px-6", className)}>
       {Icon && <Icon className="w-7 h-7 text-neutral-300" strokeWidth={1.5} />}
@@ -179,7 +223,9 @@ StatTile.propTypes = {
 
 // ── Inline error banner ───────────────────────────────────────────────────────
 export function ErrorBanner({ message, className }) {
+  const paper = usePaperLook();
   if (!message) return null;
+  if (paper) return <div className={cn("csp-banner is-error", className)} role="alert">{message}</div>;
   return (
     <div className={cn("rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600", className)}>
       {message}

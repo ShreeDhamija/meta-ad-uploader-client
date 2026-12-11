@@ -3,7 +3,7 @@
 // breakdown by provider (anthropic / gemini / …) or operation. Scoped to the
 // selected Brand when one is chosen, else across all the owner's brands.
 import { creativeApi } from "@/lib/creativeApi";
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ChevronDown, Sparkles } from "./icons";
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -63,7 +63,7 @@ export default function CostTracker({ clientId }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-neutral-200 bg-white shadow-lg p-4 z-20">
+        <div className="cs-cost-popup absolute right-0 mt-2 w-80 rounded-2xl border border-neutral-200 bg-white shadow-lg p-4 z-20">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-semibold text-neutral-500 uppercase">Spend {clientId ? "· this brand" : "· all brands"}</span>
             <div className="flex gap-1">

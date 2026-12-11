@@ -1,6 +1,6 @@
 // Strategy map — pure grouping and verdict logic for StrategyMapView.
 // Takes the map payload from GET /monthly-review/map and turns it into the
-// three layouts (grid, a persona's angle lane, action board). No React here.
+// coverage grid and a persona's angle lane. No React here.
 
 export const STAGE_LABELS = {
   problem_unaware: "Unaware",
@@ -15,9 +15,24 @@ export const COLUMN_AXES = [
   { key: "angle", label: "Angle" },
   { key: "format", label: "Format" },
   { key: "stage", label: "Awareness stage" },
+  { key: "theme", label: "Messaging theme" },
+  { key: "pattern", label: "Pattern" },
+  { key: "visual", label: "Visual style" },
+  { key: "emotion", label: "Emotion" },
+  { key: "benefit", label: "Benefit type" },
+  { key: "production", label: "Production" },
 ];
+/** Free-text axes: the biggest columns by spend are shown, the rest fold into "Other". */
+const FOLDED_AXES = { visual: "visualStyle", emotion: "emotion" };
+const FOLD_LIMIT = 8;
+const OTHER_VALUE = "__other";
+/** Names for the values of the fixed-list axes. */
+const VALUE_LABELS = { product_benefit: "Product benefit", emotional_benefit: "Emotional benefit", mixed: "Mixed", hifi: "Polished", lofi: "Lo-fi" };
 export const DEFAULT_AXIS = "hook";
-export const MAP_LAYOUTS = [{ key: "grid", label: "Coverage grid" }, { key: "board", label: "Action board" }];
+/** Angle rows shown before the rest fold into "Other angles". */
+export const ANGLE_ROW_LIMIT = 10;
+/** Angle rows are one dedicated view, angle × format: the columns are always formats. */
+export const columnAxisFor = (axis, rowBy) => (rowBy === "angle" ? "format" : axis);
 
 /** Verdict wording for a ROAS account (ROAS is better when higher). */
 export const ROAS_VERDICT_HINTS = {
@@ -35,7 +50,7 @@ export const VERDICTS = {
   bad: { label: "Not working", hint: "CPA more than 25% above the average, or spend with no conversions" },
   thin: { label: "Barely tested", hint: "Not enough spend to call" },
   running: { label: "Running", hint: "No conversions tracked on this map, so no verdict" },
-  idea: { label: "Idea queued", hint: "No ads yet, but Weekly Strategy has a concept for it" },
+  idea: { label: "Idea queued", hint: "No ads yet, but Weekly Ideas has a concept for it" },
   none: { label: "Never touched", hint: "No ads and no ideas" },
 };
 
@@ -105,30 +120,57 @@ export function cpaDelta(cpa, baseline) {
 
 const inMonth = (map, month) => (month ? map.creatives.filter((c) => c.month === month) : map.creatives);
 
-function columnValue(creative, axis) {
-  if (axis === "stage") return creative.stage || NO_VALUE;
-  if (axis === "hook") return creative.hookStyle || NO_VALUE;
-  if (axis === "angle") return creative.angle || NO_VALUE;
-  return creative.format || NO_VALUE;
+// The column(s) a creative sits in. Theme and pattern come from the Insights
+// audit; an ad has one theme but can match several patterns, so on the pattern
+// axis it appears in each of them (and column shares can add up to over 100%).
+// `kept` (free-text axes only) is the set of values that keep their own column.
+function columnValues(creative, axis, kept = null) {
+  if (FOLDED_AXES[axis]) {
+    // The analysis writes these freely, so "Polished studio" and "polished studio" are one value.
+    const value = String(creative[FOLDED_AXES[axis]] || "").trim().toLowerCase();
+    return [!value ? NO_VALUE : kept && !kept.has(value) ? OTHER_VALUE : value];
+  }
+  if (axis === "benefit") return [creative.benefitType || NO_VALUE];
+  if (axis === "production") return [creative.productionQuality || NO_VALUE];
+  if (axis === "pattern") return creative.patterns?.length ? creative.patterns : [NO_VALUE];
+  if (axis === "stage") return [creative.stage || NO_VALUE];
+  if (axis === "hook") return [creative.hookStyle || NO_VALUE];
+  if (axis === "angle") return [creative.angle || NO_VALUE];
+  if (axis === "theme") return [creative.theme || NO_VALUE];
+  return [creative.format || NO_VALUE];
+}
+const UNTAGGED = { hook: "Statics", format: "No format", angle: "No angle", stage: "No stage", theme: "No theme", pattern: "No pattern",
+  visual: "No visual style", emotion: "No emotion", benefit: "No benefit type", production: "No production tag" };
+
+/** For a free-text axis, the values (by spend) that get their own column; null for every other axis. */
+function keptValues(creatives, axis) {
+  if (!FOLDED_AXES[axis]) return null;
+  const spend = new Map();
+  for (const c of creatives) { const [key] = columnValues(c, axis); if (key !== NO_VALUE) spend.set(key, (spend.get(key) || 0) + c.spend); }
+  return new Set([...spend].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, FOLD_LIMIT).map(([key]) => key));
 }
 
-function columnsFor(map, creatives, axis) {
+function columnsFor(map, creatives, axis, kept = null) {
   const total = creatives.reduce((s, c) => s + c.spend, 0);
   const column = (key, label) => {
-    const spend = creatives.filter((c) => columnValue(c, axis) === key).reduce((s, c) => s + c.spend, 0);
+    const spend = creatives.filter((c) => columnValues(c, axis, kept).includes(key)).reduce((s, c) => s + c.spend, 0);
     return { key, label, spend, share: total > 0 ? spend / total : 0 };
   };
   // Only video ads get a hook style, so the ads without one are the statics.
-  const untagged = axis === "hook" ? "Statics" : axis === "format" ? "No format" : axis === "angle" ? "No angle" : "No stage";
+  const untagged = UNTAGGED[axis] || "No value";
   if (axis === "stage") {
     const cols = map.stages.map((s) => column(s, STAGE_LABELS[s] || s));
     return creatives.some((c) => !c.stage) ? [...cols, column(NO_VALUE, untagged)] : cols;
   }
-  // Hook style, angle and format have no fixed list: the values in use, biggest first.
-  const keys = [...new Set(creatives.map((c) => columnValue(c, axis)))];
-  const cols = keys.map((k) => column(k, k === NO_VALUE ? untagged : k.charAt(0).toUpperCase() + k.slice(1))).sort((a, b) => (a.key === NO_VALUE) - (b.key === NO_VALUE) || b.spend - a.spend);
+  // Hook style, angle, format, theme and pattern have no fixed list: the values in use, biggest first.
+  const keys = [...new Set(creatives.flatMap((c) => columnValues(c, axis, kept)))];
+  // "Other" and the untagged column close the row, in that order.
+  const last = (key) => (key === NO_VALUE ? 2 : key === OTHER_VALUE ? 1 : 0);
+  const cols = keys.map((k) => column(k, k === NO_VALUE ? untagged : k === OTHER_VALUE ? "Other" : VALUE_LABELS[k] || k.charAt(0).toUpperCase() + k.slice(1)))
+    .sort((a, b) => last(a.key) - last(b.key) || b.spend - a.spend);
   // Format and hook style come from preset lists, so the ones this account
   // has never run close the row as open columns, after a divider.
+  // The service sends only the ones that suit the account's brand type.
   if (axis === "format" || axis === "hook") {
     const used = new Set(keys.map((k) => k.toLowerCase()));
     const unused = ((axis === "format" ? map.formats : map.hookStyles) || []).filter((f) => !used.has(f.toLowerCase()))
@@ -141,21 +183,46 @@ function columnsFor(map, creatives, axis) {
 }
 
 /**
+ * Angle rows: the top ANGLE_ROW_LIMIT angles by spend, then everything else as
+ * one "Other angles" row, then the ads with no angle. Angle names are compared
+ * as written; the ads name them, so there is no list to match against.
+ */
+function angleRows(creatives) {
+  const spendBy = new Map();
+  for (const c of creatives) spendBy.set(c.angle || NO_VALUE, (spendBy.get(c.angle || NO_VALUE) || 0) + c.spend);
+  const named = [...spendBy].filter(([k]) => k !== NO_VALUE).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const rows = named.slice(0, ANGLE_ROW_LIMIT).map((angle) => ({ key: "angle|" + angle, name: angle, description: null, match: (c) => c.angle === angle }));
+  const rest = named.slice(ANGLE_ROW_LIMIT);
+  if (rest.length) {
+    const others = new Set(rest);
+    rows.push({ key: "angle|__other", name: "Other angles", description: rest.length + " angles with less spend: " + rest.join(", "), match: (c) => others.has(c.angle) });
+  }
+  if (spendBy.has(NO_VALUE)) rows.push({ key: "angle|" + NO_VALUE, name: "No angle", description: null, match: (c) => !c.angle });
+  return rows.map((r) => ({ ...r, source: "angle", angles: [], isPersona: false }));
+}
+
+/**
  * The coverage grid: one row per persona, one column per value of `axis`.
  * The audit's gaps carry a persona and an awareness stage, so they sit in
  * cells only on the stage axis. Queued ideas sit in cells on the stage axis
  * (by stage) and the angle axis (by angle name); elsewhere they stay on the row.
+ *
+ * `rowBy: "angle"` lays the same ads out by angle (see angleRows). Queued ideas
+ * and audit gaps belong to personas, so that layout shows neither.
  */
-export function buildGrid(map, { axis = DEFAULT_AXIS, month = null, kpi = "cpa" } = {}) {
+export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi = "cpa", rowBy = "persona" } = {}) {
+  const byAngle = rowBy === "angle";
+  const axis = columnAxisFor(wanted, rowBy);
   const creatives = inMonth(map, month);
   const rules = verdictRules(map.totals, kpi);
-  const columns = columnsFor(map, creatives, axis);
+  const kept = keptValues(creatives, axis);
+  const columns = columnsFor(map, creatives, axis, kept);
   const onStage = axis === "stage";
-  const rowDefs = map.personas.map((p) => ({ ...p, isPersona: true }));
-  if (creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads the latest audit didn't group.", angles: [], isPersona: false });
+  const rowDefs = byAngle ? angleRows(creatives) : map.personas.map((p) => ({ ...p, isPersona: true }));
+  if (!byAngle && creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads the latest audit didn't group.", angles: [], isPersona: false });
 
   const rows = rowDefs.map((persona) => {
-    const mine = creatives.filter((c) => (c.personaKey || NO_PERSONA) === persona.key);
+    const mine = byAngle ? creatives.filter(persona.match) : creatives.filter((c) => (c.personaKey || NO_PERSONA) === persona.key);
     const ideas = persona.isPersona ? map.ideas.filter((i) => i.personaKey === persona.key) : [];
     const lane = axis === "angle" && persona.isPersona ? buildLane(map, persona.key, { month }) : null;
     const cells = columns.map((col) => {
@@ -164,7 +231,7 @@ export function buildGrid(map, { axis = DEFAULT_AXIS, month = null, kpi = "cpa" 
         const waiting = lane ? [...suggested.flatMap((s) => s.ideas), ...lane.otherIdeas] : [];
         return { id: `${persona.key}|${col.key}`, personaKey: persona.key, colKey: col.key, colLabel: col.label, isSuggested: true, suggested, creatives: [], ideas: waiting, gap: null, stats: summarize([]), verdict: waiting.length ? "idea" : "none" };
       }
-      const list = mine.filter((c) => columnValue(c, axis) === col.key);
+      const list = mine.filter((c) => columnValues(c, axis, kept).includes(col.key));
       const cellIdeas = onStage ? ideas.filter((i) => i.stage === col.key) : lane ? lane.running.find((r) => r.angle === col.key)?.ideas || [] : [];
       const gap = onStage && persona.isPersona ? map.gaps.find((g) => g.personaKey === persona.key && g.stage === col.key) || null : null;
       const stats = summarize(list, kpi);
@@ -175,7 +242,7 @@ export function buildGrid(map, { axis = DEFAULT_AXIS, month = null, kpi = "cpa" 
     return { persona, cells, stats, verdict: verdictOf(stats, rules), ideas };
   });
 
-  const personaCells = rows.filter((r) => r.persona.isPersona).flatMap((r) => r.cells).filter((c) => c.colKey !== NO_VALUE && !c.isSuggested);
+  const personaCells = rows.filter((r) => byAngle || r.persona.isPersona).flatMap((r) => r.cells).filter((c) => c.colKey !== NO_VALUE && !c.isSuggested);
   const top = [...columns].sort((a, b) => b.spend - a.spend)[0] || null;
   return {
     rules, columns, rows,
@@ -221,66 +288,20 @@ export function buildLane(map, personaKey, { month = null, kpi = "cpa" } = {}) {
   return { persona, running, suggested, otherIdeas: ideas.filter((i) => !used.has(i.id)) };
 }
 
-/**
- * The action board: every persona × ad-angle pair that has ads, sorted by
- * verdict, plus the open space (audit gaps, Research's suggested angles and
- * potential personas).
- */
-export function buildBoard(map, { month = null, kpi = "cpa" } = {}) {
-  const rules = verdictRules(map.totals, kpi);
-  const creatives = inMonth(map, month);
-  const groups = new Map();
-  for (const c of creatives) {
-    const key = `${c.personaKey || NO_PERSONA}|${c.angle || "No angle"}`;
-    groups.set(key, [...(groups.get(key) || []), c]);
-  }
-  const cards = [...groups].map(([id, list]) => {
-    const persona = map.personas.find((p) => p.key === list[0].personaKey) || null;
-    const stats = summarize(list, kpi);
-    const angle = list[0].angle || "No angle";
-    return {
-      id, personaKey: persona?.key || NO_PERSONA, personaName: persona?.name || "No persona yet", angle, creatives: list, stats,
-      verdict: verdictOf(stats, rules),
-      ideas: persona ? map.ideas.filter((i) => i.personaKey === persona.key && angleKey(i.angle) === angleKey(angle)) : [],
-    };
-  }).sort((a, b) => b.stats.spend - a.stats.spend);
-
-  const of = (...verdicts) => cards.filter((c) => verdicts.includes(c.verdict));
-  const total = cards.reduce((s, c) => s + c.stats.spend, 0);
-  const split = [["work", of("work")], ["mixed", of("mixed")], ["bad", of("bad")], ["thin", of("thin", "running")]].map(([verdict, list]) => {
-    const spend = list.reduce((s, c) => s + c.stats.spend, 0);
-    return { verdict, spend, share: total > 0 ? spend / total : 0, count: list.length };
-  });
-
-  const open = [
-    ...map.gaps.filter((g) => g.personaKey && g.stage).map((g) => ({
-      kind: "gap", id: `gap|${g.personaKey}|${g.stage}|${g.priority}`, personaKey: g.personaKey, personaName: g.personaName, stage: g.stage,
-      title: g.direction || "Open cell", note: g.why, priority: g.priority,
-      ideas: map.ideas.filter((i) => i.personaKey === g.personaKey && i.stage === g.stage),
-    })),
-    ...map.personas.filter((p) => p.angles.length > 0).map((p) => ({
-      kind: "angles", id: `angles|${p.key}`, personaKey: p.key, personaName: p.name,
-      title: `${p.angles.length} angle${p.angles.length === 1 ? "" : "s"} suggested by Research`, note: p.angles.slice(0, 4).join(", ") + (p.angles.length > 4 ? ` and ${p.angles.length - 4} more` : ""),
-      ideas: map.ideas.filter((i) => i.personaKey === p.key),
-    })),
-    ...map.potentialPersonas.map((p) => ({ kind: "persona", id: `persona|${p.label}`, title: p.label, note: p.direction || p.why, source: p.source, signal: p, ideas: [] })),
-  ];
-
-  return { rules, split, total, scale: of("work"), fix: of("mixed"), stop: of("bad"), early: of("thin", "running"), open };
-}
-
 /** Month chips: "All months" plus each review month that has something on the map or launched concepts. */
 export function monthOptions(map) {
   return map.months.filter((m) => m.concepts > 0 || m.mapped > 0);
 }
 
 /** Everything a one-click brief needs to know about where it was started from. */
-export function briefNotes({ stage, angle, format, hookStyle, direction, why }) {
+export function briefNotes({ stage, angle, format, hookStyle, theme, pattern, direction, why }) {
   return [
     stage && `Awareness stage: ${STAGE_LABELS[stage] || stage}.`,
     angle && `Angle: ${angle}.`,
     format && `Creative format: ${format}.`,
     hookStyle && `Hook style: ${hookStyle}.`,
+    theme && `Messaging theme: ${theme}.`,
+    pattern && `Creative pattern to follow: ${pattern}.`,
     direction && `Direction from the creative strategy audit: ${direction}`,
     why && `Why this matters: ${why}`,
   ].filter(Boolean).join("\n");
