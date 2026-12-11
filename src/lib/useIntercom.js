@@ -4,7 +4,14 @@ import { useAuth } from './AuthContext';
 
 export const useIntercom = (showDefaultLauncher = false, allowUnauthenticated = false) => {
 
-    const { isLoggedIn, userName, userId, userEmail, userCreatedAt } = useAuth();
+    const { isLoggedIn, userName, userId, userEmail, userCreatedAt, intercomJwt } = useAuth();
+
+    // With a server-signed JWT, user_id and email travel inside the token (Intercom
+    // Messenger security). Without one (secret not set on the server) fall back to
+    // the old plain identity so chat keeps working.
+    const identity = intercomJwt
+        ? { name: userName, intercom_user_jwt: intercomJwt }
+        : { name: userName, user_id: userId || undefined, email: userEmail || undefined };
 
     useEffect(() => {
         if ((isLoggedIn && userName) || allowUnauthenticated) {
@@ -20,11 +27,7 @@ export const useIntercom = (showDefaultLauncher = false, allowUnauthenticated = 
                 window.intercomSettings = {
                     app_id: 'zcgmjurf',
                     // Only include user data if logged in
-                    ...(isLoggedIn && userName && {
-                        name: userName,
-                        user_id: userId || undefined,
-                        email: userEmail || undefined,
-                    }),
+                    ...(isLoggedIn && userName && identity),
                     hide_default_launcher: !showDefaultLauncher
                 };
 
@@ -39,14 +42,12 @@ export const useIntercom = (showDefaultLauncher = false, allowUnauthenticated = 
             } else {
                 // Intercom already loaded, just update
                 window.Intercom('update', {
-                    name: userName,
-                    user_id: userId,
-                    email: userEmail,
+                    ...(isLoggedIn && userName ? identity : {}),
                     hide_default_launcher: !showDefaultLauncher
                 });
             }
         }
-    }, [isLoggedIn, userName, userId, userEmail, showDefaultLauncher]);
+    }, [isLoggedIn, userName, userId, userEmail, intercomJwt, showDefaultLauncher]);
 
     const showMessenger = useCallback(() => {
         if (window.Intercom && isLoggedIn) {

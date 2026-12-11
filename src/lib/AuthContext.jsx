@@ -20,6 +20,7 @@ export const AuthProvider = ({ children }) => {
   const [teamId, setTeamId] = useState("")
   const [userEmail, setUserEmail] = useState("") // Add this
   const [userCreatedAt, setUserCreatedAt] = useState(null) // Add this
+  const [intercomJwt, setIntercomJwt] = useState("")
   const [connections, setConnections] = useState(disconnectedProviders)
   const [features, setFeatures] = useState({ tiktokLauncher: false })
   const lastMetaUidRef = useRef(localStorage.getItem('blip_last_meta_uid') || "")
@@ -32,6 +33,7 @@ export const AuthProvider = ({ children }) => {
     setTeamId("")
     setUserEmail("")
     setUserCreatedAt(null)
+    setIntercomJwt("")
     setConnections(disconnectedProviders)
     setFeatures({ tiktokLauncher: false })
   }, [])
@@ -75,6 +77,7 @@ export const AuthProvider = ({ children }) => {
       setTeamId(data.user.teamId || data.user.team_id || "")
       setUserEmail(data.user.email)
       setUserCreatedAt(data.user.createdAt)
+      setIntercomJwt(data.intercomJwt || "")
       setConnections({
         meta: data.connections?.meta || { connected: true, requiresReauth: false },
         tiktok: data.connections?.tiktok || { connected: false, requiresReauth: false },
@@ -133,6 +136,7 @@ export const AuthProvider = ({ children }) => {
         teamId,
         userEmail,
         userCreatedAt,
+        intercomJwt,
         authLoading,
         connections,
         features,
