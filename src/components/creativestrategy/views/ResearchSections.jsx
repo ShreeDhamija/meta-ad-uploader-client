@@ -417,25 +417,14 @@ function redditBlocks(data) {
 const COMMENT_PLATFORM = { instagram: "Instagram", facebook: "Facebook" };
 const COMMENT_PLATFORM_ICON = { instagram: InstagramIcon, facebook: FacebookIcon };
 
-/** The platform a quoted comment came from, as its logo at the end of the line. Links to the comment when there is one. */
-function CommentSource({ platform, href }) {
-  const icon = COMMENT_PLATFORM_ICON[platform];
-  const name = COMMENT_PLATFORM[platform] || "Ad";
-  const mark = icon ? <img src={icon} alt="" /> : href ? <ExternalLink aria-hidden="true" /> : null;
-  if (!mark) return null;
-  return href
-    ? <a className="cs-adc-theme__source" href={href} target="_blank" rel="noopener noreferrer" title={`Open this ${name} comment`} aria-label={`Open this ${name} comment`}>{mark}</a>
-    : <span className="cs-adc-theme__source" title={`${name} comment`}>{mark}</span>;
-}
-CommentSource.propTypes = { platform: PropTypes.string, href: PropTypes.string };
-
-/** One theme: a box with its counts on top, each quoted comment on its own ruled line, then the possible answer. */
+/** Paper: one theme as a numbered box. Each quoted comment is a ruled line: the platform logo first, the comment, then a link out to it. */
 function CommentTheme({ item, index }) {
   const quotes = list(item.evidence).map((entry) => ({ ...entry, body: text(entry.quote).replace(/^["“]+|["”]+$/g, "") })).filter((entry) => entry.body);
   const answer = text(item.marketing_angle);
   return (
     <article className="cs-adc-theme">
       <header className="cs-adc-theme__head">
+        <span className="cs-adc-theme__num" aria-hidden="true">{index + 1}</span>
         <h5>{text(item.theme) || `Theme ${index + 1}`}</h5>
         <div className="cs-research-tags">
           {item.supporting_comments != null && <Tag>{plural(item.supporting_comments, "comment")}</Tag>}
@@ -444,12 +433,22 @@ function CommentTheme({ item, index }) {
       </header>
       {quotes.length > 0 && (
         <ul className="cs-adc-theme__quotes">
-          {quotes.map((entry, quoteIndex) => (
-            <li key={quoteIndex}>
-              <blockquote>“{entry.body}”</blockquote>
-              <CommentSource platform={entry.platform} href={entry.url || undefined} />
-            </li>
-          ))}
+          {quotes.map((entry, quoteIndex) => {
+            const name = COMMENT_PLATFORM[entry.platform];
+            const icon = COMMENT_PLATFORM_ICON[entry.platform];
+            return (
+              <li key={quoteIndex}>
+                {icon && <img className="cs-adc-theme__platform" src={icon} alt={name} title={`${name} comment`} />}
+                <blockquote>“{entry.body}”</blockquote>
+                {entry.url && (
+                  <a className="cs-adc-theme__link" href={entry.url} target="_blank" rel="noopener noreferrer"
+                    title={`Open this ${name || "ad"} comment`} aria-label={`Open this ${name || "ad"} comment`}>
+                    <ExternalLink aria-hidden="true" />
+                  </a>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {answer && (
@@ -465,7 +464,26 @@ CommentTheme.propTypes = { item: PropTypes.object.isRequired, index: PropTypes.n
 
 /** Themes from the comments under the brand's own ads. Research only: no prompt reads this. */
 function adCommentBlocks(data, { paper } = {}) {
-  const themeCards = (items) => list(items).map((item, index) => <CommentTheme key={item.id || index} item={item} index={index} />);
+  const themeCards = (items) => list(items).map((item, index) => (paper ? <CommentTheme key={item.id || index} item={item} index={index} /> : (
+    <ItemCard
+      key={item.id || index}
+      title={text(item.theme) || `Theme ${index + 1}`}
+      tags={<>
+        {item.supporting_comments != null && <Tag>{plural(item.supporting_comments, "comment")}</Tag>}
+        {item.supporting_ads != null && <Tag>{plural(item.supporting_ads, "ad")}</Tag>}
+        {list(item.platforms).map((platform) => <Tag key={platform}>{COMMENT_PLATFORM[platform] || words(platform)}</Tag>)}
+        {item.supporting_comments === 1 && <Tag tone="warn" title="Only one comment supports this">Seen once</Tag>}
+        {item.supporting_comments > 1 && item.supporting_ads === 1 && <Tag tone="warn" title="Every supporting comment is under the same ad">Single ad</Tag>}
+      </>}
+    >
+      {list(item.evidence).map((entry, quoteIndex) => (
+        <QuoteCard key={quoteIndex} quote={entry.quote} href={entry.url || undefined}
+          source={`${COMMENT_PLATFORM[entry.platform] || "Ad"} comment`} />
+      ))}
+      {text(item.marketing_angle) && <Callout label="Possible answer (a hypothesis)">{text(item.marketing_angle)}</Callout>}
+    </ItemCard>
+  )));
+
   // One column of cards, closed until opened. The counts sit above them (AdCommentsSection).
   // Paper: rows of one white card (csp-rs-folds), like the expandable rows on Insights.
   const fold = (id, label, Icon, tone, count, children, hint) => block(id, paper ? (
@@ -495,7 +513,7 @@ function adCommentBlocks(data, { paper } = {}) {
     </details>
   ), { key: true, wide: true, fold: true });
   const themeBlock = (id, label, icon, tone, items, hint) => (list(items).length > 0
-    ? fold(id, label, icon, tone, list(items).length, <div className="cs-adc-themes">{themeCards(items)}</div>, hint) : null);
+    ? fold(id, label, icon, tone, list(items).length, paper ? <div className="cs-adc-themes">{themeCards(items)}</div> : <Items columns={1}>{themeCards(items)}</Items>, hint) : null);
 
   return [
     themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections, "Reasons people give for not buying, or for doubting the claims."),

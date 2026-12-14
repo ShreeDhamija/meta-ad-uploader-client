@@ -535,15 +535,12 @@ function clusterAdCount(cluster, matched) {
 // Patterns, visual openers and messaging themes show their top rows until "Show all" (Top hooks keeps its own count).
 const INSIGHT_ROWS_SHOWN = 3;
 
-/** Rows that open to their ads. Only the top `limit` show until "Show all" (0: every row). */
+/** Rows that open to their ads. New look: only the top `limit` show until "Show all" (0: every row). The classic look lists them all. */
 function ExpandableClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
   const paper = usePaperLook();
   const [expanded, setExpanded] = useState(null);
-  const [showAll, setShowAll] = useState(false);
   if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} limit={limit} noun={noun} />;
-  const capped = limit > 0 && items.length > limit;
-  const visible = capped && !showAll ? items.slice(0, limit) : items;
-  return <><div className="space-y-2">{visible.map((item, index) => {
+  return <div className="space-y-2">{items.map((item, index) => {
     const open = expanded === index;
     return <div key={`${item.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
       <button type="button" onClick={() => setExpanded(open ? null : index)} aria-expanded={open} className="flex w-full items-start gap-3 p-3 text-left">
@@ -565,12 +562,7 @@ function ExpandableClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
         </section>
       </div>}
     </div>;
-  })}</div>
-    {capped && <button type="button" className="cs-research-details-button cs-intel-more-button" aria-expanded={showAll} onClick={() => {
-      if (showAll && expanded != null && expanded >= limit) setExpanded(null);
-      setShowAll((current) => !current);
-    }}>{showAll ? <>Show fewer<ChevronDown className="h-3.5 w-3.5 rotate-180" /></> : <>Show all {items.length} {noun}<ChevronDown className="h-3.5 w-3.5" /></>}</button>}
-  </>;
+  })}</div>;
 }
 ExpandableClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string };
 

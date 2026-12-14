@@ -541,8 +541,8 @@ export default function GenerateView({ ctx }) {
   const conceptWarning = visualSelection?.conceptReferenceIds.length > variationCount && <Hint classic="text-xs text-amber-800" tone="warn" loose>Increase variations to use all selected concept references.</Hint>;
   const generateButton = (
     <button type="button" onClick={runStatics} disabled={bulkBusy || !selectedProductId || !visualSelection?.ready || visualSelection.productId !== selectedProductId || generationActive || visualSelection.conceptReferenceIds.length > variationCount} className={paper ? "cs-primary-button" : "cs-primary-button w-full"}>
-      {generationActive && <Loader2 className="h-4 w-4 animate-spin" />}
-      {generationActive ? "Generating…" : "Generate Ads"}
+      {paper && generationActive && <Loader2 className="h-4 w-4 animate-spin" />}
+      {paper && generationActive ? "Generating…" : "Generate Ads"}
     </button>
   );
   const visualPicker = <VisualInspiration key={selectedProductId || "none"} productId={selectedProductId} clientId={ctx.selectedBrandId} onChange={handleVisualChange} />;

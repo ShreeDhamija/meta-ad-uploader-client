@@ -2448,64 +2448,146 @@
   padding-top: 4px;
 }
 
-/* Ad comment themes: a bordered box each, so one theme ends before the next
-   starts. The quoted comments sit on full-width ruled lines with the platform
-   logo at the end; the possible answer is the box's tinted foot. */
+/* Ad comment themes: a numbered, bordered box each, so one theme ends before
+   the next starts. Its title sits on a tinted band; each quoted comment is a
+   full-width ruled line (platform logo, comment, link out); the possible
+   answer is the box's tinted foot. */
+.csp-rs-prose:not(#_) .csp-rs-fold > .cs-adc-fold__body:has(> .cs-adc-themes) {
+  padding: 0 18px;
+}
+
 .csp-rs-prose:not(#_) .cs-adc-themes {
+  display: grid;
   gap: 12px;
-  padding: 4px 0 12px;
+  padding: 4px 0 18px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-theme {
+  overflow: hidden;
   border: 1px solid rgba(var(--csp-ink-rgb), 0.1);
   border-radius: 14px;
   background: var(--csp-surface);
 }
 
 .csp-rs-prose:not(#_) .cs-adc-theme__head {
-  padding: 13px 16px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 10px;
+  padding: 12px 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__num {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--csp-accent);
+  background: var(--csp-accent-soft);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-theme__head h5 {
+  min-width: 0;
+  flex: 1 1 240px;
+  margin: 0;
   color: var(--csp-ink);
   font-size: 14px;
   font-weight: 700;
-  line-height: 21px;
+  line-height: 22px;
   letter-spacing: -0.01em;
 }
 
+.csp-rs-prose:not(#_) .cs-adc-theme__head .cs-research-tags {
+  flex-shrink: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__quotes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .csp-rs-prose:not(#_) .cs-adc-theme__quotes > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   padding: 12px 16px;
   border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
 }
 
+.csp-rs-prose:not(#_) .cs-adc-theme__platform {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 .csp-rs-prose:not(#_) .cs-adc-theme__quotes blockquote {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
   color: var(--csp-ink);
   font-size: 13.5px;
   line-height: 1.55;
 }
 
-.csp-rs-prose:not(#_) .cs-adc-theme__source {
+.csp-rs-prose:not(#_) .cs-adc-theme__link {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: -3px -6px -3px 0;
+  border-radius: 8px;
   color: var(--csp-ink-45);
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
-.csp-rs-prose:not(#_) a.cs-adc-theme__source:hover {
+.csp-rs-prose:not(#_) .cs-adc-theme__link:hover {
+  color: var(--csp-ink);
   background: rgba(var(--csp-ink-rgb), 0.06);
 }
 
+.csp-rs-prose:not(#_) .cs-adc-theme__link svg {
+  width: 15px;
+  height: 15px;
+}
+
 .csp-rs-prose:not(#_) .cs-adc-theme__answer {
+  display: grid;
   gap: 5px;
   padding: 13px 16px 14px;
-  border-top: 0;
   color: #33264f;
   background: var(--csp-accent-soft);
   font-size: 13.5px;
+  line-height: 1.55;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-theme__answer > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--csp-accent);
   font-size: 12.5px;
   font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__answer > span svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__answer p {
+  margin: 0;
 }
 
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
