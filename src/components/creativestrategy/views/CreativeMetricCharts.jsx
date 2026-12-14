@@ -9,9 +9,7 @@ import PropTypes from "prop-types";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 // Renamed: recharts has its own Tooltip (the hover card over the bars).
-import { Tooltip as UiTooltip, TooltipContent as UiTooltipContent, TooltipProvider, TooltipTrigger as UiTooltipTrigger } from "@/components/ui/tooltip";
-import { fitLabel, measureText } from "../chart-labels";
-import { KPI_LABEL, formatKpi, useKpi } from "../kpi";
+import { Tooltip as UiTooltip, TooltipContent as UiTooltipContent, TooltipProvider, TooltipTrigger as UiTooltipTrigger } from "@/components/ui/tooltip";import { KPI_LABEL, formatKpi, useKpi } from "../kpi";
 import { usePaperLook } from "../theme";
 import { PaperSection } from "../paper/parts";
 import { CHART_AXES, DEFAULT_CHART_AXIS, buildMetricGroups, cpaDelta, money } from "../strategy-map";
@@ -24,6 +22,60 @@ const GRID = "#e7e5e4";
 
 const pct = (v, digits = 1) => (v == null ? "—" : `${(v * 100).toFixed(digits)}%`);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// ── Fitting a column label into its column ──────────────────────────────────
+
+const ELLIPSIS = "…";
+
+/** `text` cut to fit `maxWidth`, ending in "…" when anything was dropped. */
+function ellipsize(text, maxWidth, measure) {
+  if (measure(text) <= maxWidth) return text;
+  let kept = text;
+  while (kept.length > 1 && measure(`${kept.trimEnd()}${ELLIPSIS}`) > maxWidth) kept = kept.slice(0, -1);
+  return `${kept.trimEnd()}${ELLIPSIS}`;
+}
+
+/**
+ * { lines, cut }: the label wrapped to at most `maxLines` lines of
+ * `maxWidth` pixels, "…" where it still doesn't fit, and whether any of it
+ * was cut (so the full name can be offered on hover).
+ */
+function fitLabel(text, maxWidth, measure, maxLines = 2) {
+  // A line can break at a space or right after a hyphen ("Face-to-|camera").
+  const words = String(text ?? "").trim().split(/\s+/).filter(Boolean).flatMap((w) => w.split(/(?<=-)(?=.)/));
+  const join = (parts) => parts.reduce((s, part, i) => (i === 0 ? part : s.endsWith("-") ? s + part : `${s} ${part}`), "");
+  const lines = [];
+  let rest = words;
+  // Greedy: each line takes as many words as fit (always at least one).
+  while (rest.length && lines.length < maxLines) {
+    let n = 1;
+    while (n < rest.length && measure(join(rest.slice(0, n + 1))) <= maxWidth) n++;
+    // One word too wide for a line ends the label there ("Headlin…"), rather
+    // than leaving a cut word above the rest ("Headlin…" / "led").
+    if (measure(join(rest.slice(0, n))) > maxWidth) n = rest.length;
+    lines.push(join(rest.slice(0, n)));
+    rest = rest.slice(n);
+  }
+  // Words left over join the last line, which is then cut to fit with "…".
+  if (rest.length) lines[lines.length - 1] = join([lines[lines.length - 1], ...rest]);
+  const fitted = lines.map((line) => ellipsize(line, maxWidth, measure));
+  return { lines: fitted, cut: fitted.some((line, i) => line !== lines[i]) };
+}
+
+let canvas = null;
+const widths = new Map();
+/** Rendered width of `text` in the page's font at `fontSize` px (cached). */
+function measureText(text, fontSize) {
+  const key = `${fontSize}|${text}`;
+  if (widths.has(key)) return widths.get(key);
+  canvas ??= document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return text.length * fontSize * 0.58;
+  ctx.font = `${fontSize}px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
+  const width = ctx.measureText(text).width;
+  widths.set(key, width);
+  return width;
+}
 
 const TICK_FONT = 10.5;
 const TICK_LINE = 12;
