@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 import GiftIcon from "@/assets/gift.webp"
@@ -141,9 +141,7 @@ export default function BillingSettings({ platform = "meta" }) {
     const [cancelCompetitorText, setCancelCompetitorText] = useState("")
     // Height of the reasons list locked on open, so expanding details scrolls inside it instead of growing the popup
     const [reasonsListHeight, setReasonsListHeight] = useState(null)
-    const measureReasonsList = useCallback((node) => {
-        if (node) setReasonsListHeight((height) => height ?? node.offsetHeight)
-    }, [])
+    const reasonsListRef = useRef(null)
     const [submittingCancel, setSubmittingCancel] = useState(false)
     const [showPlanSelector, setShowPlanSelector] = useState(false)
     const [showChangePlanDialog, setShowChangePlanDialog] = useState(false)
@@ -359,8 +357,20 @@ export default function BillingSettings({ platform = "meta" }) {
         setCancelPriceText("")
         setCancelCompetitors([])
         setCancelCompetitorText("")
-        setReasonsListHeight(null)
     }
+
+    // Re-measure on every open from the reason rows alone, so an answer box left open (or still closing)
+    // can't inflate the lock. Waits a frame because the dialog portal mounts its content after this effect.
+    useEffect(() => {
+        if (!showCancelDialog) return
+        const frame = requestAnimationFrame(() => {
+            const rows = [...(reasonsListRef.current?.children || [])]
+            if (!rows.length) return
+            const gap = rows.length > 1 ? parseFloat(getComputedStyle(rows[1]).marginTop) || 0 : 0
+            setReasonsListHeight(rows.reduce((sum, row) => sum + (row.firstElementChild?.offsetHeight || 0), 0) + gap * (rows.length - 1))
+        })
+        return () => cancelAnimationFrame(frame)
+    }, [showCancelDialog])
 
     const toggleCancelCompetitor = (competitor) => {
         setCancelCompetitors((prev) => (
@@ -865,11 +875,10 @@ export default function BillingSettings({ platform = "meta" }) {
                     </DialogHeader>
 
                     <ScrollArea
-                        ref={measureReasonsList}
                         style={reasonsListHeight ? { height: reasonsListHeight } : undefined}
                         className="-mx-1"
                     >
-                        <div className="space-y-1.5 px-1">
+                        <div ref={reasonsListRef} className="space-y-1.5 px-1">
                             {CANCEL_REASONS.map((reason) => (
                                 <div key={reason.id}>
                                     <label
@@ -981,7 +990,10 @@ export default function BillingSettings({ platform = "meta" }) {
                         <div className="flex w-full gap-2">
                             <Button
                                 variant="outline"
-                                onClick={() => setShowCancelDialog(false)}
+                                onClick={() => {
+                                    setShowCancelDialog(false)
+                                    resetCancelForm()
+                                }}
                                 disabled={submittingCancel}
                                 className="h-11 flex-1 rounded-2xl"
                             >

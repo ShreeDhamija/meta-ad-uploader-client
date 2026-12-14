@@ -50,7 +50,7 @@ export function UtmTemplateManagerDropdown({ templates, activeIndex, onSelect, o
                     role="combobox"
                     aria-expanded={open}
                     aria-label="UTM template"
-                    className="h-9 min-w-0 justify-between rounded-2xl border border-gray-300 bg-white px-3 shadow hover:bg-white"
+                    className="h-9 w-full min-w-0 justify-between rounded-2xl border border-gray-300 bg-white px-3 shadow hover:bg-white"
                 >
                     <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate">{active?.name?.trim() || "Untitled template"}</span>
@@ -80,17 +80,19 @@ export function UtmTemplateManagerDropdown({ templates, activeIndex, onSelect, o
                                 {template.isDefault ? (
                                     <DefaultBadge />
                                 ) : (
-                                    <button
+                                    <Button
                                         type="button"
-                                        className={ROW_ACTION}
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 shrink-0 whitespace-nowrap rounded-xl border-gray-200 bg-white px-3 shadow-xs opacity-0 transition-opacity hover:bg-gray-50 group-hover:opacity-100"
                                         onClick={(event) => {
                                             event.stopPropagation()
                                             event.preventDefault()
                                             onSetDefault(index)
                                         }}
                                     >
-                                        Set as default
-                                    </button>
+                                        Set as Default
+                                    </Button>
                                 )}
                                 {templates.length > 1 && (
                                     <button

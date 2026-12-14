@@ -143,9 +143,29 @@ function LinkParameters({ links, setLinks, utmTemplates, setUtmTemplates, select
         setDraftUtmTemplates(prev => prev.map((template, i) => i === activeUtmTemplateIndex ? { ...template, name } : template));
     }, [activeUtmTemplateIndex]);
 
+    // The default applies to the account settings right away (no Save in this popup); the page's Save still persists it.
+    // savedIndex links a draft to its saved template; a new template made default is added to the settings as it is.
     const handleSetDefaultUtmTemplate = useCallback((index) => {
-        setDraftUtmTemplates(prev => prev.map((template, i) => ({ ...template, isDefault: i === index })));
-    }, []);
+        const target = draftUtmTemplates[index];
+        if (!target) return;
+        const name = target.name.trim();
+        let savedIndex = target.savedIndex;
+        if (savedIndex === undefined) {
+            if (!name) {
+                toast.error("Name this template before making it the default");
+                return;
+            }
+            if (utmTemplates.some(template => template.name.toLowerCase() === name.toLowerCase())) {
+                toast.error("A UTM template with this name already exists");
+                return;
+            }
+            savedIndex = utmTemplates.length;
+            setUtmTemplates([...utmTemplates.map(template => ({ ...template, isDefault: false })), { name, pairs: target.pairs, isDefault: true }]);
+        } else {
+            setUtmTemplates(utmTemplates.map((template, i) => ({ ...template, isDefault: i === savedIndex })));
+        }
+        setDraftUtmTemplates(prev => prev.map((template, i) => ({ ...template, isDefault: i === index, ...(i === index ? { savedIndex } : {}) })));
+    }, [draftUtmTemplates, utmTemplates, setUtmTemplates]);
 
     const handleDeleteUtmTemplate = useCallback((index) => {
         setDraftUtmTemplates(prev => {
@@ -340,7 +360,7 @@ function LinkParameters({ links, setLinks, utmTemplates, setUtmTemplates, select
 
         // Copy current real settings to draft, starting on the default template
         const drafts = utmTemplates.length > 0
-            ? utmTemplates.map(template => ({ ...template, pairs: [...template.pairs] }))
+            ? utmTemplates.map((template, savedIndex) => ({ ...template, pairs: [...template.pairs], savedIndex }))
             : [{ name: DEFAULT_UTM_TEMPLATE_NAME, pairs: [], isDefault: true }];
         const defaultIndex = Math.max(0, drafts.findIndex(template => template.isDefault));
         const currentPairs = drafts[defaultIndex].pairs;
@@ -411,7 +431,7 @@ function LinkParameters({ links, setLinks, utmTemplates, setUtmTemplates, select
         }
         // A single set with no parameters means no UTMs, as before templates existed
         const isEmpty = named.length === 1 && !named[0].pairs.some(pair => pair.key?.trim());
-        setUtmTemplates(isEmpty ? [] : named.map(template => ({ ...template, name: template.name || DEFAULT_UTM_TEMPLATE_NAME })));
+        setUtmTemplates(isEmpty ? [] : named.map(template => ({ name: template.name || DEFAULT_UTM_TEMPLATE_NAME, pairs: template.pairs, isDefault: template.isDefault })));
         setShowUtmSetupModal(false);
     }, [draftUtmTemplates, setUtmTemplates]);
 
@@ -830,8 +850,8 @@ function LinkParameters({ links, setLinks, utmTemplates, setUtmTemplates, select
                         <div className="p-6 overflow-y-auto">
                             {/* Template picker + name, once there is more than one UTM template */}
                             {hasUtmTemplates && (
-                                <div className="mb-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 items-end">
-                                    <div className="space-y-1 min-w-0">
+                                <div className="mb-4 space-y-3">
+                                    <div className="space-y-1 flex flex-col">
                                         <label className="text-xs font-semibold text-gray-600 block">UTM Template</label>
                                         <UtmTemplateManagerDropdown
                                             templates={draftUtmTemplates}
@@ -842,7 +862,7 @@ function LinkParameters({ links, setLinks, utmTemplates, setUtmTemplates, select
                                             onAddNew={handleAddUtmTemplate}
                                         />
                                     </div>
-                                    <div className="space-y-1 min-w-0">
+                                    <div className="space-y-1">
                                         <label htmlFor="utm-template-name" className="text-xs font-semibold text-gray-600 block">Template Name</label>
                                         <Input
                                             id="utm-template-name"
