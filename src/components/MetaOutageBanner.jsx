@@ -8,8 +8,9 @@ export default function MetaOutageBanner() {
       role="alert"
       className="w-full shrink-0 bg-red-600 px-4 py-2 text-center text-sm font-medium text-white"
     >
-      Meta’s API is currently experiencing an outage, so campaigns and ad sets won’t load right now.
-      We’re constantly checking for updates and will restore everything as soon as Meta is back.
+      Meta is currently facing an outage, so campaigns and ad sets aren’t loading right now.
+      Ads Manager, Instagram, WhatsApp etc. are down as well. The app will start working
+      automatically as soon as Meta pushes a fix.
     </div>
   );
 }
