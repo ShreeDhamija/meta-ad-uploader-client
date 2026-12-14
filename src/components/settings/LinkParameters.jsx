@@ -18,6 +18,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import LinkIcon from '@/assets/icons/link.svg?react';
+import { DEFAULT_UTM_TEMPLATE_NAME, getDefaultUtmPairs } from "@/lib/utmTemplates";
+import { UtmTemplateManagerDropdown } from "@/components/UtmTemplatePicker";
 
 // Move constants outside component
 const VALUE_SUGGESTIONS = ["facebook", "paid", "{{campaign.id}}", "{{adset.id}}", "{{ad.id}}", "{{campaign.name}}", "{{adset.name}}", "{{ad.name}}", "{{placement}}", "{{site_source_name}}"];
@@ -49,7 +51,7 @@ const mergeUniqueLinks = (...groups) => {
     return merged;
 };
 
-function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAccount, displayLinks, setDisplayLinks }) {
+function LinkParameters({ links, setLinks, utmTemplates, setUtmTemplates, selectedAdAccount, displayLinks, setDisplayLinks }) {
     const [inputValue, setInputValue] = useState("")
     const [openIndex, setOpenIndex] = useState(null)
     // Anchor rect for the suggestions dropdown. Rendered in a portal (position: fixed)
@@ -68,6 +70,7 @@ function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAcco
     const [isLoadingMoreLinks, setIsLoadingMoreLinks] = useState(false)
     const [isFetchingUtms, setIsFetchingUtms] = useState(false)
     const [utmFetchError, setUtmFetchError] = useState(false)
+    const [showUtmFetchNotice, setShowUtmFetchNotice] = useState(false)
 
     // Link Management States
     const [showAddForm, setShowAddForm] = useState(false)
@@ -79,14 +82,24 @@ function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAcco
     const [linkDropdownOpen, setLinkDropdownOpen] = useState(false)
     const [rawUtmString, setRawUtmString] = useState("");
     const [selectedLinkIndex, setSelectedLinkIndex] = useState(null)
-    const [tempUtmPairs, setTempUtmPairs] = useState([]);
+    // Draft of every UTM template while the setup popup is open; the active one is being edited.
+    const [draftUtmTemplates, setDraftUtmTemplates] = useState([]);
+    const [activeUtmTemplateIndex, setActiveUtmTemplateIndex] = useState(0);
+    const tempUtmPairs = draftUtmTemplates[activeUtmTemplateIndex]?.pairs || [];
+    const setTempUtmPairs = useCallback((next) => {
+        setDraftUtmTemplates(prev => prev.map((template, i) => i === activeUtmTemplateIndex
+            ? { ...template, pairs: typeof next === "function" ? next(template.pairs) : next }
+            : template));
+    }, [activeUtmTemplateIndex]);
+    const utmPairs = getDefaultUtmPairs(utmTemplates);
+    const hasUtmTemplates = draftUtmTemplates.length > 1;
     const enableDisplayLink = displayLinks.length > 0;
     // 2. TEMP HANDLERS
     const handleTempPairChange = useCallback((index, field, value) => {
         setTempUtmPairs(prev => prev.map((pair, i) => i === index ? { ...pair, [field]: value } : pair))
-    }, []);
-    const handleAddTempPair = useCallback(() => setTempUtmPairs(prev => [...prev, { key: "", value: "" }]), []);
-    const handleDeleteTempPair = useCallback((index) => setTempUtmPairs(prev => prev.filter((_, i) => i !== index)), []);
+    }, [setTempUtmPairs]);
+    const handleAddTempPair = useCallback(() => setTempUtmPairs(prev => [...prev, { key: "", value: "" }]), [setTempUtmPairs]);
+    const handleDeleteTempPair = useCallback((index) => setTempUtmPairs(prev => prev.filter((_, i) => i !== index)), [setTempUtmPairs]);
 
 
     // Show add form when no links exist
@@ -115,20 +128,34 @@ function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAcco
     }, [links, selectedLinkIndex]);
 
 
-    // --- Handlers: UTM Pairs ---
-    const handlePairChange = useCallback((index, field, value) => {
-        setUtmPairs(prev => prev.map((pair, i) =>
-            i === index ? { ...pair, [field]: value } : pair
-        ))
-    }, [setUtmPairs])
+    // --- Handlers: UTM Templates ---
+    const handleAddUtmTemplate = useCallback(() => {
+        const names = new Set(draftUtmTemplates.map(template => template.name.trim().toLowerCase()));
+        let number = draftUtmTemplates.length + 1;
+        while (names.has(`template ${number}`)) number += 1;
+        setDraftUtmTemplates([...draftUtmTemplates, { name: `Template ${number}`, pairs: DEFAULT_PREFILL_PAIRS, isDefault: false }]);
+        setActiveUtmTemplateIndex(draftUtmTemplates.length);
+        setRawUtmString("");
+        setShowUtmFetchNotice(false);
+    }, [draftUtmTemplates]);
 
-    const handleAddPair = useCallback(() => {
-        setUtmPairs(prev => [...prev, { key: "", value: "" }])
-    }, [setUtmPairs])
+    const handleRenameUtmTemplate = useCallback((name) => {
+        setDraftUtmTemplates(prev => prev.map((template, i) => i === activeUtmTemplateIndex ? { ...template, name } : template));
+    }, [activeUtmTemplateIndex]);
 
-    const handleDeletePair = useCallback((index) => {
-        setUtmPairs(prev => prev.filter((_, i) => i !== index))
-    }, [setUtmPairs])
+    const handleSetDefaultUtmTemplate = useCallback((index) => {
+        setDraftUtmTemplates(prev => prev.map((template, i) => ({ ...template, isDefault: i === index })));
+    }, []);
+
+    const handleDeleteUtmTemplate = useCallback((index) => {
+        setDraftUtmTemplates(prev => {
+            if (prev.length <= 1) return prev;
+            const next = prev.filter((_, i) => i !== index);
+            if (prev[index].isDefault) next[0] = { ...next[0], isDefault: true };
+            return next;
+        });
+        setActiveUtmTemplateIndex(current => (current === index ? 0 : current > index ? current - 1 : current));
+    }, []);
 
 
     // --- Handlers: Link Management ---
@@ -308,29 +335,43 @@ function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAcco
         if (!selectedAdAccount) return;
 
         setShowUtmSetupModal(true);
-        setIsFetchingUtms(true);
         setUtmFetchError(false); // Reset error state on open
+        setRawUtmString("");
 
-        // Copy current real settings to draft
-        let currentPairs = utmPairs.length > 0 ? [...utmPairs] : [];
-        setTempUtmPairs(currentPairs);
+        // Copy current real settings to draft, starting on the default template
+        const drafts = utmTemplates.length > 0
+            ? utmTemplates.map(template => ({ ...template, pairs: [...template.pairs] }))
+            : [{ name: DEFAULT_UTM_TEMPLATE_NAME, pairs: [], isDefault: true }];
+        const defaultIndex = Math.max(0, drafts.findIndex(template => template.isDefault));
+        const currentPairs = drafts[defaultIndex].pairs;
+        setDraftUtmTemplates(drafts);
+        setActiveUtmTemplateIndex(defaultIndex);
+        const setDefaultDraftPairs = (pairs) => setDraftUtmTemplates(prev => prev.map((template, i) => i === defaultIndex ? { ...template, pairs } : template));
+
+        // With several templates the user's saved ones stay as they are; recent-ad UTMs only seed a single set.
+        if (drafts.length > 1) {
+            setShowUtmFetchNotice(false);
+            return;
+        }
+        setShowUtmFetchNotice(true);
+        setIsFetchingUtms(true);
 
         try {
             const res = await fetch(`${API_BASE_URL}/auth/fetch-recent-utms?adAccountId=${selectedAdAccount}`, { credentials: "include" });
             const data = await res.json();
 
             if (data.pairs && data.pairs.length > 0) {
-                setTempUtmPairs(data.pairs); // Update Draft
+                setDefaultDraftPairs(data.pairs); // Update Draft
             } else if (currentPairs.length === 0) {
-                setTempUtmPairs(DEFAULT_PREFILL_PAIRS); // Suggest Defaults in Draft
+                setDefaultDraftPairs(DEFAULT_PREFILL_PAIRS); // Suggest Defaults in Draft
                 setUtmFetchError(true);
             }
         } catch (err) {
-            if (currentPairs.length === 0) setTempUtmPairs(DEFAULT_PREFILL_PAIRS);
+            if (currentPairs.length === 0) setDefaultDraftPairs(DEFAULT_PREFILL_PAIRS);
         } finally {
             setIsFetchingUtms(false);
         }
-    }, [selectedAdAccount, utmPairs]);
+    }, [selectedAdAccount, utmTemplates]);
 
     const handleExtractUtms = useCallback(() => {
         if (!rawUtmString.trim()) return;
@@ -356,9 +397,23 @@ function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAcco
     }, [rawUtmString, setTempUtmPairs]); // Update dependency here as well
 
     const handleSaveUtms = useCallback(() => {
-        setUtmPairs(tempUtmPairs);
+        const named = draftUtmTemplates.map(template => ({ ...template, name: template.name.trim() }));
+        if (named.length > 1) {
+            if (named.some(template => !template.name)) {
+                toast.error("Give every UTM template a name");
+                return;
+            }
+            const names = named.map(template => template.name.toLowerCase());
+            if (new Set(names).size !== names.length) {
+                toast.error("UTM template names must be different");
+                return;
+            }
+        }
+        // A single set with no parameters means no UTMs, as before templates existed
+        const isEmpty = named.length === 1 && !named[0].pairs.some(pair => pair.key?.trim());
+        setUtmTemplates(isEmpty ? [] : named.map(template => ({ ...template, name: template.name || DEFAULT_UTM_TEMPLATE_NAME })));
         setShowUtmSetupModal(false);
-    }, [tempUtmPairs, setUtmPairs]);
+    }, [draftUtmTemplates, setUtmTemplates]);
 
 
 
@@ -569,7 +624,7 @@ function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAcco
                 {/* Show summary if pairs exist, otherwise just button */}
                 {utmPairs.length > 0 && (
                     <div className="mb-3">
-                        <p className="text-xs font-semibold mb-1 text-zinc-700">Saved UTMs</p>
+                        <p className="text-xs font-semibold mb-1 text-zinc-700">{utmTemplates.length > 1 ? "Default UTMs" : "Saved UTMs"}</p>
                         <div className="flex flex-wrap gap-2">
                             {utmPairs.map((pair, i) => (
                                 pair.key && <span key={i} className="text-xs bg-gray-200 px-2 py-1 rounded-md text-gray-600">
@@ -751,18 +806,56 @@ function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAcco
                                 <h3 className="text-lg font-semibold">Configure UTMs</h3>
                                 <p className="text-xs text-gray-500 mt-1">Manage your URL tracking parameters.</p>
                             </div>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="rounded-full hover:bg-gray-100"
-                                onClick={() => setShowUtmSetupModal(false)}
-                            >
-                                <X className="w-5 h-5" />
-                            </Button>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    type="button"
+                                    onClick={handleAddUtmTemplate}
+                                    className="h-9 rounded-xl bg-zinc-800 px-3 text-xs text-white hover:bg-zinc-900"
+                                >
+                                    <Plus className="h-4 w-4" />
+                                    New Template
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="rounded-full hover:bg-gray-100"
+                                    onClick={() => setShowUtmSetupModal(false)}
+                                >
+                                    <X className="w-5 h-5" />
+                                </Button>
+                            </div>
                         </div>
 
                         {/* Content */}
                         <div className="p-6 overflow-y-auto">
+                            {/* Template picker + name, once there is more than one UTM template */}
+                            {hasUtmTemplates && (
+                                <div className="mb-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 items-end">
+                                    <div className="space-y-1 min-w-0">
+                                        <label className="text-xs font-semibold text-gray-600 block">UTM Template</label>
+                                        <UtmTemplateManagerDropdown
+                                            templates={draftUtmTemplates}
+                                            activeIndex={activeUtmTemplateIndex}
+                                            onSelect={(index) => { setActiveUtmTemplateIndex(index); setRawUtmString(""); }}
+                                            onSetDefault={handleSetDefaultUtmTemplate}
+                                            onDelete={handleDeleteUtmTemplate}
+                                            onAddNew={handleAddUtmTemplate}
+                                        />
+                                    </div>
+                                    <div className="space-y-1 min-w-0">
+                                        <label htmlFor="utm-template-name" className="text-xs font-semibold text-gray-600 block">Template Name</label>
+                                        <Input
+                                            id="utm-template-name"
+                                            placeholder="e.g. Default"
+                                            maxLength={100}
+                                            value={draftUtmTemplates[activeUtmTemplateIndex]?.name || ""}
+                                            onChange={(e) => handleRenameUtmTemplate(e.target.value)}
+                                            className="h-9 rounded-2xl border-gray-300 bg-white shadow"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Extract Section */}
                             <div className="mb-6 bg-gray-50 p-4 rounded-xl border border-gray-100">
                                 <label className="text-xs font-semibold text-gray-600 block mb-2">Extract from String</label>
@@ -792,14 +885,14 @@ function LinkParameters({ links, setLinks, utmPairs, setUtmPairs, selectedAdAcco
                             ) : (
                                 <>
                                     {/* Requirement 5: No UTMs found label */}
-                                    {!utmFetchError && (
+                                    {showUtmFetchNotice && !utmFetchError && (
                                         <div className="mb-4 p-3 bg-green-50 text-green-800 text-xs rounded-xl border border-green-100">
                                             We found these UTMs from your recent ads.
                                         </div>
                                     )}
 
                                     {/* Error/Default Label */}
-                                    {utmFetchError && (
+                                    {showUtmFetchNotice && utmFetchError && (
                                         <div className="mb-4 p-3 bg-blue-50 text-blue-800 text-xs rounded-xl border border-blue-100">
                                             No recent UTMs found on Ad Account. Showing suggested default values.
                                         </div>

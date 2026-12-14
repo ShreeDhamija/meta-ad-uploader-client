@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { normalizeUtmTemplates } from "@/lib/utmTemplates";
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.withblip.com';
 
 export default function useAdAccountSettings(adAccountId) {
@@ -92,6 +93,7 @@ export default function useAdAccountSettings(adAccountId) {
                         defaultCTA: "LEARN_MORE",
                         displayLinks: [],
                         defaultUTMs: [],
+                        utmTemplates: [],
                         copyTemplates: {},
                         defaultTemplateName: "",
                         creativeEnhancements: { siteExtensions: false, siteLinks: [] },
@@ -140,6 +142,7 @@ export default function useAdAccountSettings(adAccountId) {
                         templateLinkSync: s.templateLinkSync || { enabled: false, pairs: [] },
                         defaultCTA: s.defaultCTA || "LEARN_MORE",
                         defaultUTMs: Array.isArray(s.defaultUTMs) ? s.defaultUTMs : [],
+                        utmTemplates: normalizeUtmTemplates(s),
                         displayLinks: Array.isArray(s.displayLinks)
                             ? s.displayLinks
                             : s.displayLink ? [s.displayLink] : [],
