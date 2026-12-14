@@ -1,6 +1,7 @@
 import { useAuth } from "@/lib/AuthContext"
 import { useNavigate, useLocation } from "react-router-dom"
 import { useEffect, useState } from "react"
+import MetaOutageBanner from "@/components/MetaOutageBanner"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -323,6 +324,7 @@ export default function Login() {
 
     return (
         <div className="flex h-screen w-full flex-col overflow-hidden">
+            <MetaOutageBanner />
             <div className="relative flex min-h-0 flex-1 w-full overflow-hidden">
                 {/* Left half — form */}
                 <div className="flex h-full w-full items-center justify-center overflow-y-auto bg-white px-8 py-8 md:w-1/2">
