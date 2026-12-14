@@ -18,6 +18,7 @@ import { AdMediaProvider, AdThumbImg } from "../meta-media";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import AdDetailDrawer from "./AdDetailDrawer";
 import CompetitorMatrix from "./CompetitorMatrix";
+import CreativeMetricCharts from "./CreativeMetricCharts";
 import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
 import { verdictHint } from "../strategy-map";
 import PromoPill from "../PromoPill";
@@ -343,6 +344,8 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
               </div>
             </PaperSection>
 
+            <CreativeMetricCharts map={map} month={month} />
+
             {map.potentialPersonas.length > 0 && (
               <PaperSection id="cs-ov-potential" title="Potential personas" description="Audiences Research saw signs of but didn't have enough evidence to call a persona. No ad speaks to them yet.">
                 <div className="csp-ov-potential">
@@ -409,6 +412,8 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
           </div>
         </div>
         {detailDialog}
+
+        <CreativeMetricCharts map={map} month={month} />
 
         {map.potentialPersonas.length > 0 && (
           <section className="cs-intel-panel">

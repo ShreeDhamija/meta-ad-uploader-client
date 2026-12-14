@@ -310,3 +310,109 @@ export function briefNotes({ stage, angle, format, hookStyle, theme, pattern, di
     why && `Why this matters: ${why}`,
   ].filter(Boolean).join("\n");
 }
+
+// ── Overview charts: each group of ads against the account's key metrics ────
+
+/** What the charts can group by: personas, then every map column axis. */
+export const CHART_AXES = [{ key: "persona", label: "Persona" }, ...COLUMN_AXES];
+export const DEFAULT_CHART_AXIS = "angle";
+/** Groups charted by name (biggest spend first); the rest fold into "Other". */
+export const CHART_GROUP_LIMIT = 7;
+/** A group needs this many impressions (last 30 days) before its rates are charted. */
+export const RATE_MIN_IMPRESSIONS = 1000;
+/** …and this many link clicks before its conversion rate is. */
+export const CVR_MIN_CLICKS = 30;
+
+const RECENT_KEYS = ["spend", "impressions", "linkClicks", "views3s", "thruPlays", "conversions", "value"];
+const isVideoCreative = (c) => String(c.mediaType || "").toLowerCase().includes("video");
+
+/**
+ * Rates from summed 30-day counts (never an average of per-ad rates):
+ * hook = 3-sec views ÷ video impressions, hold = ThruPlays ÷ 3-sec views
+ * (of the people the hook stopped, how many kept watching), CTR = link clicks
+ * ÷ impressions, conversion rate = conversions ÷ link clicks, CPM. Null when
+ * there is too little delivery to read.
+ */
+export function recentRates(creatives) {
+  const all = Object.fromEntries(RECENT_KEYS.map((k) => [k, 0]));
+  const video = { impressions: 0, views3s: 0, thruPlays: 0, count: 0 };
+  for (const c of creatives) {
+    const r = c.recent || {};
+    for (const k of RECENT_KEYS) all[k] += Number(r[k]) || 0;
+    if (isVideoCreative(c) && (Number(r.impressions) || 0) > 0) {
+      video.impressions += Number(r.impressions) || 0;
+      video.views3s += Number(r.views3s) || 0;
+      video.thruPlays += Number(r.thruPlays) || 0;
+      video.count += 1;
+    }
+  }
+  const enough = all.impressions >= RATE_MIN_IMPRESSIONS;
+  const videoEnough = video.impressions >= RATE_MIN_IMPRESSIONS && video.views3s > 0;
+  return {
+    ...all,
+    videoCount: video.count,
+    hookRate: videoEnough ? video.views3s / video.impressions : null,
+    holdRate: videoEnough ? video.thruPlays / video.views3s : null,
+    ctr: enough && all.linkClicks > 0 ? all.linkClicks / all.impressions : null,
+    cvr: enough && all.linkClicks >= CVR_MIN_CLICKS ? all.conversions / all.linkClicks : null,
+    cpm: enough ? (all.spend / all.impressions) * 1000 : null,
+  };
+}
+
+function chartLabel(map, axis, key) {
+  if (axis === "persona") return key === NO_PERSONA ? "No persona yet" : map.personas.find((p) => p.key === key)?.name || key;
+  if (key === NO_VALUE) return UNTAGGED[axis] || "No value";
+  if (key === OTHER_VALUE) return "Other";
+  if (axis === "stage") return STAGE_LABELS[key] || key;
+  return VALUE_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1);
+}
+
+/**
+ * The analyzed ads grouped by one tag, with each group's results and rates,
+ * for the Overview charts. Spend, conversions and the account's main metric
+ * are the map's own six-month numbers (so they agree with the grid above);
+ * hook, hold, CTR, conversion rate and CPM come from Insights' last 30 days,
+ * the only window those are stored for. On the pattern axis an ad can sit in
+ * several groups, so shares there can add up to more than 100%.
+ */
+export function buildMetricGroups(map, { axis = DEFAULT_CHART_AXIS, month = null, kpi = "cpa" } = {}) {
+  const creatives = inMonth(map, month);
+  const rules = verdictRules(map.totals, kpi);
+  const valuesOf = axis === "persona"
+    ? (c) => [c.personaKey || NO_PERSONA]
+    : (() => { const kept = keptValues(creatives, axis); return (c) => columnValues(c, axis, kept); })();
+
+  const byKey = new Map();
+  for (const c of creatives) for (const key of valuesOf(c)) byKey.set(key, [...(byKey.get(key) || []), c]);
+  const spendOf = (list) => list.reduce((s, c) => s + (c.spend || 0), 0);
+  const named = [...byKey].filter(([k]) => k !== NO_VALUE && k !== NO_PERSONA && k !== OTHER_VALUE)
+    .sort((a, b) => spendOf(b[1]) - spendOf(a[1]) || a[0].localeCompare(b[0]));
+  const shown = named.slice(0, CHART_GROUP_LIMIT);
+  const folded = [...named.slice(CHART_GROUP_LIMIT), ...(byKey.has(OTHER_VALUE) ? [[OTHER_VALUE, byKey.get(OTHER_VALUE)]] : [])];
+  const groupsIn = [...shown];
+  if (folded.length) groupsIn.push([OTHER_VALUE, [...new Set(folded.flatMap(([, list]) => list))]]);
+  // NO_VALUE and NO_PERSONA are the same key: the ads with nothing to group on close the list.
+  if (byKey.has(NO_VALUE)) groupsIn.push([NO_VALUE, byKey.get(NO_VALUE)]);
+
+  const total = summarize(creatives, kpi);
+  const result = (s) => (kpi === "roas" ? s.value : s.conversions);
+  const totalResult = result(total);
+  const groups = groupsIn.map(([key, list]) => {
+    const stats = summarize(list, kpi);
+    return {
+      key,
+      label: key === OTHER_VALUE && folded.length ? `Other (${folded.length})` : chartLabel(map, axis, key),
+      folded: key === OTHER_VALUE ? folded.map(([k]) => chartLabel(map, axis, k)) : [],
+      isRest: key === OTHER_VALUE || key === NO_VALUE || key === NO_PERSONA,
+      count: list.length,
+      ads: list.reduce((s, c) => s + (c.adIds?.length || 1), 0),
+      winners: list.filter((c) => c.batch?.isWinner).length,
+      stats,
+      verdict: verdictOf(stats, rules),
+      spendShare: total.spend > 0 ? stats.spend / total.spend : 0,
+      resultShare: totalResult > 0 ? result(stats) / totalResult : 0,
+      recent: recentRates(list),
+    };
+  });
+  return { groups, total, rules, average: recentRates(creatives), creatives: creatives.length };
+}
