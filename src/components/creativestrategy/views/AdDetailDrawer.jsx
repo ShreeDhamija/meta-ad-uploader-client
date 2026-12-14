@@ -450,7 +450,7 @@ function AdDrawerActions({ ad, productId }) {
         track(jobId, { kind: "generate_brief", productId, label: "Video brief from an ad" });
         toast.success("Writing a video brief from this ad. It'll be in Generate → Briefs.");
       } else {
-        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", brandExampleAdIds: [ad.id], variationCount: 2 });
+        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", brandExampleAdIds: [ad.id], variationCount: 2, referenceRole: "recreate" });
         track(jobId, { kind: "generate_ad", productId });
         toast.success("Making 2 statics with this ad as the layout reference. They'll be in Generate → Statics.");
       }

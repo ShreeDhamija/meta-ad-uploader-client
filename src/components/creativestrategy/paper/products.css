@@ -1934,3 +1934,84 @@ button.csp-pr-bigswatch.is-add {
   gap: 10px;
   padding-top: 4px;
 }
+
+/* ── Add Product: photos and packaging screen (ProductVisualsFields) ───────
+   Used by both looks, so every colour has a fallback outside the paper look. */
+.csp-pv-reuse {
+  border-radius: 16px;
+  background: var(--csp-wash, #f7f7f5);
+}
+
+.csp-pv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+  padding: 8px;
+}
+
+.csp-pv-tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+
+.csp-pv-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.csp-pv-tile.is-picked {
+  border-color: var(--csp-accent, #2563eb);
+}
+
+div.csp-pv-tile {
+  cursor: default;
+}
+
+.csp-pv-tile__name {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  padding: 2px 6px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-pv-tile__check,
+.csp-pv-tile__remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--csp-accent, #2563eb);
+}
+
+.csp-pv-tile__remove {
+  background: rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+
+.csp-pv-tile__check svg,
+.csp-pv-tile__remove svg {
+  width: 14px;
+  height: 14px;
+}

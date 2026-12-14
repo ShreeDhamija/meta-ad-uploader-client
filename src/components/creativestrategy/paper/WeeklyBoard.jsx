@@ -5,7 +5,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  CircleCheck, CircleX, Cpu, HelpCircle, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
+  CircleCheck, CircleX, Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
 } from "../icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,6 +18,7 @@ import { FilterChips, PaperEmpty } from "./parts";
 import { FilterDropdown } from "../views/CompetitorAds";
 import "./inspiration.css";
 import PaperConceptCard from "./ConceptCard";
+import PaperGuide from "./Guide";
 import { PRODUCTION_NOTES, STATUSES, UGC_FILTER } from "../views/weekly-parts";
 import "./weekly.css";
 
@@ -327,23 +328,24 @@ export default function WeeklyBoard({ board }) {
  */
 function ReviewGuide() {
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button type="button" className="csp-pick csp-wk-pick is-filters" aria-label="How reviewing concepts works">
-          <span><HelpCircle />Guide</span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-pop csp-wk-guide">
-        <p className="csp-subhead">How reviewing works</p>
-        <p>Before each Monday run, the strategist reads every concept from the last 4 weeks and what you did with it.</p>
-        <dl>
-          <div><dt><CircleCheck className="is-good" aria-hidden="true" />Approve</dt><dd>Marks it as going into production. It won't be suggested again.</dd></div>
-          <div><dt><CircleX className="is-bad" aria-hidden="true" />Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
-          <div><dt>Leave it</dt><dd>It stays in To review. After 4 weeks it moves to Archived on its own, which the strategist reads as passed on, not rejected.</dd></div>
-        </dl>
-        <p className="csp-wk-pop__foot">Approving doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a concept back in To review.</p>
-      </PopoverContent>
-    </Popover>
+    <PaperGuide label="How reviewing concepts works" title="How reviewing works" className="csp-wk-pick">
+      <p>Before each Monday run, the strategist reads every concept from the last 4 weeks and what you did with it.</p>
+      <dl>
+        <div><dt><CircleCheck className="is-good" aria-hidden="true" />Approve</dt><dd>Marks it as going into production. It won't be suggested again.</dd></div>
+        <div><dt><CircleX className="is-bad" aria-hidden="true" />Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
+        <div><dt>Leave it</dt><dd>It stays in To review. After 4 weeks it moves to Archived on its own, which the strategist reads as passed on, not rejected.</dd></div>
+      </dl>
+      <p className="csp-guide__foot">Approving doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a concept back in To review.</p>
+
+      <p className="csp-guide__section">Concepts built on your ads</p>
+      <p>Each of these starts from one of your ads that is already running, and names it.</p>
+      <dl>
+        <div><dt>Iteration</dt><dd>Changes one thing on a strong ad, such as the hook, the opening shot or the offer, and keeps the rest. The safest bet, and usually an edit of footage you already have.</dd></div>
+        <div><dt>Format flip</dt><dd>Remakes a winning ad in another format with the same angle and audience: a video becomes a static, or a static becomes a video.</dd></div>
+        <div><dt>Big swing</dt><dd>Rewrites most of a winning ad that has stopped improving, keeping only the one thing that made it work, such as its story arc or hook shape. Riskier, with more upside.</dd></div>
+      </dl>
+      <p className="csp-guide__foot">Inspired and net-new concepts sit under Fresh concepts to test: they have no ad of yours behind them.</p>
+    </PaperGuide>
   );
 }
 

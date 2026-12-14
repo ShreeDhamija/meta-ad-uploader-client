@@ -5,7 +5,7 @@
 // Meta ad account (the same store Settings → Copy Templates reads).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Archive, BookOpen, Box, Check, ChevronDown, Copy, Cpu, FilePlus2, Loader2, RotateCcw, Sparkles, X } from "../icons";
+import { BookOpen, Box, Check, ChevronDown, CircleCheck, CircleX, Copy, Cpu, FilePlus2, Loader2, RotateCcw, Sparkles, X } from "../icons";
 import { CheckCircleSolid } from "@mynaui/icons-react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
@@ -26,6 +26,8 @@ import { usePaperLook } from "../theme";
 import { PaperEmpty, PaperFacts } from "../paper/parts";
 import { RunByNote } from "../run-by";
 import { FactWarnings } from "../FactWarnings";
+import PaperGuide from "../paper/Guide";
+import LibraryGenerateDialog from "./LibraryGenerateDialog";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://api.withblip.com";
 
@@ -48,10 +50,11 @@ const GENERATE_OPTIONS = [
 const STATUS_FILTERS = [
   { key: "all", label: "All" },
   { key: "approved", label: "Approved" },
-  { key: "archived", label: "Archived" },
+  // Stored as "archived"; shown as Dismissed, the same word Weekly Strategy uses for an explicit no.
+  { key: "archived", label: "Dismissed" },
 ];
 
-const STATUS_LABELS = { approved: "Approved", archived: "Archived" };
+const STATUS_LABELS = { approved: "Approved", archived: "Dismissed" };
 
 // Copy Templates hold up to 5 of each (same cap as Top Ad Copy → template).
 const MAX_PER_TYPE = 5;
@@ -161,14 +164,37 @@ export default function LibraryView({ ctx }) {
 
   const generateOption = GENERATE_OPTIONS.find((option) => option.key === generateKey) || GENERATE_OPTIONS[0];
 
-  const run = async () => {
+  // Generate opens the options popup first; `run` gets its answers.
+  const [asking, setAsking] = useState(null);
+  const askToRun = () => {
     if (!selectedProductId) return;
+    setAsking({ title: generateOption.button, types: generateOption.types });
+  };
+  const run = async (options = {}) => {
+    if (!selectedProductId) return;
+    setAsking(null);
     setErr(null);
     try {
-      const { jobId } = await creativeApi.runLibrary(selectedProductId, models.forRun(RUN_OPERATIONS.library), generateOption.types || undefined);
+      const { jobId } = await creativeApi.runLibrary(selectedProductId, models.forRun(RUN_OPERATIONS.library), generateOption.types || undefined, options);
       start(jobId); models.reset(RUN_OPERATIONS.library);
     } catch (error) {
       setErr(error.message);
+    }
+  };
+
+  // "More like this": a few new items of the card's type and persona, written from it.
+  const [moreFrom, setMoreFrom] = useState(null);
+  const moreLikeThis = async (item) => {
+    setMoreFrom(item.id);
+    setErr(null);
+    try {
+      const { jobId } = await creativeApi.runLibraryMoreLikeThis(item.id, models.forRun(RUN_OPERATIONS.library));
+      start(jobId);
+      toast.success("Writing more like this. They'll appear in this column when ready.");
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setMoreFrom(null);
     }
   };
 
@@ -213,7 +239,7 @@ export default function LibraryView({ ctx }) {
   const grouped = useMemo(() => {
     const visible = statusFilter === "all" ? personaScoped : personaScoped.filter((item) => item.status === statusFilter);
     const time = (item) => new Date(item.createdAt).getTime() || 0;
-    // Archived copy drops to the bottom of its column; date order otherwise.
+    // Dismissed copy drops to the bottom of its column; date order otherwise.
     const archived = (item) => (item.status === "archived" ? 1 : 0);
     const sorted = [...visible].sort((a, b) => archived(a) - archived(b) || (sortOrder === "oldest" ? time(a) - time(b) : time(b) - time(a)));
     return TYPES.reduce((result, type) => {
@@ -266,7 +292,7 @@ export default function LibraryView({ ctx }) {
           <Popover open={generateMenuOpen} onOpenChange={setGenerateMenuOpen}>
             <PopoverAnchor asChild>
               <div className={`cs-library-split ${!selectedProductId || jobActive ? "is-disabled" : ""}`}>
-                <button type="button" onClick={run} disabled={!selectedProductId || jobActive} className="cs-library-split__main">
+                <button type="button" onClick={askToRun} disabled={!selectedProductId || jobActive} className="cs-library-split__main">
                   {jobActive ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                   {jobActive ? "Generating…" : generateOption.button}
                 </button>
@@ -297,6 +323,8 @@ export default function LibraryView({ ctx }) {
   );
 
   const dialog = (
+    <>
+    <LibraryGenerateDialog request={asking} personas={researchPersonas} onClose={() => setAsking(null)} onConfirm={run} />
     <TemplateNameDialog
       open={nameDialogOpen}
       onOpenChange={setNameDialogOpen}
@@ -307,6 +335,7 @@ export default function LibraryView({ ctx }) {
         cancelTemplate();
       }}
     />
+    </>
   );
 
   // One card, with the same props in both looks.
@@ -321,6 +350,9 @@ export default function LibraryView({ ctx }) {
       picked={selectable && isPicked(item)}
       pickDisabled={selectable && !isPicked(item) && picked[type.key].length >= MAX_PER_TYPE}
       onTogglePick={() => togglePicked(item)}
+      onMoreLikeThis={() => moreLikeThis(item)}
+      moreBusy={moreFrom === item.id}
+      moreDisabled={Boolean(jobActive) || Boolean(moreFrom)}
     />
   );
 
@@ -382,6 +414,7 @@ export default function LibraryView({ ctx }) {
                   <SelectItem value="oldest">Oldest first</SelectItem>
                 </SelectContent>
               </Select>
+              <LibraryGuide />
             </div>
           </div>
         ))}
@@ -553,12 +586,12 @@ export default function LibraryView({ ctx }) {
   );
 }
 
-export function LibraryCard({ item, updating, setStatus, personaLabels, selectable, picked, pickDisabled, onTogglePick }) {
+export function LibraryCard({ item, updating, setStatus, personaLabels, selectable, picked, pickDisabled, onTogglePick, onMoreLikeThis = null, moreBusy = false, moreDisabled = false }) {
   // Paper only: long copy opened in full.
   const [expanded, setExpanded] = useState(false);
   const personas = [...new Set(itemPersonaKeys(item))];
   const approving = updating === `${item.id}:approved`;
-  const archiving = updating === `${item.id}:archived`;
+  const dismissing = updating === `${item.id}:archived`;
   const resetting = updating === `${item.id}:draft`;
   const statusLabel = STATUS_LABELS[item.status];
   const copyContent = () => {
@@ -611,7 +644,7 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
             <span className="csp-tagrow">
               {statusLabel && (
                 <span className={cn("csp-tag", item.status === "approved" ? "is-good" : "is-outline")}>
-                  {item.status === "approved" ? <Check /> : <Archive />}
+                  {item.status === "approved" ? <Check /> : <CircleX />}
                   {statusLabel}
                 </span>
               )}
@@ -630,7 +663,12 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
             )}
             {item.status !== "archived" && (
               <button type="button" onClick={() => setStatus(item.id, "archived")} disabled={Boolean(updating)} className="csp-btn is-raised is-small">
-                {archiving ? <Loader2 className="animate-spin" /> : <Archive />} Archive
+                {dismissing ? <Loader2 className="animate-spin" /> : <CircleX />} Dismiss
+              </button>
+            )}
+            {onMoreLikeThis && (
+              <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="csp-btn is-quiet is-small" title="Write a few new ones from this one, for the same persona">
+                {moreBusy ? <Loader2 className="animate-spin" /> : <Sparkles />} More like this
               </button>
             )}
             <button type="button" onClick={copyContent} className="csp-icon-btn csp-lb-card__copybtn" aria-label="Copy text" title="Copy text">
@@ -683,7 +721,12 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
           )}
           {item.status !== "archived" && (
             <button type="button" onClick={() => setStatus(item.id, "archived")} disabled={Boolean(updating)} className="cs-library-action is-archive">
-              {archiving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Archive className="h-3.5 w-3.5" />} Archive
+              {dismissing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CircleX className="h-3.5 w-3.5" />} Dismiss
+            </button>
+          )}
+          {onMoreLikeThis && (
+            <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="cs-library-more" title="Write a few new ones from this one, for the same persona">
+              {moreBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} More like this
             </button>
           )}
           <button type="button" onClick={copyContent} className="cs-library-copy" aria-label="Copy text" title="Copy text">
@@ -697,6 +740,27 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
         </div>
       )}
     </article>
+  );
+}
+
+/**
+ * What approving and dismissing copy do. Unlike Weekly Strategy, approving
+ * here asks for more like it: the hook, headline and primary-text writers read
+ * the newest approved and dismissed items of their type before every run
+ * (server: shared/copy-feedback.ts).
+ */
+function LibraryGuide() {
+  return (
+    <PaperGuide label="How reviewing copy works" title="How reviewing copy works">
+      <p>Every time copy is generated for this product, the writers read your latest approved and dismissed copy of the same kind.</p>
+      <dl>
+        <div><dt><CircleCheck className="is-good" aria-hidden="true" />Approve</dt><dd>Asks for more like it. The writers follow its voice, angle and level of detail. Approved copy is also used when you make static ads.</dd></div>
+        <div><dt><CircleX className="is-bad" aria-hidden="true" />Dismiss</dt><dd>Tells the writers to steer away from its style, angle and claims.</dd></div>
+        <div><dt><Sparkles aria-hidden="true" />More like this</dt><dd>Writes a few new ones from this one, for the same persona, without waiting for the next run.</dd></div>
+        <div><dt>Leave it</dt><dd>Stays as a draft and doesn't steer future copy either way.</dd></div>
+      </dl>
+      <p className="csp-guide__foot">This is different from Weekly Strategy, where approving a concept only stops it being suggested again. Reset to draft takes back either choice.</p>
+    </PaperGuide>
   );
 }
 
@@ -832,6 +896,9 @@ LibraryCard.propTypes = {
   picked: PropTypes.bool,
   pickDisabled: PropTypes.bool,
   onTogglePick: PropTypes.func.isRequired,
+  onMoreLikeThis: PropTypes.func,
+  moreBusy: PropTypes.bool,
+  moreDisabled: PropTypes.bool,
 };
 TemplateNameDialog.propTypes = {
   open: PropTypes.bool.isRequired,

@@ -446,7 +446,9 @@ export function FilterDropdown({ label, options, selected, onChange, format = hu
           {paper ? <span>{label}</span> : label}{selected.length > 0 && (paper ? <span className="csp-btn__count">{selected.length}</span> : <b>{selected.length}</b>)}<ChevronDown className="h-3.5 w-3.5" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className={`cs-select-content cs-comp-options ${paper ? "csp-is-menu " : ""}max-h-80 overflow-y-auto bg-white`}>
+      <DropdownMenuContent align="start" className={`cs-select-content cs-comp-options ${paper ? "csp-is-menu " : ""}bg-white`}>
+        {/* Long lists scroll inside a shadcn scroll area; Clear stays below it, always in view. */}
+        <CsScrollArea viewportClassName="max-h-72">
         {options.map((o) => {
           const Icon = icons?.[o.value];
           const on = selected.includes(o.value);
@@ -460,6 +462,7 @@ export function FilterDropdown({ label, options, selected, onChange, format = hu
             </DropdownMenuItem>
           );
         })}
+        </CsScrollArea>
         {selected.length > 0 && <DropdownMenuItem className="cs-comp-option is-clear" onSelect={() => onChange([])}>Clear</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -608,9 +611,9 @@ function useGenerateFromAd(ad, clientId, productId) {
     try {
       const { fileId } = await creativeApi.prepareCompetitorReference(ad.id, clientId);
       if (kind === "static") {
-        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", conceptReferenceIds: [fileId], variationCount: 1 });
+        const { jobId } = await creativeApi.runGenerate({ productId, generationMode: "manual", conceptReferenceIds: [fileId], variationCount: 1, referenceRole: "recreate", persona: inputs.persona, notes: inputs.notes });
         track(jobId, { kind: "generate_ad", brandId: clientId, productId, label: `Static like ${ad.brandName}'s ad` });
-        toast.success("Making a static with this ad as the reference. In Generate → Statics when done.");
+        toast.success("Making a static with this ad's layout and concept, in your brand's style. In Generate → Statics when done.");
       } else {
         const format = kind === "script" ? "script" : kind === "video_brief" ? "video" : "static";
         const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, referenceFileId: fileId, persona: inputs.persona, notes: inputs.notes });
@@ -624,11 +627,12 @@ function useGenerateFromAd(ad, clientId, productId) {
       setBusy(null);
     }
   };
-  const choose = (option) => (option.kind === "static" ? run(option.kind) : setAsking(option));
+  // Every option asks first (persona + notes, both optional).
+  const choose = (option) => setAsking(option);
 
   // No persona to carry over: another brand's ad only says who it speaks to in free text.
   const dialog = asking ? (
-    <GenerateInputsDialog request={{ title: `${asking.kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` }} productId={productId}
+    <GenerateInputsDialog request={{ title: `${asking.kind === "script" ? "Script" : asking.kind === "static" ? "Static" : "Brief"} from ${ad.brandName}'s ad`, isStatic: asking.kind === "static" }} productId={productId}
       onClose={() => setAsking(null)} onConfirm={(inputs) => { const kind = asking.kind; setAsking(null); run(kind, inputs); }} />
   ) : null;
   return { options, blocked, busy, choose, dialog };

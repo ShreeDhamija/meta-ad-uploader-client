@@ -1,7 +1,8 @@
 // Overview charts: the analyzed ads grouped by one tag (angle, hook style,
 // theme, pattern, persona…) against the account's key metrics, in a 2×2 grid.
 // Each chart pairs only metrics that share a unit, so no chart needs a second
-// axis; hovering a column shows the group's full set of numbers.
+// axis; hovering a column shows the group's full set of numbers, and clicking
+// it hands the group to onSelectGroup (the map opens its ads in a side panel).
 // Grouping and the rate maths: buildMetricGroups in ../strategy-map.js.
 // Styles: "Overview metric charts" in creative-strategy.css and paper/overview.css.
 import { useMemo, useState } from "react";
@@ -9,7 +10,8 @@ import PropTypes from "prop-types";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 // Renamed: recharts has its own Tooltip (the hover card over the bars).
-import { Tooltip as UiTooltip, TooltipContent as UiTooltipContent, TooltipProvider, TooltipTrigger as UiTooltipTrigger } from "@/components/ui/tooltip";import { KPI_LABEL, formatKpi, useKpi } from "../kpi";
+import { Tooltip as UiTooltip, TooltipContent as UiTooltipContent, TooltipProvider, TooltipTrigger as UiTooltipTrigger } from "@/components/ui/tooltip";
+import { KPI_LABEL, formatKpi, useKpi } from "../kpi";
 import { usePaperLook } from "../theme";
 import { PaperSection } from "../paper/parts";
 import { CHART_AXES, DEFAULT_CHART_AXIS, buildMetricGroups, cpaDelta, money } from "../strategy-map";
@@ -119,7 +121,7 @@ GroupTick.propTypes = {
 };
 
 /** The hover card: everything known about one group, this chart's own rows first. */
-function GroupTooltip({ active, payload, focus, kpi, average, rules }) {
+function GroupTooltip({ active, payload, focus, kpi, average, rules, clickable }) {
   if (!active || !payload?.length) return null;
   const g = payload[0].payload.group;
   const r = g.recent;
@@ -156,10 +158,11 @@ function GroupTooltip({ active, payload, focus, kpi, average, rules }) {
       <ul>{six.map(row)}</ul>
       <p className="cs-mx-tooltip__head">Last 30 days{r.impressions > 0 ? ` · ${Math.round(r.impressions).toLocaleString()} impressions` : ""}</p>
       <ul>{thirty.map(row)}</ul>
+      {clickable && <p className="cs-mx-tooltip__click">Click the column to see its ads</p>}
     </div>
   );
 }
-GroupTooltip.propTypes = { active: PropTypes.bool, payload: PropTypes.array, focus: PropTypes.array.isRequired, kpi: PropTypes.string.isRequired, average: PropTypes.object.isRequired, rules: PropTypes.object.isRequired };
+GroupTooltip.propTypes = { clickable: PropTypes.bool, active: PropTypes.bool, payload: PropTypes.array, focus: PropTypes.array.isRequired, kpi: PropTypes.string.isRequired, average: PropTypes.object.isRequired, rules: PropTypes.object.isRequired };
 
 /** One chart card: a title, what it shows, a legend for two series, and the plot. */
 function ChartCard({ title, hint, series, empty, children }) {
@@ -181,10 +184,13 @@ function ChartCard({ title, hint, series, empty, children }) {
 }
 ChartCard.propTypes = { title: PropTypes.string.isRequired, hint: PropTypes.node, series: PropTypes.array.isRequired, empty: PropTypes.node, children: PropTypes.node };
 
-export default function CreativeMetricCharts({ map, month = null }) {
+export default function CreativeMetricCharts({ map, month = null, onSelectGroup = null }) {
   const kpi = useKpi();
   const paper = usePaperLook();
   const [axis, setAxis] = useState(DEFAULT_CHART_AXIS);
+  // The panel a click opens covers the chart without a mouseleave reaching it,
+  // so the hover card is put away on click until the mouse moves over a chart again.
+  const [tipHidden, setTipHidden] = useState(false);
   const dim = CHART_AXES.find((a) => a.key === axis) || CHART_AXES[0];
   const { groups, rules, average } = useMemo(() => buildMetricGroups(map, { axis, month, kpi }), [map, axis, month, kpi]);
 
@@ -199,7 +205,7 @@ export default function CreativeMetricCharts({ map, month = null }) {
     cvr: g.recent.cvr != null ? g.recent.cvr * 100 : null,
   })), [groups]);
 
-  const tooltip = (focus) => <Tooltip content={<GroupTooltip focus={focus} kpi={kpi} average={average} rules={rules} />} cursor={{ fill: "rgba(120, 113, 108, 0.08)" }} wrapperStyle={{ zIndex: 5 }} />;
+  const tooltip = (focus) => <Tooltip active={tipHidden ? false : undefined} content={<GroupTooltip focus={focus} kpi={kpi} average={average} rules={rules} clickable={Boolean(onSelectGroup)} />} cursor={{ fill: "rgba(120, 113, 108, 0.08)" }} wrapperStyle={{ zIndex: 5 }} />;
   const axes = (unit) => (
     <>
       <CartesianGrid vertical={false} stroke={GRID} />
@@ -208,7 +214,15 @@ export default function CreativeMetricCharts({ map, month = null }) {
     </>
   );
   const barProps = { maxBarSize: 26, radius: [4, 4, 0, 0], isAnimationActive: false };
-  const chartProps = { data, margin: { top: 12, right: 4, bottom: 0, left: -6 }, barCategoryGap: "22%", barGap: 2 };
+  // A click anywhere in a column's band (not only on a bar) opens that group's ads.
+  const openColumn = (state) => {
+    const group = groups.find((g) => g.key === state?.activeLabel) ?? groups[Number(state?.activeTooltipIndex)];
+    if (!group || !onSelectGroup) return;
+    setTipHidden(true);
+    onSelectGroup(group, dim);
+  };
+  const chartProps = { data, margin: { top: 12, right: 4, bottom: 0, left: -6 }, barCategoryGap: "22%", barGap: 2,
+    onClick: onSelectGroup ? openColumn : undefined, onMouseMove: tipHidden ? () => setTipHidden(false) : undefined };
   const percentTick = (v) => `${Math.round(v * 10) / 10}%`;
   const resultLabel = kpi === "roas" ? "revenue" : "conversions";
   const anyMetric = data.some((d) => d.metric != null);
@@ -297,7 +311,7 @@ export default function CreativeMetricCharts({ map, month = null }) {
       </SelectContent>
     </Select>
   );
-  const description = <>Your analyzed ads grouped by {dim.label.toLowerCase()}, against the numbers that decide a creative: where spend goes and what it returns, then whether the ads stop the scroll, keep attention, get the click and convert. Hover a column for the group&apos;s full numbers.{axis === "pattern" ? " An ad can match several patterns, so shares here can add up to more than 100%." : ""}{month ? " Filtered to the launch month picked above." : ""}</>;
+  const description = <>Your analyzed ads grouped by {dim.label.toLowerCase()}, against the numbers that decide a creative: where spend goes and what it returns, then whether the ads stop the scroll, keep attention, get the click and convert. Hover a column for the group&apos;s full numbers{onSelectGroup ? "; click it to see its ads" : ""}.{axis === "pattern" ? " An ad can match several patterns, so shares here can add up to more than 100%." : ""}{month ? " Filtered to the launch month picked above." : ""}</>;
 
   if (paper) {
     return (
@@ -319,4 +333,4 @@ export default function CreativeMetricCharts({ map, month = null }) {
     </section>
   );
 }
-CreativeMetricCharts.propTypes = { map: PropTypes.object.isRequired, month: PropTypes.string };
+CreativeMetricCharts.propTypes = { map: PropTypes.object.isRequired, month: PropTypes.string, onSelectGroup: PropTypes.func };

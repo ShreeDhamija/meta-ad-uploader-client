@@ -266,3 +266,88 @@
     max-width: none;
   }
 }
+
+/* ── Generate popup (LibraryGenerateDialog): fields scroll, actions stay put ── */
+.cs-comp-addmodal.cs-lb-gen {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.cs-lb-gen__scroll {
+  max-height: calc(86vh - 190px);
+}
+
+.cs-lb-gen__form {
+  display: grid;
+  gap: 18px;
+  padding-right: 10px;
+}
+
+.cs-lb-gen__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-lb-gen__all {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.cs-lb-gen__all:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.cs-lb-gen__personas {
+  display: grid;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.cs-lb-gen__persona {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cs-lb-gen__persona:hover,
+.cs-lb-gen__persona.is-on {
+  background: rgba(108, 52, 3, 0.06);
+}
+
+.cs-lb-gen__actions {
+  padding-top: 2px;
+}
+
+/* "More like this" on a library card. */
+.cs-library-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: none;
+  color: #6c3403;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cs-library-more:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.cs-library-more:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

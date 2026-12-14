@@ -412,6 +412,8 @@ export function buildMetricGroups(map, { axis = DEFAULT_CHART_AXIS, month = null
       spendShare: total.spend > 0 ? stats.spend / total.spend : 0,
       resultShare: totalResult > 0 ? result(stats) / totalResult : 0,
       recent: recentRates(list),
+      // Biggest spenders first, for the panel a click on the column opens.
+      creatives: [...list].sort((a, b) => (b.spend || 0) - (a.spend || 0)),
     };
   });
   return { groups, total, rules, average: recentRates(creatives), creatives: creatives.length };

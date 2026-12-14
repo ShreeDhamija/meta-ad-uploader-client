@@ -13,7 +13,7 @@ const TABS = [
   { key: "concepts", label: "Concept reference", limit: 8 },
 ];
 const HELP = {
-  examples: "Your past Meta image ads, ranked by spend, plus any you upload. Up to 6. They teach the look: typography, colors and photography. In Manual tune without a format template, the first one (an upload, else your top spender) is also the layout each image is rebuilt from.",
+  examples: "Your past Meta image ads, ranked by spend, plus any you upload. Up to 6. They teach the look: typography, colors and photography. In Manual tune without a format template, the first one (an upload, else your top spender) is also the layout each image is rebuilt from. With none uploaded, a new product's setup adds a few from your website (named “Website”); they guide the look only, never the layout.",
   products: "Up to 4 images of your actual product, so packaging, product or UI look right in every image.",
   concepts: "A saved inspiration or uploaded ad whose layout you want to copy (never its product). Picking one makes it the layout for that variation in both modes; several rotate across variations.",
 };
@@ -91,7 +91,9 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
     // (uploads first, then the highest-spending selected ad), else a product image.
     const nameOf = (item) => item?.name || item?.description || item?.fileName || "Untitled image";
     const pickedExamples = sources.examples.filter((item) => selected.examples.includes(item.id));
-    const leadExample = pickedExamples.find((item) => item.uploaded) || [...pickedExamples].sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
+    // Images from the brand's website guide the look only, never the layout.
+    const layoutExamples = pickedExamples.filter((item) => !item.website);
+    const leadExample = layoutExamples.find((item) => item.uploaded) || [...layoutExamples].sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
     const firstConcept = sources.concepts.find((item) => item.id === selected.concepts[0]);
     const firstProduct = sources.products.find((item) => item.id === selected.products[0]);
     const layout = {
@@ -241,7 +243,7 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
               return <label key={item.id} className={`${c.card} ${checked ? "is-selected" : ""} ${disabled ? "is-disabled" : ""}`}>
                 <img src={item.imageUrl} alt={name} loading="lazy" />
                 <input type="checkbox" className={c.checkbox} aria-label={`Select ${name}`} checked={checked} disabled={disabled} onChange={() => toggle(item.id)} />
-                <span className={c.name} title={name}>{item.uploaded ? `Uploaded · ${name}` : name}</span>
+                <span className={c.name} title={name}>{item.uploaded && !item.website ? `Uploaded · ${name}` : name}</span>
                 {item.uploaded && <button type="button" className={c.remove} aria-label={`Remove ${name}`} disabled={busy} onClick={(event) => { event.preventDefault(); removeExample(item.id); }}><X size={12} /></button>}
               </label>;
             })}

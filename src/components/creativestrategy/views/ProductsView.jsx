@@ -12,7 +12,7 @@ import { ArrowLeft, ArrowRight, Box, Brain, Calendar, Check, ExternalLink, Histo
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
-import AddProductForm from "../AddProductForm";
+import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "../AddProductForm";
 import { EmptyState, ErrorBanner, ModalScroll, ViewLoading } from "../ui";
 import BrandingEditor, { PaperTextarea, SnippetRows, snippetRows } from "./BrandingEditor";
 import RunBy from "../run-by";
@@ -157,9 +157,7 @@ export default function ProductsView({ ctx }) {
   const [brandNotes, setBrandNotes] = useState(null);
   const sourceNote = brandNotes?.clientId === selectedBrandId ? String(brandNotes.sourceNotes || "").replace(/\s+/g, " ").trim() : "";
   const accountSetupTitle = goalSummary(ctx.selectedBrand) ? `Optimizing for ${goalSummary(ctx.selectedBrand)}` : "Optimization goal, HIPAA and brand notes for every product in this account";
-  const createdText = created?.started
-    ? "We're now reading the product page, analyzing your ads, running research, and writing your copy library and first weekly strategy. It all runs on its own and takes about 10–15 minutes, so you can leave this page."
-    : "The product was created, but its automatic setup couldn't start. Run each step from its tab when you're ready.";
+  const createdText = created?.started ? SETUP_STARTED_TEXT : SETUP_NOT_STARTED_TEXT;
   const trackerNote = (
     <p>
       <strong>Follow along in the job tracker at the top right.</strong> Every step shows up there as it runs. When a step finishes, click <strong>View results</strong> on it to jump straight to what it made.
@@ -188,7 +186,7 @@ export default function ProductsView({ ctx }) {
             <>
               <DialogHeader className="csp-pr-dialog__head">
                 <span className={`csp-pr-mark ${created.started ? "is-good" : ""}`} aria-hidden="true"><Check /></span>
-                <DialogTitle>{created.name} is set up</DialogTitle>
+                <DialogTitle>{setupDoneTitle(created)}</DialogTitle>
                 <DialogDescription>{createdText}</DialogDescription>
               </DialogHeader>
               {created.started && (
@@ -197,13 +195,13 @@ export default function ProductsView({ ctx }) {
                   {trackerNote}
                 </div>
               )}
-              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Got it</button>
+              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Finish</button>
             </>
           ) : (
           <>
             <DialogHeader className="items-center text-center">
               <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-6 w-6" /></span>
-              <DialogTitle className="text-2xl font-bold tracking-tight">{created.name} is set up</DialogTitle>
+              <DialogTitle className="text-2xl font-bold tracking-tight">{setupDoneTitle(created)}</DialogTitle>
               <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
                 {createdText}
               </DialogDescription>
@@ -215,7 +213,7 @@ export default function ProductsView({ ctx }) {
               </div>
             )}
             <DialogFooter>
-              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Got it</button>
+              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Finish</button>
             </DialogFooter>
           </>
           )
@@ -223,20 +221,14 @@ export default function ProductsView({ ctx }) {
         <AddProductForm
           ctx={ctx}
           lockedBrandId={selectedBrandId || null}
-          onCreated={(result) => {
-            // Explain where setup runs the first time; always say so if it couldn't start.
-            if ((result.firstProduct && result.started) || !result.started) setCreated(result);
-            else setAdding(false);
-          }}
-          renderHeader={({ onSetupStep, step, needsAccountSetup, brand }) => {
-            const title = onSetupStep ? "One-time account setup" : "Add a new product";
-            const description = onSetupStep
-              ? <>We ask this once. It applies to every product in {brand?.name || "this account"}, and you can change it any time with <strong>Edit account setup</strong> on the Products page.</>
-              : "Add the product details and we’ll use them to build its research, insights, and creative strategy.";
+          // Always end on the "it's running, we'll email you" screen.
+          onCreated={setCreated}
+          renderHeader={({ stepKey, step, stepCount, brand }) => {
+            const { title, description } = addProductStepText(stepKey, brand);
             if (paper) {
               return (
                 <DialogHeader className="csp-pr-dialog__head">
-                  {needsAccountSetup && <p className="csp-pr-step">Step {step} of 2</p>}
+                  {stepCount > 1 && <p className="csp-pr-step">Step {step} of {stepCount}</p>}
                   <DialogTitle>{title}</DialogTitle>
                   <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
@@ -244,7 +236,7 @@ export default function ProductsView({ ctx }) {
             }
             return (
               <DialogHeader className="items-center text-center">
-                {needsAccountSetup && <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Step {step} of 2</p>}
+                {stepCount > 1 && <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Step {step} of {stepCount}</p>}
                 <DialogTitle className="text-2xl font-bold tracking-tight">{title}</DialogTitle>
                 <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
                   {description}

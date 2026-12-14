@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Settings2, Target } from "./icons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { creativeApi } from "@/lib/creativeApi";
 import { EMPTY_GOAL, conversionEventName, fetchConversionEvents, loadOptimizationGoal, saveOptimizationGoal } from "@/lib/optimizationGoal";
@@ -114,12 +115,51 @@ export function useAccountSetupForm(brand, active) {
   return { value, setValue, events: events || [], eventsLoading, loading, hasSavedGoal, save, hasAdAccount: Boolean(adAccountId) };
 }
 
+const BRAND_TYPE_HINT = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
+
+/**
+ * The brand type, as the app's own dropdown. On the first screen of Add
+ * Product (an account's first product), and in "Edit account setup".
+ */
+export function BrandTypeField({ form, disabled = false }) {
+  const paper = usePaperLook();
+  const { value, setValue } = form;
+  const picker = (
+    <Select value={value.brandType || ""} onValueChange={(brandType) => setValue((current) => ({ ...current, brandType }))} disabled={disabled}>
+      <SelectTrigger className={paper ? "csp-select" : "cs-modal-input w-full"} aria-labelledby="cs-brand-type-label">
+        <SelectValue placeholder="Choose a brand type" />
+      </SelectTrigger>
+      <SelectContent className="cs-select-content bg-white">
+        {BRAND_TYPES.map((t) => <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+  if (paper) {
+    return (
+      <div className="csp-field">
+        <span className="csp-label" id="cs-brand-type-label">Brand type</span>
+        <span className="csp-hint">{BRAND_TYPE_HINT}</span>
+        {picker}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <span id="cs-brand-type-label" className="block text-sm font-medium text-gray-700">Brand type</span>
+      <span className="block text-xs leading-relaxed text-gray-400">{BRAND_TYPE_HINT}</span>
+      {picker}
+    </div>
+  );
+}
+BrandTypeField.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool };
+
 const LABEL = "text-sm font-medium text-gray-700";
 const HINT = "mt-0.5 text-xs leading-relaxed text-gray-400";
 const FIELD = "border border-gray-300 rounded-2xl bg-white text-sm shadow focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60";
 
 // Laid out like the Analytics onboarding card, which edits the same goal.
-export function AccountSetupFields({ form, disabled = false }) {
+// `hideBrandType`: Add Product asks the brand type on its first screen instead.
+export function AccountSetupFields({ form, disabled = false, hideBrandType = false }) {
   const { value, setValue, events, eventsLoading, loading, hasSavedGoal, hasAdAccount } = form;
   const set = (patch) => setValue((current) => ({ ...current, ...patch }));
   const isCpa = value.mode === "cpa";
@@ -130,7 +170,6 @@ export function AccountSetupFields({ form, disabled = false }) {
     : events;
   const paper = usePaperLook();
   const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
-  const brandTypeHint = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
   const hipaaHint = <>For telehealth and similar. Video scripts and UGC briefs follow full telehealth ad rules: no &ldquo;I&rdquo; or &ldquo;my&rdquo; (a UGC creator may say &ldquo;I&rdquo; only about booking and the visit), never name or hint at the viewer&apos;s condition, and no promises of results, approval or same-day care. Other copy avoids first-person patient stories, naming the viewer&apos;s condition and guarantee claims.</>;
   // "Regulated" covers finance too, so this only nudges; HIPAA mode is never switched on for them.
   const hipaaNudge = value.brandType === "regulated" && !value.hipaaMode
@@ -206,14 +245,7 @@ export function AccountSetupFields({ form, disabled = false }) {
           </section>
         )}
 
-        <label className="csp-pr-group csp-field">
-          <span className="csp-label">Brand type</span>
-          <span className="csp-hint">{brandTypeHint}</span>
-          <select value={value.brandType} disabled={disabled} onChange={(e) => set({ brandType: e.target.value })} className="csp-input csp-pr-native">
-            <option value="">Choose a brand type</option>
-            {BRAND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-          </select>
-        </label>
+        {!hideBrandType && <section className="csp-pr-group"><BrandTypeField form={form} disabled={disabled} /></section>}
 
         <label className="csp-pr-group csp-pr-group__row">
           <span className="min-w-0">
@@ -309,14 +341,7 @@ export function AccountSetupFields({ form, disabled = false }) {
         </div>
       )}
 
-      <label className="block space-y-2 rounded-2xl border border-gray-200 px-5 py-4">
-        <span className={`block ${LABEL}`}>Brand type</span>
-        <span className={`block ${HINT}`}>Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.</span>
-        <select value={value.brandType} disabled={disabled} onChange={(e) => set({ brandType: e.target.value })} className={`block w-full px-3 py-2.5 ${FIELD}`}>
-          <option value="">Choose a brand type</option>
-          {BRAND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-        </select>
-      </label>
+      {!hideBrandType && <div className="rounded-2xl border border-gray-200 px-5 py-4"><BrandTypeField form={form} disabled={disabled} /></div>}
 
       <label className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
         <span>
@@ -337,7 +362,7 @@ export function AccountSetupFields({ form, disabled = false }) {
     </div>
   );
 }
-AccountSetupFields.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool };
+AccountSetupFields.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool, hideBrandType: PropTypes.bool };
 
 /** One line describing a brand's saved goal, from the brand row the service returns. */
 export function goalSummary(brand) {

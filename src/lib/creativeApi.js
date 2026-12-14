@@ -85,6 +85,9 @@ export const creativeApi = {
   getAssets: (productId) => request(`/products/${encodeURIComponent(productId)}/assets`),
   addAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets`, { method: "POST", body }),
   uploadAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets/upload`, { method: "POST", body }),
+  // Images of the account's other products, and copying some onto this one.
+  getBrandAssets: (clientId, excludeProductId) => request(`/products/brand-assets?clientId=${encodeURIComponent(clientId)}${excludeProductId ? `&excludeProductId=${encodeURIComponent(excludeProductId)}` : ""}`),
+  copyAssets: (productId, assetIds) => request(`/products/${encodeURIComponent(productId)}/assets/copy`, { method: "POST", body: { assetIds } }),
   scrapeAssets: (productId, url) => request(`/products/${encodeURIComponent(productId)}/assets/scrape`, { method: "POST", body: { url } }),
   saveScrapedAssets: (productId, images, assetType) => request(`/products/${encodeURIComponent(productId)}/assets/save-scraped`, { method: "POST", body: { images, assetType } }),
   importBrandAssets: (productId, url, aiSelections) => request(`/products/${encodeURIComponent(productId)}/assets/import`, { method: "POST", body: { url, aiSelections } }),
@@ -124,7 +127,10 @@ export const creativeApi = {
   getAdCommentThread: (productId, adId) => request(`/ad-comments/ads/${encodeURIComponent(adId)}?productId=${encodeURIComponent(productId)}`),
   runAdComments: (productId) => request("/ad-comments/run", { method: "POST", body: { productId } }),
   // itemTypes: optional subset of ["hook", "headline", "primary_text"]; omitted = full library.
-  runLibrary: (productId, aiSelections, itemTypes) => request("/library/run", { method: "POST", body: { productId, aiSelections, ...(itemTypes ? { itemTypes } : {}) } }),
+  // options (all optional, from the Generate popup): { personas: [name], brief: { direction, angle, awareness, primaryTextLength } }.
+  runLibrary: (productId, aiSelections, itemTypes, options = {}) => request("/library/run", { method: "POST", body: { productId, aiSelections, ...(itemTypes ? { itemTypes } : {}), ...(options.personas?.length ? { personas: options.personas } : {}), ...(options.brief ? { brief: options.brief } : {}) } }),
+  // "More like this" on a library card: a few new items of the same type, written from that one.
+  runLibraryMoreLikeThis: (id, aiSelections) => request(`/library/${encodeURIComponent(id)}/more-like-this`, { method: "POST", body: { aiSelections } }),
   getLibrary: (productId) => request(`/library?productId=${encodeURIComponent(productId)}`),
   setLibraryStatus: (id, status) => request(`/library/${encodeURIComponent(id)}/status`, { method: "POST", body: { status } }),
   getVisualSources: (productId) => request(`/generate/visual-sources?productId=${encodeURIComponent(productId)}`),
