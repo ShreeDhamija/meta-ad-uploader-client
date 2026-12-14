@@ -86,7 +86,7 @@ const DESCRIPTIONS = {
   library: "Generate draft hooks, headlines, and primary text from personas and analyzed ads.",
   generate: "Generate static image ads, video scripts, and creative briefs from brand/product context.",
   inspiration: "Track other brands' ads and upload your own references. Their top ads are analyzed and feed research and weekly strategy.",
-  weekly: "New ad concepts for this account, built from your latest ad results and research. A fresh set lands every Monday. Approve the ones you like to turn them into briefs.",
+  weekly: "New ad concepts for this account, built from your latest ad results and research. A fresh set lands every Monday.",
 };
 
 /** shadcn tooltip to the right of an icon-only sidebar control; plain child otherwise. */

@@ -3661,6 +3661,7 @@ html body #root .creative-strategy button.csp-select:focus {
 
 .csp-cc.is-dismissed > .csp-cc__head,
 .csp-cc.is-dismissed .csp-cc__desc,
+.csp-cc.is-dismissed .csp-cc__field,
 .csp-cc.is-dismissed .csp-cc__angle,
 .csp-cc.is-dismissed .csp-cc__why {
   opacity: 0.6;
@@ -3728,6 +3729,28 @@ html body #root .creative-strategy button.csp-select:focus {
   color: var(--csp-ink-70);
   font-size: 13.5px;
   line-height: 1.5;
+}
+
+/* Description and "Why this ad": a bold label over the text, like Angle. */
+.csp-cc__field {
+  color: var(--csp-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.csp-cc__field + .csp-cc__field {
+  margin-top: 12px;
+}
+
+.csp-cc__field strong {
+  display: block;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.csp-cc__field p {
+  margin: 2px 0 0;
+  color: var(--csp-ink-70);
 }
 
 .csp-cc__angle {

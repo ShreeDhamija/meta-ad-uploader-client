@@ -60,6 +60,9 @@ export default function WeeklyView({ ctx }) {
   const [startingBrief, setStartingBrief] = useState(null);
   const [startingStatic, setStartingStatic] = useState(null);
   const [loading, setLoading] = useState(false);
+  // The brand whose concepts `ideas` holds. Until it matches the selected brand the
+  // paper board shows placeholders, not "No concepts yet", whatever else is loading.
+  const [loadedFor, setLoadedFor] = useState(null);
   const [updating, setUpdating] = useState(null);
   // The ad a card builds on, opened in the same drawer Insights uses. The card
   // only carries a summary, so the full analyzed row is loaded on click.
@@ -93,8 +96,9 @@ export default function WeeklyView({ ctx }) {
       setProducts(response.products || []);
       setRun(response.latestRun || null);
       setSchedule(response.schedule || null);
+      setLoadedFor(brandId);
     } catch (error) {
-      if (currentBrand.current === brandId && request === loadRequest.current) setErr(error.message);
+      if (currentBrand.current === brandId && request === loadRequest.current) { setErr(error.message); setLoadedFor(brandId); }
     } finally {
       if (!silent && currentBrand.current === brandId) setLoading(false);
     }
@@ -276,6 +280,15 @@ export default function WeeklyView({ ctx }) {
   }, {});
   const shown = inGroup.filter((idea) => activeTier === "all" || idea.tier === activeTier);
   const pickGroup = (key) => { setGroup(key); setTier("all"); };
+  // Paper: the status dropdown counts the open tab with the filters on, the same
+  // concepts "All types" counts, so the two agree. (Classic keeps whole-brand counts.)
+  const inTab = inProduct.filter((idea) => conceptGroupOf(idea) === activeGroup && passesFilters(idea));
+  const tabStatusCounts = {
+    pending: inTab.filter((idea) => (idea.status ?? "pending") === "pending").length,
+    approved: inTab.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
+    rejected: inTab.filter((idea) => idea.status === "rejected").length,
+    archived: inTab.filter((idea) => idea.status === "archived").length,
+  };
   // Paper filter popup: each dropdown lists only the values found in the
   // concepts on the page (this status, tab and type, and every other filter).
   const onPage = (idea, skip) => inStatus(idea) && conceptGroupOf(idea) === activeGroup && (activeTier === "all" || idea.tier === activeTier) && passesFilters(idea, skip);
@@ -327,9 +340,9 @@ export default function WeeklyView({ ctx }) {
       <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
         <WeeklyBoard board={{
           selectedBrandId, selectedProductId, adAccountId, renderHeaderActions, models,
-          ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive: Boolean(jobActive), weeklyPhase,
+          ideas, inProduct, shown, weeks, latestWeek, loading: loading || (Boolean(selectedBrandId) && loadedFor !== selectedBrandId), err, jobActive: Boolean(jobActive), weeklyPhase,
           conceptTabs, activeGroup, setGroup: pickGroup, groupTiers, hasMore, loadingMore, loadOlder,
-          status, setStatus: setStatusFilter, statusCounts, tier: activeTier, setTier, tierCounts,
+          status, setStatus: setStatusFilter, statusCounts: tabStatusCounts, tier: activeTier, setTier, tierCounts,
           filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,
           products, showProductFilter, activeProduct, setProductFilter, unassigned,
           run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,

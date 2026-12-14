@@ -208,3 +208,42 @@
   flex: 1;
   text-align: left;
 }
+
+/* ── Review guide popup: what approve, dismiss and leaving a concept do ───── */
+.csp-wk-guide {
+  width: 340px;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.csp-wk-guide .csp-subhead {
+  margin: 0;
+  font-size: 14px;
+}
+
+.csp-wk-guide p {
+  margin: 0;
+  color: var(--csp-ink-70);
+}
+
+.csp-wk-guide dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.csp-wk-guide dt {
+  color: var(--csp-ink);
+  font-weight: 700;
+}
+
+.csp-wk-guide dd {
+  margin: 1px 0 0;
+  color: var(--csp-ink-70);
+}
+
+.csp-wk-guide p.csp-wk-pop__foot {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+}

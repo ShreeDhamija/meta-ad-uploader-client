@@ -5,7 +5,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
+  Cpu, HelpCircle, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
 } from "../icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -174,7 +174,7 @@ export default function WeeklyBoard({ board }) {
           <section className="csp-card csp-week" aria-label="This week">
             <div className="csp-week__progress">
               <p className="csp-eyebrow csp-head-font">{latestWeek.total ? latestWeek.label : "This week"}</p>
-              <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : "No concepts yet"}</p>
+              <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : loading ? "Loading…" : "No concepts yet"}</p>
               <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={latestWeek.total} aria-valuenow={latestWeek.reviewed}>
                 <span style={{ width: `${percent}%` }} />
               </div>
@@ -238,7 +238,8 @@ export default function WeeklyBoard({ board }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="end" className="cs-select-content bg-white">
-                    {STATUSES.map((item) => (
+                    {/* Archived is filled by the server (concepts nobody reviewed for 4 weeks), so it shows only when it holds some. */}
+                    {STATUSES.filter((item) => item.key !== "archived" || status === "archived" || statusCounts.archived > 0).map((item) => (
                       <SelectItem key={item.key} value={item.key} title={item.hint}>
                         {statusLabel(item.key)}<span className="csp-wk-num">{statusCounts[item.key] || 0}</span>
                       </SelectItem>
@@ -291,6 +292,7 @@ export default function WeeklyBoard({ board }) {
                     <p className="csp-wk-pop__foot">{shown.length} concept{shown.length === 1 ? "" : "s"} shown</p>
                   </PopoverContent>
                 </Popover>
+                <ReviewGuide />
               </div>
             </div>
           )}
@@ -318,6 +320,33 @@ export default function WeeklyBoard({ board }) {
  * Opening it shows the reasoning, the ad it builds on, and the brief or
  * statics it has produced.
  */
+/**
+ * What approving, dismissing and leaving a concept do. The strategist reads the
+ * last 4 weeks of concepts with their status before each run (the server's
+ * recent-concepts block), so a review is feedback, not just sorting.
+ */
+function ReviewGuide() {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="csp-pick csp-wk-pick is-filters" aria-label="How reviewing concepts works">
+          <span><HelpCircle />Guide</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-pop csp-wk-guide">
+        <p className="csp-subhead">How reviewing works</p>
+        <p>Before each Monday run, the strategist reads every concept from the last 4 weeks and what you did with it.</p>
+        <dl>
+          <div><dt>Approve</dt><dd>Marks it as going into production. It won't be suggested again.</dd></div>
+          <div><dt>Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
+          <div><dt>Leave it</dt><dd>It stays in To review. After 4 weeks it moves to Archived on its own, which the strategist reads as passed on, not rejected.</dd></div>
+        </dl>
+        <p className="csp-wk-pop__foot">Approving doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a concept back in To review.</p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** Placeholder cards while concepts load or the strategist is writing them. */
 function BoardSkeleton({ label, columnCount }) {
   return (
