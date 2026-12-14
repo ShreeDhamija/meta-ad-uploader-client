@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { ScatterChart, Scatter, AreaChart, Area, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
-import { AlertTriangle, ChevronLeft, ChevronRight, Flame, Play, Rocket, Search, X, Zap } from "../icons";
+import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Flame, Play, Rocket, Search, SlidersHorizontal, X, Zap } from "../icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CsScrollArea } from "../ui";
 import { AdThumbImg } from "../meta-media";
@@ -282,11 +283,100 @@ function AgeBars({ rows, height = 72 }) {
 }
 AgeBars.propTypes = { rows: PropTypes.array, height: PropTypes.number };
 
+// ── Card details (paper look): what each Top performers card shows ──────────
+// Picked from the "Card details" menu and remembered per browser. Metrics and
+// charts are the card's own; the creative read comes from the ad's analysis
+// (the same short values as the ad panel's Creative read and Core desires).
+const plainValue = (value) => String(value ?? "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+const CARD_FIELD_GROUPS = [
+  { title: "Metrics", fields: [["ctr", "CTR"], ["cpm", "CPM"], ["cpc", "CPC"], ["freq", "Frequency"], ["hook", "Hook rate"], ["watch", "Watch time"], ["hold", "Hold rate"], ["views3s", "3s views"]] },
+  { title: "Charts", fields: [["retention", "Retention"], ["age", "Viewer age"]] },
+  { title: "Creative read", fields: [["angle", "Angle"], ["hookStyle", "Hook style"], ["emotion", "Emotion"], ["desires", "Core desires"], ["awareness", "Awareness"], ["benefit", "Benefit"], ["bucket", "Bucket"], ["funnel", "Funnel"]] },
+];
+// Creative read values for one ad, as [label, value] pills. Core desires is a list (two at most).
+const READS = {
+  angle: (ad) => ad.primaryAngle,
+  hookStyle: (ad) => ad.hookStyle && plainValue(ad.hookStyle),
+  emotion: (ad) => ad.emotionalTrigger,
+  desires: (ad) => (Array.isArray(ad.lifeForce8) ? ad.lifeForce8.slice(0, 2).map(plainValue) : null),
+  awareness: (ad) => ad.awarenessStage && plainValue(ad.awarenessStage),
+  benefit: (ad) => ad.benefitType && plainValue(ad.benefitType),
+  bucket: (ad) => ad.conceptClassification && plainValue(ad.conceptClassification),
+  funnel: (ad) => ad.funnelPosition && plainValue(ad.funnelPosition),
+};
+const READ_LABEL = Object.fromEntries(CARD_FIELD_GROUPS[2].fields);
+const DEFAULT_CARD_FIELDS = [...CARD_FIELD_GROUPS[0].fields.map(([key]) => key), "retention", "age", "angle", "hookStyle", "emotion", "desires"];
+const CARD_FIELDS_KEY = "cs-top-card-fields";
+
+function useCardFields() {
+  const [fields, setFields] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CARD_FIELDS_KEY) || "null");
+      return new Set(Array.isArray(saved) ? saved : DEFAULT_CARD_FIELDS);
+    } catch { return new Set(DEFAULT_CARD_FIELDS); }
+  });
+  const save = useCallback((next) => {
+    setFields(next);
+    try { localStorage.setItem(CARD_FIELDS_KEY, JSON.stringify([...next])); } catch { /* Keep session state. */ }
+  }, []);
+  return [fields, save];
+}
+
+/** "Card details": a checkbox menu of what the cards show, grouped. */
+function CardFieldsMenu({ fields, onChange }) {
+  const total = CARD_FIELD_GROUPS.reduce((count, group) => count + group.fields.length, 0);
+  const toggle = (key) => { const next = new Set(fields); if (next.has(key)) next.delete(key); else next.add(key); onChange(next); };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="csp-pick csp-is-filter csp-top-fields">
+          <SlidersHorizontal /><span>Card details</span>{fields.size < total && <span className="csp-btn__count">{fields.size}</span>}<ChevronDown />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="cs-select-content cs-comp-options csp-is-menu csp-top-fields__menu max-h-96 overflow-y-auto bg-white">
+        {CARD_FIELD_GROUPS.map((group) => (
+          <div key={group.title} role="group" aria-label={group.title}>
+            <DropdownMenuLabel className="csp-top-fields__group">{group.title}</DropdownMenuLabel>
+            {group.fields.map(([key, label]) => {
+              const on = fields.has(key);
+              return (
+                <DropdownMenuItem key={key} className="cs-comp-option" role="menuitemcheckbox" aria-checked={on} onSelect={(e) => { e.preventDefault(); toggle(key); }}>
+                  <span className="csp-checkbox" aria-hidden="true">{on && <Check />}</span>
+                  <span className="flex-1">{label}</span>
+                </DropdownMenuItem>
+              );
+            })}
+          </div>
+        ))}
+        <DropdownMenuItem className="cs-comp-option is-clear" onSelect={(e) => { e.preventDefault(); onChange(new Set(DEFAULT_CARD_FIELDS)); }}>Reset to default</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+CardFieldsMenu.propTypes = { fields: PropTypes.instanceOf(Set).isRequired, onChange: PropTypes.func.isRequired };
+
+/** The creative read pills a card shows, in menu order. */
+function CardReads({ ad, fields }) {
+  const pills = CARD_FIELD_GROUPS[2].fields.filter(([key]) => fields.has(key)).flatMap(([key]) => {
+    const value = READS[key](ad);
+    return (Array.isArray(value) ? value : [value]).filter(Boolean).map((text, index) => ({ key: `${key}-${index}`, label: READ_LABEL[key], text }));
+  });
+  if (!pills.length) return null;
+  return (
+    <div className="cs-top-card__reads">
+      {pills.map((pill) => <span key={pill.key} className="csp-tag is-plain" title={`${pill.label}: ${pill.text}`}><b>{pill.label}</b>{pill.text}</span>)}
+    </div>
+  );
+}
+CardReads.propTypes = { ad: PropTypes.object.isRequired, fields: PropTypes.instanceOf(Set).isRequired };
+
 /**
  * `compact` keeps only spend and CPA (no stat grid, charts or badges) and
  * shows `children` at the foot of the same card, e.g. why the ad works.
  */
-export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, root, onOpen, openDetails = false, compact = false, children = null }) {
+// `fields` (paper look): which metrics, charts and creative read pills to show (see CARD_FIELD_GROUPS); null shows the full card.
+// `highlight` rings a trending card.
+export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, root, onOpen, openDetails = false, compact = false, children = null, fields = null, highlight = false }) {
   // `avgCpa` is the account average of the main metric (CPA or ROAS).
   const metric = kpiFor(kpi);
   const video = isVideoAd(ad);
@@ -301,12 +391,26 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
   const { tone, note } = kpiTone(cpa, avgCpa, metric.lowerIsBetter);
   // Meta's own creative-fatigue flag for this ad (null when not flagged).
   const fatigued = Boolean(fatigue);
+  const show = (key) => !fields || fields.has(key);
+  // Paper Top performers: how this ad's spend moved, newest 7 days of data vs the 7 before.
+  const weekNow = num(ad.spendWeek); const weekBefore = num(ad.spendPrevWeek);
+  const weekMove = fields && weekBefore > 0 ? Math.round(((weekNow - weekBefore) / weekBefore) * 100) : 0;
+  const stats = [
+    ["ctr", "CTR", ctr > 0 ? pct(ctr, 2) : "—"],
+    ["cpm", "CPM", cpm > 0 ? fmtCents(cpm) : "—"],
+    ["cpc", "CPC", cpc != null ? fmtCents(cpc) : "—"],
+    ["freq", "Freq.", freq > 0 ? `${freq.toFixed(1)}×` : "—"],
+    ["hook", "Hook", video ? (hook > 0 ? pct(hook * 100) : "—") : "n/a", !video],
+    ["watch", "Watch", video ? (watch > 0 ? `${Math.round(watch)}s` : "—") : "n/a", !video],
+    ["hold", "Hold", video ? (hold != null ? pct(hold) : "—") : "n/a", !video],
+    ["views3s", "3s views", video ? (views3s > 0 ? fmtCount(views3s) : "—") : "n/a", !video],
+  ].filter(([key]) => show(key));
 
   // With details, a click anywhere on the card opens the drawer; the buttons
   // inside stay for keyboard users and stop the click reaching the card twice.
   const open = (e) => { e.stopPropagation(); onOpen(ad); };
   return (
-    <article className={`cs-top-card ${openDetails ? "is-clickable" : ""}`} onClick={openDetails ? () => onOpen(ad) : undefined}>
+    <article className={`cs-top-card ${openDetails ? "is-clickable" : ""} ${highlight ? "is-trending" : ""}`} onClick={openDetails ? () => onOpen(ad) : undefined}>
       <button type="button" onClick={open} disabled={!thumb && !openDetails} className="cs-top-card__media" aria-label={`${openDetails ? "Open details for" : "Preview"} ${ad.adName || "ad"}`}>
         {thumb ? <LazyThumb root={root} ad={ad} src={thumb} /> : <div className="grid h-full w-full place-items-center text-[#c9a891]"><Zap className="h-5 w-5" /></div>}
         {video && thumb && <span className="cs-top-card__play"><Play className="ml-0.5 h-3.5 w-3.5 fill-white text-white" /></span>}
@@ -324,6 +428,12 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
           <div>
             <span>Spend</span>
             <strong>{fmtSpend(spend)}</strong>
+            {weekMove !== 0 && (
+              <em className={`csp-item__shift cs-top-card__week ${weekMove > 0 ? "is-up" : "is-down"}`}
+                title={`${fmtSpend(weekNow)} spent in the latest 7 days, ${weekMove > 0 ? "up" : "down"} from ${fmtSpend(weekBefore)} the week before`}>
+                {weekMove > 0 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}{Math.abs(weekMove)}% this wk
+              </em>
+            )}
           </div>
           <div className={tone}>
             <span>{metric.label}</span>
@@ -335,28 +445,22 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
           {conv > 0 ? `${conv.toLocaleString()} conversion${conv === 1 ? "" : "s"}` : "No conversions"}
           {note && <> · <span className={tone}>{note}</span></>}
         </p>
+        {fields && <CardReads ad={ad} fields={fields} />}
 
-        <div className="cs-top-card__stats">
-          <Stat label="CTR" value={ctr > 0 ? pct(ctr, 2) : "—"} />
-          <Stat label="CPM" value={cpm > 0 ? fmtCents(cpm) : "—"} />
-          <Stat label="CPC" value={cpc != null ? fmtCents(cpc) : "—"} />
-          <Stat label="Freq." value={freq > 0 ? `${freq.toFixed(1)}×` : "—"} />
-          <Stat label="Hook" value={video ? (hook > 0 ? pct(hook * 100) : "—") : "n/a"} muted={!video} />
-          <Stat label="Watch" value={video ? (watch > 0 ? `${Math.round(watch)}s` : "—") : "n/a"} muted={!video} />
-          <Stat label="Hold" value={video ? (hold != null ? pct(hold) : "—") : "n/a"} muted={!video} />
-          <Stat label="3s views" value={video ? (views3s > 0 ? fmtCount(views3s) : "—") : "n/a"} muted={!video} />
-        </div>
+        {stats.length > 0 && <div className="cs-top-card__stats">
+          {stats.map(([key, label, value, muted]) => <Stat key={key} label={label} value={value} muted={muted} />)}
+        </div>}
 
-        {video && (
+        {video && show("retention") && (
           <div className="cs-top-card__chart" title="Share of video plays still watching at each point. Later points cover wider time ranges.">
             <span>Retention</span>
             <RetentionCurve values={ad.retentionCurve} />
           </div>
         )}
-        <div className="cs-top-card__chart" title="Share of impressions by age band. Meta estimates these values.">
+        {show("age") && <div className="cs-top-card__chart" title="Share of impressions by age band. Meta estimates these values.">
           <span>Viewer age</span>
           <AgeBars rows={ad.ageBreakdown} />
-        </div>
+        </div>}
 
         {(ad.trend || fatigued) && (
           <div className="flex flex-wrap gap-1">
@@ -377,7 +481,7 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
     </article>
   );
 }
-PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.object, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node };
+PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.object, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node, fields: PropTypes.instanceOf(Set), highlight: PropTypes.bool };
 
 export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd, kpi = "cpa", fatigue = null, fatigueAvailable = true }) {
   const paper = usePaperLook();
@@ -397,6 +501,8 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
   const [trendingOnly, setTrendingOnly] = useState(false);
   const [recentOnly, setRecentOnly] = useState(false);
   const [sortKey, setSortKey] = useState("spend");
+  // Paper: what each card shows, picked from "Card details".
+  const [cardFields, setCardFields] = useCardFields();
   // How many matching cards are rendered; grows as the strip is scrolled.
   const [shown, setShown] = useState(PAGE_SIZE);
   const matchCountRef = useRef(0);
@@ -570,6 +676,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
             {Object.keys(sorts).filter((key) => !sorts[key].trendingOnly || trendingOnly).map((key) => <SelectItem key={key} value={key}>{paper ? sorts[key].label : `Sort: ${sorts[key].label}`}</SelectItem>)}
           </SelectContent>
         </Select>
+        {paper && <CardFieldsMenu fields={cardFields} onChange={setCardFields} />}
         {filtersActive && <button type="button" onClick={() => { setQuery(""); setFormat("all"); setFatiguedOnly(false); setTrendingOnly(false); setRecentOnly(false); if (sortKey === "growth" || sortKey === "newest") setSortKey("spend"); }} className="cs-weekly-clear">Clear filters</button>}
       </div>
 
@@ -594,7 +701,8 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       >
         <div className="cs-top-strip">
           {displayAds.map((ad, idx) => (
-            <PerformerCard key={ad.adId || idx} ad={ad} rank={idx + 1} avgCpa={avgCpa} kpi={kpi} fatigue={fatigueOf(ad)} root={scrollRoot} onOpen={onOpenAd || setExpanded} openDetails={Boolean(onOpenAd)} />
+            <PerformerCard key={ad.adId || idx} ad={ad} rank={idx + 1} avgCpa={avgCpa} kpi={kpi} fatigue={fatigueOf(ad)} root={scrollRoot} onOpen={onOpenAd || setExpanded} openDetails={Boolean(onOpenAd)}
+              fields={paper ? cardFields : null} highlight={paper && Boolean(ad.trend) && !trendingOnly} />
           ))}
         </div>
       </CsScrollArea>

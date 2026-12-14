@@ -610,7 +610,7 @@ export default function GenerateView({ ctx }) {
   const staticResults = !selectedProductId ? (
     <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a brand and product above to configure and generate static ads." />
   ) : formatsLoading || (generatedLoading && imageItems.length === 0) ? (
-    <GenerateLoading label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
+    <GenerateLoading skeleton="images" label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
   ) : generationActive && imageItems.length === 0 && !paper ? (
     <GenerateLoading label="Generating static variations…" />
   ) : imageItems.length === 0 && !generationActive ? (
@@ -952,7 +952,7 @@ function BriefPanel({ productId, clientId, highlight = null }) {
       {!productId ? (
         <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a product above before generating briefs." />
       ) : history.loading && batches.length === 0 ? (
-        <GenerateLoading label="Loading saved briefs…" />
+        <GenerateLoading skeleton="briefs" label="Loading saved briefs…" />
       ) : busy && batches.length === 0 ? (
         <GenerateLoading label="Writing… it will appear here when it's done." />
       ) : batches.length === 0 ? (
@@ -1029,8 +1029,35 @@ function WorkspaceEmpty({ icon: Icon, title, hint }) {
   );
 }
 
-function GenerateLoading({ label }) {
+// `skeleton` (paper): placeholder image tiles or brief cards instead of a spinner, for page load and product switch.
+function GenerateLoading({ label, skeleton = null }) {
   const paper = usePaperLook();
+  if (paper && skeleton === "images") {
+    return (
+      <div className="csp-gn-days" role="status" aria-busy="true" aria-label={label}>
+        <section>
+          <h3 className="csp-gn-day"><span className="csp-skel" style={{ width: 120, height: 16 }} /></h3>
+          <div className="csp-gn-gallery">
+            {Array.from({ length: 8 }).map((_, index) => <div key={index}><span className="csp-skel csp-gn-skel-shot" /></div>)}
+          </div>
+        </section>
+      </div>
+    );
+  }
+  if (paper && skeleton === "briefs") {
+    return (
+      <div className="csp-gn-skel-briefs" role="status" aria-busy="true" aria-label={label}>
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="csp-card csp-gn-skel-brief" aria-hidden="true">
+            <span className="csp-skel" style={{ width: "38%", height: 18 }} />
+            <span className="csp-skel" style={{ width: "100%", height: 12 }} />
+            <span className="csp-skel" style={{ width: "92%", height: 12 }} />
+            <span className="csp-skel" style={{ width: "64%", height: 12 }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (paper) return <div className="csp-loading csp-gn-blank" role="status"><Loader2 className="animate-spin" /><span>{label}</span></div>;
   return (
     <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 text-sm text-neutral-500">
@@ -1874,7 +1901,7 @@ OptHelp.propTypes = { text: PropTypes.string.isRequired };
 ModelsOpt.propTypes = { models: PropTypes.object.isRequired, operations: PropTypes.arrayOf(PropTypes.string).isRequired, children: PropTypes.node.isRequired };
 Hint.propTypes = { classic: PropTypes.string, tone: PropTypes.string, loose: PropTypes.bool, children: PropTypes.node };
 WorkspaceEmpty.propTypes = { icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, hint: PropTypes.string.isRequired };
-GenerateLoading.propTypes = { label: PropTypes.string.isRequired };
+GenerateLoading.propTypes = { label: PropTypes.string.isRequired, skeleton: PropTypes.oneOf(["images", "briefs"]) };
 GeneratingNotice.propTypes = { label: PropTypes.string.isRequired };
 SidebarSelect.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, options: PropTypes.array.isRequired, compact: PropTypes.bool, help: PropTypes.string };
 SidebarNumber.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.number.isRequired, min: PropTypes.number.isRequired, max: PropTypes.number.isRequired, onChange: PropTypes.func.isRequired, compact: PropTypes.bool, help: PropTypes.string };

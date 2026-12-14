@@ -3,7 +3,7 @@
 // inside one white card, ad tiles, the hook list and loading placeholders.
 import { useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { ChevronDown, ChevronRight } from "../icons";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "../icons";
 import { cn } from "@/lib/utils";
 import PromoPill from "../PromoPill";
 import { kpiPill, useKpi } from "../kpi";
@@ -87,6 +87,7 @@ export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
               {share != null && (
                 <span className="csp-item__share">
                   <strong>{Math.round(share)}%</strong>
+                  {item.shift && <ShiftTag shift={item.shift} />}
                   <small>{item.shareLabel || "of spend"}</small>
                   <span className="csp-meter" aria-hidden="true"><i style={{ width: `${Math.max(share, 2)}%` }} /></span>
                 </span>
@@ -119,8 +120,20 @@ export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
 }
 PaperClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string };
 
-/** How many hooks show before "Show all". */
-const HOOKS_SHOWN = 8;
+/** Week-over-week move in a row's share of spend: newest 7 days of data vs the 7 before. */
+export function ShiftTag({ shift }) {
+  const up = shift.points > 0;
+  const title = `Share of spend in the latest 7 days: ${Math.round(shift.now)}%, ${up ? "up" : "down"} from ${Math.round(shift.before)}% the week before`;
+  return (
+    <em className={cn("csp-item__shift", up ? "is-up" : "is-down")} title={title} aria-label={title}>
+      {up ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}{Math.abs(shift.points)}%
+    </em>
+  );
+}
+ShiftTag.propTypes = { shift: PropTypes.shape({ points: PropTypes.number, now: PropTypes.number, before: PropTypes.number }).isRequired };
+
+/** How many hooks show before "Show all" (also the "top hooks" a new hook has to enter to be marked new). */
+export const HOOKS_SHOWN = 8;
 
 /** Top hooks as numbered quotes; each opens the ad panel leading with its hook. */
 export function PaperHookList({ hooks, onOpenAd }) {
@@ -141,7 +154,7 @@ export function PaperHookList({ hooks, onOpenAd }) {
             <button type="button" className="csp-hook" onClick={() => onOpenAd(hook, "hook")}>
               <span className="csp-hook__index">{index + 1}</span>
               <span className="csp-hook__main">
-                <span className="csp-hook__quote">&ldquo;{hook.hookText}&rdquo;</span>
+                <span className="csp-hook__quote">&ldquo;{hook.hookText}&rdquo;{hook.isNew && <span className="csp-tag is-accent csp-hook__new" title="Entered the top hooks this week">New this week</span>}</span>
                 <PaperFacts items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook), hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}% hook rate` : null]} />
               </span>
               <PaperMediaTag mediaType={hook.mediaType} />

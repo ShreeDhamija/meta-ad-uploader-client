@@ -200,6 +200,12 @@ export default function InspirationView({ ctx }) {
     if ((id || null) !== brandFilter && !swipe) emptyGrid();
     setBrandFilter(id || null);
   };
+  // A new sort reorders the whole grid: placeholders until the reordered first page arrives.
+  const changeSort = (next) => {
+    if (next === sort) return;
+    emptyGrid();
+    setSort(next);
+  };
   useEffect(() => { setAllTime(null); }, [brandFilter, selectedBrandId]);
   // Typing in the search box: wait until it stops.
   useEffect(() => { const timer = setTimeout(() => setSearch(query.trim()), 350); return () => clearTimeout(timer); }, [query]);
@@ -349,7 +355,7 @@ export default function InspirationView({ ctx }) {
     </>
   );
   const sortSelect = (
-    <Select value={sort} onValueChange={setSort}>
+    <Select value={sort} onValueChange={changeSort}>
       <SelectTrigger className={paper ? "csp-pick" : "cs-weekly-filter-select cs-panel-select"} aria-label="Sort ads"><SelectValue /></SelectTrigger>
       <SelectContent className="cs-select-content bg-white">
         {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}

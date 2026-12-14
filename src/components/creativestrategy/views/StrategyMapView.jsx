@@ -23,6 +23,7 @@ import { verdictHint } from "../strategy-map";
 import PromoPill from "../PromoPill";
 import { usePaperLook } from "../theme";
 import { PaperFacts, PaperSection } from "../paper/parts";
+import { ShiftTag } from "../paper/insights-parts";
 import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, columnAxisFor, VERDICTS, briefNotes, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
@@ -486,7 +487,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                   {col.isSuggested ? <span>Not matched to the ad angles</span> : col.isUnused ? <span>Not used yet</span> : (
                     <>
                       <span className="csp-meter"><i style={{ width: `${Math.round(col.share * 100)}%` }} /></span>
-                      <span>{money(col.spend)} · {Math.round(col.share * 100)}%</span>
+                      <span>{money(col.spend)} · {Math.round(col.share * 100)}%{col.shift && <ShiftTag shift={col.shift} />}</span>
                     </>
                   )}
                 </div>

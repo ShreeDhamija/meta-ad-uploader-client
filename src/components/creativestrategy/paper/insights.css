@@ -498,3 +498,60 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ── Top performers: trending ring, creative read pills, Card details menu ── */
+.csp-section .cs-top-card.is-trending {
+  box-shadow: 0 0 0 2px #f97316;
+}
+
+.csp-section .cs-top-card.is-trending.is-clickable:hover {
+  box-shadow: 0 0 0 2px #f97316, 0 6px 16px rgba(var(--csp-shadow-rgb), 0.1);
+}
+
+.cs-top-card__reads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cs-top-card__reads .csp-tag {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-top-card__reads .csp-tag b {
+  margin-right: 4px;
+  color: var(--csp-ink-60);
+  font-weight: 500;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-top-fields {
+  justify-content: flex-start;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-top-fields > svg:first-child {
+  color: var(--csp-ink-60);
+}
+
+.csp-top-fields__menu .csp-top-fields__group {
+  padding: 8px 8px 4px;
+  color: var(--csp-ink-60, #6b6b6b);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Week-over-week spend change under a card's Spend figure. */
+.csp-section .cs-top-card__headline .cs-top-card__week {
+  display: flex;
+  width: fit-content;
+  margin: 5px 0 0;
+  padding: 0 6px 0 4px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}

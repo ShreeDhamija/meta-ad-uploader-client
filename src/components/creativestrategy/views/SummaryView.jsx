@@ -57,19 +57,23 @@ const PAPER_SECTIONS = [
 ];
 
 /** One request per section: its data, whether it is still loading, and a way to reload or patch it. */
+// Switching product or brand (new `deps`) drops the old data at once so the section shows
+// its placeholder, not the previous product's figures; `reload` refreshes in place.
 function useSection(load, deps) {
-  const [state, setState] = useState({ data: null, loading: true });
+  const key = JSON.stringify(deps);
+  const [state, setState] = useState({ data: null, loading: true, key });
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     let active = true;
     load()
-      .then((data) => { if (active) setState({ data, loading: false }); })
-      .catch(() => { if (active) setState((current) => ({ data: current.data, loading: false })); });
+      .then((data) => { if (active) setState({ data, loading: false, key }); })
+      .catch(() => { if (active) setState((current) => ({ data: current.key === key ? current.data : null, loading: false, key })); });
     return () => { active = false; };
   }, [...deps, nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   const setData = useCallback((update) => setState((current) => ({ ...current, data: typeof update === "function" ? update(current.data) : update })), []);
-  return { ...state, reload, setData };
+  const stale = state.key !== key;
+  return { data: stale ? null : state.data, loading: stale || state.loading, reload, setData };
 }
 
 export default function SummaryView({ ctx }) {

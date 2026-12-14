@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Settings2, Zap } from "../icons";
-import { matchInsightAds, funnelBuckets, funnelStageAds } from "../insight-metrics";
+import { matchInsightAds, funnelBuckets, funnelStageAds, shareShift } from "../insight-metrics";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -23,7 +23,7 @@ import AdDetailDrawer, { CreativeThumbnail, HookDetails, MediaTag, computeAccoun
 import { cn } from "@/lib/utils";
 import { usePaperLook } from "../theme";
 import { PaperEmpty, PaperSection, SectionNav, StatTiles } from "../paper/parts";
-import { PaperAdTile, PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
+import { HOOKS_SHOWN, PaperAdTile, PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
 import "../paper/insights.css";
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
@@ -48,6 +48,8 @@ export default function IntelligenceView({ ctx }) {
   currentProduct.current = selectedProductId;
   const requestId = useRef(0);
   const [trending, setTrending] = useState(null);
+  // { through, hasPreviousRun }: the newest day of spend data, and whether an earlier analysis exists to compare with.
+  const [weekly, setWeekly] = useState(null);
   // Which of the account's ads are this product's (name phrases, minimum spend).
   const [adScope, setAdScope] = useState(null);
   // The account's main metric (account setup): "roas" shows ROAS per ad, else CPA.
@@ -68,12 +70,12 @@ export default function IntelligenceView({ ctx }) {
       setUpdatedBy(r.updatedBy || null);
       setAdScope(r.adScope ?? null);
       setGoal(r.goal ?? null);
-      setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null);
+      setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null); setWeekly(r.weekly || null);
     } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally { if (!silent && currentProduct.current === pid) setLoading(false); }
   }, []);
 
   useEffect(() => {
-    setAds([]); setAudit(null); setAngles([]); setTrending(null); setUpdatedAt(null); setErr(null); setDrawerAd(null);
+    setAds([]); setAudit(null); setAngles([]); setTrending(null); setWeekly(null); setUpdatedAt(null); setErr(null); setDrawerAd(null);
     if (selectedProductId) load(selectedProductId);
   }, [load, selectedProductId]);
 
@@ -137,6 +139,15 @@ export default function IntelligenceView({ ctx }) {
   const trendingAds = trending?.trending_ads || [];
 
   const topHooks = deriveHooksFromAds(ads, a.top_hooks);
+  // Top hooks as they ranked a week ago (by the 30 days of spend ending then). A hook in
+  // today's top list that was not in that one is new this week. The first analysis marks none.
+  const savedAdIds = new Set(ads.map((ad) => ad.adId));
+  const hooksBefore = weekly?.hasPreviousRun
+    ? deriveHooksFromAds(ads.filter((ad) => ad.spendMonthAgo > 0).map((ad) => ({ ...ad, spend: ad.spendMonthAgo })), []).slice(0, HOOKS_SHOWN)
+    : [];
+  const shownHooks = hooksBefore.length
+    ? topHooks.map((hook, index) => (index < HOOKS_SHOWN && savedAdIds.has(hook.adId) && !hooksBefore.some((before) => isSimilarHook(before.hookText, hook.hookText)) ? { ...hook, isNew: true } : hook))
+    : topHooks;
   // A top ad opens with the same hook text Top hooks shows for it.
   const hookTextById = new Map(topHooks.map((hook) => [hook.adId, hook.hookText]));
   // openedFrom "hook" leads the drawer with the copy and why the hook works.
@@ -208,7 +219,7 @@ export default function IntelligenceView({ ctx }) {
   const sections = <>
     <FailedDownloadsBanner ads={failedDownloads} total={analyzedAds.length} />
     {patterns.length > 0 ? <StrategicPatterns patterns={patterns} ads={ads} onOpenAd={openAd} /> : <Pending title="Most common patterns by spend" active={auditWorkActive} />}
-    {topHooks.length > 0 ? <TopHooksSection key={selectedProductId} hooks={topHooks} onOpenAd={openAd} /> : <Pending title="Top hooks" active={adWorkActive} cards={2} />}
+    {topHooks.length > 0 ? <TopHooksSection key={selectedProductId} hooks={shownHooks} onOpenAd={openAd} /> : <Pending title="Top hooks" active={adWorkActive} cards={2} />}
     {hasOpeners
       ? <VisualOpenersSection openers={a.visual_openers} ads={ads} onOpenAd={openAd} />
       : <Pending title="Visual openers" active={auditWorkActive} cards={2} />}
@@ -579,6 +590,7 @@ const CONFIDENCE_TONE = { gospel: "good", tested: "accent", suspected: "warn", d
 
 export function StrategicPatterns({ patterns, ads, onOpenAd }) {
   if (!patterns.length) return null;
+  const shiftOf = shareShift(ads);
   const items = patterns.map((pattern) => {
     const pct = Number(pattern.spend_pct || 0);
     const level = String(pattern.learning_sheet_level || "").toLowerCase();
@@ -591,6 +603,7 @@ export function StrategicPatterns({ patterns, ads, onOpenAd }) {
       tag: level ? { label: `Confidence: ${humanize(pattern.learning_sheet_level)}`, tone: CONFIDENCE_TONE[level] || "accent", title: CONFIDENCE_HINT[level] || undefined } : null,
       pills: [`${pct.toFixed(0)}% of spend`, pattern.emotional_driver && `Driver: ${pattern.emotional_driver}`, `${clusterAdCount(pattern, matched)} ads`, pattern.saturation_risk && `${humanize(pattern.saturation_risk)} saturation risk`],
       sharePct: pct,
+      shift: shiftOf(matched),
       ads: matched,
     };
   });
@@ -678,6 +691,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
     return { ...theme, matchedAds, spend, purchases, cpa: kpiFromTotals(kpi, { spend, conversions: purchases, value }), repAd };
   }).sort((x, y) => y.spend - x.spend);
   const totalSpend = enriched.reduce((sum, theme) => sum + theme.spend, 0);
+  const shiftOf = shareShift(ads);
   const items = enriched.map((theme) => ({
     title: theme.theme,
     description: theme.description,
@@ -686,6 +700,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
     tag: theme.proven ? { label: "Proven", tone: "good" } : null,
     pills: [`${money(theme.spend)} spend`, `${theme.matchedAds.length} ads`, theme.cpa ? `${formatKpi(kpi, theme.cpa)} ${KPI_LABEL[kpi]}` : null, theme.awareness_level && humanize(theme.awareness_level)],
     sharePct: totalSpend > 0 ? (theme.spend / totalSpend) * 100 : null,
+    shift: shiftOf(theme.matchedAds),
     ads: [...theme.matchedAds].sort((x, y) => (y.spend || 0) - (x.spend || 0)),
   }));
   return <InsightSection
@@ -786,6 +801,7 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
   }).sort((x, y) => y.spend - x.spend);
   const coveredAds = new Map(enriched.flatMap(item => item.matchedAds.map(ad => [ad.adId, ad])));
   const total = [...coveredAds.values()].reduce((sum, ad) => sum + (ad.spend || 0), 0);
+  const personaShift = shareShift([...coveredAds.values()]);
   // Angles a persona's ads use, and ones the analysis thinks they would respond to that none of their ads use yet.
   const personaAngles = (persona) => {
     const inUse = persona.top_angles_used || [];
@@ -804,6 +820,7 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
         pills: [`${persona.matchedAds.length} ads`, `${money(persona.spend)} spend`, persona.cpa ? `${formatKpi(kpi, persona.cpa)} ${KPI_LABEL[kpi]}` : null],
         sharePct: total > 0 ? (persona.spend / total) * 100 : 0,
         shareLabel: "of mapped spend",
+        shift: personaShift(persona.matchedAds),
         ads: persona.matchedAds,
         adsTitle: "Supporting ads",
         details: (inUse.length > 0 || untested.length > 0) && <>
@@ -857,6 +874,7 @@ PersonaPerformanceSection.propTypes = { mappings: PropTypes.any, ads: PropTypes.
 
 function VisualOpenersSection({ openers, ads, onOpenAd }) {
   if (!Array.isArray(openers) || !openers.length) return null;
+  const shiftOf = shareShift(ads);
   const items = openers.map((opener) => {
     const matched = resolveClusterAds(opener, ads);
     const pct = Number(opener.spend_pct || 0);
@@ -866,6 +884,7 @@ function VisualOpenersSection({ openers, ads, onOpenAd }) {
       thumbAd: matched[0] ?? null,
       pills: [`${clusterAdCount(opener, matched)} ads`, `${Math.round(pct)}% spend`, opener.avg_hook_rate > 0 ? `${(opener.avg_hook_rate * 100).toFixed(1)}% avg hook rate` : null],
       sharePct: pct,
+      shift: shiftOf(matched),
       ads: matched,
     };
   });

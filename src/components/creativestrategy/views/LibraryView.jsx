@@ -111,18 +111,22 @@ export default function LibraryView({ ctx }) {
   const [picked, setPicked] = useState({ headline: [], primary_text: [] });
   const [nameDialogOpen, setNameDialogOpen] = useState(false);
 
-  // `quiet` refreshes in place (after a run) instead of swapping the board for a spinner.
+  // The selected product, so a slow answer for one switched away from is dropped.
+  const libraryProduct = useRef(selectedProductId);
+  libraryProduct.current = selectedProductId;
+  // `quiet` refreshes in place (after a run) instead of swapping the board for placeholders.
   const load = async (productId, { quiet = false } = {}) => {
     if (!productId) { setItems([]); setLastRun(null); return; }
     if (!quiet) setLoading(true);
     try {
       const response = await creativeApi.getLibrary(productId);
+      if (libraryProduct.current !== productId) return;
       setItems(response.items || []);
       setLastRun(response.lastRun || null);
     } catch (error) {
-      setErr(error.message);
+      if (libraryProduct.current === productId) setErr(error.message);
     } finally {
-      if (!quiet) setLoading(false);
+      if (!quiet && libraryProduct.current === productId) setLoading(false);
     }
   };
 
@@ -385,7 +389,27 @@ export default function LibraryView({ ctx }) {
         {!selectedProductId ? (
           <EmptyState icon={Box} title="No product selected" hint="Select a product above to generate and manage copy." className="min-h-[420px]" />
         ) : loading ? (
-          <ViewLoading label="Loading library…" className="min-h-[420px]" />
+          // The board's own columns, with placeholder cards until this product's copy arrives.
+          <div className="csp-lb-board" data-cols={columnCount} role="status" aria-busy="true" aria-label="Loading library">
+            {TYPES.map((type) => (
+              <section key={type.key} className={cn("csp-lb-col", `is-${type.key}`)}>
+                <header className="csp-lb-col__head">
+                  <div className="csp-lb-col__title"><h2>{PAPER_LABELS[type.key]}</h2></div>
+                  <p>{type.description}</p>
+                </header>
+                <div className="csp-lb-col__list">
+                  {[0, 1, 2].map((n) => (
+                    <div key={n} className="csp-card csp-lb-card is-skeleton" aria-hidden="true">
+                      <span className="csp-skel" style={{ width: "34%", height: 14 }} />
+                      <span className="csp-skel" style={{ width: "100%", height: 12 }} />
+                      <span className="csp-skel" style={{ width: `${88 - n * 12}%`, height: 12 }} />
+                      <span className="csp-skel" style={{ width: "52%", height: 12 }} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
         ) : items.length === 0 ? (
           <PaperEmpty icon={BookOpen} title="Nothing in the library yet" hint="Generate the library to fill it with hooks, headlines and primary text." />
         ) : (

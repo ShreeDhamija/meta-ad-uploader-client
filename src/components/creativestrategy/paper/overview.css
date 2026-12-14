@@ -149,6 +149,15 @@
   margin-top: 0;
 }
 
+/* Week-over-week move in the column's share, after the %. */
+.csp-ov-colhead .csp-item__shift {
+  margin: 0 0 0 6px;
+  padding: 0 6px 0 4px;
+  font-size: 11.5px;
+  line-height: 16px;
+  vertical-align: top;
+}
+
 .csp-ov-rowhead {
   display: flex;
   min-width: 0;

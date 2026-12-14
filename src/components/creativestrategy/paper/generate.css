@@ -1726,3 +1726,24 @@
   color: #fff !important;
   stroke: #fff;
 }
+
+/* Placeholders while a product's images or briefs load (page load or product switch). */
+.csp-gn-skel-shot {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+}
+
+.csp-gn-skel-briefs {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.csp-gn-skel-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px;
+  border-radius: 20px;
+}

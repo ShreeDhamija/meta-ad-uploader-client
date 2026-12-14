@@ -1,6 +1,7 @@
 // Strategy map — pure grouping and verdict logic for StrategyMapView.
 // Takes the map payload from GET /monthly-review/map and turns it into the
 // coverage grid and a persona's angle lane. No React here.
+import { shareShift } from "./insight-metrics";
 
 export const STAGE_LABELS = {
   problem_unaware: "Unaware",
@@ -152,9 +153,12 @@ function keptValues(creatives, axis) {
 
 function columnsFor(map, creatives, axis, kept = null) {
   const total = creatives.reduce((s, c) => s + c.spend, 0);
+  // Week-over-week move in each column's share of spend (newest 7 days of data vs the 7 before).
+  const shiftOf = shareShift(creatives);
   const column = (key, label) => {
-    const spend = creatives.filter((c) => columnValues(c, axis, kept).includes(key)).reduce((s, c) => s + c.spend, 0);
-    return { key, label, spend, share: total > 0 ? spend / total : 0 };
+    const inColumn = creatives.filter((c) => columnValues(c, axis, kept).includes(key));
+    const spend = inColumn.reduce((s, c) => s + c.spend, 0);
+    return { key, label, spend, share: total > 0 ? spend / total : 0, shift: shiftOf(inColumn) };
   };
   // Only video ads get a hook style, so the ads without one are the statics.
   const untagged = UNTAGGED[axis] || "No value";

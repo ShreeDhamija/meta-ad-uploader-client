@@ -642,20 +642,24 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
   const [savingType, setSavingType] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
+  // The product on screen, so a slow answer for one switched away from is dropped.
+  const contextProduct = useRef(productId);
+  contextProduct.current = productId;
 
   const load = useCallback(async () => {
     if (!productId) return;
     setLoading(true);
     try {
       const r = await creativeApi.getContext(productId);
+      if (contextProduct.current !== productId) return;
       setIntel(r.intel || {});
       const d = {};
       for (const t of CONTEXT_ORDER) d[t] = r.intel?.[t]?.contentText || "";
       setDrafts(d);
     } catch (e) {
-      setErr(e.message);
+      if (contextProduct.current === productId) setErr(e.message);
     } finally {
-      setLoading(false);
+      if (contextProduct.current === productId) setLoading(false);
     }
   }, [productId]);
 
@@ -731,7 +735,24 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
           {!productId ? (
             <EmptyState icon={Box} title="No product selected" hint="Select a product above to edit its context." />
           ) : loading ? (
-            <ViewLoading label="Loading context…" />
+            // The context cards' own grid with placeholder text until this product's context arrives.
+            <div className="csp-pr-ctx" role="status" aria-busy="true" aria-label="Loading context">
+              {PAPER_CONTEXT_ORDER.map((type) => (
+                <section key={type} className={`csp-card csp-pr-ctx__card ${type === "customer_avatars" ? "is-large" : ""}`} aria-hidden="true">
+                  <header className="csp-pr-ctx__head">
+                    <div className="min-w-0">
+                      <h3>{CONTEXT_LABELS[type] || <span className="csp-skel" style={{ width: 140, height: 16 }} />}</h3>
+                      {CONTEXT_HINTS[type] && <p className="csp-hint">{CONTEXT_HINTS[type]}</p>}
+                    </div>
+                  </header>
+                  <div className="csp-pr-ctx__skel">
+                    <span className="csp-skel" style={{ width: "100%", height: 12 }} />
+                    <span className="csp-skel" style={{ width: "94%", height: 12 }} />
+                    <span className="csp-skel" style={{ width: "70%", height: 12 }} />
+                  </div>
+                </section>
+              ))}
+            </div>
           ) : (
             <>
               <div className="csp-pr-models">{modelControls}</div>

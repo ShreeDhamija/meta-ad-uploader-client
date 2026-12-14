@@ -1926,3 +1926,11 @@ button.csp-pr-bigswatch.is-add {
   margin-top: 12px;
   padding: 0;
 }
+
+/* Placeholder text in each context card while a product's context loads. */
+.csp-pr-ctx__skel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}

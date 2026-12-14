@@ -110,23 +110,32 @@ export default function ResearchView({ ctx }) {
     return () => { active = false; };
   }, [selectedProductId]);
   const [loading, setLoading] = useState(false);
+  // The product whose research is on screen; while it differs from the selected one, sections show skeletons.
+  const [loadedFor, setLoadedFor] = useState(null);
+  const currentProduct = useRef(selectedProductId);
+  currentProduct.current = selectedProductId;
 
   const load = useCallback(async (productId, { silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
       const response = await creativeApi.getResearch(productId);
+      if (currentProduct.current !== productId) return;
       setIntel(response.intel || {});
       setLastRunBy(response.lastRunBy || null);
       setTypes(response.intelTypes || []);
+      setLoadedFor(productId);
     } catch (error) {
+      if (currentProduct.current !== productId) return;
       setErr(error.message);
+      setLoadedFor(productId);
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && currentProduct.current === productId) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     setOpenPersona(null); setErr(null);
+    setIntel({}); setTypes([]); setLastRunBy(null);
     if (selectedProductId) load(selectedProductId);
     else { setIntel({}); setTypes([]); }
   }, [load, selectedProductId]);
@@ -223,7 +232,9 @@ export default function ResearchView({ ctx }) {
   const progressiveTypes = new Set(PROGRESSIVE_RESEARCH_SECTIONS.map((section) => section.type));
   const extraSectionTypes = sectionTypes.filter((type) => !progressiveTypes.has(type));
   const readyCount = PROGRESSIVE_RESEARCH_SECTIONS.filter((section) => researchIntel[section.type]).length + (personas.length > 0 ? 1 : 0);
-  const stageActive = (phase) => researchActive && String(researchPhase) === String(phase);
+  // Switching products: every section shows a skeleton until the new product's research arrives.
+  const switching = Boolean(selectedProductId) && loadedFor !== selectedProductId;
+  const stageActive = (phase) => switching || (researchActive && String(researchPhase) === String(phase));
 
   const hasPersonas = Array.isArray(personas) && personas.length > 0;
 
