@@ -131,7 +131,7 @@ export function AccountSetupFields({ form, disabled = false }) {
   const paper = usePaperLook();
   const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
   const brandTypeHint = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
-  const hipaaHint = <>For telehealth and similar. Ads, scripts and copy never speak in the first person (no &ldquo;I&rdquo; or &ldquo;my&rdquo;, so no customer testimonials), never name or hint at the viewer&apos;s condition, and promise no results, approval or same-day care. UGC briefs may say &ldquo;I&rdquo; about booking and the visit, never about a health issue.</>;
+  const hipaaHint = <>For telehealth and similar. Video scripts and UGC briefs follow full telehealth ad rules: no &ldquo;I&rdquo; or &ldquo;my&rdquo; (a UGC creator may say &ldquo;I&rdquo; only about booking and the visit), never name or hint at the viewer&apos;s condition, and no promises of results, approval or same-day care. Other copy avoids first-person patient stories, naming the viewer&apos;s condition and guarantee claims.</>;
   // "Regulated" covers finance too, so this only nudges; HIPAA mode is never switched on for them.
   const hipaaNudge = value.brandType === "regulated" && !value.hipaaMode
     ? "Health brand? Turn on HIPAA mode so copy follows telehealth ad rules."
