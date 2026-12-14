@@ -8,6 +8,9 @@ import { useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+// Renamed: recharts has its own Tooltip (the hover card over the bars).
+import { Tooltip as UiTooltip, TooltipContent as UiTooltipContent, TooltipProvider, TooltipTrigger as UiTooltipTrigger } from "@/components/ui/tooltip";
+import { fitLabel, measureText } from "../chart-labels";
 import { KPI_LABEL, formatKpi, useKpi } from "../kpi";
 import { usePaperLook } from "../theme";
 import { PaperSection } from "../paper/parts";
@@ -22,31 +25,46 @@ const GRID = "#e7e5e4";
 const pct = (v, digits = 1) => (v == null ? "—" : `${(v * 100).toFixed(digits)}%`);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** Column labels: the group's name on up to two lines, then its ad count. */
-function GroupTick({ x, y, payload, groups }) {
+const TICK_FONT = 10.5;
+const TICK_LINE = 12;
+/** Space kept clear between neighbouring column labels. */
+const TICK_GAP = 8;
+
+/**
+ * Column labels: the group's name fitted to its column (two lines at most,
+ * "…" where it is cut), then its ad count. A cut name shows in full on hover.
+ */
+function GroupTick({ x, y, payload, groups, width, visibleTicksCount, paper }) {
   const group = groups.find((g) => g.key === payload.value);
   if (!group) return null;
-  const words = group.label.split(/\s+/);
-  const lines = [""];
-  for (const word of words) {
-    const line = lines[lines.length - 1];
-    if (!line || (line + " " + word).length <= 13) lines[lines.length - 1] = line ? `${line} ${word}` : word;
-    else if (lines.length < 2) lines.push(word);
-    else { lines[1] = `${lines[1].slice(0, 11)}…`; break; }
-  }
-  if (lines[1]?.length > 14) lines[1] = `${lines[1].slice(0, 12)}…`;
-  if (lines[0].length > 14) lines[0] = `${lines[0].slice(0, 12)}…`;
-  return (
-    <g transform={`translate(${x},${y + 10})`}>
+  // Each column gets an equal share of the axis.
+  const band = width > 0 && visibleTicksCount > 0 ? width / visibleTicksCount : 60;
+  const maxWidth = Math.max(24, band - TICK_GAP);
+  const { lines, cut } = fitLabel(group.label, maxWidth, (text) => measureText(text, TICK_FONT));
+  const label = (
+    <g transform={`translate(${x},${y + 10})`} style={cut ? { cursor: "default" } : undefined}>
+      {/* A clear backing so the whole label area, not just the glyphs, opens the tooltip. */}
+      {cut && <rect x={-maxWidth / 2} y={-TICK_FONT} width={maxWidth} height={TICK_LINE * (lines.length + 1) + 4} fill="transparent" />}
       {/* recharts-text: the dark look recolours chart text by this class. */}
-      <text className="recharts-text" textAnchor="middle" fontSize={10.5} fill="#57534e">
-        {lines.map((line, i) => <tspan key={i} x={0} dy={i === 0 ? 0 : 12}>{line}</tspan>)}
-        <tspan x={0} dy={12} fillOpacity={0.6}>{plural(group.ads, "ad")}</tspan>
+      <text className="recharts-text" textAnchor="middle" fontSize={TICK_FONT} fill="#57534e">
+        {lines.map((line, i) => <tspan key={i} x={0} dy={i === 0 ? 0 : TICK_LINE}>{line}</tspan>)}
+        <tspan x={0} dy={TICK_LINE} fillOpacity={0.6}>{plural(group.ads, "ad")}</tspan>
       </text>
     </g>
   );
+  if (!cut) return label;
+  return (
+    <UiTooltip>
+      <UiTooltipTrigger asChild>{label}</UiTooltipTrigger>
+      {/* Same look as the strategy map's cut column names. */}
+      <UiTooltipContent side="bottom" className={paper ? "csp-scope csp-ov-tip" : "cs-sm-colhead__tip"}>{group.label}</UiTooltipContent>
+    </UiTooltip>
+  );
 }
-GroupTick.propTypes = { x: PropTypes.number, y: PropTypes.number, payload: PropTypes.object, groups: PropTypes.array.isRequired };
+GroupTick.propTypes = {
+  x: PropTypes.number, y: PropTypes.number, payload: PropTypes.object, groups: PropTypes.array.isRequired,
+  width: PropTypes.number, visibleTicksCount: PropTypes.number, paper: PropTypes.bool,
+};
 
 /** The hover card: everything known about one group, this chart's own rows first. */
 function GroupTooltip({ active, payload, focus, kpi, average, rules }) {
@@ -133,7 +151,7 @@ export default function CreativeMetricCharts({ map, month = null }) {
   const axes = (unit) => (
     <>
       <CartesianGrid vertical={false} stroke={GRID} />
-      <XAxis dataKey="key" interval={0} height={50} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={<GroupTick groups={groups} />} />
+      <XAxis dataKey="key" interval={0} height={50} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={<GroupTick groups={groups} paper={paper} />} />
       <YAxis tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11, fill: "#a8a29e" }} tickFormatter={unit} />
     </>
   );
@@ -147,6 +165,7 @@ export default function CreativeMetricCharts({ map, month = null }) {
   const height = 250;
 
   const grid = (
+    <TooltipProvider delayDuration={150}>
     <div className="cs-mx-grid">
       <ChartCard
         title={`Share of spend vs. share of ${resultLabel}`}
@@ -213,6 +232,7 @@ export default function CreativeMetricCharts({ map, month = null }) {
         </ResponsiveContainer>
       </ChartCard>
     </div>
+    </TooltipProvider>
   );
 
   const picker = (
