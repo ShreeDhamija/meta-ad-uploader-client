@@ -431,7 +431,7 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
             {weekMove !== 0 && (
               <em className={`csp-item__shift cs-top-card__week ${weekMove > 0 ? "is-up" : "is-down"}`}
                 title={`${fmtSpend(weekNow)} spent in the latest 7 days, ${weekMove > 0 ? "up" : "down"} from ${fmtSpend(weekBefore)} the week before`}>
-                {weekMove > 0 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}{Math.abs(weekMove)}% this wk
+                {weekMove > 0 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}{Math.abs(weekMove)}%
               </em>
             )}
           </div>
