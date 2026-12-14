@@ -131,7 +131,7 @@ export function AccountSetupFields({ form, disabled = false }) {
   const paper = usePaperLook();
   const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
   const brandTypeHint = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
-  const hipaaHint = <>For telehealth and similar. Copy, scripts and briefs then avoid first-person patient stories, naming the viewer&apos;s condition, and guarantee claims.</>;
+  const hipaaHint = <>For telehealth and similar. Ads, scripts and copy never speak in the first person (no &ldquo;I&rdquo; or &ldquo;my&rdquo;, so no customer testimonials), never name or hint at the viewer&apos;s condition, and promise no results, approval or same-day care. UGC briefs may say &ldquo;I&rdquo; about booking and the visit, never about a health issue.</>;
   // "Regulated" covers finance too, so this only nudges; HIPAA mode is never switched on for them.
   const hipaaNudge = value.brandType === "regulated" && !value.hipaaMode
     ? "Health brand? Turn on HIPAA mode so copy follows telehealth ad rules."
@@ -321,9 +321,7 @@ export function AccountSetupFields({ form, disabled = false }) {
       <label className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
         <span>
           <span className={`block ${LABEL}`}>HIPAA / regulated health brand</span>
-          <span className={`block ${HINT}`}>
-            For telehealth and similar. Copy, scripts and briefs then avoid first-person patient stories, naming the viewer&apos;s condition, and guarantee claims.
-          </span>
+          <span className={`block ${HINT}`}>{hipaaHint}</span>
           {hipaaNudge && <span className="mt-1 block text-xs leading-relaxed text-amber-700">{hipaaNudge}</span>}
         </span>
         <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="shrink-0" />
