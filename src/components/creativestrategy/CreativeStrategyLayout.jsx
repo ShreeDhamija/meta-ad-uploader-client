@@ -367,7 +367,9 @@ export default function CreativeStrategyLayout() {
   useEffect(() => {
     if (!userId || restoredUser !== userId || !brandsLoaded || brandsLoading) return;
     setProductError(null);
-    if (previousBrand.current !== selectedBrandId) setSelectedProductId(null);
+    // A new account: its only product (when it has one) is selected at once, so tabs start
+    // loading it instead of showing "No product selected" until the product list arrives.
+    if (previousBrand.current !== selectedBrandId) setSelectedProductId(brands.find((brand) => brand.id === selectedBrandId)?.soleProductId || null);
     previousBrand.current = selectedBrandId;
     setProducts([]);
     if (selectedBrandId && brands.some((brand) => brand.id === selectedBrandId)) loadProducts(selectedBrandId);

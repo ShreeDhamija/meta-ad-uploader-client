@@ -42,7 +42,11 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
 
       <div className="csp-cc__body">
         {idea.conceptDescription && <div className="csp-cc__field"><strong>Description</strong><p>{idea.conceptDescription}</p></div>}
-        {idea.hypothesis && <div className="csp-cc__field"><strong>Why this ad</strong><p>{idea.hypothesis}</p></div>}
+        {idea.hypothesis && (
+          <dl className="csp-cc__why">
+            <div><dt>Why this ad</dt><dd>{idea.hypothesis}</dd></div>
+          </dl>
+        )}
         {idea.suggestedAngle && <p className="csp-cc__angle"><strong>Angle</strong><span>{idea.suggestedAngle}</span></p>}
         {idea.whyNow && (
           <dl className="csp-cc__why">

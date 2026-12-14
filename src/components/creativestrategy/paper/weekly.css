@@ -219,12 +219,13 @@
 
 .csp-wk-guide .csp-subhead {
   margin: 0;
+  color: var(--csp-ink);
   font-size: 14px;
 }
 
 .csp-wk-guide p {
   margin: 0;
-  color: var(--csp-ink-70);
+  color: var(--csp-ink);
 }
 
 .csp-wk-guide dl {
@@ -236,14 +237,26 @@
 .csp-wk-guide dt {
   color: var(--csp-ink);
   font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
+
+.csp-wk-guide dt svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.csp-wk-guide dt svg.is-good { color: var(--csp-good-ink); }
+.csp-wk-guide dt svg.is-bad { color: var(--csp-bad-ink); }
 
 .csp-wk-guide dd {
   margin: 1px 0 0;
-  color: var(--csp-ink-70);
+  color: var(--csp-ink);
 }
 
 .csp-wk-guide p.csp-wk-pop__foot {
-  color: var(--csp-ink-60);
+  color: var(--csp-ink);
   font-size: 12px;
 }

@@ -2343,15 +2343,19 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   line-clamp: 2;
 }
 
-/* "New this week" after a hook that entered the top list since the last week. */
-.csp-hook__quote .csp-hook__new {
-  margin-left: 8px;
+/* "New this week" before the Static/Video tag, on a hook that entered the top list since last week. */
+.csp-hook .csp-hook__new {
+  flex-shrink: 0;
+  color: #9a3412;
+  background: #ffedd5;
   font-size: 11.5px;
-  font-style: normal;
   font-weight: 600;
-  letter-spacing: 0;
-  vertical-align: 2px;
   white-space: nowrap;
+}
+
+[data-cs-dark="true"] .csp-hook .csp-hook__new {
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.16);
 }
 
 .csp-hook__main > .csp-factline {

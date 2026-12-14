@@ -5,7 +5,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  Cpu, HelpCircle, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
+  CircleCheck, CircleX, Cpu, HelpCircle, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
 } from "../icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -337,8 +337,8 @@ function ReviewGuide() {
         <p className="csp-subhead">How reviewing works</p>
         <p>Before each Monday run, the strategist reads every concept from the last 4 weeks and what you did with it.</p>
         <dl>
-          <div><dt>Approve</dt><dd>Marks it as going into production. It won't be suggested again.</dd></div>
-          <div><dt>Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
+          <div><dt><CircleCheck className="is-good" aria-hidden="true" />Approve</dt><dd>Marks it as going into production. It won't be suggested again.</dd></div>
+          <div><dt><CircleX className="is-bad" aria-hidden="true" />Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
           <div><dt>Leave it</dt><dd>It stays in To review. After 4 weeks it moves to Archived on its own, which the strategist reads as passed on, not rejected.</dd></div>
         </dl>
         <p className="csp-wk-pop__foot">Approving doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a concept back in To review.</p>

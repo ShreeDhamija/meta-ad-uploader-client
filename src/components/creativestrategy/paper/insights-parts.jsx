@@ -154,9 +154,10 @@ export function PaperHookList({ hooks, onOpenAd }) {
             <button type="button" className="csp-hook" onClick={() => onOpenAd(hook, "hook")}>
               <span className="csp-hook__index">{index + 1}</span>
               <span className="csp-hook__main">
-                <span className="csp-hook__quote">&ldquo;{hook.hookText}&rdquo;{hook.isNew && <span className="csp-tag is-accent csp-hook__new" title="Entered the top hooks this week">New this week</span>}</span>
+                <span className="csp-hook__quote">&ldquo;{hook.hookText}&rdquo;</span>
                 <PaperFacts items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook), hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}% hook rate` : null]} />
               </span>
+              {hook.isNew && <span className="csp-tag csp-hook__new" title="Entered the top hooks this week">New this week</span>}
               <PaperMediaTag mediaType={hook.mediaType} />
               <ChevronRight className="csp-hook__arrow" />
             </button>
