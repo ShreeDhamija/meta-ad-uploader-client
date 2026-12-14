@@ -78,6 +78,31 @@ function AdMasonry({ children }) {
   );
 }
 AdMasonry.propTypes = { children: PropTypes.array.isRequired };
+
+/**
+ * Paper toolbar: the sort sits at the right end of the filter row. Once the row is
+ * too narrow and it drops to a line of its own, it starts that line instead of
+ * hanging at its far end. Returns a ref for the row and whether it has wrapped.
+ */
+function useToolbarEndWrap() {
+  const [row, setRow] = useState(null);
+  const [wrapped, setWrapped] = useState(false);
+  useLayoutEffect(() => {
+    if (!row || typeof ResizeObserver === "undefined") return undefined;
+    const check = () => {
+      const first = row.firstElementChild;
+      const end = row.querySelector(":scope > .csp-is-toolbar__end");
+      setWrapped(Boolean(first && end && first !== end && end.offsetTop > first.offsetTop + 4));
+    };
+    check();
+    // The row grows taller when it wraps, so watching its size covers both
+    // the window narrowing and the filters getting wider.
+    const observer = new ResizeObserver(check);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [row]);
+  return [setRow, wrapped];
+}
 const EMPTY_FILTERS = { media: [], format: [], hook: [], awareness: [], tier: [], status: [] };
 const VIEWS = [{ value: "tracked", label: "Tracked brands" }, { value: "swipe", label: "Swipe file" }];
 const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest", label: "Newest" }, { value: "longest", label: "Longest running" }, { value: "rank", label: "Top by impressions" }];
@@ -116,6 +141,7 @@ export default function InspirationView({ ctx }) {
   const adsTicket = useRef(0);
   // Single-brand view only: the brand's best ads ever, stopped ones included (fetched on demand).
   const [allTime, setAllTime] = useState(null); // null | { loading } | { items, fetchedAt }
+  const [toolbarRef, toolbarWrapped] = useToolbarEndWrap();
 
   const load = async (cid) => {
     try { const r = await creativeApi.getInspo(cid, selectedProductId || undefined); setItems(r.items); }
@@ -396,19 +422,19 @@ export default function InspirationView({ ctx }) {
 
         {(swipe || (hasBrands && !noAdsOnPage)) && (
           <section className="csp-is-ads">
-            <div className="csp-toolbar csp-is-toolbar">
+            <div ref={toolbarRef} className={`csp-toolbar csp-is-toolbar ${toolbarWrapped ? "is-end-wrapped" : ""}`}>
               {swipe && uploadButton}
               {selectedBrandRow && (
-                <button type="button" className={`csp-pill ${allTimeOn ? "is-active" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)} title={allTimeHint}>
-                  <Flame />{allTime?.loading ? "Loading…" : "All-time top ads"}
+                <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-flame ${allTimeOn ? "is-active" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)} title={allTimeHint}>
+                  {allTime?.loading ? <Loader2 className="animate-spin" /> : <Flame fill={allTimeOn ? "currentColor" : "none"} />}<span>All-time top ads</span>
                 </button>
               )}
               {!allTimeOn && (
                 <>
                   {!swipe && (
-                    <button type="button" className={`csp-pill ${starredOnly ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
+                    <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-star ${starredOnly ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
                       title="Show only the ads in your swipe file">
-                      <Star fill={starredOnly ? "currentColor" : "none"} />Starred
+                      <Star fill={starredOnly ? "currentColor" : "none"} /><span>Starred</span>
                     </button>
                   )}
                   {dropdowns}

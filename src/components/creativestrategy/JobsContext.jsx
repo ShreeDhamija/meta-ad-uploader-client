@@ -277,7 +277,28 @@ export function useJobRunner({ kind, brandId, productId, enabled = true, restore
     observedJobs.current.add(jobId);
     track(jobId, { kind, brandId, productId });
   }, [track, kind, brandId, productId]);
-  return { job, start };
+
+  // `launch(request)` flips `starting` on the moment the button is pressed, then
+  // tracks the job id `request` resolves to. Starting a job is a round trip
+  // (and some kick-offs do real work first), so without this the button looks
+  // dead until the server answers. `starting` and the tracked job change in the
+  // same render, so the button goes straight from "starting" to "running".
+  const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
+  const launch = useCallback(async (request) => {
+    if (startingRef.current) return null;
+    startingRef.current = true;
+    setStarting(true);
+    try {
+      const jobId = await request();
+      if (jobId) start(jobId);
+      return jobId;
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  }, [start]);
+  return { job, start, starting, launch };
 }
 
 // ── Milestones ────────────────────────────────────────────────────────────────

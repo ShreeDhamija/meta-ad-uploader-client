@@ -131,11 +131,13 @@ export default function ResearchView({ ctx }) {
     else { setIntel({}); setTypes([]); }
   }, [load, selectedProductId]);
 
-  const { job: researchJob, start: startResearch } = useJobRunner({
+  const { job: researchJob, starting: researchStarting, launch: launchResearch } = useJobRunner({
     // Reload products too, so the sidebar's "(stale)" label clears.
     kind: "research", productId: selectedProductId, onComplete: () => { load(selectedProductId); ctx.reloadProducts?.(); },
   });
   const researchActive = isActiveJob(researchJob);
+  // On from the click, before the server has answered with the job.
+  const researchBusy = researchActive || researchStarting;
 
   useEffect(() => {
     if (!researchActive || !selectedProductId) return undefined;
@@ -148,8 +150,8 @@ export default function ResearchView({ ctx }) {
     if (!selectedProductId) return;
     setErr(null);
     try {
-      const { jobId } = await creativeApi.runResearch(selectedProductId, models.forRun(RUN_OPERATIONS.research));
-      startResearch(jobId); models.reset(RUN_OPERATIONS.research);
+      const jobId = await launchResearch(async () => (await creativeApi.runResearch(selectedProductId, models.forRun(RUN_OPERATIONS.research))).jobId);
+      if (jobId) models.reset(RUN_OPERATIONS.research);
     } catch (error) { setErr(error.message); }
   };
 
@@ -235,13 +237,13 @@ export default function ResearchView({ ctx }) {
         Models
       </button>
     )}
-    <button type="button" onClick={run} disabled={!selectedProductId || researchActive} className="cs-primary-button">
-      {researchActive && <Loader2 className="h-4 w-4 animate-spin" />}
-      {researchActive ? "Running Research…" : "Run Research"}
+    <button type="button" onClick={run} disabled={!selectedProductId || researchBusy} className="cs-primary-button">
+      {researchBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+      {researchBusy ? "Running Research…" : "Run Research"}
     </button>
     </div>
   );
-  const staleMessage = selectedProduct?.researchStale && !researchActive && (
+  const staleMessage = selectedProduct?.researchStale && !researchBusy && (
     <span className="min-w-0 flex-1">
       <strong>This research is {daysSince(selectedProduct.researchAt)} days old.</strong>{" "}
       Your site, offers, reviews and competitors may have changed since. Re-run it so the language bank, the Library and each Monday&apos;s concepts work from current research.

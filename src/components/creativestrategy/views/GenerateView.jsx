@@ -289,7 +289,7 @@ export default function GenerateView({ ctx }) {
     [formats, formatSlug],
   );
 
-  const { job, start } = useJobRunner({
+  const { job, starting: generateStarting, launch: launchGenerate } = useJobRunner({
     kind: "generate_ad",
     productId: selectedProductId,
     enabled: Boolean(selectedProductId),
@@ -314,7 +314,9 @@ export default function GenerateView({ ctx }) {
       for (const field of selectedFormat?.requiresUserInput || []) {
         if (userInputs[field.key] != null && userInputs[field.key] !== "") cleanedInputs[field.key] = userInputs[field.key];
       }
-      const { jobId } = await creativeApi.runGenerate({
+      // The tiles take their shape from the click, not from the server reply.
+      setPendingRun({ count: variationCount, ratios: aspectRatio ? aspectRatio.split("+") : [null] });
+      const jobId = await launchGenerate(async () => (await creativeApi.runGenerate({
         productId: selectedProductId,
         aiSelections: models.forRun(RUN_OPERATIONS.statics),
         generationMode,
@@ -328,10 +330,8 @@ export default function GenerateView({ ctx }) {
         includePortrait: aspectRatio.includes("+"),
         variationCount,
         userInputs: generationMode === "manual" && Object.keys(cleanedInputs).length ? cleanedInputs : undefined,
-      });
-      start(jobId);
-      setPendingRun({ count: variationCount, ratios: aspectRatio ? aspectRatio.split("+") : [null] });
-      models.reset(RUN_OPERATIONS.statics);
+      })).jobId);
+      if (jobId) models.reset(RUN_OPERATIONS.statics);
     } catch (error) {
       setErr(error.message);
     }
@@ -500,7 +500,8 @@ export default function GenerateView({ ctx }) {
   const staticPath = visualSelection?.conceptReferenceIds?.length ? "concept"
     : generationMode === "strategist" || (formatSlug && hasFilledInputs) ? "template" : "reference";
   const imageItems = items;
-  const generationActive = job && (job.status == null || job.status === "queued" || job.status === "running");
+  // On from the click (generateStarting), so the button and tiles change before the server answers.
+  const generationActive = generateStarting || Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));
   // A run started elsewhere (a brief, Weekly, a competitor ad) has no known shape: square
   // tiles, as many as the job reports (one until it says).
   useEffect(() => { if (!generationActive) setPendingRun(null); }, [generationActive]);
@@ -540,7 +541,8 @@ export default function GenerateView({ ctx }) {
   const conceptWarning = visualSelection?.conceptReferenceIds.length > variationCount && <Hint classic="text-xs text-amber-800" tone="warn" loose>Increase variations to use all selected concept references.</Hint>;
   const generateButton = (
     <button type="button" onClick={runStatics} disabled={bulkBusy || !selectedProductId || !visualSelection?.ready || visualSelection.productId !== selectedProductId || generationActive || visualSelection.conceptReferenceIds.length > variationCount} className={paper ? "cs-primary-button" : "cs-primary-button w-full"}>
-      Generate Ads
+      {generationActive && <Loader2 className="h-4 w-4 animate-spin" />}
+      {generationActive ? "Generating…" : "Generate Ads"}
     </button>
   );
   const visualPicker = <VisualInspiration key={selectedProductId || "none"} productId={selectedProductId} clientId={ctx.selectedBrandId} onChange={handleVisualChange} />;

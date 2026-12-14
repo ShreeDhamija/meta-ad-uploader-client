@@ -451,7 +451,8 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
 [data-cs-dark="true"] .csp-rs-prose:not(#_) .cs-adc-fold.is-bad > summary > svg:first-child { color: var(--csp-bad); }
 [data-cs-dark="true"] .csp-rs-prose:not(#_) .cs-research-block.is-warn > h4 svg { color: var(--csp-warn-ink); }
 
-[data-cs-dark="true"] .csp-rs-prose:not(#_) .cs-research-callout:not(.is-dark) {
+[data-cs-dark="true"] .csp-rs-prose:not(#_) .cs-research-callout:not(.is-dark),
+[data-cs-dark="true"] .csp-rs-prose:not(#_) .cs-adc-theme__answer {
   color: var(--csp-accent-deep);
 }
 

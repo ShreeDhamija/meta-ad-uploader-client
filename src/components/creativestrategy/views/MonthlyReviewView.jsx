@@ -98,8 +98,9 @@ export default function MonthlyReviewView({ ctx }) {
     if (selectedProductId) load(selectedProductId);
   }, [load, selectedProductId]);
 
-  const { job, start } = useJobRunner({ kind: "monthly_review", productId: selectedProductId, onComplete: () => load(selectedProductId), onFail: () => load(selectedProductId) });
-  const jobActive = Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));
+  const { job, starting, launch } = useJobRunner({ kind: "monthly_review", productId: selectedProductId, onComplete: () => load(selectedProductId), onFail: () => load(selectedProductId) });
+  // On from the click (starting), so the button changes before the server answers.
+  const jobActive = starting || Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));
   // Refresh/setup also analyze winners Insights never read (it only covers
   // top spenders), then rebuild the review so they get tags.
   const { job: winnersJob } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only === "winners", restoreFinished: false });
@@ -108,7 +109,7 @@ export default function MonthlyReviewView({ ctx }) {
   const run = async () => {
     if (!selectedProductId) return;
     setErr(null);
-    try { const { jobId } = await creativeApi.runMonthlyReview(selectedProductId); start(jobId); }
+    try { await launch(async () => (await creativeApi.runMonthlyReview(selectedProductId)).jobId); }
     catch (e) { setErr(e.message); }
   };
 

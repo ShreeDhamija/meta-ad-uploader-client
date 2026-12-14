@@ -362,6 +362,29 @@ button.csp-is-research:hover {
   margin-left: auto;
 }
 
+/* Once the row is too narrow for it, the sort starts the next line (see useToolbarEndWrap). */
+.csp-is-toolbar.is-end-wrapped .csp-is-toolbar__end {
+  margin-left: 0;
+}
+
+/* All-time and Starred are on/off filters: the same pill as the dropdowns, with a coloured icon. */
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-is-toggle {
+  justify-content: flex-start;
+  padding: 0 15px 0 13px;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-is-toggle.is-flame > svg {
+  color: #f97316;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-is-toggle.is-star > svg {
+  color: #eab308;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-is-toggle:disabled > svg {
+  opacity: 0.6;
+}
+
 /* Filter triggers are account-picker pills that size to their label. */
 .creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-is-filter {
   min-width: 0;

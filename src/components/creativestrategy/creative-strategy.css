@@ -6766,6 +6766,23 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-adc-fold[open] .cs-adc-fold__chevron { transform: rotate(180deg); }
 .cs-adc-fold__body { padding: 0 16px 16px; }
 
+/* Ad comment themes: a box each, the quoted comments on ruled lines, the possible answer at the foot. */
+.cs-adc-themes { display: grid; gap: 12px; }
+.cs-adc-theme { overflow: hidden; border: 1px solid rgba(108, 52, 3, 0.16); border-radius: 14px; background: #fff; }
+.cs-adc-theme__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; padding: 12px 16px; }
+.cs-adc-theme__head h5 { min-width: 0; flex: 1 1 260px; margin: 0; color: #211815; font-size: 13.5px; font-weight: 700; line-height: 1.4; }
+.cs-adc-theme__head .cs-research-tags { flex-shrink: 0; }
+.cs-adc-theme__quotes { margin: 0; padding: 0; list-style: none; }
+.cs-adc-theme__quotes > li { display: flex; align-items: flex-start; gap: 12px; padding: 11px 16px; border-top: 1px solid rgba(108, 52, 3, 0.12); }
+.cs-adc-theme__quotes blockquote { min-width: 0; flex: 1; margin: 0; color: #211815; font-size: 13px; line-height: 1.55; }
+.cs-adc-theme__source { display: inline-flex; width: 26px; height: 26px; flex-shrink: 0; align-items: center; justify-content: center; margin: -2px -5px -2px 0; border-radius: 8px; color: #8a746c; transition: background-color 150ms ease; }
+a.cs-adc-theme__source:hover { background: rgba(108, 52, 3, 0.08); }
+.cs-adc-theme__source img, .cs-adc-theme__source svg { width: 16px; height: 16px; }
+.cs-adc-theme__answer { display: grid; gap: 4px; padding: 12px 16px; border-top: 1px solid rgba(108, 52, 3, 0.12); color: #3b170b; background: var(--cs-peach); font-size: 12.5px; line-height: 1.55; }
+.cs-adc-theme__answer > span { display: flex; align-items: center; gap: 6px; color: #6c3403; font-size: 11px; font-weight: 700; }
+.cs-adc-theme__answer > span svg { width: 14px; height: 14px; flex-shrink: 0; }
+.cs-adc-theme__answer p { margin: 0; }
+
 /* Competitor matrix: the "Compare by" buttons above the grid. */
 .cs-cm-by {
   display: flex;

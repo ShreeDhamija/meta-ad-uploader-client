@@ -49,13 +49,27 @@ PaperPills.propTypes = { items: PropTypes.array.isRequired };
 /**
  * Expandable rows in one card. Each item: { title, description, tag, thumbAd,
  * pills, sharePct, shareLabel, details, ads, adsTitle }. Opening a row shows
- * its details and every ad behind it.
+  * its details and every ad behind it. With `limit`, only the first rows show
+ * until "Show all" (the same button as the hook list); `noun` names the rows in it.
  */
-export function PaperClusters({ items, onOpenAd }) {
+export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
   const [expanded, setExpanded] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const listRef = useRef(null);
+  const capped = limit > 0 && items.length > limit;
+  const visible = capped && !showAll ? items.slice(0, limit) : items;
+  const toggle = () => {
+    if (showAll) {
+      // Collapsing: close a row that is about to be hidden, and bring the section back into view.
+      if (expanded != null && expanded >= limit) setExpanded(null);
+      requestAnimationFrame(() => listRef.current?.closest(".csp-section")?.scrollIntoView({ block: "start" }));
+    }
+    setShowAll((current) => !current);
+  };
   return (
-    <div className="csp-card csp-list">
-      {items.map((item, index) => {
+    <>
+    <div ref={listRef} className="csp-card csp-list">
+      {visible.map((item, index) => {
         const open = expanded === index;
         const share = item.sharePct != null ? Math.max(Math.min(item.sharePct, 100), 0) : null;
         return (
@@ -94,9 +108,16 @@ export function PaperClusters({ items, onOpenAd }) {
         );
       })}
     </div>
+    {capped && (
+      <button type="button" className={cn("csp-btn csp-more", showAll ? "is-raised is-sticky" : "is-quiet")} aria-expanded={showAll} onClick={toggle}>
+        {showAll ? "Show fewer" : `Show all ${items.length} ${noun}`}
+        <ChevronDown className={cn(showAll && "rotate-180")} />
+      </button>
+    )}
+    </>
   );
 }
-PaperClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
+PaperClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string };
 
 /** How many hooks show before "Show all". */
 const HOOKS_SHOWN = 8;

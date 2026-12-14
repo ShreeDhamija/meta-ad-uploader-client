@@ -2448,6 +2448,66 @@
   padding-top: 4px;
 }
 
+/* Ad comment themes: a bordered box each, so one theme ends before the next
+   starts. The quoted comments sit on full-width ruled lines with the platform
+   logo at the end; the possible answer is the box's tinted foot. */
+.csp-rs-prose:not(#_) .cs-adc-themes {
+  gap: 12px;
+  padding: 4px 0 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme {
+  border: 1px solid rgba(var(--csp-ink-rgb), 0.1);
+  border-radius: 14px;
+  background: var(--csp-surface);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__head {
+  padding: 13px 16px 12px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__head h5 {
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__quotes > li {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__quotes blockquote {
+  color: var(--csp-ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__source {
+  color: var(--csp-ink-45);
+}
+
+.csp-rs-prose:not(#_) a.cs-adc-theme__source:hover {
+  background: rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__answer {
+  gap: 5px;
+  padding: 13px 16px 14px;
+  border-top: 0;
+  color: #33264f;
+  background: var(--csp-accent-soft);
+  font-size: 13.5px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__answer > span {
+  color: var(--csp-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
 @media (max-width: 980px) {
   .csp-rs-personas,

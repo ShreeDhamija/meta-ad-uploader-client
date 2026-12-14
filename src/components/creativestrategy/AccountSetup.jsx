@@ -132,6 +132,10 @@ export function AccountSetupFields({ form, disabled = false }) {
   const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
   const brandTypeHint = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
   const hipaaHint = <>For telehealth and similar. Copy, scripts and briefs then avoid first-person patient stories, naming the viewer&apos;s condition, and guarantee claims.</>;
+  // "Regulated" covers finance too, so this only nudges; HIPAA mode is never switched on for them.
+  const hipaaNudge = value.brandType === "regulated" && !value.hipaaMode
+    ? "Health brand? Turn on HIPAA mode so copy follows telehealth ad rules."
+    : "";
   const notesPlaceholder = "e.g. what a winning ad means for you, claims or offers to avoid, key dates, whether you can shoot new video or only edit";
   const targetInput = (className) => (
     <input type="number" min="0" step={isCpa ? "1" : "0.1"} disabled={disabled}
@@ -215,6 +219,7 @@ export function AccountSetupFields({ form, disabled = false }) {
           <span className="min-w-0">
             <span className="csp-label">HIPAA / regulated health brand</span>
             <span className="csp-hint">{hipaaHint}</span>
+            {hipaaNudge && <span className="csp-hint" style={{ color: "var(--csp-warn-ink)" }}>{hipaaNudge}</span>}
           </span>
           <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="csp-pr-switch shrink-0" />
         </label>
@@ -319,6 +324,7 @@ export function AccountSetupFields({ form, disabled = false }) {
           <span className={`block ${HINT}`}>
             For telehealth and similar. Copy, scripts and briefs then avoid first-person patient stories, naming the viewer&apos;s condition, and guarantee claims.
           </span>
+          {hipaaNudge && <span className="mt-1 block text-xs leading-relaxed text-amber-700">{hipaaNudge}</span>}
         </span>
         <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="shrink-0" />
       </label>

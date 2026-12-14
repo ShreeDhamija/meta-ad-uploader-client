@@ -90,8 +90,10 @@ export default function IntelligenceView({ ctx }) {
   }, [selectedProductId]);
 
   // Tracked jobs (persist across tab switches + reload on completion).
-  const { job: analyzeJob, start: startAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", onComplete: () => load(selectedProductId) });
+  const { job: analyzeJob, starting: analyzeStarting, launch: launchAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", onComplete: () => load(selectedProductId) });
   const analyzeActive = isActiveJob(analyzeJob);
+  // On from the click, before the server has answered with the job.
+  const analyzeBusy = analyzeActive || analyzeStarting;
 
   useEffect(() => {
     if (!analyzeActive || !selectedProductId) return undefined;
@@ -103,7 +105,10 @@ export default function IntelligenceView({ ctx }) {
   const run = async () => {
     if (!selectedProductId) return;
     setErr(null);
-    try { const { jobId } = await creativeApi.runInsights(selectedProductId, models.forRun(RUN_OPERATIONS.intelligence)); startAnalyze(jobId); models.reset(RUN_OPERATIONS.intelligence); }
+    try {
+      const jobId = await launchAnalyze(async () => (await creativeApi.runInsights(selectedProductId, models.forRun(RUN_OPERATIONS.intelligence))).jobId);
+      if (jobId) models.reset(RUN_OPERATIONS.intelligence);
+    }
     catch (e) { setErr(e.message); }
   };
   const a = audit || {};
@@ -157,9 +162,9 @@ export default function IntelligenceView({ ctx }) {
   }, {});
 
   const runButton = (
-    <button type="button" onClick={run} disabled={!selectedProductId || analyzeActive} className="cs-primary-button">
-      {analyzeActive && <Loader2 className="h-4 w-4 animate-spin" />}
-      {analyzeActive ? "Running Analysis…" : "Run Analysis"}
+    <button type="button" onClick={run} disabled={!selectedProductId || analyzeBusy} className="cs-primary-button">
+      {analyzeBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+      {analyzeBusy ? "Running Analysis…" : "Run Analysis"}
     </button>
   );
   const headerActions = renderHeaderActions(
@@ -527,11 +532,18 @@ function clusterAdCount(cluster, matched) {
  * and spend bar; opening it shows extra detail and every ad, each of which
  * opens the ad drawer.
  */
-function ExpandableClusters({ items, onOpenAd }) {
+// Patterns, visual openers and messaging themes show their top rows until "Show all" (Top hooks keeps its own count).
+const INSIGHT_ROWS_SHOWN = 3;
+
+/** Rows that open to their ads. Only the top `limit` show until "Show all" (0: every row). */
+function ExpandableClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
   const paper = usePaperLook();
   const [expanded, setExpanded] = useState(null);
-  if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} />;
-  return <div className="space-y-2">{items.map((item, index) => {
+  const [showAll, setShowAll] = useState(false);
+  if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} limit={limit} noun={noun} />;
+  const capped = limit > 0 && items.length > limit;
+  const visible = capped && !showAll ? items.slice(0, limit) : items;
+  return <><div className="space-y-2">{visible.map((item, index) => {
     const open = expanded === index;
     return <div key={`${item.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
       <button type="button" onClick={() => setExpanded(open ? null : index)} aria-expanded={open} className="flex w-full items-start gap-3 p-3 text-left">
@@ -553,9 +565,14 @@ function ExpandableClusters({ items, onOpenAd }) {
         </section>
       </div>}
     </div>;
-  })}</div>;
+  })}</div>
+    {capped && <button type="button" className="cs-research-details-button cs-intel-more-button" aria-expanded={showAll} onClick={() => {
+      if (showAll && expanded != null && expanded >= limit) setExpanded(null);
+      setShowAll((current) => !current);
+    }}>{showAll ? <>Show fewer<ChevronDown className="h-3.5 w-3.5 rotate-180" /></> : <>Show all {items.length} {noun}<ChevronDown className="h-3.5 w-3.5" /></>}</button>}
+  </>;
 }
-ExpandableClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
+ExpandableClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string };
 
 
 /** learning_sheet_level: the audit's confidence in a pattern (its own call, not the brand's Learnings list). */
@@ -586,7 +603,7 @@ export function StrategicPatterns({ patterns, ads, onOpenAd }) {
     };
   });
   return <InsightSection id="cs-in-patterns" title="Most common patterns by spend" description="The storytelling moves your ads use most, ranked by how much spend sits behind them. A pattern is how an ad makes its point, not just its topic.">
-    <ExpandableClusters items={items} onOpenAd={onOpenAd} />
+    <ExpandableClusters items={items} onOpenAd={onOpenAd} limit={INSIGHT_ROWS_SHOWN} noun="patterns" />
   </InsightSection>;
 }
 StrategicPatterns.propTypes = { patterns: PropTypes.array.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
@@ -687,7 +704,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
       ? `The core desire or problem each ad leads with. Each ad sits in one theme; proven themes have 3+ ads, real spend and ${kpi === "roas" ? "ROAS at or above" : "CPA at or below"} your average.`
       : `The core desire or problem each ad leads with, like "saves you time" or "finally sleep through the night". Every ad is placed in exactly one theme, so you can see where your spend is concentrated and which messages pay off. Proven themes have 3+ ads, a real share of spend and ${kpi === "roas" ? "a ROAS at or above your average" : "a CPA at or below your average"}. ${enriched.length} theme${enriched.length === 1 ? "" : "s"} detected.`}
   >
-    <ExpandableClusters items={items} onOpenAd={onOpenAd} />
+    <ExpandableClusters items={items} onOpenAd={onOpenAd} limit={INSIGHT_ROWS_SHOWN} noun="themes" />
   </InsightSection>;
 }
 MessagingThemesSection.propTypes = { themes: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
@@ -861,7 +878,7 @@ function VisualOpenersSection({ openers, ads, onOpenAd }) {
     };
   });
   return <InsightSection id="cs-in-openers" title="Visual openers" description="Video ads — what appears in the first 2–5 seconds.">
-    <ExpandableClusters items={items} onOpenAd={onOpenAd} />
+    <ExpandableClusters items={items} onOpenAd={onOpenAd} limit={INSIGHT_ROWS_SHOWN} noun="openers" />
   </InsightSection>;
 }
 VisualOpenersSection.propTypes = { openers: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };

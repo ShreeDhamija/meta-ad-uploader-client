@@ -114,13 +114,14 @@ export default function WeeklyView({ ctx }) {
     else { setIdeas([]); setRun(null); }
   }, [load, selectedBrandId]);
 
-  const { job: weeklyJob, start: startWeekly } = useJobRunner({
+  const { job: weeklyJob, starting: weeklyStarting, launch: launchWeekly } = useJobRunner({
     kind: "weekly_strategy",
     brandId: selectedBrandId,
     enabled: Boolean(selectedBrandId),
     onComplete: () => load(selectedBrandId),
   });
-  const jobActive = weeklyJob && (weeklyJob.status == null || weeklyJob.status === "queued" || weeklyJob.status === "running");
+  // On from the click (weeklyStarting), so the button changes before the server answers.
+  const jobActive = weeklyStarting || Boolean(weeklyJob && (weeklyJob.status == null || weeklyJob.status === "queued" || weeklyJob.status === "running"));
 
   useEffect(() => {
     if (!jobActive || !selectedBrandId) return undefined;
@@ -132,8 +133,8 @@ export default function WeeklyView({ ctx }) {
     if (!selectedBrandId) return;
     setErr(null);
     try {
-      const { jobId } = await creativeApi.runWeekly(selectedBrandId, models.forRun(RUN_OPERATIONS.weekly));
-      startWeekly(jobId); models.reset(RUN_OPERATIONS.weekly);
+      const jobId = await launchWeekly(async () => (await creativeApi.runWeekly(selectedBrandId, models.forRun(RUN_OPERATIONS.weekly))).jobId);
+      if (jobId) models.reset(RUN_OPERATIONS.weekly);
     } catch (error) {
       setErr(error.message);
     }
