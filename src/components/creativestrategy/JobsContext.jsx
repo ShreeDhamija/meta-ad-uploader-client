@@ -354,7 +354,10 @@ export function describeJob(job) {
         : `Completed · ${result.count ?? 1} saved to Briefs`)
       : type === "weekly_brief" ? "Completed · brief saved to the concept card and Generate"
       : "Completed";
-    const errors = [...(Array.isArray(result.errors) ? result.errors : []), ...partialErrors(job)].join("; ");
+    // Backend errors may be strings or { client_name, error } objects (weekly strategy).
+    const errorText = (item) => typeof item === "string" ? item
+      : [item?.client_name, item?.error ?? item?.message].filter(Boolean).join(": ") || "failed";
+    const errors = [...(Array.isArray(result.errors) ? result.errors : []).map(errorText), ...partialErrors(job)].join("; ");
     return { title, detail: errors ? `${detail} · ${errors}` : detail, pct: 100 };
   }
   if (job.status === "failed") return { title, detail: job.error || "failed", pct: null };

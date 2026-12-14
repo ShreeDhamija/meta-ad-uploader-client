@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import RunBy from "../run-by";
 import RunModelControls from "../RunModelControls";
+import { runProblemText } from "../weekly-run-status";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { FilterChips, PaperEmpty } from "./parts";
 import { FilterDropdown } from "../views/CompetitorAds";
@@ -92,6 +93,7 @@ export default function WeeklyBoard({ board }) {
   // Types with no concepts on the page are left out of the dropdown.
   const typeOptions = groupTiers.filter((item) => item.key === "all" || item.key === tier || tierCounts[item.key] > 0);
   const sizingNote = run?.summary?.sizing?.reason;
+  const runProblem = runProblemText(run);
   const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
 
   const runButton = (
@@ -201,6 +203,7 @@ export default function WeeklyBoard({ board }) {
             {sizingNote && !CURRENCY_NOTE.test(sizingNote) && (
               <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{sizingNote}</p>
             )}
+            {runProblem && <p className="csp-week__note" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
           </section>
 
           {showModels && (

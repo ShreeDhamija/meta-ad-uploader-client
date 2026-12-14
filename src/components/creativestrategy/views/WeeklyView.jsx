@@ -20,6 +20,7 @@ import { EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } fro
 import { useJobRunner, useJobs } from "../JobsContext";
 import RunBy from "../run-by";
 import { FactWarnings } from "../FactWarnings";
+import { runProblemText } from "../weekly-run-status";
 
 const isActive = (job) => job.status == null || job.status === "queued" || job.status === "running";
 
@@ -307,6 +308,7 @@ export default function WeeklyView({ ctx }) {
     reviewed: latestWeekIdeas.filter((idea) => (idea.status ?? "pending") !== "pending").length,
   };
   const lastRunAt = run?.startedAt || run?.completedAt;
+  const runProblem = runProblemText(run);
   const lastRunDate = lastRunAt ? new Date(lastRunAt) : null;
   const lastRunLabel = lastRunDate && !Number.isNaN(lastRunDate.getTime()) ? lastRunDate.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not run yet";
   const nextRunAt = schedule?.nextRunAt;
@@ -359,6 +361,7 @@ export default function WeeklyView({ ctx }) {
             <p>Last run: {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}{lastRunAt && run?.by && <>{" "}<RunBy uid={run.by.uid} auto={run.by.auto} /></>}</p>
             {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
             {run?.summary?.sizing?.reason && <p title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{run.summary.sizing.reason}</p>}
+            {runProblem && <p className="text-red-600">{runProblem}</p>}
             <p>Next run: {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time> (Sydney time)</> : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}</p>
           </div>}
           </div>
