@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 import GiftIcon from "@/assets/gift.webp"
@@ -25,6 +25,8 @@ import {
     DialogTitle,
     DialogOverlay,
 } from "@/components/ui/dialog"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import useSubscription from "@/lib/useSubscriptionSettings"
 import PropTypes from "prop-types"
 import { getPlanAccountLimit, normalizeCheckoutPlanType, RESELECT_ACCOUNTS_STORAGE_KEY } from "@/lib/accountSelection"
@@ -75,7 +77,7 @@ const CANCEL_REASONS = [
     { id: "other", label: "Other" },
 ]
 
-const COMPETITORS = ["AdManage", "AdNova", "RapidAds", "AdsUploader", "Apoogee", "Other"]
+const COMPETITORS = ["AdManage", "AdNova", "RapidAds", "AdsUploader", "Pipeboard/MCP", "Other"]
 
 // Server copies details into Stripe metadata, which rejects values over 500 characters
 const CANCEL_DETAILS_MAX_LENGTH = 500
@@ -139,9 +141,7 @@ export default function BillingSettings({ platform = "meta" }) {
     const [cancelCompetitorText, setCancelCompetitorText] = useState("")
     // Height of the reasons list locked on open, so expanding details scrolls inside it instead of growing the popup
     const [reasonsListHeight, setReasonsListHeight] = useState(null)
-    const measureReasonsList = useCallback((node) => {
-        if (node) setReasonsListHeight((height) => height ?? node.offsetHeight)
-    }, [])
+    const reasonsListRef = useRef(null)
     const [submittingCancel, setSubmittingCancel] = useState(false)
     const [showPlanSelector, setShowPlanSelector] = useState(false)
     const [showChangePlanDialog, setShowChangePlanDialog] = useState(false)
@@ -357,8 +357,20 @@ export default function BillingSettings({ platform = "meta" }) {
         setCancelPriceText("")
         setCancelCompetitors([])
         setCancelCompetitorText("")
-        setReasonsListHeight(null)
     }
+
+    // Re-measure on every open from the reason rows alone, so an answer box left open (or still closing)
+    // can't inflate the lock. Waits a frame because the dialog portal mounts its content after this effect.
+    useEffect(() => {
+        if (!showCancelDialog) return
+        const frame = requestAnimationFrame(() => {
+            const rows = [...(reasonsListRef.current?.children || [])]
+            if (!rows.length) return
+            const gap = rows.length > 1 ? parseFloat(getComputedStyle(rows[1]).marginTop) || 0 : 0
+            setReasonsListHeight(rows.reduce((sum, row) => sum + (row.firstElementChild?.offsetHeight || 0), 0) + gap * (rows.length - 1))
+        })
+        return () => cancelAnimationFrame(frame)
+    }, [showCancelDialog])
 
     const toggleCancelCompetitor = (competitor) => {
         setCancelCompetitors((prev) => (
@@ -382,13 +394,18 @@ export default function BillingSettings({ platform = "meta" }) {
         details: getReasonDetails().slice(0, CANCEL_DETAILS_MAX_LENGTH),
     })
 
+    // Other and competitor need a written answer before the cancel button unlocks
+    const cancelBlockedMessage = !cancelReason
+        ? "Pick a reason to cancel"
+        : cancelReason === "other" && !cancelOtherText.trim()
+            ? "Tell us why to cancel"
+            : cancelReason === "competitor" && !cancelCompetitorText.trim()
+                ? "Tell us why you're switching to cancel"
+                : null
+
     const confirmCancel = async () => {
-        if (!cancelReason) {
-            toast.error("Please select a reason")
-            return
-        }
-        if (cancelReason === "other" && !cancelOtherText.trim()) {
-            toast.error("Please tell us why")
+        if (cancelBlockedMessage) {
+            toast.error(cancelBlockedMessage)
             return
         }
 
@@ -857,93 +874,94 @@ export default function BillingSettings({ platform = "meta" }) {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div
-                        ref={measureReasonsList}
+                    <ScrollArea
                         style={reasonsListHeight ? { height: reasonsListHeight } : undefined}
-                        className="-mx-1 space-y-1.5 overflow-y-auto px-1"
+                        className="-mx-1"
                     >
-                        {CANCEL_REASONS.map((reason) => (
-                            <div key={reason.id}>
-                                <label
-                                    className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition ${cancelReason === reason.id
-                                        ? "border-zinc-800 bg-zinc-50"
-                                        : "border-gray-200 hover:border-gray-300"
-                                        }`}
-                                >
-                                    <input
-                                        type="radio"
-                                        name="cancelReason"
-                                        value={reason.id}
-                                        checked={cancelReason === reason.id}
-                                        onChange={() => setCancelReason(reason.id)}
-                                        className="accent-zinc-800"
-                                    />
-                                    <span className="text-sm text-gray-700">{reason.label}</span>
-                                </label>
-
-                                {reason.id === "price" && (
-                                    <ExpandablePanel open={cancelReason === "price"}>
-                                        <p className="px-1 text-xs text-gray-500">Optional</p>
-                                        <textarea
-                                            value={cancelPriceText}
-                                            onChange={(e) => setCancelPriceText(e.target.value)}
-                                            maxLength={CANCEL_DETAILS_MAX_LENGTH}
-                                            placeholder="What's the maximum you are willing to pay? You can reach out to the team to work out a custom price if needed"
-                                            className={cancelTextareaClass}
-                                            rows={3}
+                        <div ref={reasonsListRef} className="space-y-1.5 px-1">
+                            {CANCEL_REASONS.map((reason) => (
+                                <div key={reason.id}>
+                                    <label
+                                        className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition ${cancelReason === reason.id
+                                            ? "border-zinc-800 bg-zinc-50"
+                                            : "border-gray-200 hover:border-gray-300"
+                                            }`}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="cancelReason"
+                                            value={reason.id}
+                                            checked={cancelReason === reason.id}
+                                            onChange={() => setCancelReason(reason.id)}
+                                            className="accent-zinc-800"
                                         />
-                                    </ExpandablePanel>
-                                )}
+                                        <span className="text-sm text-gray-700">{reason.label}</span>
+                                    </label>
 
-                                {reason.id === "competitor" && (
-                                    <ExpandablePanel open={cancelReason === "competitor"}>
-                                        <p className="px-1 text-xs text-gray-500">Which one are you switching to? (optional)</p>
-                                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                                            {COMPETITORS.map((competitor) => (
-                                                <label
-                                                    key={competitor}
-                                                    className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 transition ${cancelCompetitors.includes(competitor)
-                                                        ? "border-zinc-800 bg-zinc-50"
-                                                        : "border-gray-200 hover:border-gray-300"
-                                                        }`}
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={cancelCompetitors.includes(competitor)}
-                                                        onChange={() => toggleCancelCompetitor(competitor)}
-                                                        className="accent-zinc-800"
-                                                    />
-                                                    <span className="text-sm text-gray-700">{competitor}</span>
-                                                </label>
-                                            ))}
-                                        </div>
-                                        <p className="px-1 pt-1 text-xs text-gray-500">What are we missing? (optional)</p>
-                                        <textarea
-                                            value={cancelCompetitorText}
-                                            onChange={(e) => setCancelCompetitorText(e.target.value)}
-                                            maxLength={CANCEL_DETAILS_MAX_LENGTH - competitorsPrefix.length}
-                                            placeholder="Nothing has broken my heart more than this moment 💔💔💔. If Blip has ever helped you save time from the drudgery of ads manager, I would love to know what features we're lacking that caused you to switch. Won't try to keep you back but it will help us improve the product"
-                                            className={cancelTextareaClass}
-                                            rows={5}
-                                        />
-                                    </ExpandablePanel>
-                                )}
+                                    {reason.id === "price" && (
+                                        <ExpandablePanel open={cancelReason === "price"}>
+                                            <p className="px-1 text-xs text-gray-500">Optional</p>
+                                            <textarea
+                                                value={cancelPriceText}
+                                                onChange={(e) => setCancelPriceText(e.target.value)}
+                                                maxLength={CANCEL_DETAILS_MAX_LENGTH}
+                                                placeholder="What's the maximum you are willing to pay? You can reach out to the team to work out a custom price if needed"
+                                                className={cancelTextareaClass}
+                                                rows={3}
+                                            />
+                                        </ExpandablePanel>
+                                    )}
 
-                                {reason.id === "other" && (
-                                    <ExpandablePanel open={cancelReason === "other"}>
-                                        <textarea
-                                            value={cancelOtherText}
-                                            onChange={(e) => setCancelOtherText(e.target.value)}
-                                            maxLength={CANCEL_DETAILS_MAX_LENGTH}
-                                            placeholder="Tell us more..."
-                                            className={cancelTextareaClass}
-                                            rows={2}
-                                        />
-                                    </ExpandablePanel>
-                                )}
-                            </div>
-                        ))}
-                    </div>
+                                    {reason.id === "competitor" && (
+                                        <ExpandablePanel open={cancelReason === "competitor"}>
+                                            <p className="px-1 text-xs text-gray-500">Which one are you switching to? (optional)</p>
+                                            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                                                {COMPETITORS.map((competitor) => (
+                                                    <label
+                                                        key={competitor}
+                                                        className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 transition ${cancelCompetitors.includes(competitor)
+                                                            ? "border-zinc-800 bg-zinc-50"
+                                                            : "border-gray-200 hover:border-gray-300"
+                                                            }`}
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={cancelCompetitors.includes(competitor)}
+                                                            onChange={() => toggleCancelCompetitor(competitor)}
+                                                            className="accent-zinc-800"
+                                                        />
+                                                        <span className="text-sm text-gray-700">{competitor}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                            <p className="px-1 pt-1 text-xs text-gray-500">What are we missing? (required)</p>
+                                            <textarea
+                                                value={cancelCompetitorText}
+                                                onChange={(e) => setCancelCompetitorText(e.target.value)}
+                                                maxLength={CANCEL_DETAILS_MAX_LENGTH - competitorsPrefix.length}
+                                                placeholder="Nothing has broken my heart more than this moment 💔💔💔. If Blip has ever helped you save time from the drudgery of ads manager, I would love to know what features we're lacking that caused you to switch. Won't try to keep you back but it will help us improve the product"
+                                                className={cancelTextareaClass}
+                                                rows={5}
+                                            />
+                                        </ExpandablePanel>
+                                    )}
+
+                                    {reason.id === "other" && (
+                                        <ExpandablePanel open={cancelReason === "other"}>
+                                            <textarea
+                                                value={cancelOtherText}
+                                                onChange={(e) => setCancelOtherText(e.target.value)}
+                                                maxLength={CANCEL_DETAILS_MAX_LENGTH}
+                                                placeholder="Tell us why you're leaving (required)"
+                                                className={cancelTextareaClass}
+                                                rows={2}
+                                            />
+                                        </ExpandablePanel>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
 
                     {!hasUsedRetentionDiscount && (
                         <div className="flex items-center gap-3 rounded-2xl bg-zinc-900 p-4">
@@ -972,19 +990,37 @@ export default function BillingSettings({ platform = "meta" }) {
                         <div className="flex w-full gap-2">
                             <Button
                                 variant="outline"
-                                onClick={() => setShowCancelDialog(false)}
+                                onClick={() => {
+                                    setShowCancelDialog(false)
+                                    resetCancelForm()
+                                }}
                                 disabled={submittingCancel}
                                 className="h-11 flex-1 rounded-2xl"
                             >
                                 Keep subscription
                             </Button>
-                            <Button
-                                onClick={confirmCancel}
-                                disabled={submittingCancel}
-                                className="h-11 flex-1 rounded-2xl bg-red-600 hover:bg-red-700"
-                            >
-                                Confirm cancel
-                            </Button>
+                            <TooltipProvider delayDuration={0}>
+                                <Tooltip open={cancelBlockedMessage ? undefined : false}>
+                                    {/* Disabled buttons swallow hover, so the tooltip hangs off a wrapper */}
+                                    <TooltipTrigger asChild>
+                                        <span className="flex flex-1" tabIndex={cancelBlockedMessage ? 0 : -1}>
+                                            <Button
+                                                onClick={confirmCancel}
+                                                disabled={submittingCancel || Boolean(cancelBlockedMessage)}
+                                                className={`h-11 flex-1 rounded-2xl ${cancelBlockedMessage
+                                                    ? "bg-gray-200 text-gray-500 disabled:opacity-100"
+                                                    : "bg-red-600 hover:bg-red-700"
+                                                    }`}
+                                            >
+                                                Confirm cancel
+                                            </Button>
+                                        </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top" className="max-w-xs text-xs">
+                                        {cancelBlockedMessage}
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
                         </div>
                     </div>
                 </DialogContent>

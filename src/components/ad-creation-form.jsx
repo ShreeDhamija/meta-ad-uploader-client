@@ -1,6 +1,7 @@
 "use client";
 
 import { SavedLinkSelector, useSortPreference } from "./settings/LinkParameters";
+import { UtmTemplateSelector } from "./UtmTemplatePicker";
 import { validTemplateLinkPairs, templateForLink, sortTemplates } from "./settings/TemplateLinkSync";
 import { getAdSetAdvancedSettingsError } from "@/components/ad-account-settings";
 import DesktopIcon from "@/assets/Desktop.webp";
@@ -1321,6 +1322,8 @@ export default function AdCreationForm({
   setLink,
   displayLink,
   setDisplayLink,
+  utmTemplate,
+  setUtmTemplate,
   customLink,
   setCustomLink,
   destinationType,
@@ -1491,6 +1494,7 @@ export default function AdCreationForm({
   const renderDiffMark = (fieldKeys) => (isFormFieldModified?.(fieldKeys) ? <span className="text-red-500 font-semibold">*</span> : null);
 
   const availableDisplayLinks = adAccountSettings?.displayLinks || [];
+  const availableUtmTemplates = adAccountSettings?.utmTemplates || [];
 
   // Local state
   const [showPostSelector, setShowPostSelector] = useState(false);
@@ -2107,6 +2111,7 @@ export default function AdCreationForm({
       messages,
       link,
       displayLink,
+      utmTemplate,
       customLink,
       showCustomLink,
       destinationType,
@@ -2155,6 +2160,7 @@ export default function AdCreationForm({
       messages,
       link,
       displayLink,
+      utmTemplate,
       customLink,
       showCustomLink,
       destinationType,
@@ -2619,6 +2625,10 @@ export default function AdCreationForm({
         link: [...(variantState.link || [""])],
         displayLink: availableDisplayLinks.length > 1
           ? (availableDisplayLinks.includes(variantState.displayLink) ? variantState.displayLink : availableDisplayLinks[0])
+          : undefined,
+        // Only a non-default saved template is sent; otherwise the server uses the default UTMs as before
+        utmTemplate: availableUtmTemplates.some((template) => !template.isDefault && template.name === variantState.utmTemplate)
+          ? variantState.utmTemplate
           : undefined,
         destinationType: variantState.destinationType === "instant_experience" ? "instant_experience" : "website",
         instantExperienceId: variantState.instantExperienceId || "",
@@ -6412,6 +6422,7 @@ export default function AdCreationForm({
       messages,
       link,
       displayLink,
+      utmTemplate,
       destinationType,
       instantExperienceId,
       cta,
@@ -7083,6 +7094,7 @@ export default function AdCreationForm({
       formData.append("adSetId", adSetId);
       formData.append("pageId", pageId);
       formData.append("instagramAccountId", instagramAccountId);
+      if (utmTemplate) formData.append("utmTemplate", utmTemplate);
       const selectedPage = pages.find((page) => String(page.id) === String(pageId));
       const selectedInstagramAccount = [selectedPage?.instagramAccount, ...(selectedPage?.additionalInstagramAccounts || [])].find(
         (account) => String(account?.id) === String(instagramAccountId),
@@ -8258,6 +8270,7 @@ export default function AdCreationForm({
             formData.append("adSetId", adSetId);
             formData.append("pageId", pageId);
             formData.append("instagramAccountId", instagramAccountId || "");
+            if (utmTemplate) formData.append("utmTemplate", utmTemplate);
             const selectedPage = pages.find((page) => String(page.id) === String(pageId));
             const selectedInstagramAccount = [selectedPage?.instagramAccount, ...(selectedPage?.additionalInstagramAccounts || [])].find(
               (account) => String(account?.id) === String(instagramAccountId),
@@ -8316,6 +8329,7 @@ export default function AdCreationForm({
             formData.append("adSetId", adSetId);
             formData.append("pageId", pageId);
             formData.append("instagramAccountId", instagramAccountId || "");
+            if (utmTemplate) formData.append("utmTemplate", utmTemplate);
             const selectedPage = pages.find((page) => String(page.id) === String(pageId));
             const selectedInstagramAccount = [selectedPage?.instagramAccount, ...(selectedPage?.additionalInstagramAccounts || [])].find(
               (account) => String(account?.id) === String(instagramAccountId),
@@ -8362,6 +8376,7 @@ export default function AdCreationForm({
             formData.append("adSetId", adSetId);
             formData.append("pageId", pageId);
             formData.append("instagramAccountId", instagramAccountId || "");
+            if (utmTemplate) formData.append("utmTemplate", utmTemplate);
             const selectedPage = pages.find((page) => String(page.id) === String(pageId));
             const selectedInstagramAccount = [selectedPage?.instagramAccount, ...(selectedPage?.additionalInstagramAccounts || [])].find(
               (account) => String(account?.id) === String(instagramAccountId),
@@ -12549,6 +12564,22 @@ export default function AdCreationForm({
                             ))}
                           </SelectContent>
                         </Select>
+                      </div>
+                    )}
+                    {availableUtmTemplates.length > 1 && (
+                      <div className="space-y-2 pt-2">
+                        <Label htmlFor="utm-template" className="flex items-center gap-2">
+                          <LinkIcon className="h-4 w-4" />
+                          UTMs {renderDiffMark("utmTemplate")}
+                        </Label>
+                        <UtmTemplateSelector
+                          id="utm-template"
+                          templates={availableUtmTemplates}
+                          value={utmTemplate}
+                          onValueChange={setUtmTemplate}
+                          disabled={!isLoggedIn}
+                          className={formFieldChrome}
+                        />
                       </div>
                     )}
                   </div>}

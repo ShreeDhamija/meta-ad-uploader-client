@@ -13,6 +13,7 @@ import TemplateLinkSync, { EMPTY_TEMPLATE_LINK_SYNC, validTemplateLinkPairs } fr
 import CopyTemplates from "./CopyTemplates"
 import PageSelectors from "./PageSelectors"
 import LinkParameters from "./LinkParameters"
+import { getDefaultUtmPairs, normalizeUtmTemplates } from "@/lib/utmTemplates"
 import MultiAdvertiserAds from "./MultiAdvertiserAds"
 import DefaultAdStatus from "./DefaultAdStatus"
 import DefaultCTA from "./DefaultCTA"
@@ -121,7 +122,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
   const [templateLinkSync, setTemplateLinkSync] = useState(EMPTY_TEMPLATE_LINK_SYNC)
   const [links, setLinks] = useState([]) // Array of {url, isDefault}
   // const [utmPairs, setUtmPairs] = useState(DEFAULT_UTM_PAIRS)
-  const [utmPairs, setUtmPairs] = useState([])
+  const [utmTemplates, setUtmTemplates] = useState([]) // [{ name, pairs, isDefault }]; defaultUTMs is saved as the default one's pairs
   const [displayLinks, setDisplayLinks] = useState([])
   const [defaultCTA, setDefaultCTA] = useState("Learn More")
   // const [copyTemplates, setCopyTemplates] = useState({})
@@ -213,18 +214,6 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
     return adAccounts.find((acct) => acct.id === selectedAdAccount)?.name || selectedAdAccount;
   }, [selectedAdAccount, adAccounts]);
 
-  // Memoized UTM comparison function
-  const areUtmPairsEqual = useCallback((pairs1, pairs2) => {
-    const normalize = (pairs) =>
-      pairs
-        .map(p => ({ key: String(p.key || ""), value: String(p.value || "") }))
-        .sort((a, b) => a.key.localeCompare(b.key))
-        .map(p => `${p.key}:${p.value}`)
-        .join("|");
-
-    return normalize(pairs1) === normalize(pairs2);
-  }, []);
-
   // Memoized change detection
   const hasChanges = useMemo(() => {
     if (!selectedAdAccount || !Object.keys(initialSettings).length) return false;
@@ -235,7 +224,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
       JSON.stringify(links) !== JSON.stringify(initialSettings.links) ||
       JSON.stringify(templateLinkSync) !== JSON.stringify(initialSettings.templateLinkSync) ||
       defaultCTA !== initialSettings.defaultCTA ||
-      !areUtmPairsEqual(utmPairs, initialSettings.defaultUTMs) ||
+      JSON.stringify(utmTemplates) !== JSON.stringify(initialSettings.utmTemplates) ||
       JSON.stringify(enhancements) !== JSON.stringify(initialSettings.creativeEnhancements) ||
       JSON.stringify(placementPreferences) !== JSON.stringify(initialSettings.placementPreferences) ||
       adNameFormulaV2?.rawInput !== initialSettings.adNameFormulaV2?.rawInput ||
@@ -250,7 +239,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
     links,
     templateLinkSync,
     defaultCTA,
-    utmPairs,
+    utmTemplates,
     enhancements,
     placementPreferences,
     adNameFormulaV2,  // Add to dependencies
@@ -258,7 +247,6 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
     multiAdvertiserAds,  // ADD THIS
     defaultAdStatus,
     selectedAdAccount,
-    areUtmPairsEqual,
     displayLinks,
     pixelTracking
 
@@ -281,6 +269,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
       templateLinkSync: adSettings.templateLinkSync || EMPTY_TEMPLATE_LINK_SYNC,
       defaultCTA: adSettings.defaultCTA || "LEARN_MORE",
       defaultUTMs: utms,
+      utmTemplates: normalizeUtmTemplates(adSettings),
       creativeEnhancements: adSettings.creativeEnhancements || DEFAULT_ENHANCEMENTS,
       placementPreferences: normalizePlacementPreferences(adSettings.placementPreferences),
       adNameFormulaV2: adSettings.adNameFormulaV2 || { rawInput: "" },
@@ -305,7 +294,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
       setSelectedInstagram(null);
       setLinks([]);
       setTemplateLinkSync(EMPTY_TEMPLATE_LINK_SYNC);
-      setUtmPairs([]);
+      setUtmTemplates([]);
       setDefaultCTA("LEARN_MORE");
       setEnhancements(DEFAULT_ENHANCEMENTS);
       setPlacementPreferences(null);
@@ -340,7 +329,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
     setSelectedInstagram(initialSettings.defaultInstagram);
     setLinks(initialSettings.links);
     setTemplateLinkSync(initialSettings.templateLinkSync || EMPTY_TEMPLATE_LINK_SYNC);
-    setUtmPairs(initialSettings.defaultUTMs);
+    setUtmTemplates(initialSettings.utmTemplates || []);
     setDefaultCTA(initialSettings.defaultCTA);
     setEnhancements(initialSettings.creativeEnhancements);
     setPlacementPreferences(initialSettings.placementPreferences);
@@ -384,7 +373,8 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
       links: links,
       templateLinkSync: { ...templateLinkSync, pairs: validTemplateLinkPairs(templateLinkSync, adSettings.copyTemplates, links) },
       defaultCTA,
-      defaultUTMs: utmPairs, // <--- Direct state reference
+      defaultUTMs: getDefaultUtmPairs(utmTemplates),
+      utmTemplates,
       creativeEnhancements: enhancements,
       placementPreferences,
       adNameFormulaV2: {
@@ -425,7 +415,8 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
         links: links,
         templateLinkSync: { ...templateLinkSync, pairs: validTemplateLinkPairs(templateLinkSync, adSettings.copyTemplates, links) },
         defaultCTA,
-        defaultUTMs: utmPairs, // <--- Direct state reference
+        defaultUTMs: getDefaultUtmPairs(utmTemplates),
+        utmTemplates,
         creativeEnhancements: enhancements,
         placementPreferences,
         adNameFormulaV2: adNameFormulaV2,
@@ -458,7 +449,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
     links,
     templateLinkSync,
     defaultCTA,
-    utmPairs,
+    utmTemplates,
     enhancements,
     placementPreferences,
     adNameFormulaV2,
@@ -521,7 +512,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
         selectedInstagram,
         links,
         templateLinkSync,
-        utmPairs,
+        utmTemplates,
         defaultCTA,
         enhancements,
         placementPreferences,
@@ -549,7 +540,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
         // Ignore parse errors
       }
     }
-  }, [selectedAdAccount, hasChanges, selectedPage, selectedInstagram, links, templateLinkSync, utmPairs, defaultCTA, enhancements, placementPreferences, adNameFormulaV2, multiAdvertiserAds, defaultAdStatus, customVariables, displayLinks, pixelTracking]);
+  }, [selectedAdAccount, hasChanges, selectedPage, selectedInstagram, links, templateLinkSync, utmTemplates, defaultCTA, enhancements, placementPreferences, adNameFormulaV2, multiAdvertiserAds, defaultAdStatus, customVariables, displayLinks, pixelTracking]);
 
 
 
@@ -586,7 +577,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
           setSelectedInstagram(draft.selectedInstagram);
           setLinks(draft.links);
           setTemplateLinkSync(draft.templateLinkSync || initial.templateLinkSync);
-          setUtmPairs(draft.utmPairs);
+          setUtmTemplates(Array.isArray(draft.utmTemplates) ? draft.utmTemplates : normalizeUtmTemplates({ defaultUTMs: draft.utmPairs }));
           setDefaultCTA(draft.defaultCTA);
           setEnhancements(draft.enhancements);
           setPlacementPreferences(Object.hasOwn(draft, "placementPreferences") ? normalizePlacementPreferences(draft.placementPreferences) : initial.placementPreferences);
@@ -610,7 +601,7 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
     setSelectedInstagram(initial.defaultInstagram);
     setLinks(initial.links);
     setTemplateLinkSync(initial.templateLinkSync);
-    setUtmPairs(initial.defaultUTMs);
+    setUtmTemplates(initial.utmTemplates);
     setDefaultCTA(initial.defaultCTA);
     setEnhancements(initial.creativeEnhancements);
     setPlacementPreferences(initial.placementPreferences);
@@ -882,8 +873,8 @@ export default function AdAccountSettings({ preselectedAdAccount, onTriggerAdAcc
             <LinkParameters
               links={links}
               setLinks={setLinks}
-              utmPairs={utmPairs}
-              setUtmPairs={setUtmPairs}
+              utmTemplates={utmTemplates}
+              setUtmTemplates={setUtmTemplates}
               selectedAdAccount={selectedAdAccount}
               displayLinks={displayLinks}
               setDisplayLinks={setDisplayLinks}

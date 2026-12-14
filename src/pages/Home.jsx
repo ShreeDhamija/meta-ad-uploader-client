@@ -277,6 +277,8 @@ export default function Home() {
     const [instagramAccountId, setInstagramAccountId] = useState("")
     const [link, setLink] = useState([""])
     const [displayLink, setDisplayLink] = useState("")
+    // Saved UTM template name for this launch; "" uses the account's default UTMs
+    const [utmTemplate, setUtmTemplate] = useState("")
     const [customLink, setCustomLink] = useState("")
     const [destinationType, setDestinationType] = useState("website")
     const [instantExperienceId, setInstantExperienceId] = useState("")
@@ -768,6 +770,7 @@ export default function Home() {
             setShowCustomLink(Boolean(cachedForm.showCustomLink));
         }
         setDisplayLink(adAccountSettings.displayLinks?.[0] || "");
+        setUtmTemplate("");
 
         setCta(adAccountSettings.defaultCTA || cachedForm?.cta || "LEARN_MORE");
         setPixelTrackingOverride({
@@ -800,6 +803,7 @@ export default function Home() {
         adAccountSettings.defaultInstagram,
         adAccountSettings.links,
         adAccountSettings.displayLinks,
+        adAccountSettings.utmTemplates,
         adAccountSettings.defaultCTA,
         adAccountSettings.pixelTracking,
         adAccountSettings.adNameFormula,
@@ -1002,6 +1006,7 @@ export default function Home() {
         messages: cloneSnapshotValue(messages),
         link: cloneSnapshotValue(link),
         displayLink,
+        utmTemplate,
         customLink,
         destinationType,
         instantExperienceId,
@@ -1052,6 +1057,7 @@ export default function Home() {
         messages,
         link,
         displayLink,
+        utmTemplate,
         customLink,
         destinationType,
         instantExperienceId,
@@ -1106,6 +1112,7 @@ export default function Home() {
         setMessages(cloneSnapshotValue(snapshot.messages) || [""]);
         setLink(cloneSnapshotValue(snapshot.link) || [""]);
         setDisplayLink(snapshot.displayLink || "");
+        setUtmTemplate(snapshot.utmTemplate || "");
         setCustomLink(snapshot.customLink || "");
         setDestinationType(snapshot.destinationType === "instant_experience" ? "instant_experience" : "website");
         setInstantExperienceId(snapshot.instantExperienceId || "");
@@ -2597,6 +2604,8 @@ export default function Home() {
                             setLink={setLink}
                             displayLink={displayLink}
                             setDisplayLink={setDisplayLink}
+                            utmTemplate={utmTemplate}
+                            setUtmTemplate={setUtmTemplate}
                             customLink={customLink}
                             setCustomLink={setCustomLink}
                             destinationType={destinationType}
