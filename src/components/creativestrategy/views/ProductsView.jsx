@@ -10,11 +10,12 @@ import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { ArrowLeft, ArrowRight, Box, Brain, Calendar, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2, Upload } from "../icons";
 import PropTypes from "prop-types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { useJobRunner, useJobs } from "../JobsContext";
 import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "../AddProductForm";
 import { EmptyState, ErrorBanner, ModalScroll, ViewLoading } from "../ui";
-import BrandingEditor, { PaperTextarea, SnippetRows, snippetRows } from "./BrandingEditor";
+import BrandingEditor, { PaperTextarea, ProductAssetsContext, SnippetRows, snippetRows } from "./BrandingEditor";
 import RunBy from "../run-by";
 import { AccountSetupDialog, goalSummary } from "../AccountSetup";
 import { AdScopeControl } from "../AdScopeFields";
@@ -567,6 +568,70 @@ function ProductEditorNav({ onBack }) {
 }
 ProductEditorNav.propTypes = { onBack: PropTypes.func.isRequired };
 
+// Pack photos in the Packaging section: the same "Hero product" images as the
+// image library (and the Add product popup's pack photos). Uses the library's
+// images when rendered inside BrandingEditor, else loads its own.
+const PACK_PHOTO_TYPE = "hero_product";
+const MAX_PACK_PHOTO_BYTES = 10 * 1024 * 1024;
+const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = reject;
+  reader.readAsDataURL(file);
+});
+
+function PackPhotos({ productId }) {
+  const shared = useContext(ProductAssetsContext);
+  const paper = usePaperLook();
+  const [ownAssets, setOwnAssets] = useState([]);
+  const loadOwn = useCallback(async () => {
+    try { const r = await creativeApi.getAssets(productId); setOwnAssets(r.assets || []); } catch { /* non-fatal */ }
+  }, [productId]);
+  useEffect(() => { if (!shared) loadOwn(); }, [shared, loadOwn]);
+  const assets = shared ? shared.assets : ownAssets;
+  const reload = shared ? shared.loadAssets : loadOwn;
+  const photos = assets.filter((asset) => asset.assetType === PACK_PHOTO_TYPE);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const addFiles = async (e) => {
+    const chosen = Array.from(e.target.files || []);
+    e.target.value = "";
+    setError(null);
+    const images = chosen.filter((file) => file.type.startsWith("image/") && file.size <= MAX_PACK_PHOTO_BYTES);
+    if (images.length < chosen.length) setError("Only PNG, JPG or WebP images under 10 MB can be added.");
+    if (!images.length) return;
+    setBusy(true);
+    try {
+      for (const file of images) await creativeApi.uploadAsset(productId, { dataBase64: await readFileAsDataUrl(file), assetType: PACK_PHOTO_TYPE });
+    } catch (err) { setError(err.message); }
+    finally { await reload(); setBusy(false); }
+  };
+
+  return (
+    <div className={paper ? "csp-field" : "mt-3 space-y-2"}>
+      <span className={paper ? "csp-label" : "block text-sm font-medium text-neutral-700"}>Pack photos</span>
+      <span className={paper ? "csp-hint" : "block text-xs leading-relaxed text-neutral-500"}>
+        A clear shot of the product or its pack, ideally on a plain background. Saved as Hero product in the image library; static ads reproduce it exactly.
+      </span>
+      <div className="csp-pv-grid">
+        {photos.map((asset) => (
+          <div key={asset.id} className="csp-pv-tile is-pack">
+            <img src={asset.imageUrl || asset.assetUrl} alt={asset.description || "Pack photo"} loading="lazy" />
+          </div>
+        ))}
+        <label className={cn("csp-pv-tile csp-pv-add", busy && "is-busy")} aria-label="Add pack photos">
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+          <span>{busy ? "Adding…" : "Add photos"}</span>
+          <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="sr-only" disabled={busy} />
+        </label>
+      </div>
+      {error && <span className={paper ? "csp-hint csp-pr-error" : "block text-xs text-red-600"}>{error}</span>}
+    </div>
+  );
+}
+PackPhotos.propTypes = { productId: PropTypes.string.isRequired };
+
 // The pack in words. Static ads read it next to the product photo, so the pack
 // colour and the exact label wording are spelled out instead of guessed.
 function PackagingEditor({ product, onSaved }) {
@@ -597,6 +662,7 @@ function PackagingEditor({ product, onSaved }) {
         <div className="csp-pr-foot">
           <span className="csp-hint">{unchanged ? `${draft.length} of 2,000 characters` : "Unsaved changes"}</span>
         </div>
+        <PackPhotos productId={product.id} />
       </PaperSection>
     );
   }
@@ -620,6 +686,7 @@ function PackagingEditor({ product, onSaved }) {
         style={{ minHeight: 96, flex: "none" }}
       />
       <ErrorBanner message={error} />
+      <PackPhotos productId={product.id} />
     </section>
   );
 }

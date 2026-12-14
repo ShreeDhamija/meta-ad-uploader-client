@@ -5,8 +5,10 @@
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Sparkles, X } from "../icons";
+import { ChevronDown, Sparkles, X } from "../icons";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CsScrollArea } from "../ui";
 import { usePaperTheme } from "../theme";
 import { cn } from "@/lib/utils";
@@ -85,22 +87,30 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
             <form id="cs-lb-gen-form" onSubmit={submit} className="cs-lb-gen__form">
               {personas.length > 0 && (
                 <div className={field} role="group" aria-label="Personas">
-                  <div className="cs-lb-gen__row">
-                    <span className={label}>Personas</span>
-                    <button type="button" className="cs-lb-gen__all" onClick={() => setPicked(allPicked ? [] : personas)}>
-                      {allPicked ? "Clear" : "Select all"}
-                    </button>
-                  </div>
-                  <CsScrollArea viewportClassName="max-h-44">
-                    <div className="cs-lb-gen__personas">
-                      {personas.map((name) => (
-                        <label key={name} className={cn("cs-lb-gen__persona", picked.includes(name) && "is-on")}>
-                          <Checkbox checked={picked.includes(name)} onCheckedChange={() => toggle(name)} />
-                          <span>{name}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </CsScrollArea>
+                  <span className={label}>Personas</span>
+                  {/* A checkbox dropdown, so a long persona list doesn't stretch the popup. */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button type="button" className={cn("cs-lb-gen__pick", paper ? "csp-pick" : "cs-weekly-filter-select")}>
+                        <span className="cs-lb-gen__pick-text">{allPicked ? "All personas" : picked.length === 0 ? "No personas" : picked.length === 1 ? picked[0] : `${picked.length} of ${personas.length} personas`}</span>
+                        <ChevronDown className="cs-lb-gen__chevron" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className={cn("cs-select-content cs-comp-options cs-lb-gen__menu bg-white", paper && "csp-is-menu")} style={{ zIndex: 70 }}>
+                      <DropdownMenuItem className="cs-comp-option" onSelect={(e) => { e.preventDefault(); setPicked(allPicked ? [] : personas); }}>
+                        <Checkbox checked={allPicked} aria-hidden="true" tabIndex={-1} className="pointer-events-none" />
+                        <span className="flex-1">All personas</span>
+                      </DropdownMenuItem>
+                      <CsScrollArea viewportClassName="max-h-60">
+                        {personas.map((name) => (
+                          <DropdownMenuItem key={name} className="cs-comp-option" role="menuitemcheckbox" aria-checked={picked.includes(name)} onSelect={(e) => { e.preventDefault(); toggle(name); }}>
+                            <Checkbox checked={picked.includes(name)} aria-hidden="true" tabIndex={-1} className="pointer-events-none" />
+                            <span className="flex-1">{name}</span>
+                          </DropdownMenuItem>
+                        ))}
+                      </CsScrollArea>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   <span className={note}>
                     {picked.length === 0 ? "Pick at least one persona." : allPicked ? "Writes for every persona." : `Writes for ${picked.length} of ${personas.length} personas only.`}
                   </span>
@@ -131,12 +141,18 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
                 <span className={note}>Every line is written on this one promise. Leave empty to spread across angles.</span>
               </label>
 
-              <label className={field}>
-                <span className={label}>Awareness stage</span>
-                <select className={paper ? "csp-input" : "cs-gen-inputs__select"} value={awareness} onChange={(event) => setAwareness(event.target.value)}>
-                  {AWARENESS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                </select>
-              </label>
+              <div className={field}>
+                <span className={label} id="cs-lb-gen-awareness">Awareness stage</span>
+                {/* The app's own dropdown; "auto" stands for no stage (Radix Select can't hold ""). */}
+                <Select value={awareness || "auto"} onValueChange={(value) => setAwareness(value === "auto" ? "" : value)}>
+                  <SelectTrigger aria-labelledby="cs-lb-gen-awareness" className={cn("cs-lb-gen__pick", paper ? "csp-pick" : "cs-weekly-filter-select")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="cs-select-content bg-white" style={{ zIndex: 70 }}>
+                    {AWARENESS.map((item) => <SelectItem key={item.value || "auto"} value={item.value || "auto"}>{item.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
 
               {writesPrimaryText && (
                 <div className={field}>

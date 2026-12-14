@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { creativeApi } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -73,6 +73,9 @@ GuideArea.propTypes = { rows: PropTypes.number, maxHeight: PropTypes.number, cla
 
 const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
+/** The product's images and a reload, for sections rendered inside BrandingEditor (paper look). */
+export const ProductAssetsContext = createContext(null);
+
 // `children` (paper look) sit between the guidelines and the image library.
 // `onGuidelines` hears the saved source notes, for the note under the product link.
 export default function BrandingEditor({ clientId, productId, productName, setUnsavedChanges, onGuidelines, children }) {
@@ -100,6 +103,9 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
     try { const r = await creativeApi.getAssets(productId); setAssets(r.assets || []); } catch { /* non-fatal */ }
   }, [productId]);
   useEffect(() => { loadAssets(); }, [loadAssets]);
+  // Shared with `children` (the Packaging section's pack photos), so an upload
+  // there shows in the library below and the other way round.
+  const assetsContext = useMemo(() => ({ productId, assets, loadAssets }), [productId, assets, loadAssets]);
 
   const load = useCallback(async () => {
     if (!clientId) { setG(EMPTY); setLoadedGuidelines(EMPTY); setLoading(false); return; }
@@ -350,7 +356,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
             </>
           )}
         </PaperSection>
-        {children}
+        <ProductAssetsContext.Provider value={assetsContext}>{children}</ProductAssetsContext.Provider>
         <ProductImageLibrary productId={productId} productName={productName} assets={assets} loadAssets={loadAssets} />
         {saveBar}
       </>

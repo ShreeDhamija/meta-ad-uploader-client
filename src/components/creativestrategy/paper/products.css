@@ -2015,3 +2015,34 @@ div.csp-pv-tile {
   width: 14px;
   height: 14px;
 }
+
+/* Packaging section: pack photos with an "Add photos" tile at the end. */
+.csp-pv-tile.is-pack {
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.csp-pv-tile.csp-pv-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-style: dashed;
+  border-color: rgba(0, 0, 0, 0.18);
+  color: var(--csp-ink-60, #6b6b6b);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.csp-pv-tile.csp-pv-add:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.csp-pv-tile.csp-pv-add svg {
+  width: 18px;
+  height: 18px;
+}
+
+.csp-pv-tile.csp-pv-add.is-busy {
+  cursor: progress;
+}

@@ -277,53 +277,48 @@
   max-height: calc(86vh - 190px);
 }
 
+/* Room on every side, so the scroll area doesn't clip the fields' shadows and rings. */
 .cs-lb-gen__form {
   display: grid;
   gap: 18px;
-  padding-right: 10px;
+  padding: 6px 14px 6px 6px;
 }
 
-.cs-lb-gen__row {
+/* Persona and awareness dropdowns: the full width of the popup, text cut with
+   an ellipsis, and the chevron kept clear of the right edge. */
+.cs-comp-addmodal.cs-lb-gen button.cs-lb-gen__pick {
   display: flex;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-}
-
-.cs-lb-gen__all {
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.7;
-  cursor: pointer;
-}
-
-.cs-lb-gen__all:hover {
-  opacity: 1;
-  text-decoration: underline;
-}
-
-.cs-lb-gen__personas {
-  display: grid;
-  gap: 4px;
-  padding-right: 8px;
-}
-
-.cs-lb-gen__persona {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  padding: 7px 10px;
-  border-radius: 12px;
-  font-size: 13px;
-  cursor: pointer;
+  padding: 0 16px 0 15px;
+  text-align: left;
 }
 
-.cs-lb-gen__persona:hover,
-.cs-lb-gen__persona.is-on {
-  background: rgba(108, 52, 3, 0.06);
+.cs-lb-gen__pick > span:first-child,
+.cs-lb-gen__pick-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-lb-gen__pick svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.55;
+}
+
+.cs-lb-gen__menu {
+  min-width: var(--radix-dropdown-menu-trigger-width);
+}
+
+.cs-lb-gen__menu .cs-comp-option {
+  gap: 10px;
 }
 
 .cs-lb-gen__actions {
