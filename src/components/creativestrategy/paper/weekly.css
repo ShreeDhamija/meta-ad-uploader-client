@@ -250,11 +250,14 @@
   overflow-y: auto;
 }
 
-/* ── What this week holds: a few lines under the week strip ───────────────── */
+/* ── What this week holds: a few lines inside the week strip ───────────────── */
+/* Inside the week strip, across its full width, under a hairline. */
 .csp-weekly .csp-wk-digest {
   display: grid;
+  grid-column: 1 / -1;
   gap: 8px;
-  padding: 14px 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--csp-line);
 }
 
 .csp-wk-digest h3 {

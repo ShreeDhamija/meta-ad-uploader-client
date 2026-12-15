@@ -214,36 +214,35 @@ export default function WeeklyBoard({ board }) {
               <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{sizingNote}</p>
             )}
             {runProblem && <p className="csp-week__note" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
+            {/* What this week's concepts hold, counted from the concepts themselves. */}
+            {digest && (
+              <div className="csp-wk-digest">
+                <h3 className="csp-head-font">What this week holds</h3>
+                <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>
+                {digest.rows.length > 0 && (
+                  <dl className="csp-wk-digest__rows">
+                    {digest.rows.map((row) => (
+                      <div key={row.key}>
+                        <dt>{row.label}</dt>
+                        <dd>
+                          {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label}>{value.label} <i>{value.count}</i></span>)}
+                          {row.values.length > DIGEST_VALUES && (
+                            <span className="is-more" title={row.values.slice(DIGEST_VALUES).map((value) => `${value.label} ${value.count}`).join(", ")}>+{row.values.length - DIGEST_VALUES} more</span>
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {firstToShip.length > 0 && (
+                  <div className="csp-wk-digest__bet">
+                    <strong>Start with</strong>
+                    {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
-
-          {/* What this week's concepts hold, counted from the concepts themselves. */}
-          {digest && (
-            <section className="csp-card csp-wk-digest" aria-label="What this week holds">
-              <h3 className="csp-head-font">What this week holds</h3>
-              <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>
-              {digest.rows.length > 0 && (
-                <dl className="csp-wk-digest__rows">
-                  {digest.rows.map((row) => (
-                    <div key={row.key}>
-                      <dt>{row.label}</dt>
-                      <dd>
-                        {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label}>{value.label} <i>{value.count}</i></span>)}
-                        {row.values.length > DIGEST_VALUES && (
-                          <span className="is-more" title={row.values.slice(DIGEST_VALUES).map((value) => `${value.label} ${value.count}`).join(", ")}>+{row.values.length - DIGEST_VALUES} more</span>
-                        )}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              {firstToShip.length > 0 && (
-                <div className="csp-wk-digest__bet">
-                  <strong>Start with</strong>
-                  {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
-                </div>
-              )}
-            </section>
-          )}
 
           {showModels && (
             <div className="csp-card csp-models">
