@@ -9,7 +9,7 @@ import { BookOpen, Box, Check, ChevronDown, Copy, Cpu, FilePlus2, Loader2, Spark
 import { DislikeSolid, LikeSolid, SparklesSolid } from "@mynaui/icons-react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
-import { creativeApi } from "@/lib/creativeApi";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { saveCopyTemplate } from "@/lib/saveCopyTemplate";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -122,7 +122,11 @@ export default function LibraryView({ ctx }) {
   // `quiet` refreshes in place (after a run) instead of swapping the board for placeholders.
   const load = async (productId, { quiet = false } = {}) => {
     if (!productId) { setItems([]); setLastRun(null); return; }
-    if (!quiet) setLoading(true);
+    if (!quiet) {
+      // Opened before this session: draw the last answer at once, then refresh it quietly.
+      const seen = peekCached(() => creativeApi.getLibrary(productId));
+      if (seen) { setItems(seen.items || []); setLastRun(seen.lastRun || null); quiet = true; } else setLoading(true);
+    }
     try {
       const response = await creativeApi.getLibrary(productId);
       if (libraryProduct.current !== productId) return;

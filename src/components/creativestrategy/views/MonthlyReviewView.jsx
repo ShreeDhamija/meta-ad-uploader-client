@@ -11,7 +11,7 @@ import PropTypes from "prop-types";
 import { CalendarRange, ChevronDown, Filter, Layers, Loader2, Play, Trophy, X, Zap } from "../icons";
 import { Bar, BarChart, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
-import { creativeApi } from "@/lib/creativeApi";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { toast } from "@/components/ui/toast";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -91,7 +91,9 @@ export default function MonthlyReviewView({ ctx }) {
 
   const load = useCallback(async (pid) => {
     if (!pid) return;
-    setLoading(true);
+    // Opened before this session: draw the last answer at once, then refresh it quietly.
+    const seen = peekCached(() => creativeApi.getMonthlyReview(pid));
+    if (seen) setData(seen); else setLoading(true);
     setErr(null);
     try {
       const response = await creativeApi.getMonthlyReview(pid);

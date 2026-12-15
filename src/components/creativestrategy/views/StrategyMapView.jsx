@@ -15,7 +15,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import PropTypes from "prop-types";
 import { AlertCircle, ChevronDown, Info, Loader2, Play, Plus, Trophy, X, Zap } from "../icons";
 import { toast } from "@/components/ui/toast";
-import { creativeApi } from "@/lib/creativeApi";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CsScrollArea, EmptyState, ErrorBanner, ProgressiveSection } from "../ui";
@@ -90,7 +90,9 @@ export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null
 
   const load = useCallback(async (pid) => {
     if (!pid) return;
-    setLoading(true);
+    // Opened before this session: draw the last answer at once, then refresh it quietly.
+    const seen = peekCached(() => creativeApi.getStrategyMap(pid));
+    if (seen) setData(seen); else setLoading(true);
     setErr(null);
     try {
       const response = await creativeApi.getStrategyMap(pid);

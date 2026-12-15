@@ -6,7 +6,42 @@
 const CREATIVE_API_URL =
   import.meta.env.VITE_CREATIVE_API_URL || "http://localhost:3001";
 
+// ── Session cache ────────────────────────────────────────────────────────────
+// The last answer to each GET, kept in memory so a tab that was already open
+// can draw at once when it is opened again. It is only ever a first paint: the
+// tab still asks the service and swaps in the fresh answer. Nothing is stored
+// in the browser, so reloading the page starts empty.
+const CACHE_LIMIT = 24;
+// Answers carry signed media links that expire after an hour.
+const CACHE_MAX_AGE = 30 * 60 * 1000;
+const responseCache = new Map();
+let peeking = false;
+let peekedPath = null;
+
+function remember(path, data) {
+  responseCache.delete(path);
+  responseCache.set(path, { data, at: Date.now() });
+  // Oldest out first.
+  while (responseCache.size > CACHE_LIMIT) responseCache.delete(responseCache.keys().next().value);
+}
+
+/**
+ * The last answer this session got for a GET, or null. Pass the call itself:
+ * `peekCached(() => creativeApi.getInsights(productId))`. Nothing is sent.
+ */
+export function peekCached(call) {
+  peeking = true;
+  peekedPath = null;
+  try { Promise.resolve(call()).catch(() => {}); } catch { /* No answer to peek at. */ } finally { peeking = false; }
+  const hit = peekedPath ? responseCache.get(peekedPath) : null;
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_MAX_AGE) { responseCache.delete(peekedPath); return null; }
+  return hit.data;
+}
+
 async function request(path, { method = "GET", body, binary = false } = {}) {
+  // peekCached only wants to know which path the call asks for.
+  if (peeking) { peekedPath = method === "GET" && !binary ? path : null; return undefined; }
   const headers = { "Content-Type": "application/json" };
   // Dev-only identity stub — hardcoded to the owner's Facebook user id so the
   // worker finds the matching Meta token in Firestore. In production the shared
@@ -29,6 +64,7 @@ async function request(path, { method = "GET", body, binary = false } = {}) {
       : data.error || `HTTP ${res.status}`;
     throw new Error(message);
   }
+  if (method === "GET") remember(path, data);
   return data;
 }
 

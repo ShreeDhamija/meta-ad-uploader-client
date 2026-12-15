@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { ClipboardList, ImagePlus, Loader2, MousePointerClick } from "../icons";
 import { toast } from "@/components/ui/toast";
-import { creativeApi } from "@/lib/creativeApi";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
 import WeeklyBoard from "../paper/WeeklyBoard";
@@ -86,16 +86,23 @@ export default function WeeklyView({ ctx }) {
   const load = useCallback(async (brandId, { silent = false } = {}) => {
     const request = ++loadRequest.current;
     if (!brandId) { setIdeas([]); setRun(null); return; }
-    if (!silent) setLoading(true);
-    try {
-      const response = await creativeApi.getWeekly(brandId, ideaLimit.current);
-      if (currentBrand.current !== brandId || request !== loadRequest.current) return;
+    const apply = (response) => {
       setIdeas(response.ideas || []);
       setHasMore(Boolean(response.hasMore));
       setProducts(response.products || []);
       setRun(response.latestRun || null);
       setSchedule(response.schedule || null);
       setLoadedFor(brandId);
+    };
+    if (!silent) {
+      // Opened before this session: draw the last answer at once, then refresh it quietly.
+      const seen = peekCached(() => creativeApi.getWeekly(brandId, ideaLimit.current));
+      if (seen) { apply(seen); silent = true; } else setLoading(true);
+    }
+    try {
+      const response = await creativeApi.getWeekly(brandId, ideaLimit.current);
+      if (currentBrand.current !== brandId || request !== loadRequest.current) return;
+      apply(response);
     } catch (error) {
       if (currentBrand.current === brandId && request === loadRequest.current) { setErr(error.message); setLoadedFor(brandId); }
     } finally {

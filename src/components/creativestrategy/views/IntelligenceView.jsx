@@ -5,7 +5,7 @@ import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Settings2, Zap } from "../icons";
 import { matchInsightAds, funnelBuckets, funnelStageAds, shareShift } from "../insight-metrics";
-import { creativeApi } from "@/lib/creativeApi";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
@@ -13,7 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from "@/components/ui/badge";
 import { humanize } from "../JsonView";
 import { CsScrollArea, EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
-import { useJobRunner } from "../JobsContext";
+import { useJobRunner, useJobs } from "../JobsContext";
+import { toast } from "@/components/ui/toast";
 import { PerformerCard, SpendCpaChart, TopPerformers } from "./InsightsPerformance";
 import { StrategyMapBoard, StrategyMapCharts, StrategyMapProvider } from "./StrategyMapView";
 import { AdMediaProvider } from "../meta-media";
@@ -63,15 +64,29 @@ export default function IntelligenceView({ ctx }) {
   const load = useCallback(async (pid, { silent = false } = {}) => {
     const request = ++requestId.current;
     if (!pid) return;
-    if (!silent) { setLoading(true); setErr(null); }
-    try {
-      const [r, ang] = await Promise.all([creativeApi.getInsights(pid), creativeApi.getAngles(pid).catch(() => ({ angles: [] }))]);
-      if (currentProduct.current !== pid || request !== requestId.current) return;
+    const current = () => currentProduct.current === pid && request === requestId.current;
+    const apply = (r) => {
       setUpdatedAt(r.updatedAt || null);
       setUpdatedBy(r.updatedBy || null);
       setAdScope(r.adScope ?? null);
       setGoal(r.goal ?? null);
-      setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null); setWeekly(r.weekly || null);
+      setAds(r.ads || []); setAudit(r.audit || null); setTrending(r.trending || null); setWeekly(r.weekly || null);
+    };
+    if (!silent) {
+      // Opened before this session: draw the last answer at once, then refresh it quietly.
+      const seen = peekCached(() => creativeApi.getInsights(pid));
+      if (seen) {
+        apply(seen);
+        setAngles(peekCached(() => creativeApi.getAngles(pid))?.angles || []);
+        silent = true;
+      } else { setLoading(true); setErr(null); }
+    }
+    // Angles only feed the Ad angles section near the foot of the page, so the page does not wait for them.
+    creativeApi.getAngles(pid).then((ang) => { if (current()) setAngles(ang.angles || []); }).catch(() => {});
+    try {
+      const r = await creativeApi.getInsights(pid);
+      if (!current()) return;
+      apply(r);
     } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally { if (!silent && currentProduct.current === pid) setLoading(false); }
   }, []);
 
@@ -237,7 +252,7 @@ export default function IntelligenceView({ ctx }) {
 
     {/* The audit's untapped angles and gaps are listed under Ad angles → Untapped. */}
 
-    {angles.length > 0 && <AngleSection groups={angleGroups} ads={ads} onOpenAd={openAd} />}
+    {angles.length > 0 && <AngleSection groups={angleGroups} ads={ads} onOpenAd={openAd} productId={selectedProductId} brandId={ctx.selectedBrandId} />}
     {/* The other tags each ad's analysis carries, laid out like Ad angles. */}
     {AD_TAG_SECTIONS.map((section) => <AdTagSection key={section.id} section={section} ads={ads} onOpenAd={openAd} />)}
     {/* Personas close the page. */}
@@ -1025,7 +1040,7 @@ function PopupClusters({ items, ads, onOpenAd, noun, limit = 4 }) {
 PopupClusters.propTypes = { items: PropTypes.array.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired, noun: PropTypes.string, limit: PropTypes.number };
 
 /** Ad angles: the top ones by spend, with a switcher between Proven, In research and Untapped. */
-function AngleSection({ groups, ads, onOpenAd }) {
+function AngleSection({ groups, ads, onOpenAd, productId, brandId }) {
   const kpi = useKpi();
   const [tab, setTab] = useState(null);
   const [detailAngle, setDetailAngle] = useState(null);
@@ -1087,11 +1102,11 @@ function AngleSection({ groups, ads, onOpenAd }) {
       {/* The status switcher sits on the left, above the rows. */}
       {switcher && <div className="mb-3 flex justify-start">{switcher}</div>}
       <PopupClusters key={status} items={items} ads={ads} onOpenAd={onOpenAd} noun="angles" />
-      <AngleDetailDialog angle={detailAngle} onClose={() => setDetailAngle(null)} />
+      <AngleDetailDialog angle={detailAngle} onClose={() => setDetailAngle(null)} productId={productId} brandId={brandId} />
     </InsightSection>
   );
 }
-AngleSection.propTypes = { groups: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
+AngleSection.propTypes = { groups: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired, productId: PropTypes.string, brandId: PropTypes.string };
 
 // Sections built from a tag each ad's analysis carries, laid out like Ad angles.
 const AD_TAG_SECTIONS = [
@@ -1151,16 +1166,61 @@ AdTagSection.propTypes = { section: PropTypes.object.isRequired, ads: PropTypes.
 
 /**
  * Why an angle is In research / Untapped, from saved research and the ad
- * analysis (insights /angles `evidence`), plus ideas for using it.
- * "Turn into a concept" is a placeholder until it's wired to Weekly Strategy.
+ * analysis (insights /angles `evidence`), plus ideas for using it. The
+ * buttons at the foot write a brief on the angle straight away.
  */
-function AngleDetailDialog({ angle, onClose }) {
+
+/** The Research persona a brief on this angle is written for; none when Research names nobody for it. */
+const anglePersona = (angle) => angle.evidence?.research?.[0]?.persona || angle.associated_personas?.[0] || undefined;
+
+/**
+ * What the brief writer is told about the angle. It reads the product's
+ * research and ad analysis itself; these notes hold it to this angle and pass
+ * on what the popup shows: why the angle is here and, when the analysis has a
+ * test idea in the asked-for format, that idea's hook, stage and proof.
+ */
+function angleBriefNotes(angle, format) {
+  const evidence = angle.evidence || {};
+  const ideas = (evidence.ideas || []).filter((idea) => !idea.format || new RegExp(format, "i").test(idea.format));
+  const idea = ideas.find((item) => item.test_first) || ideas[0] || null;
+  const gap = (evidence.gaps || []).find((item) => item.reason);
+  return [
+    `Build this brief on one angle: ${angle.name}. Keep to this angle; do not swap it for another.`,
+    angle.status === "untapped" ? "The ad analysis flagged it as a gap: no current ad leads with it." : "Research lists it for this persona, and no current ad leads with it yet.",
+    evidence.research?.[0]?.what_it_looks_like && `What it looks like for the persona: ${evidence.research[0].what_it_looks_like}`,
+    gap && `Gap found in the current ads: ${gap.reason}`,
+    idea && `A test idea from the ad analysis to build on: "${idea.concept_name}".`,
+    idea?.hook && `Hook to open with: "${idea.hook}"`,
+    idea?.awareness_stage && `Awareness stage: ${humanize(idea.awareness_stage)}.`,
+    idea?.why_this_now && `Why now: ${idea.why_this_now}`,
+    idea?.hypothesis && `Hypothesis: ${idea.hypothesis}`,
+    idea?.proof && `Proof to use: ${idea.proof}`,
+    idea?.success_read && `Call it a winner if: ${idea.success_read}`,
+  ].filter(Boolean).join("\n");
+}
+
+function AngleDetailDialog({ angle, onClose, productId, brandId }) {
   const paper = usePaperLook();
-  const [conceptNote, setConceptNote] = useState(false);
+  const { track } = useJobs();
+  // The format whose brief is being started.
+  const [busy, setBusy] = useState(null);
+  const writeBrief = async (format) => {
+    if (!angle || !productId || busy) return;
+    setBusy(format);
+    try {
+      const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, source: "insights", persona: anglePersona(angle), notes: angleBriefNotes(angle, format) });
+      track(jobId, { kind: "generate_brief", brandId, productId, label: `${format === "video" ? "Video" : "Static"} brief · ${angle.name}` });
+      toast.success(`Writing a ${format} brief on this angle. It'll be in Generate → Briefs.`);
+    } catch (error) {
+      toast.error(error.message || "Couldn't start that");
+    } finally {
+      setBusy(null);
+    }
+  };
   const evidence = angle?.evidence || { research: [], gaps: [], ideas: [] };
   const empty = !evidence.research.length && !evidence.gaps.length && !evidence.ideas.length;
   return (
-    <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) { setConceptNote(false); onClose(); } }}>
+    <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && (paper
@@ -1244,15 +1304,18 @@ function AngleDetailDialog({ angle, onClose }) {
           </section>}
           {empty && <p className="text-sm text-stone-500">No saved research or analysis notes mention this angle by name. Run Analysis to refresh.</p>}
         </div></CsScrollArea>}
-        <div className="flex flex-col gap-2">
-          <button type="button" onClick={() => setConceptNote(true)} className="cs-weekly-brief-button w-full">Turn into a concept</button>
-          {conceptNote && <span className={paper ? "csp-muted text-center" : "text-center text-xs text-neutral-500"}>Not wired up yet — this will add a card to Weekly Ideas.</span>}
+        <div className="flex gap-2">
+          {[["video", "Generate video brief"], ["static", "Generate static brief"]].map(([format, label]) => (
+            <button key={format} type="button" onClick={() => writeBrief(format)} disabled={!productId || busy != null} className="cs-weekly-brief-button flex-1">
+              {busy === format && <Loader2 className="h-4 w-4 animate-spin" />}{label}
+            </button>
+          ))}
         </div>
       </DialogContent>
     </Dialog>
   );
 }
-AngleDetailDialog.propTypes = { angle: PropTypes.object, onClose: PropTypes.func.isRequired };
+AngleDetailDialog.propTypes = { angle: PropTypes.object, onClose: PropTypes.func.isRequired, productId: PropTypes.string, brandId: PropTypes.string };
 
 function isActiveJob(job) {
   return Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));

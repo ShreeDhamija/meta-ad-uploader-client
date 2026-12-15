@@ -6,7 +6,7 @@ import {
   AlertTriangle, BadgeCheck, Box, Compass, FileSearch, Flame, Heart, Loader2, Plus, Settings2, Smile, Sparkles,
   Star, Target, TrendingUp, Trophy, UserRound, Zap,
 } from "../icons";
-import { creativeApi } from "@/lib/creativeApi";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { toast } from "@/components/ui/toast";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -117,14 +117,21 @@ export default function ResearchView({ ctx }) {
   currentProduct.current = selectedProductId;
 
   const load = useCallback(async (productId, { silent = false } = {}) => {
-    if (!silent) setLoading(true);
-    try {
-      const response = await creativeApi.getResearch(productId);
-      if (currentProduct.current !== productId) return;
+    const apply = (response) => {
       setIntel(response.intel || {});
       setLastRunBy(response.lastRunBy || null);
       setTypes(response.intelTypes || []);
       setLoadedFor(productId);
+    };
+    if (!silent) {
+      // Opened before this session: draw the last answer at once, then refresh it quietly.
+      const seen = peekCached(() => creativeApi.getResearch(productId));
+      if (seen) { apply(seen); silent = true; } else setLoading(true);
+    }
+    try {
+      const response = await creativeApi.getResearch(productId);
+      if (currentProduct.current !== productId) return;
+      apply(response);
     } catch (error) {
       if (currentProduct.current !== productId) return;
       setErr(error.message);
