@@ -205,11 +205,41 @@ function angleRows(creatives) {
   return rows.map((r) => ({ ...r, source: "angle", angles: [], isPersona: false }));
 }
 
+// ── Sleepers: efficient for their funnel stage, on a small share of spend ────
+// The service works these out (creative-service src/shared/sleepers.ts, the
+// same rule the weekly strategist is given) and sends them as `map.sleepers`,
+// from the last 30 days. Nothing about the rule lives here: this only looks
+// a column up and words the tooltip.
+
+/** The sleepers for this account's main metric: { columns: { axis: { value: stats } }, pairs: [] }. */
+const sleepersOf = (map, kpi) => map.sleepers?.[kpi === "roas" ? "roas" : "cpa"] || { columns: {}, pairs: [] };
+
+/** "Sleeper: 2 ads on 4% of the last 30 days' spend, earning 1.6× …" */
+export function sleeperHint(sleeper, kpi = "cpa") {
+  if (!sleeper) return "";
+  const share = sleeper.share < 0.01 ? "under 1%" : `${Math.round(sleeper.share * 100)}%`;
+  return `${sleeper.ads} ads on ${share} of the last 30 days' spend (${money(sleeper.spend)}), bringing in ${sleeper.index.toFixed(1)}× the ${kpi === "roas" ? "revenue" : "conversions"} that spend earns on average at the same funnel stage. Sale ads and ads under a week old are left out.`;
+}
+
+// The column a queued idea sits in, on the axes where ideas carry the ads' own
+// tag. Ideas are tagged by the weekly strategist; older ones have no tags.
+const IDEA_AXIS_FIELDS = { hook: "hookStyle", format: "formatBucket", theme: "theme", visual: "visualStyle", emotion: "emotion", benefit: "benefitType" };
+function ideaColumnKey(idea, axis, columns, kept) {
+  const value = String(idea[IDEA_AXIS_FIELDS[axis]] || "").trim().toLowerCase();
+  if (!value) return null;
+  const named = columns.find((col) => !col.isSuggested && col.key !== NO_VALUE && col.key !== OTHER_VALUE && String(col.key).toLowerCase() === value);
+  if (named) return named.key;
+  // A free-text value with no column of its own belongs with the rest, in "Other".
+  return FOLDED_AXES[axis] && kept && columns.some((col) => col.key === OTHER_VALUE) ? OTHER_VALUE : null;
+}
+
 /**
  * The coverage grid: one row per persona, one column per value of `axis`.
  * The audit's gaps carry a persona and an awareness stage, so they sit in
  * cells only on the stage axis. Queued ideas sit in cells on the stage axis
- * (by stage) and the angle axis (by angle name); elsewhere they stay on the row.
+ * (by stage), the angle axis (by angle name) and, when the idea carries the
+ * tag, the hook, format, theme, visual, emotion and benefit axes; the rest
+ * stay on the row. A column that is a sleeper (map.sleepers) says so.
  *
  * `rowBy: "angle"` lays the same ads out by angle (see angleRows). Queued ideas
  * and audit gaps belong to personas, so that layout shows neither.
@@ -220,8 +250,13 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
   const creatives = inMonth(map, month);
   const rules = verdictRules(map.totals, kpi);
   const kept = keptValues(creatives, axis);
-  const columns = columnsFor(map, creatives, axis, kept);
+  // Sleepers come from every ad's last 30 days, whichever launch month is shown.
+  const sleepers = sleepersOf(map, kpi);
+  const canSleep = (col) => !col.isSuggested && !col.isUnused && col.key !== NO_VALUE && col.key !== OTHER_VALUE;
+  const columns = columnsFor(map, creatives, axis, kept)
+    .map((col) => ({ ...col, sleeper: (canSleep(col) && sleepers.columns[axis]?.[col.key]) || null }));
   const onStage = axis === "stage";
+  const tagged = Boolean(IDEA_AXIS_FIELDS[axis]);
   const rowDefs = byAngle ? angleRows(creatives) : map.personas.map((p) => ({ ...p, isPersona: true }));
   if (!byAngle && creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads the latest audit didn't group.", angles: [], isPersona: false });
 
@@ -229,6 +264,10 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
     const mine = byAngle ? creatives.filter(persona.match) : creatives.filter((c) => (c.personaKey || NO_PERSONA) === persona.key);
     const ideas = persona.isPersona ? map.ideas.filter((i) => i.personaKey === persona.key) : [];
     const lane = axis === "angle" && persona.isPersona ? buildLane(map, persona.key, { month }) : null;
+    // On a tag axis each idea goes to the column its own tag names.
+    const ideaColumns = tagged ? new Map(ideas.map((i) => [i.id, ideaColumnKey(i, axis, columns, kept)])) : null;
+    // An angle row × a format column is the one pair also checked for sleepers.
+    const namedAngle = byAngle && persona.key !== "angle|__other" && persona.key !== "angle|" + NO_VALUE;
     const cells = columns.map((col) => {
       if (col.isSuggested) {
         const suggested = lane?.suggested || [];
@@ -236,14 +275,19 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
         return { id: `${persona.key}|${col.key}`, personaKey: persona.key, colKey: col.key, colLabel: col.label, isSuggested: true, suggested, creatives: [], ideas: waiting, gap: null, stats: summarize([]), verdict: waiting.length ? "idea" : "none" };
       }
       const list = mine.filter((c) => columnValues(c, axis, kept).includes(col.key));
-      const cellIdeas = onStage ? ideas.filter((i) => i.stage === col.key) : lane ? lane.running.find((r) => r.angle === col.key)?.ideas || [] : [];
+      const cellIdeas = onStage ? ideas.filter((i) => i.stage === col.key)
+        : lane ? lane.running.find((r) => r.angle === col.key)?.ideas || []
+          : ideaColumns ? ideas.filter((i) => ideaColumns.get(i.id) === col.key) : [];
+      const sleeper = (namedAngle && canSleep(col) && sleepers.pairs.find((pair) => pair.angle === persona.name && pair.format === col.key)) || null;
       const gap = onStage && persona.isPersona ? map.gaps.find((g) => g.personaKey === persona.key && g.stage === col.key) || null : null;
       const stats = summarize(list, kpi);
       const verdict = stats.count ? verdictOf(stats, rules) : cellIdeas.length ? "idea" : "none";
-      return { id: `${persona.key}|${col.key}`, personaKey: persona.key, colKey: col.key, colLabel: col.label, startsUnused: Boolean(col.startsUnused), creatives: list, ideas: cellIdeas, gap, stats, verdict };
+      return { id: `${persona.key}|${col.key}`, personaKey: persona.key, colKey: col.key, colLabel: col.label, startsUnused: Boolean(col.startsUnused), creatives: list, ideas: cellIdeas, gap, stats, verdict, sleeper };
     });
     const stats = summarize(mine, kpi);
-    return { persona, cells, stats, verdict: verdictOf(stats, rules), ideas };
+    // Ideas with no cell on this axis (no tag, or a value no column has) are counted on the row.
+    const unplacedIdeas = ideaColumns ? ideas.filter((i) => !ideaColumns.get(i.id)).length : ideas.length;
+    return { persona, cells, stats, verdict: verdictOf(stats, rules), ideas, unplacedIdeas };
   });
 
   const personaCells = rows.filter((r) => byAngle || r.persona.isPersona).flatMap((r) => r.cells).filter((c) => c.colKey !== NO_VALUE && !c.isSuggested);
@@ -257,6 +301,7 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
       ideaOnly: personaCells.filter((c) => c.verdict === "idea").length,
       topColumn: top && top.spend > 0 ? top : null,
       ideas: map.ideas.length,
+      sleepers: columns.filter((col) => col.sleeper).length,
     },
   };
 }

@@ -26,7 +26,7 @@ import AdDetailDrawer from "./AdDetailDrawer";
 import CompetitorMatrix from "./CompetitorMatrix";
 import CreativeMetricCharts from "./CreativeMetricCharts";
 import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
-import { recentRates, verdictHint } from "../strategy-map";
+import { recentRates, sleeperHint, verdictHint } from "../strategy-map";
 import PromoPill from "../PromoPill";
 import { usePaperLook } from "../theme";
 import { PaperFacts, PaperSection } from "../paper/parts";
@@ -303,6 +303,7 @@ export function StrategyMapBoard({ embedded = false, id, after = null }) {
   const notes = [
     `${plural(map.totals.creatives, "creative")} from ${plural(map.totals.ads, "analyzed ad")}${data.adNameFilter ? ` matching this product's ad filter (${data.adNameFilter})` : ""}. Spend and ${KPI_LABEL[kpi]} are for the last six months${recentOnly > 0 ? `; ${plural(recentOnly, "ad")} the review doesn't hold ${recentOnly === 1 ? "uses its" : "use their"} last 30 days instead` : ""}.`,
     baseline ? `Verdicts compare ${KPI_LABEL[kpi]} with the map's ${formatKpi(kpi, baseline)} average and need at least ${money(grid.rules.floor)} of spend.` : kpi === "roas" ? "No revenue is tracked here, so nothing gets a verdict." : "No conversions are tracked here, so nothing gets a verdict.",
+    grid.kpis.sleepers > 0 && map.sleepers?.rules && `"Sleeper" marks a column that takes ${Math.round(map.sleepers.rules.maxSpendShare * 100)}% or less of the last 30 days' spend while its ads bring in at least ${map.sleepers.rules.minIndex}× what that spend earns on average at their own funnel stage. Weekly Ideas writes scale tests from the same list.`,
     map.untaggedWinners > 0 && `${plural(map.untaggedWinners, "winning variant")} from the last six months ${map.untaggedWinners === 1 ? "hasn't" : "haven't"} been analyzed, so ${map.untaggedWinners === 1 ? "it isn't" : "they aren't"} on the map. Refresh Review analyzes them.`,
     map.stalePersonas.length > 0 && `Left out: ${map.stalePersonas.join(", ")}. ${map.stalePersonas.length === 1 ? "This persona was" : "These personas were"} found in ads that are no longer in this product's scope${map.ideasOutsideProduct > 0 ? `, and ${plural(map.ideasOutsideProduct, "queued idea")} written for them ${map.ideasOutsideProduct === 1 ? "is" : "are"} hidden too` : ""}.`,
   ].filter(Boolean);
@@ -523,6 +524,13 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
               <div className="csp-ov-colhead csp-ov-pin"><span>{rowLabel}</span></div>
               {grid.columns.map((col) => (
                 <div key={col.key} className="csp-ov-colhead">
+                  {/* Efficient for its funnel stage on a small share of spend: worth more budget. */}
+                  {col.sleeper && (
+                    <Tooltip>
+                      <TooltipTrigger asChild><span className="csp-tag is-good csp-ov-sleeper">Sleeper</span></TooltipTrigger>
+                      <TooltipContent side="top" className="csp-scope csp-ov-tip">{sleeperHint(col.sleeper, kpi)}</TooltipContent>
+                    </Tooltip>
+                  )}
                   <Tooltip>
                     <TooltipTrigger asChild><strong>{col.label}</strong></TooltipTrigger>
                     <TooltipContent side="top" className="csp-scope csp-ov-tip">{col.label}</TooltipContent>
@@ -537,7 +545,8 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
               ))}
             </div>
             {grid.rows.map((row) => {
-              const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.ideas.length;
+              // Ideas the cells already show are not counted again on the row.
+              const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.unplacedIdeas ?? row.ideas.length;
               return (
                 <div key={row.persona.key} className="csp-ov-row">
                   <div className="csp-ov-rowhead csp-ov-pin" title={row.persona.description || undefined}>
@@ -564,6 +573,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                           <span className="csp-ov-cell__top">
                             <span className={`csp-tag ${VERDICT_TONE[cell.verdict] || ""}`}>{VERDICTS[cell.verdict].label}</span>
                             {cell.gap && <span className="csp-tag is-hot">Suggested</span>}
+                            {cell.sleeper && <span className="csp-tag is-good" title={sleeperHint(cell.sleeper, kpi)}>Sleeper</span>}
                           </span>
                           {cell.stats.count > 0 ? (
                             <>
@@ -613,8 +623,8 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
           ))}
         </div>
         {grid.rows.map((row) => {
-          // Ideas sit in cells on the stage and angle columns; elsewhere the row carries the count.
-          const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.ideas.length;
+          // Ideas sit in cells where they can be placed; the row carries the count of the rest.
+          const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.unplacedIdeas ?? row.ideas.length;
           return (
             <div key={row.persona.key} className="cs-sm-row">
               {/* The pinned column: a plain white backing, so nothing shows around the card's corners. */}

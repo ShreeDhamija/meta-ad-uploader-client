@@ -208,3 +208,131 @@
   flex: 1;
   text-align: left;
 }
+
+/* ── Concept card: the tags a concept shares with ads ─────────────────────── */
+/* Name and value pairs that wrap like a sentence, under the angle. */
+.csp-cc__recipe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.csp-cc__recipe > div {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.csp-cc__recipe dt {
+  color: var(--csp-ink-60);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.csp-cc__recipe dd {
+  margin: 0;
+  color: var(--csp-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.csp-cc.is-dismissed .csp-cc__recipe dd {
+  color: var(--csp-ink-60);
+}
+
+/* The filters popup can now hold eleven filters: it scrolls instead of leaving the screen. */
+.csp-wk-pop {
+  max-height: min(640px, calc(100vh - 120px));
+  overflow-y: auto;
+}
+
+/* ── What this week holds: a few lines under the week strip ───────────────── */
+.csp-weekly .csp-wk-digest {
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px;
+}
+
+.csp-wk-digest h3 {
+  margin: 0;
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.csp-wk-digest__lead {
+  margin: 0;
+  color: var(--csp-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* One line per tag: its name, then the values with how many concepts use each. */
+.csp-wk-digest__rows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.csp-wk-digest__rows > div {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.csp-wk-digest__rows dt {
+  color: var(--csp-ink-60);
+}
+
+.csp-wk-digest__rows dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  color: var(--csp-ink);
+}
+
+.csp-wk-digest__rows dd i {
+  color: var(--csp-ink-60);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-wk-digest__rows dd .is-more {
+  color: var(--csp-ink-60);
+}
+
+.csp-wk-digest__bet {
+  display: grid;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: var(--csp-ink-70);
+  background: var(--csp-wash);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.csp-wk-digest__bet strong {
+  color: var(--csp-ink);
+  font-weight: 600;
+}
+
+.csp-wk-digest__bet p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .csp-wk-digest__rows > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

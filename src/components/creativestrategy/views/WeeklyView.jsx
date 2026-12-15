@@ -9,8 +9,8 @@ import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
 import WeeklyBoard from "../paper/WeeklyBoard";
 import {
-  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptStatics, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
-  conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tierGroupOf, weekStartOf,
+  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptStatics, IDEA_TAGS, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
+  conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tagKey, tierGroupOf, weekStartOf,
 } from "./weekly-parts";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -26,7 +26,7 @@ const isActive = (job) => job.status == null || job.status === "queued" || job.s
 
 // A filter is "all", one value (classic look) or a list of values (paper look).
 const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
-const ALL_FILTERS = { persona: "all", angle: "all", format: "all", awareness: "all", production: "all" };
+const ALL_FILTERS = { persona: "all", angle: "all", format: "all", awareness: "all", production: "all", ...Object.fromEntries(IDEA_TAGS.map((tag) => [tag.key, "all"])) };
 const IDEA_PAGE = 200;
 
 export default function WeeklyView({ ctx }) {
@@ -263,6 +263,8 @@ export default function WeeklyView({ ctx }) {
     format: (idea, value) => idea.format === value,
     awareness: (idea, value) => idea.awarenessStage === value,
     production: (idea, value) => (value === UGC_FILTER ? isUgcShoot(idea) : productionKey(idea.productionNote) === value),
+    // The tags concepts share with ads (paper filter popup), matched whatever the capitals.
+    ...Object.fromEntries(IDEA_TAGS.map((tag) => [tag.key, (idea, value) => tagKey(idea[tag.field]) === tagKey(value)])),
   };
   // `skip` leaves one filter out, to list the values that filter could still pick.
   const passesFilters = (idea, skip = null) => Object.keys(filterTests).every((key) => key === skip || pickedOf(filters[key]).length === 0 || pickedOf(filters[key]).some((value) => filterTests[key](idea, value)));
@@ -298,6 +300,15 @@ export default function WeeklyView({ ctx }) {
     return [...found, ...pickedOf(filters[key]).filter((value) => !found.includes(value))];
   };
   const uniqueIn = (field) => (pool) => [...new Set(pool.map((idea) => idea[field]).filter(Boolean))];
+  // One entry per tag value however it is capitalised, most used first.
+  const uniqueTagsIn = (field) => (pool) => {
+    const seen = new Map();
+    for (const idea of pool) {
+      const key = tagKey(idea[field]);
+      if (key) seen.set(key, { value: seen.get(key)?.value ?? String(idea[field]).trim(), count: (seen.get(key)?.count ?? 0) + 1 });
+    }
+    return [...seen.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)).map((entry) => entry.value);
+  };
   const pageOptions = {
     persona: pageValues("persona", uniqueIn("targetPersona")),
     angle: pageValues("angle", uniqueIn("suggestedAngle")),
@@ -307,6 +318,7 @@ export default function WeeklyView({ ctx }) {
       ...Object.keys(PRODUCTION_NOTES).filter((key) => pool.some((idea) => productionKey(idea.productionNote) === key)),
       ...(pool.some(isUgcShoot) ? [UGC_FILTER] : []),
     ]),
+    ...Object.fromEntries(IDEA_TAGS.map((tag) => [tag.key, pageValues(tag.key, uniqueTagsIn(tag.field))])),
   };
   const pageIdeas = ideas.filter((idea) => onPage(idea, null));
   const pageProducts = products.filter((product) => product.id === activeProduct || pageIdeas.some((idea) => (idea.productIds || []).includes(product.id)));
@@ -340,7 +352,7 @@ export default function WeeklyView({ ctx }) {
       <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
         <WeeklyBoard board={{
           selectedBrandId, selectedProductId, adAccountId, renderHeaderActions, models,
-          ideas, inProduct, shown, weeks, latestWeek, loading: loading || (Boolean(selectedBrandId) && loadedFor !== selectedBrandId), err, jobActive: Boolean(jobActive), weeklyPhase,
+          ideas, inProduct, shown, weeks, latestWeek, latestWeekIdeas, loading: loading || (Boolean(selectedBrandId) && loadedFor !== selectedBrandId), err, jobActive: Boolean(jobActive), weeklyPhase,
           conceptTabs, activeGroup, setGroup: pickGroup, groupTiers, hasMore, loadingMore, loadOlder,
           status, setStatus: setStatusFilter, statusCounts: tabStatusCounts, tier: activeTier, setTier, tierCounts,
           filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,

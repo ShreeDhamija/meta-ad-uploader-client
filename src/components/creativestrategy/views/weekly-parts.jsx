@@ -31,6 +31,36 @@ export const TIERS = [
 /** Fresh concepts developed from an ad-analysis gap idea cite "seed:<name>". */
 export const isAnalysisIdea = (idea) => /^seed:/i.test(String(idea.referenceSource ?? ""));
 
+// The tags a concept shares with ads (the ones the Strategy map groups ads by),
+// in the order the card lists them. `key` is the filter's name, `field` the
+// concept's property. Concepts written before the tags existed have none.
+export const IDEA_TAGS = [
+  { key: "creativeFormat", field: "conceptClassification", label: "Creative format" },
+  { key: "hook", field: "hookStyle", label: "Hook style" },
+  { key: "emotion", field: "emotionalTrigger", label: "Emotion" },
+  { key: "theme", field: "messagingTheme", label: "Messaging theme" },
+  { key: "visual", field: "visualStyle", label: "Visual style" },
+  { key: "benefit", field: "benefitType", label: "Benefit type" },
+];
+/** A tag as written, for matching: "Social Proof" and "social proof" are one value. */
+export const tagKey = (value) => String(value ?? "").trim().toLowerCase();
+/** A tag for reading: "product_benefit" → "Product benefit". */
+export const tagLabel = (value) => String(value ?? "").trim().replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+/** The tags this concept has, as [{ key, label, value }]. */
+export const ideaTags = (idea) => IDEA_TAGS.map((tag) => ({ ...tag, value: String(idea?.[tag.field] ?? "").trim() })).filter((tag) => tag.value);
+
+/** A concept built on an under-spent winner: something efficient for its funnel stage on little spend. */
+export const isScaleTest = (idea) => /^sleeper:/i.test(String(idea.referenceSource ?? "")) || tagKey(idea.testType) === "scale test";
+/** What a scale test is testing, in words ("hook style: authority"), when it cites a tag value. */
+export const scaleTestOf = (idea) => {
+  const ref = String(idea.referenceSource ?? "");
+  if (!/^sleeper:/i.test(ref)) return "";
+  return ref.replace(/^sleeper:\s*/i, "").split("+").map((part) => {
+    const [name, ...rest] = part.split("=");
+    return `${name.replace(/_/g, " ").trim()}: ${rest.join("=").trim()}`;
+  }).join(", ");
+};
+
 export const STATUSES = [
   { key: "pending", label: "Pending" },
   { key: "approved", label: "Approved" },
@@ -171,6 +201,62 @@ export function Brief({ brief }) {
 
 function BriefSection({ title, children }) {
   return <div><p className="font-semibold text-[#3b170b]">{title}</p>{children}</div>;
+}
+
+// ── What a week's concepts hold: the summary at the top of the board ─────────
+const TIER_WORDS = {
+  iteration: ["iteration", "iterations"], format_transformation: ["format flip", "format flips"], big_swing: ["big swing", "big swings"],
+  inspired: ["inspired", "inspired"], net_new: ["net-new", "net-new"],
+};
+// The spread worth a glance, most used value first. The last two need the
+// tags concepts share with ads, so they are absent on older weeks.
+const DIGEST_ROWS = [
+  { key: "angle", label: "Angles", field: "suggestedAngle" },
+  { key: "persona", label: "Personas", field: "targetPersona" },
+  { key: "awareness", label: "Awareness", field: "awarenessStage", readable: true },
+  { key: "creativeFormat", label: "Creative formats", field: "conceptClassification", readable: true },
+  { key: "hook", label: "Hook styles", field: "hookStyle", readable: true },
+];
+
+/**
+ * A week's concepts in a few lines: how many of each kind, then how they
+ * spread across angles, personas, awareness, creative formats and hook styles.
+ * Counted from the concepts themselves, so it always matches the cards below.
+ * → { total, lead: [sentence], rows: [{ key, label, values: [{ label, count }] }] }, or null.
+ */
+export function weekDigest(ideas) {
+  const total = ideas?.length || 0;
+  if (!total) return null;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const tiersOf = (group) => Object.keys(TIER_WORDS).filter((tier) => tierGroupOf(tier) === group)
+    .map((tier) => { const n = ideas.filter((idea) => idea.tier === tier).length; return n ? plural(n, ...TIER_WORDS[tier]) : null; })
+    .filter(Boolean).join(", ");
+  const part = (n, name, group) => { const tiers = tiersOf(group); return `${n} ${name}${tiers ? ` (${tiers})` : ""}`; };
+  const onAds = ideas.filter((idea) => conceptGroupOf(idea) === "ads").length;
+  const fresh = total - onAds;
+  const video = ideas.filter((idea) => idea.format === "video").length;
+  const statics = ideas.filter((idea) => idea.format === "static").length;
+  const scaleTests = ideas.filter(isScaleTest).length;
+
+  const lead = [
+    `${plural(total, "concept", "concepts")}: ${[onAds > 0 && part(onAds, "built on your ads", "ads"), fresh > 0 && part(fresh, "fresh", "fresh")].filter(Boolean).join(" and ")}.`,
+    video + statics > 0 && `${[video > 0 && `${video} video`, statics > 0 && `${statics} static`].filter(Boolean).join(" and ")}.`,
+    scaleTests > 0 && `${scaleTests === 1 ? "1 is a scale test" : `${scaleTests} are scale tests`} of under-spent winners.`,
+  ].filter(Boolean);
+
+  const rows = DIGEST_ROWS.map((row) => {
+    const seen = new Map();
+    for (const idea of ideas) {
+      const raw = String(idea[row.field] ?? "").trim();
+      if (!raw) continue;
+      const entry = seen.get(tagKey(raw)) || { label: row.readable ? tagLabel(raw) : raw, count: 0 };
+      entry.count += 1;
+      seen.set(tagKey(raw), entry);
+    }
+    return { key: row.key, label: row.label, values: [...seen.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) };
+  }).filter((row) => row.values.length > 0);
+
+  return { total, lead, rows };
 }
 
 export function formatTier(value) {

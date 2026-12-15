@@ -19,7 +19,7 @@ import { FilterDropdown } from "../views/CompetitorAds";
 import "./inspiration.css";
 import PaperConceptCard from "./ConceptCard";
 import PaperGuide from "./Guide";
-import { PRODUCTION_NOTES, STATUSES, UGC_FILTER } from "../views/weekly-parts";
+import { IDEA_TAGS, PRODUCTION_NOTES, STATUSES, UGC_FILTER, tagLabel, weekDigest } from "../views/weekly-parts";
 import "./weekly.css";
 
 const STATUS_LABELS = { pending: "To review" };
@@ -29,12 +29,17 @@ const FILTERS = [
   ["format", "Format"],
   ["awareness", "Awareness"],
   ["production", "Production"],
+  // The tags concepts share with ads. Each shows only once a concept on the page has it.
+  ...IDEA_TAGS.map((tag) => [tag.key, tag.label]),
 ];
+const TAG_FILTERS = new Set(IDEA_TAGS.map((tag) => tag.key));
+/** Values named on each line of the week's summary; the rest are a count. */
+const DIGEST_VALUES = 4;
 const readable = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 // Not shown: the run's sizing note when it only says the account's currency is unknown.
 const CURRENCY_NOTE = /currency is not known/i;
 const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
-const filterLabel = (key, value) => (key === "production" ? productionLabel(value) : key === "format" || key === "awareness" ? readable(value) : value);
+const filterLabel = (key, value) => (key === "production" ? productionLabel(value) : key === "format" || key === "awareness" ? readable(value) : TAG_FILTERS.has(key) ? tagLabel(value) : value);
 const productionLabel = (value) => (value === UGC_FILTER ? "UGC (creator shoot)" : PRODUCTION_NOTES[value]?.label ?? value);
 
 /** Two columns of cards, one when the board is narrow. Follows the board's own width. */
@@ -62,7 +67,7 @@ function intoColumns(items, count) {
 export default function WeeklyBoard({ board }) {
   const {
     selectedBrandId, renderHeaderActions, models,
-    ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive,
+    ideas, inProduct, shown, weeks, latestWeek, latestWeekIdeas, loading, err, jobActive,
     conceptTabs, activeGroup, setGroup, groupTiers,
     status, setStatus, statusCounts, tier, setTier, tierCounts,
     filters, setFilters, pageOptions, pageProducts, filtersActive, clearFilters,
@@ -94,6 +99,10 @@ export default function WeeklyBoard({ board }) {
   // Types with no concepts on the page are left out of the dropdown.
   const typeOptions = groupTiers.filter((item) => item.key === "all" || item.key === tier || tierCounts[item.key] > 0);
   const sizingNote = run?.summary?.sizing?.reason;
+  // What the newest week's concepts hold (for the product picked, when one is).
+  const digest = weekDigest(latestWeekIdeas || []);
+  // The concept(s) the strategist would ship first, in its own words (runs from before this was kept have none).
+  const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
   const runProblem = runProblemText(run);
   const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
 
@@ -206,6 +215,35 @@ export default function WeeklyBoard({ board }) {
             )}
             {runProblem && <p className="csp-week__note" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
           </section>
+
+          {/* What this week's concepts hold, counted from the concepts themselves. */}
+          {digest && (
+            <section className="csp-card csp-wk-digest" aria-label="What this week holds">
+              <h3 className="csp-head-font">What this week holds</h3>
+              <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>
+              {digest.rows.length > 0 && (
+                <dl className="csp-wk-digest__rows">
+                  {digest.rows.map((row) => (
+                    <div key={row.key}>
+                      <dt>{row.label}</dt>
+                      <dd>
+                        {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label}>{value.label} <i>{value.count}</i></span>)}
+                        {row.values.length > DIGEST_VALUES && (
+                          <span className="is-more" title={row.values.slice(DIGEST_VALUES).map((value) => `${value.label} ${value.count}`).join(", ")}>+{row.values.length - DIGEST_VALUES} more</span>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {firstToShip.length > 0 && (
+                <div className="csp-wk-digest__bet">
+                  <strong>Start with</strong>
+                  {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
+                </div>
+              )}
+            </section>
+          )}
 
           {showModels && (
             <div className="csp-card csp-models">

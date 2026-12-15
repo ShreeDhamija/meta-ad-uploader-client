@@ -6,7 +6,9 @@ import PropTypes from "prop-types";
 import { CircleCheck, CircleX, ClipboardList, FileText, ImagePlus, Loader2, RotateCcw } from "../icons";
 import { cn } from "@/lib/utils";
 import { FactWarnings } from "../FactWarnings";
-import { AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, isAnalysisIdea, productionKey } from "../views/weekly-parts";
+import { AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, ideaTags, isAnalysisIdea, isScaleTest, productionKey, scaleTestOf, tagLabel } from "../views/weekly-parts";
+// The card's own additions live in the Weekly stylesheet; Summary shows the card too.
+import "./weekly.css";
 
 const PRODUCTION_TONE = { edit_only: "is-good", partial_reshoot: "is-video", new_shoot: "is-warn" };
 const label = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
@@ -26,6 +28,11 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
   const productionId = productionKey(idea.productionNote);
   const production = PRODUCTION_NOTES[productionId];
   const seedName = isAnalysisIdea(idea) ? String(idea.referenceSource).replace(/^seed:\s*/i, "") : null;
+  const scaleTest = isScaleTest(idea);
+  const scaleTestHint = scaleTestOf(idea)
+    ? `Scale test of ${scaleTestOf(idea)}. It beat its funnel stage on a small share of spend, so this gives it more to run on.`
+    : "Built on an ad that beat its funnel stage on a small share of spend. This gives it more to run on.";
+  const tags = ideaTags(idea);
 
   return (
     <article className={cn("csp-concept csp-cc", `tier-${idea.tier}`, approved && "is-approved", (rejected || archived) && "is-dismissed")}>
@@ -34,6 +41,7 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
         <div className="csp-tagrow">
           <span className={`csp-tag tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
           {seedName && <span className="csp-tag is-plain" title={`Developed from the ad analysis idea "${seedName}"`}>From ad analysis gap</span>}
+          {scaleTest && <span className="csp-tag is-plain" title={scaleTestHint}>Scale test</span>}
           {approved && <span className="csp-tag is-good"><CircleCheck />Approved</span>}
           {rejected && <span className="csp-tag is-plain">Dismissed</span>}
           {archived && <span className="csp-tag is-plain" title="Left pending for 4 weeks">Archived</span>}
@@ -48,6 +56,12 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
           </dl>
         )}
         {idea.suggestedAngle && <p className="csp-cc__angle"><strong>Angle</strong><span>{idea.suggestedAngle}</span></p>}
+        {/* The same tags ads carry, so a concept reads like a row of the Strategy map. */}
+        {tags.length > 0 && (
+          <dl className="csp-cc__recipe">
+            {tags.map((tag) => <div key={tag.key}><dt>{tag.label}</dt><dd>{tagLabel(tag.value)}</dd></div>)}
+          </dl>
+        )}
         {idea.whyNow && (
           <dl className="csp-cc__why">
             <div><dt>Why now</dt><dd>{idea.whyNow}</dd></div>

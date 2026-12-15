@@ -1656,3 +1656,9 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   font-weight: 400;
   line-height: 1.45;
 }
+
+/* A sleeper column: the tag sits above the column's name, so the names stay on one line. */
+.csp-ov-colhead .csp-ov-sleeper {
+  justify-self: start;
+  cursor: default;
+}
