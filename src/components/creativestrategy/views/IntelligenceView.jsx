@@ -1095,8 +1095,6 @@ AngleSection.propTypes = { groups: PropTypes.object.isRequired, ads: PropTypes.a
 const AD_TAG_SECTIONS = [
   { id: "cs-in-formats", nav: "Formats", title: "Ad formats", noun: "formats", valuesOf: (ad) => ad.conceptClassification,
     description: "The kind of ad each creative is, like a testimonial, a demo or a comparison. Each ad has one format." },
-  { id: "cs-in-ad-patterns", nav: "Ad patterns", title: "Patterns", noun: "patterns", valuesOf: (ad) => ad.patterns, multi: true,
-    description: "The storytelling patterns tagged on each ad, with what they spend and return. An ad can use more than one, so shares can add up to more than 100%." },
   { id: "cs-in-styles", nav: "Visual styles", title: "Visual styles", noun: "visual styles", valuesOf: (ad) => ad.visualStyle,
     description: "How each ad looks, like a UGC selfie, a studio product shot or a split screen. Each ad has one visual style." },
 ];
