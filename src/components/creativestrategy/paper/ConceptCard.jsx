@@ -52,16 +52,16 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
             <div><dt>Why this ad</dt><dd>{idea.hypothesis}</dd></div>
           </dl>
         )}
+        {idea.whyNow && (
+          <dl className="csp-cc__why">
+            <div><dt>Why now</dt><dd>{idea.whyNow}</dd></div>
+          </dl>
+        )}
         {idea.suggestedAngle && <p className="csp-cc__angle"><strong>Angle</strong><span>{idea.suggestedAngle}</span></p>}
         {/* The same tags ads carry, so a concept reads like a row of the Strategy map. */}
         {tags.length > 0 && (
           <dl className="csp-cc__recipe">
             {tags.map((tag) => <div key={tag.key}><dt>{tag.label}</dt><dd>{tagLabel(tag.value)}</dd></div>)}
-          </dl>
-        )}
-        {idea.whyNow && (
-          <dl className="csp-cc__why">
-            <div><dt>Why now</dt><dd>{idea.whyNow}</dd></div>
           </dl>
         )}
 
