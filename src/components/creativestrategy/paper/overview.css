@@ -1565,3 +1565,82 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 [data-cs-dark="true"] .csp-ov-summary__lead {
   color: var(--csp-ink);
 }
+
+/* ── 9. Performance by …: what's resonating, in words ────────────────────── */
+.csp-ov-wins {
+  margin-bottom: 16px;
+  padding: 24px 28px;
+}
+
+.csp-ov-wins__text {
+  max-width: 96ch;
+  color: var(--csp-ink);
+  font-size: 15px;
+  line-height: 2;
+}
+
+.csp-ov-wins__foot {
+  margin-top: 12px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Each winning name: its own colour, a soft tint and a rounded border. */
+.csp-ov-hl {
+  --hl: 42, 120, 214;
+  padding: 1px 9px;
+  border-radius: 999px;
+  color: rgb(var(--hl));
+  background: rgba(var(--hl), 0.09);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--hl), 0.55);
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.csp-ov-hl.is-1 { --hl: 42, 120, 214; }
+.csp-ov-hl.is-2 { --hl: 196, 82, 32; }
+.csp-ov-hl.is-3 { --hl: 28, 128, 72; }
+.csp-ov-hl.is-4 { --hl: 104, 77, 149; }
+.csp-ov-hl.is-5 { --hl: 190, 48, 110; }
+
+[data-cs-dark="true"] .csp-ov-hl.is-1 { --hl: 110, 168, 240; }
+[data-cs-dark="true"] .csp-ov-hl.is-2 { --hl: 240, 140, 96; }
+[data-cs-dark="true"] .csp-ov-hl.is-3 { --hl: 96, 196, 136; }
+[data-cs-dark="true"] .csp-ov-hl.is-4 { --hl: 176, 150, 222; }
+[data-cs-dark="true"] .csp-ov-hl.is-5 { --hl: 236, 120, 172; }
+
+/* The (i) that holds a section's how-to-read text. */
+.csp-ov-info {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  cursor: help;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-ov-info:hover,
+.csp-ov-info:focus-visible {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-ov-info svg {
+  width: 18px;
+  height: 18px;
+}
+
+.csp-ov-tip--wide {
+  max-width: 380px;
+  font-weight: 400;
+  line-height: 1.45;
+}

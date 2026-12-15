@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tooltip as UiTooltip, TooltipContent as UiTooltipContent, TooltipProvider, TooltipTrigger as UiTooltipTrigger } from "@/components/ui/tooltip";
 import { KPI_LABEL, formatKpi, useKpi } from "../kpi";
 import { usePaperLook } from "../theme";
+import { Info } from "../icons";
 import { PaperSection } from "../paper/parts";
 import { CHART_AXES, DEFAULT_CHART_AXIS, buildMetricGroups, cpaDelta, money } from "../strategy-map";
 
@@ -184,6 +185,89 @@ function ChartCard({ title, hint, series, empty, children }) {
 }
 ChartCard.propTypes = { title: PropTypes.string.isRequired, hint: PropTypes.node, series: PropTypes.array.isRequired, empty: PropTypes.node, children: PropTypes.node };
 
+// ── What's working, in words ────────────────────────────────────────────────
+// The best angle, format, hook style, visual style and emotion, each picked
+// from the same groups the charts draw: enough spend to call, then a score that
+// mixes efficiency (CPA or ROAS against the account average) with reach (share
+// of spend), so a tiny lucky group doesn't beat one carrying real budget.
+
+/** The traits the summary names, in reading order, each with its highlight colour. */
+const SUMMARY_TRAITS = [
+  { axis: "angle", tone: 1 },
+  { axis: "format", tone: 2, skip: /\bstatic|\bimage|\bcarousel|\bvideo$/i },
+  // Hooks are a video idea: statics are left out of the hook pick.
+  { axis: "hook", tone: 3, videoOnly: true, skip: /\bstatic|\bno hook|\bnone\b/i },
+  { axis: "visual", tone: 4 },
+  { axis: "emotion", tone: 5 },
+];
+const isVideoAd = (c) => String(c.mediaType || "").toLowerCase().includes("video");
+
+/** Efficiency against the average: above 1 is better, whichever way the KPI runs. */
+function efficiency(stats, rules) {
+  if (!rules.baseline || stats.metric == null) return null;
+  return rules.kpi === "roas" ? stats.metric / rules.baseline : rules.baseline / stats.metric;
+}
+
+/** The best group for one trait, or null when nothing has enough spend and results to call. */
+function bestOf(map, { axis, videoOnly, skip }, month, kpi) {
+  const source = videoOnly ? { ...map, creatives: map.creatives.filter(isVideoAd) } : map;
+  const { groups, rules } = buildMetricGroups(source, { axis, month, kpi });
+  let best = null;
+  for (const g of groups) {
+    if (g.isRest || g.verdict === "thin" || (skip && skip.test(g.label))) continue;
+    const eff = efficiency(g.stats, rules);
+    if (eff == null) continue;
+    const score = eff * Math.sqrt(Math.max(g.spendShare, 0.01));
+    if (!best || score > best.score) best = { ...g, eff, score, rules };
+  }
+  return best;
+}
+
+/** "18% below average" (CPA) or "18% above average" (ROAS); null near the average. */
+function versusAverage(pick, kpi) {
+  const pct = Math.round(Math.abs(pick.eff > 0 ? (kpi === "roas" ? pick.eff - 1 : 1 - 1 / pick.eff) : 0) * 100);
+  if (pct < 3) return "right at the account average";
+  const better = pick.eff > 1;
+  if (kpi === "roas") return `${pct}% ${better ? "above" : "below"} average`;
+  return `${pct}% ${better ? "below" : "above"} average`;
+}
+
+function Pick({ pick, tone }) {
+  return <mark className={`csp-ov-hl is-${tone}`} title={pick.folded?.length ? pick.folded.join(", ") : undefined}>{pick.label}</mark>;
+}
+Pick.propTypes = { pick: PropTypes.object.isRequired, tone: PropTypes.number.isRequired };
+
+function WinningSummary({ map, month, kpi }) {
+  const picks = useMemo(() => Object.fromEntries(SUMMARY_TRAITS.map((t) => [t.axis, { pick: bestOf(map, t, month, kpi), tone: t.tone }])), [map, month, kpi]);
+  const { angle, format, hook, visual, emotion } = picks;
+  if (![angle, format, hook, visual, emotion].some((p) => p.pick)) return null;
+  const result = kpi === "roas" ? "revenue" : "conversions";
+  const numbers = (p) => `${money(p.stats.spend)} spent, ${KPI_LABEL[kpi]} ${formatKpi(kpi, p.stats.metric)}, ${versusAverage(p, kpi)}`;
+  const share = (p) => `${Math.round(p.spendShare * 100)}% of spend brought ${Math.round(p.resultShare * 100)}% of ${result}`;
+  const leads = (p) => (p.eff >= 1 ? "" : " (nothing beats the average yet, so this is the closest)");
+  const el = (key) => <Pick pick={picks[key].pick} tone={picks[key].tone} />;
+
+  return (
+    <div className="csp-card csp-ov-wins" aria-label="What's working best">
+      <h3 className="csp-subhead">What&apos;s resonating{month ? " this launch month" : ""}</h3>
+      <p className="csp-ov-wins__text">
+        {angle.pick && <>The angle landing best is {el("angle")}: {share(angle.pick)} ({numbers(angle.pick)}){leads(angle.pick)}. </>}
+        {format.pick && <>As a format, {el("format")} leads ({numbers(format.pick)}). </>}
+        {hook.pick && <>Among video hooks, {el("hook")} openers convert best ({numbers(hook.pick)}). </>}
+        {visual.pick && emotion.pick ? (
+          <>Visually, {el("visual")} is working ({numbers(visual.pick)}), and the emotion that pulls hardest is {el("emotion")} ({numbers(emotion.pick)}).</>
+        ) : visual.pick ? (
+          <>Visually, {el("visual")} is working ({numbers(visual.pick)}).</>
+        ) : emotion.pick ? (
+          <>The emotion that pulls hardest is {el("emotion")} ({numbers(emotion.pick)}).</>
+        ) : null}
+      </p>
+      <p className="csp-ov-wins__foot">Each pick needs enough spend to call, then is ranked on {KPI_LABEL[kpi]} against the account average weighted by its share of spend, so a small lucky test doesn&apos;t outrank what carries the budget.</p>
+    </div>
+  );
+}
+WinningSummary.propTypes = { map: PropTypes.object.isRequired, month: PropTypes.string, kpi: PropTypes.string.isRequired };
+
 export default function CreativeMetricCharts({ map, month = null, onSelectGroup = null }) {
   const kpi = useKpi();
   const paper = usePaperLook();
@@ -313,9 +397,24 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
   );
   const description = <>Your analyzed ads grouped by {dim.label.toLowerCase()}, against the numbers that decide a creative: where spend goes and what it returns, then whether the ads stop the scroll, keep attention, get the click and convert. Hover a column for the group&apos;s full numbers{onSelectGroup ? "; click it to see its ads" : ""}.{axis === "pattern" ? " An ad can match several patterns, so shares here can add up to more than 100%." : ""}{month ? " Filtered to the launch month picked above." : ""}</>;
 
+  // The how-to-read text sits behind an (i) next to the picker; the summary says what's working.
+  const about = (
+    <TooltipProvider delayDuration={150}>
+      <UiTooltip>
+        <UiTooltipTrigger asChild>
+          <button type="button" className="csp-ov-info" aria-label="How to read these charts"><Info /></button>
+        </UiTooltipTrigger>
+        <UiTooltipContent side="bottom" align="end" className={paper ? "csp-scope csp-ov-tip csp-ov-tip--wide" : "cs-sm-colhead__tip max-w-xs"}>{description}</UiTooltipContent>
+      </UiTooltip>
+    </TooltipProvider>
+  );
+  const actions = <div className="csp-ov-controls">{about}{picker}</div>;
+  const summary = <WinningSummary map={map} month={month} kpi={kpi} />;
+
   if (paper) {
     return (
-      <PaperSection id="cs-ov-metrics" title={`Performance by ${dim.label.toLowerCase()}`} description={description} actions={picker}>
+      <PaperSection id="cs-ov-metrics" title={`Performance by ${dim.label.toLowerCase()}`} actions={actions}>
+        {summary}
         {grid}
       </PaperSection>
     );
@@ -325,11 +424,10 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
       <header className="cs-intel-panel__header">
         <div className="min-w-0">
           <h2>Performance by {dim.label.toLowerCase()}</h2>
-          <p className="cs-intel-panel__subheader">{description}</p>
         </div>
-        {picker}
+        {actions}
       </header>
-      <div className="cs-intel-panel__body">{grid}</div>
+      <div className="cs-intel-panel__body">{summary}{grid}</div>
     </section>
   );
 }
