@@ -49,6 +49,8 @@ export default function IntelligenceView({ ctx }) {
   currentProduct.current = selectedProductId;
   const requestId = useRef(0);
   const [trending, setTrending] = useState(null);
+  // What each ad format means, by format name (the list the analysis tags ads from).
+  const [formatHints, setFormatHints] = useState({});
   // { through, hasPreviousRun }: the newest day of spend data, and whether an earlier analysis exists to compare with.
   const [weekly, setWeekly] = useState(null);
   // Which of the account's ads are this product's (name phrases, minimum spend).
@@ -71,7 +73,7 @@ export default function IntelligenceView({ ctx }) {
       setUpdatedBy(r.updatedBy || null);
       setAdScope(r.adScope ?? null);
       setGoal(r.goal ?? null);
-      setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null); setWeekly(r.weekly || null);
+      setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null); setWeekly(r.weekly || null); setFormatHints(r.formatHints || {});
     } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally { if (!silent && currentProduct.current === pid) setLoading(false); }
   }, []);
 
@@ -242,7 +244,7 @@ export default function IntelligenceView({ ctx }) {
 
     {angles.length > 0 && <AngleSection groups={angleGroups} ads={ads} onOpenAd={openAd} />}
     {/* The other tags each ad's analysis carries, laid out like Ad angles. */}
-    {AD_TAG_SECTIONS.map((section) => <AdTagSection key={section.id} section={section} ads={ads} onOpenAd={openAd} />)}
+    {AD_TAG_SECTIONS.map((section) => <AdTagSection key={section.id} section={section} ads={ads} onOpenAd={openAd} hints={section.id === "cs-in-formats" ? formatHints : undefined} />)}
   </>;
   const drawer = (
     <AdDetailDrawer
@@ -1043,6 +1045,7 @@ function AngleSection({ groups, ads, onOpenAd }) {
     const totalSpend = enriched.reduce((sum, row) => sum + row.totals.spend, 0);
     items = enriched.map(({ angle, matched, totals }) => ({
       title: angle.name,
+      description: angle.description || undefined,
       thumbAd: matched[0] ?? null,
       pills: adGroupPills(kpi, totals, matched.length || angle.ad_count || 0),
       sharePct: totalSpend > 0 ? (totals.spend / totalSpend) * 100 : null,
@@ -1112,7 +1115,7 @@ function groupAdsByTag(ads, valuesOf) {
     tagged.push(ad);
     for (const value of values) {
       const key = value.toLowerCase().replace(/[_\s]+/g, " ");
-      if (!groups.has(key)) groups.set(key, { title: tagLabel(value), ads: [] });
+      if (!groups.has(key)) groups.set(key, { key, title: tagLabel(value), ads: [] });
       const group = groups.get(key);
       if (!group.ads.includes(ad)) group.ads.push(ad);
     }
@@ -1120,17 +1123,23 @@ function groupAdsByTag(ads, valuesOf) {
   return { groups: [...groups.values()], tagged };
 }
 
-function AdTagSection({ section, ads, onOpenAd }) {
+/** A stored hint ("one customer reviewing the product") as a sentence. */
+const asSentence = (text) => { const hint = String(text || "").trim(); return hint ? `${hint.charAt(0).toUpperCase()}${hint.slice(1)}${/[.!?]$/.test(hint) ? "" : "."}` : undefined; };
+
+function AdTagSection({ section, ads, onOpenAd, hints }) {
   const kpi = useKpi();
   const { groups, tagged } = groupAdsByTag(ads, section.valuesOf);
   if (!groups.length) return null;
   const totalSpend = tagged.reduce((sum, ad) => sum + (ad.spend || 0), 0);
   const shiftOf = shareShift(tagged);
+  // Hints are matched by name, whatever the case or spacing.
+  const hintByKey = new Map(Object.entries(hints || {}).map(([name, hint]) => [name.toLowerCase().replace(/[_\s]+/g, " "), hint]));
   const items = groups.map((group) => {
     const groupAds = [...group.ads].sort(bySpend);
-    return { title: group.title, groupAds, totals: adTotals(groupAds, kpi) };
-  }).sort((x, y) => y.totals.spend - x.totals.spend).map(({ title, groupAds, totals }) => ({
+    return { title: group.title, description: asSentence(hintByKey.get(group.key)), groupAds, totals: adTotals(groupAds, kpi) };
+  }).sort((x, y) => y.totals.spend - x.totals.spend).map(({ title, description, groupAds, totals }) => ({
     title,
+    description,
     thumbAd: groupAds[0] ?? null,
     pills: adGroupPills(kpi, totals, groupAds.length),
     sharePct: totalSpend > 0 ? (totals.spend / totalSpend) * 100 : null,
@@ -1145,7 +1154,7 @@ function AdTagSection({ section, ads, onOpenAd }) {
     </InsightSection>
   );
 }
-AdTagSection.propTypes = { section: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
+AdTagSection.propTypes = { section: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired, hints: PropTypes.object };
 
 /**
  * Why an angle is In research / Untapped, from saved research and the ad

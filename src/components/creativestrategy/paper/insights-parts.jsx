@@ -88,8 +88,11 @@ export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
               </span>
               {share != null && (
                 <span className="csp-item__share">
-                  <strong>{Math.round(share)}%</strong>
-                  {item.shift && <ShiftTag shift={item.shift} />}
+                  {/* The week-over-week move sits beside the figure it belongs to. */}
+                  <span className="csp-item__figure">
+                    <strong>{Math.round(share)}%</strong>
+                    {item.shift && <ShiftTag shift={item.shift} />}
+                  </span>
                   <small>{item.shareLabel || "of spend"}</small>
                   <span className="csp-meter" aria-hidden="true"><i style={{ width: `${Math.max(share, 2)}%` }} /></span>
                 </span>

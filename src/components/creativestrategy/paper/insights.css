@@ -552,11 +552,11 @@
   font-weight: 600;
 }
 
-/* Week-over-week spend change under a card's Spend figure. */
+/* Week-over-week spend change beside a card's Spend figure. */
 .csp-section .cs-top-card__headline .cs-top-card__week {
   display: flex;
   width: fit-content;
-  margin: 5px 0 0;
+  margin: 0;
   padding: 0 6px 0 4px;
   font-size: 11px;
   line-height: 16px;

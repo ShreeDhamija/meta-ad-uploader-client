@@ -427,13 +427,16 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
         <div className="cs-top-card__headline">
           <div>
             <span>Spend</span>
-            <strong>{fmtSpend(spend)}</strong>
-            {weekMove !== 0 && (
-              <em className={`csp-item__shift cs-top-card__week ${weekMove > 0 ? "is-up" : "is-down"}`}
-                title={`${fmtSpend(weekNow)} spent in the latest 7 days, ${weekMove > 0 ? "up" : "down"} from ${fmtSpend(weekBefore)} the week before`}>
-                {weekMove > 0 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}{Math.abs(weekMove)}%
-              </em>
-            )}
+            {/* The week-over-week move sits beside the spend figure. */}
+            <div className="cs-top-card__figure">
+              <strong>{fmtSpend(spend)}</strong>
+              {weekMove !== 0 && (
+                <em className={`csp-item__shift cs-top-card__week ${weekMove > 0 ? "is-up" : "is-down"}`}
+                  title={`${fmtSpend(weekNow)} spent in the latest 7 days, ${weekMove > 0 ? "up" : "down"} from ${fmtSpend(weekBefore)} the week before`}>
+                  {weekMove > 0 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}{Math.abs(weekMove)}%
+                </em>
+              )}
+            </div>
           </div>
           <div className={tone}>
             <span>{metric.label}</span>

@@ -2163,6 +2163,17 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   line-height: 18px;
 }
 
+/* The share and its week-over-week move, side by side. */
+.csp-item__figure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.csp-item__figure .csp-item__shift {
+  margin: 0;
+}
+
 /* Week-over-week move in the share: newest 7 days vs the 7 before. */
 .csp-item__shift {
   display: inline-flex;

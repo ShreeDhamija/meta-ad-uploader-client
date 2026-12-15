@@ -3821,6 +3821,17 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   font-variant-numeric: tabular-nums;
 }
 
+.cs-top-card__figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+
+.cs-top-card__figure .cs-top-card__week {
+  margin: 0;
+}
+
 .cs-top-card__headline > div.is-good { background: #ecf7ee; }
 .cs-top-card__headline > div.is-good strong { color: #1f6b35; }
 .cs-top-card__headline > div.is-bad { background: #fdf0ec; }
