@@ -165,6 +165,7 @@ export default function LibraryView({ ctx }) {
   const { job, start } = useJobRunner({
     kind: "generate_library",
     productId: selectedProductId,
+    skipOldResults: true,
     onComplete: () => load(selectedProductId, { quiet: true }),
   });
 

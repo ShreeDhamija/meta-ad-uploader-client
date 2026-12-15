@@ -110,7 +110,7 @@ export default function MonthlyReviewView({ ctx }) {
     if (selectedProductId) load(selectedProductId);
   }, [load, selectedProductId]);
 
-  const { job, starting, launch } = useJobRunner({ kind: "monthly_review", productId: selectedProductId, onComplete: () => load(selectedProductId), onFail: () => load(selectedProductId) });
+  const { job, starting, launch } = useJobRunner({ kind: "monthly_review", productId: selectedProductId, skipOldResults: true, onComplete: () => load(selectedProductId), onFail: () => load(selectedProductId) });
   // On from the click (starting), so the button changes before the server answers.
   const jobActive = starting || Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));
   // Refresh/setup also analyze winners Insights never read (it only covers

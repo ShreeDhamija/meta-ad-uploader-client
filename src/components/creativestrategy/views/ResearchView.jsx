@@ -150,7 +150,7 @@ export default function ResearchView({ ctx }) {
 
   const { job: researchJob, starting: researchStarting, launch: launchResearch } = useJobRunner({
     // Reload products too, so the sidebar's "(stale)" label clears.
-    kind: "research", productId: selectedProductId, onComplete: () => { load(selectedProductId); ctx.reloadProducts?.(); },
+    kind: "research", productId: selectedProductId, skipOldResults: true, onComplete: () => { load(selectedProductId); ctx.reloadProducts?.(); },
   });
   const researchActive = isActiveJob(researchJob);
   // On from the click, before the server has answered with the job.
@@ -158,8 +158,15 @@ export default function ResearchView({ ctx }) {
 
   useEffect(() => {
     if (!researchActive || !selectedProductId) return undefined;
-    load(selectedProductId, { silent: true });
-    const interval = window.setInterval(() => load(selectedProductId, { silent: true }), 2500);
+    // One question at a time: a tick is skipped while the last answer is still on its way.
+    let waiting = false;
+    const poll = async () => {
+      if (waiting) return;
+      waiting = true;
+      try { await load(selectedProductId, { silent: true }); } finally { waiting = false; }
+    };
+    poll();
+    const interval = window.setInterval(poll, 2500);
     return () => window.clearInterval(interval);
   }, [load, researchActive, selectedProductId]);
 

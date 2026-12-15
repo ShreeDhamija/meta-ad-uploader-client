@@ -62,13 +62,17 @@ export default function IntelligenceView({ ctx }) {
   // The ad whose full analysis is open in the right-hand drawer.
   const [drawerAd, setDrawerAd] = useState(null);
 
-  // When the page last began reading from scratch (see the analysis job's onComplete).
-  const loadStartedAt = useRef(0);
+  // The newest read whose answer is on screen, for the page and for its angles.
+  // An answer is used when it is newer than that, not only when it is the very
+  // latest asked for: while an analysis runs the page asks again every few
+  // seconds, and a slow answer used to be thrown away each time a newer
+  // question had gone out, so nothing showed until the run ended.
+  const shownRequest = useRef(0);
+  const shownAngles = useRef(0);
   const load = useCallback(async (pid, { silent = false } = {}) => {
     const request = ++requestId.current;
     if (!pid) return;
-    if (!silent) loadStartedAt.current = Date.now();
-    const current = () => currentProduct.current === pid && request === requestId.current;
+    const newerThan = (shown) => currentProduct.current === pid && request > shown.current;
     const apply = (r) => {
       setUpdatedAt(r.updatedAt || null);
       setUpdatedBy(r.updatedBy || null);
@@ -86,16 +90,18 @@ export default function IntelligenceView({ ctx }) {
       } else { setLoading(true); setErr(null); }
     }
     // Angles only feed the Ad angles section near the foot of the page, so the page does not wait for them.
-    creativeApi.getAngles(pid).then((ang) => { if (current()) setAngles(ang.angles || []); }).catch(() => {});
+    creativeApi.getAngles(pid).then((ang) => { if (newerThan(shownAngles)) { shownAngles.current = request; setAngles(ang.angles || []); } }).catch(() => {});
     try {
       const r = await creativeApi.getInsights(pid);
-      if (!current()) return;
+      if (!newerThan(shownRequest)) return;
+      shownRequest.current = request;
       apply(r);
+      setLoading(false);
     } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally {
-      // Only the newest read ends the loading state. One that a later read
-      // overtook used to end it early, and the page showed "No analysis yet"
-      // until the later one answered.
-      if (current()) setLoading(false);
+      // Loading ends when an answer is shown (above) or when the newest read
+      // fails. A read that a later one overtook never ends it: that used to
+      // show "No analysis yet" until the later one answered.
+      if (currentProduct.current === pid && request === requestId.current) setLoading(false);
     }
   }, []);
 
@@ -117,24 +123,22 @@ export default function IntelligenceView({ ctx }) {
   }, [selectedProductId]);
 
   // Tracked jobs (persist across tab switches + reload on completion).
-  // An analysis seen running on this page, by job id.
-  const watchedJobs = useRef(new Set());
-  const { job: analyzeJob, starting: analyzeStarting, launch: launchAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", onComplete: (job) => {
-    // A job that had already finished before this page began loading is in
-    // what the page just read: reading it all again only doubles the load.
-    // (A minute's allowance for the clocks of the browser and the service.)
-    const finishedBeforeLoad = job?.finishedAt && job.finishedAt < loadStartedAt.current - 60_000;
-    if (watchedJobs.current.has(job?.id) || !finishedBeforeLoad) load(selectedProductId);
-  } });
+  const { job: analyzeJob, starting: analyzeStarting, launch: launchAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", skipOldResults: true, onComplete: () => load(selectedProductId) });
   const analyzeActive = isActiveJob(analyzeJob);
-  if (analyzeActive && analyzeJob?.id) watchedJobs.current.add(analyzeJob.id);
   // On from the click, before the server has answered with the job.
   const analyzeBusy = analyzeActive || analyzeStarting;
 
   useEffect(() => {
     if (!analyzeActive || !selectedProductId) return undefined;
-    load(selectedProductId, { silent: true });
-    const interval = window.setInterval(() => load(selectedProductId, { silent: true }), 2500);
+    // One question at a time: a tick is skipped while the last answer is still on its way.
+    let waiting = false;
+    const poll = async () => {
+      if (waiting) return;
+      waiting = true;
+      try { await load(selectedProductId, { silent: true }); } finally { waiting = false; }
+    };
+    poll();
+    const interval = window.setInterval(poll, 2500);
     return () => window.clearInterval(interval);
   }, [analyzeActive, load, selectedProductId]);
 

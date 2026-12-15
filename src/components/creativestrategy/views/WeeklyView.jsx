@@ -83,6 +83,8 @@ export default function WeeklyView({ ctx }) {
     }
   };
 
+  // The newest read whose answer is on screen.
+  const shownRequest = useRef(0);
   const load = useCallback(async (brandId, { silent = false } = {}) => {
     const request = ++loadRequest.current;
     if (!brandId) { setIdeas([]); setRun(null); return; }
@@ -101,7 +103,11 @@ export default function WeeklyView({ ctx }) {
     }
     try {
       const response = await creativeApi.getWeekly(brandId, ideaLimit.current);
-      if (currentBrand.current !== brandId || request !== loadRequest.current) return;
+      // Used when it is newer than what is on screen, not only when it is the
+      // latest asked for: during a run the page asks again every few seconds,
+      // and a slow answer must not be dropped each time a newer question has gone out.
+      if (currentBrand.current !== brandId || request <= shownRequest.current) return;
+      shownRequest.current = request;
       apply(response);
     } catch (error) {
       if (currentBrand.current === brandId && request === loadRequest.current) { setErr(error.message); setLoadedFor(brandId); }
@@ -128,6 +134,7 @@ export default function WeeklyView({ ctx }) {
     kind: "weekly_strategy",
     brandId: selectedBrandId,
     enabled: Boolean(selectedBrandId),
+    skipOldResults: true,
     onComplete: () => load(selectedBrandId),
   });
   // On from the click (weeklyStarting), so the button changes before the server answers.
@@ -135,7 +142,14 @@ export default function WeeklyView({ ctx }) {
 
   useEffect(() => {
     if (!jobActive || !selectedBrandId) return undefined;
-    const interval = window.setInterval(() => load(selectedBrandId, { silent: true }), 2500);
+    // One question at a time: a tick is skipped while the last answer is still on its way.
+    let waiting = false;
+    const poll = async () => {
+      if (waiting) return;
+      waiting = true;
+      try { await load(selectedBrandId, { silent: true }); } finally { waiting = false; }
+    };
+    const interval = window.setInterval(poll, 2500);
     return () => window.clearInterval(interval);
   }, [jobActive, load, selectedBrandId]);
 

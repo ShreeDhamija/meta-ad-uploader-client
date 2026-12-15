@@ -242,8 +242,16 @@ export function useJobs() {
 // remount and reloads its data).
 // `match` narrows further, e.g. to tell Monthly Review winner analysis apart
 // from a regular Insights run (both are analyze_ads).
-export function useJobRunner({ kind, brandId, productId, enabled = true, restoreFinished = true, match, onComplete, onFail }) {
+export function useJobRunner({ kind, brandId, productId, enabled = true, restoreFinished = true, skipOldResults = false, match, onComplete, onFail }) {
   const { jobs, track } = useJobs();
+  // When this view began showing this account/product. With `skipOldResults`,
+  // a job that had already finished by then does not call onComplete/onFail:
+  // the view has just loaded, so that job's result is already in what it read,
+  // and reloading would only fetch everything twice. A job seen running here
+  // always reports. (A minute's allowance for the browser's and the service's clocks.)
+  const scope = `${brandId ?? ""}|${productId ?? ""}`;
+  const openedAt = useRef({ scope, at: Date.now() });
+  if (openedAt.current.scope !== scope) openedAt.current = { scope, at: Date.now() };
   const firedRef = useRef(null);
   const observedJobs = useRef(new Set());
   const cbRef = useRef({ onComplete, onFail });
@@ -268,6 +276,7 @@ export function useJobRunner({ kind, brandId, productId, enabled = true, restore
     const key = `${job.id}:${job.status}`;
     if ((job.status === "completed" || job.status === "failed" || job.status === "cancelled") && firedRef.current !== key) {
       firedRef.current = key;
+      if (skipOldResults && !observedJobs.current.has(job.id) && job.finishedAt && job.finishedAt < openedAt.current.at - 60_000) return;
       if (job.status === "completed") cbRef.current.onComplete?.(job);
       else cbRef.current.onFail?.(job);
     }
