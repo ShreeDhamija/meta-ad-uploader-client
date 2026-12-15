@@ -1,8 +1,9 @@
 // The "Add a new product" form, in up to three screens:
 //   1. account, name, product URL, type, optional ad filter and, for an
-//      account's first product, its brand type;
+//      account's first product, its brand type (plus the HIPAA switch when the
+//      type is one it can apply to);
 //   2. for an account's first product, the rest of the one-time account setup;
-//   3. for a physical product, optional pack photos (or images reused from the
+//   3. for a physical product, optional packaging photos (or images reused from the
 //      account's other products), packaging description and headline font.
 // Creating the product starts its setup cascade in the job tracker.
 // Used by Products → Add New Product and by the onboarding's last screen.
@@ -20,7 +21,7 @@ import { toast } from "@/components/ui/toast";
 import { useJobs } from "./JobsContext";
 import ProductUrlField, { isValidProductUrl, normalizeProductUrl } from "./ProductUrlField";
 import { ErrorBanner } from "./ui";
-import { AccountSetupFields, BrandTypeField, useAccountSetupForm } from "./AccountSetup";
+import { AccountSetupFields, BrandTypeField, HIPAA_BRAND_TYPES, HipaaField, useAccountSetupForm } from "./AccountSetup";
 import { AdScopeFields, EMPTY_AD_SCOPE, adScopePayload } from "./AdScopeFields";
 import ProductVisualsFields, { EMPTY_VISUALS, hasVisuals, saveProductVisuals } from "./ProductVisualsFields";
 import { usePaperLook } from "./theme";
@@ -46,8 +47,8 @@ export function addProductStepText(stepKey, brand) {
   }
   if (stepKey === "visuals") {
     return {
-      title: "Product photos and packaging",
-      description: "Optional, and you can add them later on the product page. They give the best results in static ads.",
+      title: <>Product photos and packaging <span className="cs-step-optional">(Optional)</span></>,
+      description: <span className="cs-step-small">You can add these later on the product page, but they give the best results for generating static ads.</span>,
     };
   }
   return { title: "Add a new product", description: "Add the product details and we’ll use them to build its research, insights, and creative strategy." };
@@ -75,7 +76,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   const [form, setForm] = useState(EMPTY_FORM);
   // Which of the account's ads belong to the new product (name phrases, minimum spend).
   const [adScope, setAdScope] = useState(EMPTY_AD_SCOPE);
-  // Pack photos, reused images and packaging description: kept here until the product exists.
+  // Packaging photos, reused images and packaging description: kept here until the product exists.
   const [visuals, setVisuals] = useState(EMPTY_VISUALS);
   const [stepIndex, setStepIndex] = useState(0);
   const [err, setErr] = useState(null);
@@ -87,6 +88,8 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   // it is then changed from "Edit account setup".
   const needsAccountSetup = Boolean(createBrand) && !createBrand.setupCompletedAt && !(Number(createBrand.productCount) > 0);
   const setupForm = useAccountSetupForm(createBrand, needsAccountSetup);
+  // A health-type brand gets the HIPAA switch on the first screen, under its brand type; the setup screen then leaves it out.
+  const hipaaUpFront = needsAccountSetup && HIPAA_BRAND_TYPES.includes(setupForm.value.brandType);
   const isPhysical = form.productType === "physical";
   const steps = ["product", needsAccountSetup && "account", isPhysical && "visuals"].filter(Boolean);
   const stepKey = steps[Math.min(stepIndex, steps.length - 1)];
@@ -221,6 +224,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
                 </Select>
               </div>
               {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
+              {hipaaUpFront && <HipaaField form={setupForm} disabled={creating} />}
               <details className="csp-pr-more">
                 <summary>
                   <Filter aria-hidden="true" />
@@ -233,7 +237,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
                 </div>
               </details>
             </>}
-            {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType />}
+            {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType hideHipaa={hipaaUpFront} />}
             {stepKey === "visuals" && visualsFields}
             <ErrorBanner message={err} />
             <div className="csp-pr-form__actions">
@@ -297,6 +301,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
           <SelectContent className="cs-select-content bg-white">{typeOptions}</SelectContent>
         </Select>
         {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
+              {hipaaUpFront && <HipaaField form={setupForm} disabled={creating} />}
         <details className="group rounded-2xl border border-gray-200 px-5 py-4">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-gray-700 [&::-webkit-details-marker]:hidden">
             <Filter className="h-4 w-4 text-blue-500" />
@@ -306,7 +311,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
           <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
         </details>
         </>}
-        {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType />}
+        {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType hideHipaa={hipaaUpFront} />}
         {stepKey === "visuals" && visualsFields}
         <ErrorBanner message={err} />
         <DialogFooter className="gap-2 sm:space-x-0">

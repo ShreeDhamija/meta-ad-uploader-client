@@ -17,6 +17,7 @@ import { humanize } from "../JsonView";
 import { usePaperLook } from "../theme";
 import InstagramIcon from "@/assets/icons/signup/instagram.svg";
 import FacebookIcon from "@/assets/icons/signup/facebook.svg";
+import RedditIcon from "@/assets/icons/signup/reddit.svg";
 
 // ── Small value helpers ─────────────────────────────────────────────────────
 
@@ -357,10 +358,47 @@ function evidenceQuotes(item) {
 
 // ── Section renderers ───────────────────────────────────────────────────────
 
-function redditBlocks(data) {
+/** Paper: one Reddit finding as a numbered box, like a theme under Ad comments. Each quote is a ruled line with a link to its thread. */
+function RedditTheme({ item, index }) {
+  const evidence = list(item.evidence).map((entry) => ({ body: text(entry.quote || entry.text), url: entry.url }));
+  const loose = strings(item.quotes || item.customer_quotes).map((quote) => ({ body: quote }));
+  const quotes = (evidence.length > 0 ? evidence : loose)
+    .map((entry) => ({ ...entry, body: text(entry.body).replace(/^["“]+|["”]+$/g, "") })).filter((entry) => entry.body);
+  return (
+    <article className="cs-adc-theme">
+      <header className="cs-adc-theme__head">
+        <span className="cs-adc-theme__num" aria-hidden="true">{index + 1}</span>
+        <h5>{words(item.theme || item.name || item.question || item.request || `Finding ${index + 1}`)}</h5>
+        <div className="cs-research-tags">
+          {item.sentiment && <Tag tone={toneFor(item.sentiment)}>{words(item.sentiment)}</Tag>}
+          {item.evidence_scope && <Tag title="What the evidence is about">{words(item.evidence_scope)}</Tag>}
+          {item.supporting_threads != null && <Tag>{plural(item.supporting_threads, "thread")}</Tag>}
+        </div>
+      </header>
+      {quotes.length > 0 && (
+        <ul className="cs-adc-theme__quotes">
+          {quotes.map((entry, quoteIndex) => (
+            <li key={quoteIndex}>
+              <img className="cs-adc-theme__platform" src={RedditIcon} alt="Reddit" title="Reddit comment" />
+              <blockquote>“{entry.body}”</blockquote>
+              {entry.url && (
+                <a className="cs-adc-theme__link" href={entry.url} target="_blank" rel="noopener noreferrer" title="Open this Reddit thread" aria-label="Open this Reddit thread">
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+RedditTheme.propTypes = { item: PropTypes.object.isRequired, index: PropTypes.number.isRequired };
+
+function redditBlocks(data, { paper } = {}) {
   const sources = list(data.sources);
   const communities = new Set(sources.map((source) => source.subreddit).filter(Boolean));
-  const themeCards = (items) => list(items).map((item, index) => (
+  const themeCards = (items) => list(items).map((item, index) => (paper ? <RedditTheme key={item.id || index} item={item} index={index} /> : (
     <ItemCard
       key={item.id || index}
       title={words(item.theme || item.name || item.question || item.request || `Finding ${index + 1}`)}
@@ -372,9 +410,16 @@ function redditBlocks(data) {
     >
       {evidenceQuotes(item)}
     </ItemCard>
-  ));
+  )));
+  // Paper: the numbered boxes of Ad comments, still in two columns (a wide block lays its boxes out in two).
   const themeBlock = (id, label, icon, tone, items, options = {}) => (list(items).length > 0
-    ? block(id, <Block icon={icon} label={label} tone={tone}><Items columns={options.wide ? undefined : 1}>{themeCards(items)}</Items></Block>, options) : null);
+    ? block(id, (
+      <Block icon={icon} label={label} tone={tone}>
+        {paper
+          ? <div className={`cs-adc-themes is-inline ${options.wide ? "is-two" : ""}`}>{themeCards(items)}</div>
+          : <Items columns={options.wide ? undefined : 1}>{themeCards(items)}</Items>}
+      </Block>
+    ), options) : null);
   const findings = ["positive", "negative", "alternatives_mentioned", "questions", "feature_requests"]
     .reduce((sum, key) => sum + list(data[key]).length, 0);
 

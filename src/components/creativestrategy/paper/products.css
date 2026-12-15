@@ -2046,3 +2046,26 @@ div.csp-pv-tile {
 .csp-pv-tile.csp-pv-add.is-busy {
   cursor: progress;
 }
+
+/* Add product, photos screen: "(Optional)" beside the title, a smaller intro line, and a dashed outline on the photo picker. */
+.cs-step-optional {
+  margin-left: 4px;
+  color: #9ca3af;
+  font-size: 0.62em;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.cs-step-small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.csp-pr-drop.is-dashed {
+  border: 1.5px dashed rgba(var(--csp-ink-rgb, 38, 33, 28), 0.28);
+}
+
+.csp-pr-drop.is-dashed:hover:not(.is-busy) {
+  border-color: rgba(var(--csp-ink-rgb, 38, 33, 28), 0.5);
+}

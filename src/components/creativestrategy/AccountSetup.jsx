@@ -153,13 +153,18 @@ export function BrandTypeField({ form, disabled = false }) {
 }
 BrandTypeField.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool };
 
+// Brand types where HIPAA mode can apply. For these the toggle is offered right
+// under the brand type on the first screen of Add Product.
+export const HIPAA_BRAND_TYPES = ["supplements", "regulated"];
+
 const LABEL = "text-sm font-medium text-gray-700";
 const HINT = "mt-0.5 text-xs leading-relaxed text-gray-400";
 const FIELD = "border border-gray-300 rounded-2xl bg-white text-sm shadow focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60";
 
 // Laid out like the Analytics onboarding card, which edits the same goal.
 // `hideBrandType`: Add Product asks the brand type on its first screen instead.
-export function AccountSetupFields({ form, disabled = false, hideBrandType = false }) {
+// `hideHipaa`: Add Product already showed the HIPAA toggle under the brand type.
+export function AccountSetupFields({ form, disabled = false, hideBrandType = false, hideHipaa = false }) {
   const { value, setValue, events, eventsLoading, loading, hasSavedGoal, hasAdAccount } = form;
   const set = (patch) => setValue((current) => ({ ...current, ...patch }));
   const isCpa = value.mode === "cpa";
@@ -170,11 +175,6 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
     : events;
   const paper = usePaperLook();
   const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
-  const hipaaHint = <>For telehealth and similar. Video scripts and UGC briefs follow full telehealth ad rules: no &ldquo;I&rdquo; or &ldquo;my&rdquo; (a UGC creator may say &ldquo;I&rdquo; only about booking and the visit), never name or hint at the viewer&apos;s condition, and no promises of results, approval or same-day care. Other copy avoids first-person patient stories, naming the viewer&apos;s condition and guarantee claims.</>;
-  // "Regulated" covers finance too, so this only nudges; HIPAA mode is never switched on for them.
-  const hipaaNudge = value.brandType === "regulated" && !value.hipaaMode
-    ? "Health brand? Turn on HIPAA mode so copy follows telehealth ad rules."
-    : "";
   const notesPlaceholder = "e.g. what a winning ad means for you, claims or offers to avoid, key dates, whether you can shoot new video or only edit";
   const targetInput = (className) => (
     <input type="number" min="0" step={isCpa ? "1" : "0.1"} disabled={disabled}
@@ -247,14 +247,7 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
 
         {!hideBrandType && <section className="csp-pr-group"><BrandTypeField form={form} disabled={disabled} /></section>}
 
-        <label className="csp-pr-group csp-pr-group__row">
-          <span className="min-w-0">
-            <span className="csp-label">HIPAA / regulated health brand</span>
-            <span className="csp-hint">{hipaaHint}</span>
-            {hipaaNudge && <span className="csp-hint" style={{ color: "var(--csp-warn-ink)" }}>{hipaaNudge}</span>}
-          </span>
-          <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="csp-pr-switch shrink-0" />
-        </label>
+        {!hideHipaa && <HipaaField form={form} disabled={disabled} />}
 
         <label className="csp-pr-group csp-field">
           <span className="csp-label">Anything else we should know about the brand? <span className="csp-pr-soft">(optional)</span></span>
@@ -343,14 +336,7 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
 
       {!hideBrandType && <div className="rounded-2xl border border-gray-200 px-5 py-4"><BrandTypeField form={form} disabled={disabled} /></div>}
 
-      <label className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
-        <span>
-          <span className={`block ${LABEL}`}>HIPAA / regulated health brand</span>
-          <span className={`block ${HINT}`}>{hipaaHint}</span>
-          {hipaaNudge && <span className="mt-1 block text-xs leading-relaxed text-amber-700">{hipaaNudge}</span>}
-        </span>
-        <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="shrink-0" />
-      </label>
+      {!hideHipaa && <HipaaField form={form} disabled={disabled} />}
 
       <div className="space-y-2 rounded-2xl border border-gray-200 px-5 py-4">
         <p className={LABEL}>Anything else we should know about the brand? <span className="font-normal text-gray-400">(optional)</span></p>
@@ -362,7 +348,45 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
     </div>
   );
 }
-AccountSetupFields.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool, hideBrandType: PropTypes.bool };
+AccountSetupFields.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool, hideBrandType: PropTypes.bool, hideHipaa: PropTypes.bool };
+
+/**
+ * The HIPAA mode switch. In the account setup, and on the first screen of Add
+ * Product once a brand type it can apply to is chosen (HIPAA_BRAND_TYPES).
+ */
+export function HipaaField({ form, disabled = false }) {
+  const paper = usePaperLook();
+  const { value, setValue } = form;
+  const setHipaa = (checked) => setValue((current) => ({ ...current, hipaaMode: checked }));
+  const hint = <>For telehealth and similar. Video scripts and UGC briefs follow full telehealth ad rules: no &ldquo;I&rdquo; or &ldquo;my&rdquo; (a UGC creator may say &ldquo;I&rdquo; only about booking and the visit), never name or hint at the viewer&apos;s condition, and no promises of results, approval or same-day care. Other copy avoids first-person patient stories, naming the viewer&apos;s condition and guarantee claims.</>;
+  // "Regulated" covers finance too, so this only nudges; HIPAA mode is never switched on for them.
+  const nudge = value.brandType === "regulated" && !value.hipaaMode
+    ? "Health brand? Turn on HIPAA mode so copy follows telehealth ad rules."
+    : "";
+  if (paper) {
+    return (
+      <label className="csp-pr-group csp-pr-group__row">
+        <span className="min-w-0">
+          <span className="csp-label">HIPAA / regulated health brand</span>
+          <span className="csp-hint">{hint}</span>
+          {nudge && <span className="csp-hint" style={{ color: "var(--csp-warn-ink)" }}>{nudge}</span>}
+        </span>
+        <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={setHipaa} className="csp-pr-switch shrink-0" />
+      </label>
+    );
+  }
+  return (
+    <label className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
+      <span>
+        <span className={`block ${LABEL}`}>HIPAA / regulated health brand</span>
+        <span className={`block ${HINT}`}>{hint}</span>
+        {nudge && <span className="mt-1 block text-xs leading-relaxed text-amber-700">{nudge}</span>}
+      </span>
+      <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={setHipaa} className="shrink-0" />
+    </label>
+  );
+}
+HipaaField.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool };
 
 /** One line describing a brand's saved goal, from the brand row the service returns. */
 export function goalSummary(brand) {

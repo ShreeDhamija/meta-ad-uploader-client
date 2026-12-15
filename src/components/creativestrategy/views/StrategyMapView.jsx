@@ -177,15 +177,7 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
     track(jobId, { kind: "generate_ad", brandId: selectedBrandId, productId, ideaId: idea.id });
     toast.success("Static started", { description: "It will be on this concept in Weekly Ideas when it finishes.", action: { label: "Open Weekly", onClick: () => goTo("weekly") } });
   });
-  const buildPersona = (signal) => run(`persona|${signal.label}`, async () => {
-    await creativeApi.expandPersona({
-      productId: selectedProductId, name: signal.label,
-      description: [`Audience signal found in research${signal.source ? ` (${signal.source} evidence)` : ""}.`, signal.direction && `Suggested creative direction: ${signal.direction}`].filter(Boolean).join(" "),
-    });
-    toast.success(`${signal.label} added as a persona`, { description: "It now has its own row on the map and appears in Research." });
-    await load(selectedProductId);
-  });
-  const actions = { busy, newBrief, ideaBrief, ideaStatic, buildPersona };
+  const actions = { busy, newBrief, ideaBrief, ideaStatic };
 
   const scopeSwitch = paper ? (
     <div className="csp-pills" role="tablist" aria-label="Whose ads">
@@ -358,13 +350,6 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 
             <CreativeMetricCharts map={map} month={month} onSelectGroup={openChartGroup} />
 
-            {map.potentialPersonas.length > 0 && (
-              <PaperSection id="cs-ov-potential" title="Potential personas" description="Audiences Research saw signs of but didn't have enough evidence to call a persona. No ad speaks to them yet.">
-                <div className="csp-ov-potential">
-                  {map.potentialPersonas.map((p) => <PotentialPersona key={p.label} signal={p} actions={actions} />)}
-                </div>
-              </PaperSection>
-            )}
           </div>
           {detailDialog}
         </div>
@@ -427,21 +412,6 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 
         <CreativeMetricCharts map={map} month={month} onSelectGroup={openChartGroup} />
 
-        {map.potentialPersonas.length > 0 && (
-          <section className="cs-intel-panel">
-            <header className="cs-intel-panel__header">
-              <div className="min-w-0">
-                <h2>Potential personas</h2>
-                <p className="cs-intel-panel__subheader">Audiences Research saw signs of but didn&apos;t have enough evidence to call a persona. No ad speaks to them yet.</p>
-              </div>
-            </header>
-            <div className="cs-intel-panel__body">
-              <div className="cs-sm-potential">
-                {map.potentialPersonas.map((p) => <PotentialPersona key={p.label} signal={p} actions={actions} />)}
-              </div>
-            </div>
-          </section>
-        )}
       </div>
       {adDrawer}
     </AdMediaProvider>
@@ -449,7 +419,7 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 }
 StrategyMapView.propTypes = { ctx: PropTypes.object.isRequired, refreshKey: PropTypes.string, onOpenMonth: PropTypes.func };
 
-const actionsShape = PropTypes.shape({ busy: PropTypes.string, newBrief: PropTypes.func, ideaBrief: PropTypes.func, ideaStatic: PropTypes.func, buildPersona: PropTypes.func });
+const actionsShape = PropTypes.shape({ busy: PropTypes.string, newBrief: PropTypes.func, ideaBrief: PropTypes.func, ideaStatic: PropTypes.func });
 
 function Thumb({ creative, media, className }) {
   return (
@@ -979,25 +949,3 @@ function RateLine({ creative, className }) {
 }
 RateLine.propTypes = { creative: PropTypes.object.isRequired, className: PropTypes.string };
 
-function PotentialPersona({ signal, actions }) {
-  const paper = usePaperLook();
-  if (paper) {
-    return (
-      <article className="csp-card csp-ov-persona">
-        <h3>{signal.label}</h3>
-        {signal.source && <span className="csp-tag">Signal from the {signal.source}</span>}
-        {signal.direction && <p>{signal.direction}</p>}
-        <BusyButton className="csp-btn is-outline is-small" busy={actions.busy === `persona|${signal.label}`} disabled={Boolean(actions.busy)} onClick={() => actions.buildPersona(signal)}>Build persona</BusyButton>
-      </article>
-    );
-  }
-  return (
-    <article>
-      <h4>{signal.label}</h4>
-      {signal.source && <small>Signal from the {signal.source}</small>}
-      {signal.direction && <p>{signal.direction}</p>}
-      <BusyButton className="cs-weekly-static-button" busy={actions.busy === `persona|${signal.label}`} disabled={Boolean(actions.busy)} onClick={() => actions.buildPersona(signal)}>Build persona</BusyButton>
-    </article>
-  );
-}
-PotentialPersona.propTypes = { signal: PropTypes.object.isRequired, actions: actionsShape.isRequired };

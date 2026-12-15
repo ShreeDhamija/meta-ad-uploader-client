@@ -82,7 +82,7 @@ const DESCRIPTIONS = {
   products: "Create and manage products for the selected account.",
   intelligence: "What's working in your Meta ads: each top-spending ad is broken down (hook, angle, persona), then reviewed together for patterns. Refreshes every Monday, or click Run Analysis.",
   monthly: "An overview of the angles, hooks and formats your top ads cover, so the empty gaps are easy to spot.",
-  research: "Who buys this product and why: personas, a brand deep dive, the words customers use, what competitors run, and what people say under your ads. Briefs and weekly ideas are built on it.",
+  research: "Who buys this product and why: personas, a brand deep dive, what competitors run, and what people are saying about your brand.",
   library: "Generate draft hooks, headlines, and primary text from personas and analyzed ads.",
   generate: "Generate static image ads, video scripts, and creative briefs from brand/product context.",
   inspiration: "Track other brands' ads and upload your own references. Their top ads are analyzed and feed research and weekly strategy.",

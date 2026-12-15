@@ -667,17 +667,20 @@
   gap: 10px;
 }
 
+/* Each tile is the white card of the scorecards at the top of Insights
+   (colour, rounding, ring and shadow), at this section's own size. */
 .csp-rs-prose:not(#_) .cs-research-stats > div {
   padding: 18px 20px 20px;
   border: 0;
-  border-radius: 16px;
-  background: var(--csp-wash);
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+  box-shadow: var(--csp-card-sh);
 }
 
 .csp-rs-prose:not(#_) .cs-research-stats dt {
   color: var(--csp-ink-60);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 18px;
 }
 
@@ -685,7 +688,8 @@
   margin-top: 8px;
   color: var(--csp-ink);
   font-size: 23px;
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   letter-spacing: -0.025em;
 }
@@ -1327,7 +1331,7 @@
 }
 
 /* A tile inside a tile turns white so it still reads as a separate piece. */
-.csp-rs-prose:not(#_) :is(.cs-research-item, .cs-research-lane, .cs-research-avatar, .cs-research-competitor, .cs-research-quote, .cs-adc-fold) :is(.cs-research-item, .cs-research-quote, .cs-research-tiles p, .cs-persona-pairs li, .cs-research-stats > div, .cs-research-table-wrap, .cs-brand-kit__swatch) {
+.csp-rs-prose:not(#_) :is(.cs-research-item, .cs-research-lane, .cs-research-avatar, .cs-research-competitor, .cs-research-quote, .cs-adc-fold) :is(.cs-research-item, .cs-research-quote, .cs-research-tiles p, .cs-persona-pairs li, .cs-research-table-wrap, .cs-brand-kit__swatch) {
   background: var(--csp-raised);
 }
 
@@ -2651,5 +2655,133 @@
   .csp-rs-prose:not(#_) .cs-research-competitor__body {
     padding-right: 14px;
     padding-left: 14px;
+  }
+}
+
+/* ── Run note and suggested personas (both looks) ─────────────────────────── */
+/* The time note sits right under the Run Research button, flush right. */
+.cs-rs-run {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.cs-rs-run__note {
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* One card for every audience research saw signs of. It is as tall as the
+   persona cards in its row and scrolls inside when the list is longer. */
+.cs-rs-suggested {
+  min-height: 0;
+}
+
+.cs-rs-suggested .csp-rs-persona__body {
+  min-height: 0;
+}
+
+.cs-rs-suggested .csp-rs-persona__summary {
+  flex: none;
+}
+
+.cs-rs-suggested__list {
+  display: grid;
+  flex: 1 1 0;
+  align-content: start;
+  gap: 8px;
+  min-height: 150px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cs-rs-suggested__list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--csp-wash, #f7f4ef);
+}
+
+.cs-rs-suggested__text {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cs-rs-suggested__text strong {
+  color: var(--csp-ink, #30150a);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.cs-rs-suggested__text p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--csp-ink-70, #6b5a52);
+  font-size: 12.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.cs-rs-suggested__list > li > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cs-rs-suggested__source {
+  color: #8a746c;
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+/* Classic look: a dashed card in the persona grid, stretched to its row. */
+.cs-rs-suggested.is-classic {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 12px;
+  padding: 18px;
+  border: 1.5px dashed rgba(108, 52, 3, 0.34);
+  border-radius: 28px;
+  background: #fff;
+}
+
+.cs-rs-suggested.is-classic h3 {
+  color: #30150a;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.cs-rs-suggested.is-classic header p {
+  margin-top: 4px;
+  color: #8a746c;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Reddit findings use the Ad comments theme boxes, outside a fold: no fold
+   padding, and a wide block lays its boxes out in two columns. */
+.csp-rs-prose:not(#_) .cs-adc-themes.is-inline {
+  align-items: start;
+  padding: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-themes.is-inline.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .csp-rs-prose:not(#_) .cs-adc-themes.is-inline.is-two {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

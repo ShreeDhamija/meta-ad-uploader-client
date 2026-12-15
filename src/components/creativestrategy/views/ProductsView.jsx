@@ -568,7 +568,7 @@ function ProductEditorNav({ onBack }) {
 }
 ProductEditorNav.propTypes = { onBack: PropTypes.func.isRequired };
 
-// Pack photos in the Packaging section: the same "Hero product" images as the
+// Packaging photos in the Packaging section: the same "Hero product" images as the
 // image library (and the Add product popup's pack photos). Uses the library's
 // images when rendered inside BrandingEditor, else loads its own.
 const PACK_PHOTO_TYPE = "hero_product";
@@ -610,7 +610,7 @@ function PackPhotos({ productId }) {
 
   return (
     <div className={paper ? "csp-field" : "mt-3 space-y-2"}>
-      <span className={paper ? "csp-label" : "block text-sm font-medium text-neutral-700"}>Pack photos</span>
+      <span className={paper ? "csp-label" : "block text-sm font-medium text-neutral-700"}>Packaging photos</span>
       <span className={paper ? "csp-hint" : "block text-xs leading-relaxed text-neutral-500"}>
         A clear shot of the product or its pack, ideally on a plain background. Saved as Hero product in the image library; static ads reproduce it exactly.
       </span>
@@ -620,7 +620,7 @@ function PackPhotos({ productId }) {
             <img src={asset.imageUrl || asset.assetUrl} alt={asset.description || "Pack photo"} loading="lazy" />
           </div>
         ))}
-        <label className={cn("csp-pv-tile csp-pv-add", busy && "is-busy")} aria-label="Add pack photos">
+        <label className={cn("csp-pv-tile csp-pv-add", busy && "is-busy")} aria-label="Add packaging photos">
           {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
           <span>{busy ? "Adding…" : "Add photos"}</span>
           <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="sr-only" disabled={busy} />

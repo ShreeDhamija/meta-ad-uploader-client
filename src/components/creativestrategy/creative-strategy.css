@@ -6927,3 +6927,10 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-mx-tooltip li span { flex: 0 0 auto; }
 .cs-mx-tooltip li strong { font-weight: 500; text-align: right; }
 .cs-mx-tooltip li.is-focus span, .cs-mx-tooltip li.is-focus strong { font-weight: 700; }
+
+/* Competitors (classic look): suggested logos on Track a brand, and the all-time filter when on. */
+.cs-comp-add__note { display: inline-flex; align-items: center; gap: 6px; }
+.cs-comp-add__logos .cs-comp-logo { box-shadow: 0 0 0 2px #fffaf4; }
+.cs-comp-filter.is-on { border-color: #f97316; box-shadow: 0 0 0 1px #f97316; }
+.cs-comp-search.is-off { opacity: 0.45; }
+.cs-comp-search.is-off input { cursor: not-allowed; }

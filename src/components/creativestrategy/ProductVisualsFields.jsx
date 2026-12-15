@@ -2,7 +2,7 @@
 // for physical products. Everything on it is optional and can be added later
 // on the product page, but static ads come out best with it:
 //
-//   • Pack photos are saved to the product's image library as "Hero product",
+//   • Packaging photos are saved to the product's image library as "Hero product",
 //     the images the static generator must reproduce exactly.
 //   • Images from the account's other products can be reused (copied over).
 //   • The packaging description is the pack in words (colours, cap, the exact
@@ -14,7 +14,7 @@
 import PropTypes from "prop-types";
 import { useEffect, useMemo, useState } from "react";
 import { creativeApi } from "@/lib/creativeApi";
-import { Check, Image as ImageIcon, Upload, X } from "./icons";
+import { Check, Upload, X } from "./icons";
 import { CsScrollArea } from "./ui";
 import { usePaperLook } from "./theme";
 import { BrandFontUpload, PaperTextarea } from "./views/BrandingEditor";
@@ -120,10 +120,10 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
 
   const photos = (
     <div className={paper ? "csp-field" : "space-y-2"}>
-      <span className={paper ? "csp-label" : "text-sm font-medium text-gray-700"}>Pack photos <span className={paper ? "csp-pr-soft" : "font-normal text-gray-400"}>(optional)</span></span>
+      <span className={paper ? "csp-label" : "text-sm font-medium text-gray-700"}>Packaging photos <span className={paper ? "csp-pr-soft" : "font-normal text-gray-400"}>(optional)</span></span>
       <span className={paper ? "csp-hint" : "block text-xs leading-relaxed text-gray-400"}>A clear shot of the product or its pack, ideally on a plain background. Static ads reproduce it exactly.</span>
       {value.files.length < MAX_PHOTOS && (
-        <label className={paper ? "csp-pr-drop" : "flex cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed border-gray-300 px-5 py-6 text-center text-sm text-gray-500 hover:bg-gray-50"}>
+        <label className={paper ? "csp-pr-drop is-dashed" : "flex cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed border-gray-300 px-5 py-6 text-center text-sm text-gray-500 hover:bg-gray-50"}>
           <Upload aria-hidden="true" className={paper ? undefined : "h-5 w-5 text-gray-400"} />
           <strong className={paper ? undefined : "font-medium text-gray-800"}>Choose photos</strong>
           <span>PNG, JPG or WebP, up to {MAX_PHOTOS}</span>
@@ -157,12 +157,6 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
 
   return (
     <div className={paper ? "csp-pr-setup" : "space-y-4"}>
-      <div className={paper ? "csp-pr-note" : "cs-setup-tracker-note"}>
-        <ImageIcon aria-hidden="true" className={paper ? undefined : "h-5 w-5 shrink-0 text-[#854413]"} />
-        <p>
-          <strong>All optional.</strong> You can add these later on the product page, but they give the best results in static ads: without a photo, statics have to work from the website.
-        </p>
-      </div>
       <section className={paper ? "csp-pr-group" : "space-y-4 rounded-2xl border border-gray-200 px-5 py-4"}>
         {photos}
         {reuse}
@@ -170,7 +164,7 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
       <section className={paper ? "csp-pr-group" : "rounded-2xl border border-gray-200 px-5 py-4"}>{packaging}</section>
       <section className={paper ? "csp-pr-group" : "rounded-2xl border border-gray-200 px-5 py-4"}>
         <BrandFontUpload clientId={brandId} font={font} onChange={setFont} />
-        <span className={paper ? "csp-hint" : "mt-2 block text-xs leading-relaxed text-gray-400"}>The font is shared by every product in this account.</span>
+        <span className={paper ? "csp-hint" : "mt-2 block text-xs leading-relaxed text-gray-400"}>Optional. The font is shared by every product in this account.</span>
       </section>
     </div>
   );

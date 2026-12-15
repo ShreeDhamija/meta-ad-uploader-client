@@ -7,6 +7,7 @@ import {
   Star, Target, TrendingUp, Trophy, UserRound, Zap,
 } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
+import { toast } from "@/components/ui/toast";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
@@ -240,6 +241,7 @@ export default function ResearchView({ ctx }) {
 
   // Pieces both looks share.
   const headerActions = renderHeaderActions(
+    <div className="cs-rs-run">
     <div className="flex items-center gap-3">
     {/* Paper: the model choices open from here, so the pinned section row holds only the pills. */}
     {paper && selectedProductId && (
@@ -253,6 +255,34 @@ export default function ResearchView({ ctx }) {
       {researchBusy ? "Running Research…" : "Run Research"}
     </button>
     </div>
+    {/* Right under the Run Research button. */}
+    {selectedProductId && <p className={cn("cs-rs-run__note", paper ? "csp-muted" : "text-xs font-normal text-neutral-400")}>Complete research usually takes 5–10 minutes</p>}
+    </div>
+  );
+
+  // Audiences research saw signs of without enough evidence for a persona; one that has since been built drops out.
+  const personaNames = new Set((Array.isArray(personas) ? personas : []).map((persona, index) => personaName(persona, index).trim().toLowerCase()));
+  const signalRows = Array.isArray(intel.personas?.secondary_audience_signals) ? intel.personas.secondary_audience_signals : [];
+  const suggestedPersonas = signalRows.flatMap((signal) => {
+    const label = typeof signal?.label === "string" ? signal.label.trim() : "";
+    if (!label || personaNames.has(label.toLowerCase())) return [];
+    const pick = (value) => (typeof value === "string" && value.trim() ? value.trim() : null);
+    return [{ label, source: pick(signal.evidence_source), direction: pick(signal.suggested_creative_direction), why: pick(signal.why_not_a_persona) }];
+  });
+  const buildSuggested = async (signal) => {
+    setErr(null);
+    setPersonaBusy(`suggested|${signal.label}`);
+    try {
+      await creativeApi.expandPersona({
+        productId: selectedProductId, name: signal.label,
+        description: [`Audience signal found in research${signal.source ? ` (${signal.source} evidence)` : ""}.`, signal.direction && `Suggested creative direction: ${signal.direction}`].filter(Boolean).join(" "),
+      });
+      toast.success(`${signal.label} added as a persona`);
+      await load(selectedProductId);
+    } catch (error) { setErr(error.message); } finally { setPersonaBusy(null); }
+  };
+  const suggestedCard = suggestedPersonas.length > 0 && (
+    <SuggestedPersonasCard signals={suggestedPersonas} busy={personaBusy} onBuild={buildSuggested} orange={hasPersonas && personas.length % 2 === 1} />
   );
   const staleMessage = selectedProduct?.researchStale && !researchBusy && (
     <span className="min-w-0 flex-1">
@@ -326,7 +356,6 @@ export default function ResearchView({ ctx }) {
     return (
       <div className="csp-rs-view">
         {headerActions}
-        {selectedProduct && <p className="csp-muted">{selectedProduct.name} · complete research usually takes 5–10 minutes</p>}
 
         {selectedProductId && (
           <div className="csp-toolbar">
@@ -398,7 +427,7 @@ export default function ResearchView({ ctx }) {
                     </button>
                   </div>
                 )}
-                <div className="csp-rs-personas">{personaCards}</div>
+                <div className="csp-rs-personas">{personaCards}{suggestedCard}</div>
               </PaperSection>
             ) : (
               <section id="rs-personas" className="csp-section">{personasPending}</section>
@@ -423,7 +452,6 @@ export default function ResearchView({ ctx }) {
   return (
     <div className="space-y-5">
       {headerActions}
-      {selectedProduct && <p className="text-xs font-normal text-neutral-400">{selectedProduct.name} · complete research usually takes 5–10 minutes</p>}
 
       {selectedProductId && <RunModelControls models={models} operations={RUN_OPERATIONS.research} disabled={Boolean(researchActive)} />}
       <ErrorBanner message={err} />
@@ -478,6 +506,7 @@ export default function ResearchView({ ctx }) {
 
               <div className="cs-persona-grid">
                 {personaCards}
+                {suggestedCard}
               </div>
               </>
             ) : personasPending}
@@ -533,6 +562,52 @@ function adEvidenceLine(evidence) {
 }
 
 const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
+
+/**
+ * Every audience research saw signs of but could not call a persona, in one
+ * card at the end of the personas. It is as tall as the cards beside it and
+ * scrolls inside; each audience can be built into a full persona from here.
+ */
+function SuggestedPersonasCard({ signals, busy, onBuild, orange = false }) {
+  const paper = usePaperLook();
+  const rows = signals.map((signal) => {
+    const building = busy === `suggested|${signal.label}`;
+    return (
+      <li key={signal.label}>
+        <div className="cs-rs-suggested__text">
+          <strong>{signal.label}</strong>
+          {signal.source && <span className={paper ? "csp-tag is-plain" : "cs-rs-suggested__source"}>Signal from the {signal.source}</span>}
+          {(signal.direction || signal.why) && <p>{signal.direction || signal.why}</p>}
+        </div>
+        <button type="button" className={paper ? "csp-btn is-outline is-small" : "cs-weekly-static-button"} disabled={busy != null} onClick={() => onBuild(signal)}>
+          {building ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}{building ? "Building…" : "Build persona"}
+        </button>
+      </li>
+    );
+  });
+  const note = "Audiences research saw signs of, without enough evidence yet to call a persona.";
+  if (paper) {
+    return (
+      <article className={cn("csp-rs-persona cs-rs-suggested", orange && "is-alt")}>
+        <header className="csp-rs-persona__head">
+          <h3 className="csp-head-font">Suggested personas</h3>
+          <div className="csp-tagrow"><span className="csp-tag is-plain">{signals.length} {signals.length === 1 ? "audience" : "audiences"}</span></div>
+        </header>
+        <div className="csp-rs-persona__body">
+          <p className="csp-rs-persona__summary">{note}</p>
+          <ul className="cs-rs-suggested__list">{rows}</ul>
+        </div>
+      </article>
+    );
+  }
+  return (
+    <article className="cs-rs-suggested is-classic">
+      <header><h3>Suggested personas</h3><p>{note}</p></header>
+      <ul className="cs-rs-suggested__list">{rows}</ul>
+    </article>
+  );
+}
+SuggestedPersonasCard.propTypes = { signals: PropTypes.array.isRequired, busy: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), onBuild: PropTypes.func.isRequired, orange: PropTypes.bool };
 
 export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false }) {
   const paper = usePaperLook();
