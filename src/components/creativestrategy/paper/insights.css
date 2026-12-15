@@ -28,6 +28,42 @@
   cursor: default;
 }
 
+/* Angles, formats and visual styles: the rows sit two across inside the one card. */
+.csp-insights .csp-list.is-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.csp-insights .csp-list.is-grid > .csp-item {
+  border-top: 0;
+}
+
+.csp-insights .csp-list.is-grid > .csp-item:nth-child(n + 3) {
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-insights .csp-list.is-grid > .csp-item:nth-child(even) {
+  border-left: 1px solid var(--csp-line);
+}
+
+.csp-insights .csp-list.is-grid > .csp-item > .csp-item__head {
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .csp-insights .csp-list.is-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-insights .csp-list.is-grid > .csp-item:nth-child(n + 2) {
+    border-top: 1px solid var(--csp-line);
+  }
+
+  .csp-insights .csp-list.is-grid > .csp-item:nth-child(even) {
+    border-left: 0;
+  }
+}
+
 /* Share of spend reads as green. */
 .csp-insights .csp-meter > i {
   background: var(--csp-good);

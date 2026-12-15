@@ -52,7 +52,7 @@ PaperPills.propTypes = { items: PropTypes.array.isRequired };
   * its details and every ad behind it. With `limit`, only the first rows show
  * until "Show all" (the same button as the hook list); `noun` names the rows in it.
  */
-export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
+export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows", grid = false }) {
   const [expanded, setExpanded] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const listRef = useRef(null);
@@ -68,7 +68,7 @@ export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
   };
   return (
     <>
-    <div ref={listRef} className="csp-card csp-list">
+    <div ref={listRef} className={cn("csp-card csp-list", grid && "is-grid")}>
       {visible.map((item, index) => {
         // A row with its own `onOpen` opens a popup instead of unfolding (null: nothing to open).
         const link = "onOpen" in item;
@@ -123,7 +123,7 @@ export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
     </>
   );
 }
-PaperClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string };
+PaperClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string, grid: PropTypes.bool };
 
 /** Week-over-week move in a row's share of spend: newest 7 days of data vs the 7 before. */
 export function ShiftTag({ shift }) {

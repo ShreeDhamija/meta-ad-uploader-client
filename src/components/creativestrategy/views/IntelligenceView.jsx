@@ -49,8 +49,6 @@ export default function IntelligenceView({ ctx }) {
   currentProduct.current = selectedProductId;
   const requestId = useRef(0);
   const [trending, setTrending] = useState(null);
-  // What each ad format means, by format name (the list the analysis tags ads from).
-  const [formatHints, setFormatHints] = useState({});
   // { through, hasPreviousRun }: the newest day of spend data, and whether an earlier analysis exists to compare with.
   const [weekly, setWeekly] = useState(null);
   // Which of the account's ads are this product's (name phrases, minimum spend).
@@ -73,7 +71,7 @@ export default function IntelligenceView({ ctx }) {
       setUpdatedBy(r.updatedBy || null);
       setAdScope(r.adScope ?? null);
       setGoal(r.goal ?? null);
-      setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null); setWeekly(r.weekly || null); setFormatHints(r.formatHints || {});
+      setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null); setWeekly(r.weekly || null);
     } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally { if (!silent && currentProduct.current === pid) setLoading(false); }
   }, []);
 
@@ -244,7 +242,7 @@ export default function IntelligenceView({ ctx }) {
 
     {angles.length > 0 && <AngleSection groups={angleGroups} ads={ads} onOpenAd={openAd} />}
     {/* The other tags each ad's analysis carries, laid out like Ad angles. */}
-    {AD_TAG_SECTIONS.map((section) => <AdTagSection key={section.id} section={section} ads={ads} onOpenAd={openAd} hints={section.id === "cs-in-formats" ? formatHints : undefined} />)}
+    {AD_TAG_SECTIONS.map((section) => <AdTagSection key={section.id} section={section} ads={ads} onOpenAd={openAd} />)}
   </>;
   const drawer = (
     <AdDetailDrawer
@@ -563,11 +561,11 @@ function clusterAdCount(cluster, matched) {
 const INSIGHT_ROWS_SHOWN = 3;
 
 /** Rows that open to their ads. New look: only the top `limit` show until "Show all" (0: every row). The classic look lists them all. */
-function ExpandableClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
+function ExpandableClusters({ items, onOpenAd, limit = 0, noun = "rows", grid = false }) {
   const paper = usePaperLook();
   const [expanded, setExpanded] = useState(null);
-  if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} limit={limit} noun={noun} />;
-  return <div className="space-y-2">{items.map((item, index) => {
+  if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} limit={limit} noun={noun} grid={grid} />;
+  return <div className={grid ? "grid gap-2 sm:grid-cols-2" : "space-y-2"}>{items.map((item, index) => {
     // A row with its own `onOpen` opens a popup instead of unfolding (null: nothing to open).
     const link = "onOpen" in item;
     const open = !link && expanded === index;
@@ -593,7 +591,7 @@ function ExpandableClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
     </div>;
   })}</div>;
 }
-ExpandableClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string };
+ExpandableClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string, grid: PropTypes.bool };
 
 
 /** learning_sheet_level: the audit's confidence in a pattern (its own call, not the brand's Learnings list). */
@@ -989,10 +987,10 @@ const adGroupPills = (kpi, totals, count) => [
 const bySpend = (x, y) => (y.spend || 0) - (x.spend || 0);
 
 /**
- * Rows like Messaging themes, but a row opens a popup of its ads instead of
- * unfolding. An item that brings its own `onOpen` keeps it (null: nothing to open).
+ * Rows like Messaging themes, two across (four show before "Show all"), and a
+ * row opens a popup of its ads instead of unfolding. An item that brings its own `onOpen` keeps it (null: nothing to open).
  */
-function PopupClusters({ items, ads, onOpenAd, noun, limit = INSIGHT_ROWS_SHOWN }) {
+function PopupClusters({ items, ads, onOpenAd, noun, limit = 4 }) {
   const paper = usePaperLook();
   const kpi = useKpi();
   const [openItem, setOpenItem] = useState(null);
@@ -1001,7 +999,7 @@ function PopupClusters({ items, ads, onOpenAd, noun, limit = INSIGHT_ROWS_SHOWN 
   const average = adTotals(ads, kpi).metric;
   const popupAds = openItem?.ads || [];
   return <>
-    <ExpandableClusters items={rows} onOpenAd={onOpenAd} limit={limit} noun={noun} />
+    <ExpandableClusters items={rows} onOpenAd={onOpenAd} limit={limit} noun={noun} grid />
     <Dialog open={Boolean(openItem)} onOpenChange={(open) => { if (!open) setOpenItem(null); }}>
       <DialogContent disableSlide className={cn("max-w-5xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
         <DialogHeader><DialogTitle>{openItem?.title}</DialogTitle><DialogDescription>{openItem?.popupDescription || "Ads in this group, highest spend first. Open an ad for its full analysis."}</DialogDescription></DialogHeader>
@@ -1045,7 +1043,6 @@ function AngleSection({ groups, ads, onOpenAd }) {
     const totalSpend = enriched.reduce((sum, row) => sum + row.totals.spend, 0);
     items = enriched.map(({ angle, matched, totals }) => ({
       title: angle.name,
-      description: angle.description || undefined,
       thumbAd: matched[0] ?? null,
       pills: adGroupPills(kpi, totals, matched.length || angle.ad_count || 0),
       sharePct: totalSpend > 0 ? (totals.spend / totalSpend) * 100 : null,
@@ -1062,7 +1059,6 @@ function AngleSection({ groups, ads, onOpenAd }) {
       const ideas = evidence.ideas?.length || 0;
       return {
         title: angle.name,
-        description: evidence.research?.[0]?.what_it_looks_like || evidence.gaps?.[0]?.reason || evidence.ideas?.[0]?.why_this_now || undefined,
         tag: evidence.ideas?.some((idea) => idea.test_first) ? { label: "Test first", tone: "good" } : null,
         pills: [
           personas.length === 1 ? `For ${personas[0]}` : personas.length > 1 ? `${personas.length} personas` : null,
@@ -1115,7 +1111,7 @@ function groupAdsByTag(ads, valuesOf) {
     tagged.push(ad);
     for (const value of values) {
       const key = value.toLowerCase().replace(/[_\s]+/g, " ");
-      if (!groups.has(key)) groups.set(key, { key, title: tagLabel(value), ads: [] });
+      if (!groups.has(key)) groups.set(key, { title: tagLabel(value), ads: [] });
       const group = groups.get(key);
       if (!group.ads.includes(ad)) group.ads.push(ad);
     }
@@ -1123,23 +1119,17 @@ function groupAdsByTag(ads, valuesOf) {
   return { groups: [...groups.values()], tagged };
 }
 
-/** A stored hint ("one customer reviewing the product") as a sentence. */
-const asSentence = (text) => { const hint = String(text || "").trim(); return hint ? `${hint.charAt(0).toUpperCase()}${hint.slice(1)}${/[.!?]$/.test(hint) ? "" : "."}` : undefined; };
-
-function AdTagSection({ section, ads, onOpenAd, hints }) {
+function AdTagSection({ section, ads, onOpenAd }) {
   const kpi = useKpi();
   const { groups, tagged } = groupAdsByTag(ads, section.valuesOf);
   if (!groups.length) return null;
   const totalSpend = tagged.reduce((sum, ad) => sum + (ad.spend || 0), 0);
   const shiftOf = shareShift(tagged);
-  // Hints are matched by name, whatever the case or spacing.
-  const hintByKey = new Map(Object.entries(hints || {}).map(([name, hint]) => [name.toLowerCase().replace(/[_\s]+/g, " "), hint]));
   const items = groups.map((group) => {
     const groupAds = [...group.ads].sort(bySpend);
-    return { title: group.title, description: asSentence(hintByKey.get(group.key)), groupAds, totals: adTotals(groupAds, kpi) };
-  }).sort((x, y) => y.totals.spend - x.totals.spend).map(({ title, description, groupAds, totals }) => ({
+    return { title: group.title, groupAds, totals: adTotals(groupAds, kpi) };
+  }).sort((x, y) => y.totals.spend - x.totals.spend).map(({ title, groupAds, totals }) => ({
     title,
-    description,
     thumbAd: groupAds[0] ?? null,
     pills: adGroupPills(kpi, totals, groupAds.length),
     sharePct: totalSpend > 0 ? (totals.spend / totalSpend) * 100 : null,
@@ -1154,7 +1144,7 @@ function AdTagSection({ section, ads, onOpenAd, hints }) {
     </InsightSection>
   );
 }
-AdTagSection.propTypes = { section: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired, hints: PropTypes.object };
+AdTagSection.propTypes = { section: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
 
 /**
  * Why an angle is In research / Untapped, from saved research and the ad
