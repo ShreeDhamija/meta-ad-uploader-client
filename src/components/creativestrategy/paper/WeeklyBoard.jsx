@@ -5,8 +5,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  CircleCheck, CircleX, Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
+  Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, Star,
 } from "../icons";
+import { XCircleSolid } from "@mynaui/icons-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -137,7 +138,7 @@ export default function WeeklyBoard({ board }) {
                     brief={idea.sourceEvidence?.brief_copy}
                     briefing={board.briefing}
                     generatingStatics={board.generatingStatics}
-                    updating={board.updating}
+                    leaving={Boolean(board.leaving?.has(idea.id))}
                     approve={board.approve}
                     updateStatus={board.updateStatus}
                     makeBrief={board.makeBrief}
@@ -368,11 +369,11 @@ function ReviewGuide() {
     <PaperGuide label="How reviewing concepts works" title="How reviewing works" className="csp-wk-pick">
       <p>Before each Monday run, the strategist reads every concept from the last 4 weeks and what you did with it.</p>
       <dl>
-        <div><dt><CircleCheck className="is-good" aria-hidden="true" />Approve</dt><dd>Marks it as going into production. It won't be suggested again.</dd></div>
-        <div><dt><CircleX className="is-bad" aria-hidden="true" />Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
+        <div><dt><Star className="cs-guide-star" aria-hidden="true" />Star</dt><dd>Approves it: marks it as going into production, so it won't be suggested again. Click the filled star to take it back.</dd></div>
+        <div><dt><XCircleSolid className="cs-guide-cross" aria-hidden="true" />Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
         <div><dt>Leave it</dt><dd>It stays in To review. After 4 weeks it moves to Archived on its own, which the strategist reads as passed on, not rejected.</dd></div>
       </dl>
-      <p className="csp-guide__foot">Approving doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a concept back in To review.</p>
+      <p className="csp-guide__foot">Starring doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a dismissed or archived concept back in To review.</p>
 
       <p className="csp-guide__section">Concepts built on your ads</p>
       <p>Each of these starts from one of your ads that is already running, and names it.</p>

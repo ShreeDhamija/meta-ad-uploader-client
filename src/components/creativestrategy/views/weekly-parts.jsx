@@ -2,7 +2,8 @@
 // paper board (paper/WeeklyBoard): labels, filters, the ad a concept builds on,
 // its generated statics and its brief.
 import PropTypes from "prop-types";
-import { ChevronRight, ExternalLink, Loader2, Zap } from "../icons";
+import { ChevronRight, ExternalLink, Loader2, RotateCcw, Star, X, Zap } from "../icons";
+import { StarSolid } from "@mynaui/icons-react";
 import { kpiPill, useKpi } from "../kpi";
 import { AdThumbImg } from "../meta-media";
 import { adsManagerAdUrl } from "./AdDetailDrawer";
@@ -267,3 +268,51 @@ AnchorAdRow.propTypes = { idea: PropTypes.object.isRequired, onOpen: PropTypes.f
 ConceptStatics.propTypes = { statics: PropTypes.array.isRequired, generating: PropTypes.bool.isRequired };
 Brief.propTypes = { brief: PropTypes.object.isRequired };
 BriefSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
+
+/**
+ * A concept's review buttons, both looks: an outlined star that fills once
+ * approved (pressing it again un-approves), a red cross that dismisses, and
+ * Reset / Restore for a dismissed or archived concept.
+ */
+export function ConceptDecision({ idea, updating = null, approve, updateStatus, className = "" }) {
+  const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
+  const rejected = idea.status === "rejected";
+  const archived = idea.status === "archived";
+  const busy = Boolean(updating);
+  const starBusy = updating === `${idea.id}:approved` || (approved && updating === `${idea.id}:pending`);
+  const rejecting = updating === `${idea.id}:rejected`;
+  const resetting = !approved && updating === `${idea.id}:pending`;
+  return (
+    <div className={`cs-decide ${className}`.trim()}>
+      <button
+        type="button"
+        className={`cs-decide__star${approved ? " is-on" : ""}`}
+        onClick={() => (approved ? updateStatus(idea.id, "pending") : approve(idea.id))}
+        disabled={busy}
+        aria-pressed={approved}
+        aria-label={approved ? "Approved. Press to take back" : "Approve"}
+        title={approved ? "Approved. Click to take it back" : "Approve: going into production"}
+      >
+        {starBusy ? <Loader2 className="animate-spin" /> : approved ? <StarSolid /> : <Star />}
+      </button>
+      {!rejected && (
+        <button type="button" className="cs-decide__cross" onClick={() => updateStatus(idea.id, "rejected")} disabled={busy} aria-label="Dismiss" title="Dismiss: don't suggest this direction again">
+          {rejecting ? <Loader2 className="animate-spin" /> : <span className="cs-decide__dot" aria-hidden="true"><X /></span>}
+        </button>
+      )}
+      {(rejected || archived) && (
+        <button type="button" className="cs-decide__reset" onClick={() => updateStatus(idea.id, "pending")} disabled={busy}>
+          {resetting ? <Loader2 className="animate-spin" /> : <RotateCcw />}
+          {archived ? "Restore" : "Reset"}
+        </button>
+      )}
+    </div>
+  );
+}
+ConceptDecision.propTypes = {
+  idea: PropTypes.object.isRequired,
+  updating: PropTypes.string,
+  approve: PropTypes.func.isRequired,
+  updateStatus: PropTypes.func.isRequired,
+  className: PropTypes.string,
+};

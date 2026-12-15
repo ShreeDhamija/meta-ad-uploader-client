@@ -6934,3 +6934,168 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 .cs-comp-filter.is-on { border-color: #f97316; box-shadow: 0 0 0 1px #f97316; }
 .cs-comp-search.is-off { opacity: 0.45; }
 .cs-comp-search.is-off input { cursor: not-allowed; }
+
+/* ── Review choices (Library thumbs, Weekly star and dismiss) ───────────── */
+
+/* A card leaving its view after a review choice; the list drops it when this ends (CARD_LEAVE_MS in ui.jsx). */
+@keyframes cs-card-leave {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.96) translateY(-4px); }
+}
+
+.cs-card-leaving {
+  animation: cs-card-leave 220ms ease forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-card-leaving { animation-duration: 1ms; }
+}
+
+/* Library: thumbs up and down. Outline until chosen, then filled. */
+.cs-thumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cs-thumb {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  color: rgba(52, 41, 35, 0.55);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cs-thumb svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cs-thumb:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.cs-thumb.is-up:hover:not(:disabled),
+.cs-thumb.is-up.is-on {
+  color: #16a34a;
+}
+
+.cs-thumb.is-down:hover:not(:disabled),
+.cs-thumb.is-down.is-on {
+  color: #dc2626;
+}
+
+.cs-thumb:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Weekly: an outlined star that fills, a red circle with a white cross. */
+.cs-decide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cs-decide__star,
+.cs-decide__cross {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.cs-decide__star {
+  color: rgba(52, 41, 35, 0.5);
+}
+
+.cs-decide__star svg {
+  width: 22px;
+  height: 22px;
+}
+
+.cs-decide__star:hover:not(:disabled),
+.cs-decide__star.is-on {
+  color: #f59e0b;
+}
+
+.cs-decide__star:hover:not(:disabled),
+.cs-decide__cross:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.cs-decide__cross > svg {
+  width: 20px;
+  height: 20px;
+  color: #dc2626;
+}
+
+.cs-decide__dot {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fff;
+  background: #ef4444;
+  transition: background-color 150ms ease;
+}
+
+.cs-decide__dot svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+
+.cs-decide__cross:hover:not(:disabled) .cs-decide__dot {
+  background: #dc2626;
+}
+
+.cs-decide__star:disabled,
+.cs-decide__cross:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cs-decide__reset {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  color: rgba(52, 41, 35, 0.7);
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cs-decide__reset svg {
+  width: 15px;
+  height: 15px;
+}
+
+.cs-decide__reset:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* Guide icons for the two Weekly choices. */
+.csp-guide dt svg.cs-guide-star { color: #f59e0b; }
+.csp-guide dt svg.cs-guide-cross { color: #dc2626; }

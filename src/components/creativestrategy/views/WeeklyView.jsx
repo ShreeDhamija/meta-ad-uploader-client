@@ -2,21 +2,21 @@
 // The existing weekly APIs are retained behind the shared Creative Strategy UI.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { CircleCheck, CircleX, ClipboardList, ImagePlus, Loader2, MousePointerClick } from "../icons";
+import { ClipboardList, ImagePlus, Loader2, MousePointerClick } from "../icons";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
 import WeeklyBoard from "../paper/WeeklyBoard";
 import {
-  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptStatics, IDEA_TAGS, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
+  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptDecision, ConceptStatics, IDEA_TAGS, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
   conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tagKey, tierGroupOf, weekStartOf,
 } from "./weekly-parts";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
+import { CARD_LEAVE_MS, EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
 import { useJobRunner, useJobs } from "../JobsContext";
 import RunBy from "../run-by";
 import { FactWarnings } from "../FactWarnings";
@@ -63,7 +63,6 @@ export default function WeeklyView({ ctx }) {
   // The brand whose concepts `ideas` holds. Until it matches the selected brand the
   // paper board shows placeholders, not "No concepts yet", whatever else is loading.
   const [loadedFor, setLoadedFor] = useState(null);
-  const [updating, setUpdating] = useState(null);
   // The ad a card builds on, opened in the same drawer Insights uses. The card
   // only carries a summary, so the full analyzed row is loaded on click.
   const [anchorDrawerAd, setAnchorDrawerAd] = useState(null);
@@ -155,29 +154,37 @@ export default function WeeklyView({ ctx }) {
     }
   };
 
-  const approve = async (id) => {
-    setUpdating(`${id}:approved`);
+  // Starring and dismissing change the card at once: it animates out of the
+  // status view it no longer belongs to, the save runs behind it, and a failed
+  // save puts the card back.
+  const [leaving, setLeaving] = useState(() => new Set());
+  const markLeaving = (id, on) => setLeaving((current) => {
+    const next = new Set(current);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  });
+  const decide = async (id, nextStatus, save) => {
+    const idea = ideas.find((item) => item.id === id);
+    if (!idea) return;
+    const before = idea.status;
+    setErr(null);
+    const leavesView = !inStatus({ ...idea, status: nextStatus });
+    if (leavesView) {
+      markLeaving(id, true);
+      await new Promise((resolve) => { window.setTimeout(resolve, CARD_LEAVE_MS); });
+    }
+    setIdeas((current) => current.map((item) => (item.id === id ? { ...item, status: nextStatus } : item)));
+    if (leavesView) markLeaving(id, false);
     try {
-      await creativeApi.approveIdea(id);
-      await load(selectedBrandId);
+      await save();
+      load(selectedBrandId, { silent: true });
     } catch (error) {
+      setIdeas((current) => current.map((item) => (item.id === id ? { ...item, status: before } : item)));
       setErr(error.message);
-    } finally {
-      setUpdating(null);
     }
   };
-
-  const updateStatus = async (id, nextStatus) => {
-    setUpdating(`${id}:${nextStatus}`);
-    try {
-      await creativeApi.setIdeaStatus(id, nextStatus);
-      await load(selectedBrandId);
-    } catch (error) {
-      setErr(error.message);
-    } finally {
-      setUpdating(null);
-    }
-  };
+  const approve = (id) => decide(id, "approved", () => creativeApi.approveIdea(id));
+  const updateStatus = (id, nextStatus) => decide(id, nextStatus, () => creativeApi.setIdeaStatus(id, nextStatus));
 
   // Concept briefs run as weekly_brief jobs (progress and results show in the
   // job tracker). Several can run at once; each card shows its own spinner and
@@ -359,7 +366,7 @@ export default function WeeklyView({ ctx }) {
           products, showProductFilter, activeProduct, setProductFilter, unassigned,
           run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
           runStrategy, approve, updateStatus, makeBrief, makeStatic,
-          briefing, generatingStatics, updating, startingBrief, startingStatic,
+          briefing, generatingStatics, leaving, startingBrief, startingStatic,
           openAnchor: selectedProductId ? openAnchor : null, openingAnchor,
         }} />
         <AdDetailDrawer
@@ -499,7 +506,7 @@ export default function WeeklyView({ ctx }) {
                             brief={idea.sourceEvidence?.brief_copy}
                             briefing={briefing}
                             generatingStatics={generatingStatics}
-                            updating={updating}
+                            leaving={leaving.has(idea.id)}
                             approve={approve}
                             updateStatus={updateStatus}
                             makeBrief={makeBrief}
@@ -550,7 +557,7 @@ function SegmentedFilter({ items, value, onChange, counts, compact = false }) {
   );
 }
 
-export function ConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null }) {
+export function ConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null, leaving = false }) {
   const writing = briefing.has(idea.id);
   const isStatic = idea.format === "static";
   const statics = idea.statics || [];
@@ -558,12 +565,9 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
   const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
   const rejected = idea.status === "rejected";
   const archived = idea.status === "archived";
-  const approving = updating === `${idea.id}:approved`;
-  const rejecting = updating === `${idea.id}:rejected`;
-  const resetting = updating === `${idea.id}:pending`;
 
   return (
-    <article className="cs-weekly-card">
+    <article className={`cs-weekly-card${leaving ? " cs-card-leaving" : ""}`}>
       <header className="cs-weekly-card__header">
         <h3>{idea.title}</h3>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -609,23 +613,7 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
           <span className="flex-1" />
           {/* Kept together: when they don't fit beside the generate buttons
               they wrap as a pair to the start of the next row. */}
-          <div className="flex items-center gap-3">
-            {!approved && (
-              <button type="button" onClick={() => approve(idea.id)} disabled={Boolean(updating)} className="cs-weekly-decision is-approve">
-                {approving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CircleCheck className="h-4 w-4" />} Approve
-              </button>
-            )}
-            {!rejected && (
-              <button type="button" onClick={() => updateStatus(idea.id, "rejected")} disabled={Boolean(updating)} className="cs-weekly-decision is-dismiss">
-                {rejecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CircleX className="h-4 w-4" />} Dismiss
-              </button>
-            )}
-            {(approved || rejected || archived) && (
-              <button type="button" onClick={() => updateStatus(idea.id, "pending")} disabled={Boolean(updating)} className="cs-weekly-reset">
-                {resetting ? (archived ? "Restoring…" : "Resetting…") : archived ? "Restore" : "Reset"}
-              </button>
-            )}
-          </div>
+          <ConceptDecision idea={idea} updating={updating} approve={approve} updateStatus={updateStatus} />
         </div>
 
         {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
@@ -646,6 +634,7 @@ ConceptCard.propTypes = {
   updating: PropTypes.string,
   approve: PropTypes.func.isRequired,
   updateStatus: PropTypes.func.isRequired,
+  leaving: PropTypes.bool,
   makeBrief: PropTypes.func.isRequired,
   makeStatic: PropTypes.func.isRequired,
   openAnchor: PropTypes.func,

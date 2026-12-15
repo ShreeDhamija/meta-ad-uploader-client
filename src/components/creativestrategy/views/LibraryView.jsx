@@ -5,8 +5,8 @@
 // Meta ad account (the same store Settings → Copy Templates reads).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BookOpen, Box, Check, ChevronDown, CircleCheck, CircleX, Copy, Cpu, FilePlus2, Loader2, RotateCcw, Sparkles, X } from "../icons";
-import { CheckCircleSolid } from "@mynaui/icons-react";
+import { BookOpen, Box, Check, ChevronDown, Copy, Cpu, FilePlus2, Loader2, Sparkles, ThumbsDown, ThumbsUp, X } from "../icons";
+import { DislikeSolid, LikeSolid } from "@mynaui/icons-react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
@@ -17,7 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { ViewLoading, EmptyState, ErrorBanner } from "../ui";
+import { CARD_LEAVE_MS, ViewLoading, EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import "./library.css";
 import "../paper/library.css";
@@ -49,12 +49,13 @@ const GENERATE_OPTIONS = [
 
 const STATUS_FILTERS = [
   { key: "all", label: "All" },
-  { key: "approved", label: "Approved" },
-  // Stored as "archived"; shown as Dismissed, the same word Weekly Strategy uses for an explicit no.
-  { key: "archived", label: "Dismissed" },
+  // Stored as "approved" and "archived"; shown as thumbs up and down, since
+  // both steer what the writers produce next.
+  { key: "approved", label: "Liked" },
+  { key: "archived", label: "Disliked" },
 ];
 
-const STATUS_LABELS = { approved: "Approved", archived: "Dismissed" };
+const STATUS_LABELS = { approved: "Liked", archived: "Disliked" };
 
 // Copy Templates hold up to 5 of each (same cap as Top Ad Copy → template).
 const MAX_PER_TYPE = 5;
@@ -101,7 +102,8 @@ export default function LibraryView({ ctx }) {
   const [lastRun, setLastRun] = useState(null);
   const [err, setErr] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [updating, setUpdating] = useState(null);
+  // Cards animating out after a thumbs up or down (see setStatus).
+  const [leaving, setLeaving] = useState(() => new Set());
   const [generateKey, setGenerateKey] = useState("all");
   const [generateMenuOpen, setGenerateMenuOpen] = useState(false);
   const [researchPersonas, setResearchPersonas] = useState([]);
@@ -198,16 +200,31 @@ export default function LibraryView({ ctx }) {
     }
   };
 
+  // A thumbs up or down applies at once. When the card won't stay where it is
+  // (the status filter hides it, or a thumbs down drops it to the bottom of
+  // its column) it animates out first. The save runs behind it; a failed save
+  // puts the card back.
+  const markLeaving = (id, on) => setLeaving((current) => {
+    const next = new Set(current);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  });
   const setStatus = async (id, status) => {
-    setUpdating(`${id}:${status}`);
+    const before = items.find((item) => item.id === id)?.status ?? "draft";
+    if (before === status) return;
     setErr(null);
+    const moves = statusFilter !== "all" || status === "archived" || before === "archived";
+    if (moves) {
+      markLeaving(id, true);
+      await new Promise((resolve) => { window.setTimeout(resolve, CARD_LEAVE_MS); });
+    }
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
+    if (moves) markLeaving(id, false);
     try {
       await creativeApi.setLibraryStatus(id, status);
-      setItems((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
     } catch (error) {
+      setItems((current) => current.map((item) => (item.id === id ? { ...item, status: before } : item)));
       setErr(error.message);
-    } finally {
-      setUpdating(null);
     }
   };
 
@@ -343,7 +360,7 @@ export default function LibraryView({ ctx }) {
     <LibraryCard
       key={item.id}
       item={item}
-      updating={updating}
+      leaving={leaving.has(item.id)}
       setStatus={setStatus}
       personaLabels={personaLabels}
       selectable={selectable}
@@ -586,13 +603,11 @@ export default function LibraryView({ ctx }) {
   );
 }
 
-export function LibraryCard({ item, updating, setStatus, personaLabels, selectable, picked, pickDisabled, onTogglePick, onMoreLikeThis = null, moreBusy = false, moreDisabled = false }) {
+export function LibraryCard({ item, updating = null, setStatus, personaLabels, selectable, picked, pickDisabled, onTogglePick, onMoreLikeThis = null, moreBusy = false, moreDisabled = false, leaving = false }) {
   // Paper only: long copy opened in full.
   const [expanded, setExpanded] = useState(false);
   const personas = [...new Set(itemPersonaKeys(item))];
-  const approving = updating === `${item.id}:approved`;
-  const dismissing = updating === `${item.id}:archived`;
-  const resetting = updating === `${item.id}:draft`;
+  const thumbs = <CopyThumbs item={item} updating={updating} setStatus={setStatus} />;
   const statusLabel = STATUS_LABELS[item.status];
   const copyContent = () => {
     navigator.clipboard?.writeText(item.content)
@@ -608,7 +623,7 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
     const long = String(item.content || "").length > LONG_COPY;
     return (
       <article
-        className={cn("csp-card csp-lb-card", item.status === "approved" && "is-approved", item.status === "archived" && "is-archived", selectable && "is-selectable", picked && "is-picked", pickDisabled && "is-pick-disabled")}
+        className={cn("csp-card csp-lb-card", item.status === "approved" && "is-approved", item.status === "archived" && "is-archived", leaving && "cs-card-leaving", selectable && "is-selectable", picked && "is-picked", pickDisabled && "is-pick-disabled")}
         onClick={selectable && !pickDisabled ? onTogglePick : undefined}
       >
         <div className="csp-lb-card__top">
@@ -644,7 +659,7 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
             <span className="csp-tagrow">
               {statusLabel && (
                 <span className={cn("csp-tag", item.status === "approved" ? "is-good" : "is-outline")}>
-                  {item.status === "approved" ? <Check /> : <CircleX />}
+                  {item.status === "approved" ? <ThumbsUp /> : <ThumbsDown />}
                   {statusLabel}
                 </span>
               )}
@@ -656,16 +671,7 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
 
         {!selectable && (
           <div className="csp-lb-card__actions">
-            {item.status !== "approved" && (
-              <button type="button" onClick={() => setStatus(item.id, "approved")} disabled={Boolean(updating)} className="csp-btn is-raised is-good is-small">
-                {approving ? <Loader2 className="animate-spin" /> : <CheckCircleSolid className="csp-lb-approve-icon" />} Approve
-              </button>
-            )}
-            {item.status !== "archived" && (
-              <button type="button" onClick={() => setStatus(item.id, "archived")} disabled={Boolean(updating)} className="csp-btn is-raised is-small">
-                {dismissing ? <Loader2 className="animate-spin" /> : <CircleX />} Dismiss
-              </button>
-            )}
+            {thumbs}
             {onMoreLikeThis && (
               <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="csp-btn is-quiet is-small" title="Write a few new ones from this one, for the same persona">
                 {moreBusy ? <Loader2 className="animate-spin" /> : <Sparkles />} More like this
@@ -674,11 +680,6 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
             <button type="button" onClick={copyContent} className="csp-icon-btn csp-lb-card__copybtn" aria-label="Copy text" title="Copy text">
               <Copy />
             </button>
-            {item.status && item.status !== "draft" && (
-              <button type="button" onClick={() => setStatus(item.id, "draft")} disabled={Boolean(updating)} className="csp-btn is-raised is-small csp-lb-card__reset">
-                {resetting ? <Loader2 className="animate-spin" /> : <RotateCcw />} {resetting ? "Resetting…" : "Reset to draft"}
-              </button>
-            )}
           </div>
         )}
       </article>
@@ -687,7 +688,7 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
 
   return (
     <article
-      className={`cs-library-card ${item.status === "archived" ? "is-archived" : ""} ${selectable ? "is-selectable" : ""} ${picked ? "is-picked" : ""} ${pickDisabled ? "is-pick-disabled" : ""}`}
+      className={`cs-library-card ${item.status === "archived" ? "is-archived" : ""} ${leaving ? "cs-card-leaving" : ""} ${selectable ? "is-selectable" : ""} ${picked ? "is-picked" : ""} ${pickDisabled ? "is-pick-disabled" : ""}`}
       onClick={selectable && !pickDisabled ? onTogglePick : undefined}
     >
       <div className="flex items-start gap-3">
@@ -714,16 +715,7 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
 
       {!selectable && (
         <div className="mt-4 flex items-center gap-2 border-t border-[#6c3403]/15 pt-3">
-          {item.status !== "approved" && (
-            <button type="button" onClick={() => setStatus(item.id, "approved")} disabled={Boolean(updating)} className="cs-library-action is-approve">
-              {approving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Approve
-            </button>
-          )}
-          {item.status !== "archived" && (
-            <button type="button" onClick={() => setStatus(item.id, "archived")} disabled={Boolean(updating)} className="cs-library-action is-archive">
-              {dismissing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CircleX className="h-3.5 w-3.5" />} Dismiss
-            </button>
-          )}
+          {thumbs}
           {onMoreLikeThis && (
             <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="cs-library-more" title="Write a few new ones from this one, for the same persona">
               {moreBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} More like this
@@ -732,16 +724,50 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
           <button type="button" onClick={copyContent} className="cs-library-copy" aria-label="Copy text" title="Copy text">
             <Copy className="h-4 w-4" />
           </button>
-          {item.status && item.status !== "draft" && (
-            <button type="button" onClick={() => setStatus(item.id, "draft")} disabled={Boolean(updating)} className="cs-library-reset">
-              {resetting ? "Resetting…" : "Reset to draft"}
-            </button>
-          )}
         </div>
       )}
     </article>
   );
 }
+
+/**
+ * Thumbs up and down for one piece of copy. A filled thumb shows the current
+ * choice; pressing it again puts the copy back to draft.
+ */
+function CopyThumbs({ item, updating = null, setStatus }) {
+  const liked = item.status === "approved";
+  const disliked = item.status === "archived";
+  const busyWith = (status) => updating === `${item.id}:${status}`;
+  const upBusy = busyWith("approved") || (liked && busyWith("draft"));
+  const downBusy = busyWith("archived") || (disliked && busyWith("draft"));
+  return (
+    <span className="cs-thumbs">
+      <button
+        type="button"
+        className={cn("cs-thumb is-up", liked && "is-on")}
+        onClick={(event) => { event.stopPropagation(); setStatus(item.id, liked ? "draft" : "approved"); }}
+        disabled={Boolean(updating)}
+        aria-pressed={liked}
+        aria-label={liked ? "Thumbs up. Press to take it back" : "Thumbs up"}
+        title={liked ? "Liked. Click to take it back" : "Thumbs up: more like this"}
+      >
+        {upBusy ? <Loader2 className="animate-spin" /> : liked ? <LikeSolid /> : <ThumbsUp />}
+      </button>
+      <button
+        type="button"
+        className={cn("cs-thumb is-down", disliked && "is-on")}
+        onClick={(event) => { event.stopPropagation(); setStatus(item.id, disliked ? "draft" : "archived"); }}
+        disabled={Boolean(updating)}
+        aria-pressed={disliked}
+        aria-label={disliked ? "Thumbs down. Press to take it back" : "Thumbs down"}
+        title={disliked ? "Disliked. Click to take it back" : "Thumbs down: steer away from this"}
+      >
+        {downBusy ? <Loader2 className="animate-spin" /> : disliked ? <DislikeSolid /> : <ThumbsDown />}
+      </button>
+    </span>
+  );
+}
+CopyThumbs.propTypes = { item: PropTypes.object.isRequired, updating: PropTypes.string, setStatus: PropTypes.func.isRequired };
 
 /**
  * What approving and dismissing copy do. Unlike Weekly Strategy, approving
@@ -752,14 +778,14 @@ export function LibraryCard({ item, updating, setStatus, personaLabels, selectab
 function LibraryGuide() {
   return (
     <PaperGuide label="How reviewing copy works" title="How reviewing copy works">
-      <p>Every time copy is generated for this product, the writers read your latest approved and dismissed copy of the same kind.</p>
+      <p>Every time copy is generated for this product, the writers read your latest liked and disliked copy of the same kind.</p>
       <dl>
-        <div><dt><CircleCheck className="is-good" aria-hidden="true" />Approve</dt><dd>Asks for more like it. The writers follow its voice, angle and level of detail. Approved copy is also used when you make static ads.</dd></div>
-        <div><dt><CircleX className="is-bad" aria-hidden="true" />Dismiss</dt><dd>Tells the writers to steer away from its style, angle and claims.</dd></div>
+        <div><dt><ThumbsUp className="is-good" aria-hidden="true" />Thumbs up</dt><dd>Asks for more like it. The writers follow its voice, angle and level of detail. Liked copy is also used when you make static ads.</dd></div>
+        <div><dt><ThumbsDown className="is-bad" aria-hidden="true" />Thumbs down</dt><dd>Tells the writers to steer away from its style, angle and claims. It moves to the bottom of its column.</dd></div>
         <div><dt><Sparkles aria-hidden="true" />More like this</dt><dd>Writes a few new ones from this one, for the same persona, without waiting for the next run.</dd></div>
         <div><dt>Leave it</dt><dd>Stays as a draft and doesn't steer future copy either way.</dd></div>
       </dl>
-      <p className="csp-guide__foot">This is different from Weekly Strategy, where approving a concept only stops it being suggested again. Reset to draft takes back either choice.</p>
+      <p className="csp-guide__foot">This is different from Weekly Strategy, where starring a concept only stops it being suggested again. Press a filled thumb again to take it back.</p>
     </PaperGuide>
   );
 }
@@ -891,6 +917,7 @@ LibraryCard.propTypes = {
   item: PropTypes.object.isRequired,
   updating: PropTypes.string,
   setStatus: PropTypes.func.isRequired,
+  leaving: PropTypes.bool,
   personaLabels: PropTypes.instanceOf(Map).isRequired,
   selectable: PropTypes.bool,
   picked: PropTypes.bool,
