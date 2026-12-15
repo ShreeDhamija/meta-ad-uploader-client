@@ -42,7 +42,8 @@ export default function IntelligenceView({ ctx }) {
   const [ads, setAds] = useState([]);
   const [audit, setAudit] = useState(null);
   const [err, setErr] = useState(null);
-  const [loading, setLoading] = useState(false);
+  // On from the first render when there is a product to read, so the placeholders show before the first answer and not the empty state.
+  const [loading, setLoading] = useState(() => Boolean(selectedProductId));
   const [angles, setAngles] = useState([]);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [updatedBy, setUpdatedBy] = useState(null);
@@ -61,9 +62,12 @@ export default function IntelligenceView({ ctx }) {
   // The ad whose full analysis is open in the right-hand drawer.
   const [drawerAd, setDrawerAd] = useState(null);
 
+  // When the page last began reading from scratch (see the analysis job's onComplete).
+  const loadStartedAt = useRef(0);
   const load = useCallback(async (pid, { silent = false } = {}) => {
     const request = ++requestId.current;
     if (!pid) return;
+    if (!silent) loadStartedAt.current = Date.now();
     const current = () => currentProduct.current === pid && request === requestId.current;
     const apply = (r) => {
       setUpdatedAt(r.updatedAt || null);
@@ -87,7 +91,12 @@ export default function IntelligenceView({ ctx }) {
       const r = await creativeApi.getInsights(pid);
       if (!current()) return;
       apply(r);
-    } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally { if (!silent && currentProduct.current === pid) setLoading(false); }
+    } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally {
+      // Only the newest read ends the loading state. One that a later read
+      // overtook used to end it early, and the page showed "No analysis yet"
+      // until the later one answered.
+      if (current()) setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -108,8 +117,17 @@ export default function IntelligenceView({ ctx }) {
   }, [selectedProductId]);
 
   // Tracked jobs (persist across tab switches + reload on completion).
-  const { job: analyzeJob, starting: analyzeStarting, launch: launchAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", onComplete: () => load(selectedProductId) });
+  // An analysis seen running on this page, by job id.
+  const watchedJobs = useRef(new Set());
+  const { job: analyzeJob, starting: analyzeStarting, launch: launchAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", onComplete: (job) => {
+    // A job that had already finished before this page began loading is in
+    // what the page just read: reading it all again only doubles the load.
+    // (A minute's allowance for the clocks of the browser and the service.)
+    const finishedBeforeLoad = job?.finishedAt && job.finishedAt < loadStartedAt.current - 60_000;
+    if (watchedJobs.current.has(job?.id) || !finishedBeforeLoad) load(selectedProductId);
+  } });
   const analyzeActive = isActiveJob(analyzeJob);
+  if (analyzeActive && analyzeJob?.id) watchedJobs.current.add(analyzeJob.id);
   // On from the click, before the server has answered with the job.
   const analyzeBusy = analyzeActive || analyzeStarting;
 
@@ -181,6 +199,9 @@ export default function IntelligenceView({ ctx }) {
     ads.length > 0, patterns.length > 0, topHooks.length > 0, Array.isArray(a.messaging_themes) && a.messaging_themes.length > 0,
     Array.isArray(a.persona_ad_mapping) && a.persona_ad_mapping.length > 0, Array.isArray(a.visual_openers) && a.visual_openers.length > 0,
   ].filter(Boolean).length;
+  // Angles answer sooner than the rest. Until the page's own data is in they
+  // stay back, so the foot of the page does not show up alone above the placeholders.
+  const showAngles = angles.length > 0 && (ads.length > 0 || !loading);
   const angleGroups = angles.reduce((groups, angle) => {
     const key = angle.status || "uncategorized";
     if (!groups[key]) groups[key] = [];
@@ -252,7 +273,7 @@ export default function IntelligenceView({ ctx }) {
 
     {/* The audit's untapped angles and gaps are listed under Ad angles → Untapped. */}
 
-    {angles.length > 0 && <AngleSection groups={angleGroups} ads={ads} onOpenAd={openAd} productId={selectedProductId} brandId={ctx.selectedBrandId} />}
+    {showAngles && <AngleSection groups={angleGroups} ads={ads} onOpenAd={openAd} productId={selectedProductId} brandId={ctx.selectedBrandId} />}
     {/* The other tags each ad's analysis carries, laid out like Ad angles. */}
     {AD_TAG_SECTIONS.map((section) => <AdTagSection key={section.id} section={section} ads={ads} onOpenAd={openAd} />)}
     {/* Personas close the page. */}
@@ -283,7 +304,7 @@ export default function IntelligenceView({ ctx }) {
       (ads.length > 0 || trendingAds.length > 0) && { id: "cs-in-top", label: "Top performers" },
       totalSpend > 0 && { id: "cs-in-funnel", label: "Funnel" },
       ads.length > 0 && { id: "cs-ov-metrics", label: "Trends" },
-      angles.length > 0 && { id: "cs-in-angles", label: "Angles" },
+      showAngles && { id: "cs-in-angles", label: "Angles" },
       ...AD_TAG_SECTIONS.filter((section) => ads.some((ad) => [].concat(section.valuesOf(ad) ?? []).some(Boolean))).map((section) => ({ id: section.id, label: section.nav })),
       hasPersonas && { id: "cs-in-personas", label: "Personas" },
     ].filter(Boolean);
