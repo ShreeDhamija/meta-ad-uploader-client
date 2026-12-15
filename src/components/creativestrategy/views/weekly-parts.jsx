@@ -293,7 +293,7 @@ export function ConceptDecision({ idea, updating = null, approve, updateStatus, 
         aria-label={approved ? "Starred. Press to take back" : "Star"}
         title={approved ? "Starred. Click to take it back" : "Star: going into production"}
       >
-        {starBusy ? <Loader2 className="animate-spin" /> : <span className="cs-decide__ring" aria-hidden="true">{approved ? <StarSolid /> : <Star />}</span>}
+        {starBusy ? <Loader2 className="animate-spin" /> : approved ? <StarSolid /> : <Star />}
       </button>
       {!rejected && (
         <button type="button" className="cs-decide__cross" onClick={() => updateStatus(idea.id, "rejected")} disabled={busy} aria-label="Dismiss" title="Dismiss: don't suggest this direction again">

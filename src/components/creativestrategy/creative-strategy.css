@@ -7034,29 +7034,18 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
   transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
 
+/* A yellow outline at rest; hovering fills it, as starring does. */
 .cs-decide__star {
-  color: rgba(52, 41, 35, 0.5);
+  color: #f59e0b;
 }
 
-.cs-decide__star > svg {
-  width: 22px;
-  height: 22px;
+.cs-decide__star svg {
+  width: 26px;
+  height: 26px;
 }
 
-/* The star sits in a ring the size of the red dot, drawn in the star's own colour. */
-.cs-decide__ring {
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid currentColor;
-  border-radius: 999px;
-}
-
-.cs-decide__ring svg {
-  width: 14px;
-  height: 14px;
+.cs-decide__star:hover:not(:disabled) svg {
+  fill: currentColor;
 }
 
 .cs-decide__star:hover:not(:disabled),
