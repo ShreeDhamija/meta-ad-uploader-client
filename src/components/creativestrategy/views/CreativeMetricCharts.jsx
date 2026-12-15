@@ -251,7 +251,6 @@ function WinningSummary({ map, month, kpi }) {
 
   return (
     <div className="csp-ov-wins" aria-label="What's working best">
-      <h3 className="csp-subhead">What&apos;s resonating{month ? " this launch month" : ""}</h3>
       <p className="csp-ov-wins__text">
         {angle.pick && <>The {word("angle", "angle")} landing best is {el("angle")}: {share(angle.pick)} ({numbers(angle.pick)}){leads(angle.pick)}. </>}
         {format.pick && <>As a {word("format", "format")}, {el("format")} leads ({numbers(format.pick)}). </>}
