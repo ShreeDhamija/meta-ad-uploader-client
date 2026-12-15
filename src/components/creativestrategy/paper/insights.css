@@ -555,3 +555,20 @@
   line-height: 16px;
   white-space: nowrap;
 }
+
+/* The Overview's strategy map, copied to the top of Insights to try it here.
+   Its toolbar scrolls with it: the page's section nav is the one sticky row. */
+.csp-insights .csp-ov-map.is-embedded > .csp-toolbar {
+  position: static;
+  margin-top: 0;
+  padding-top: 0;
+  background: transparent;
+}
+
+.csp-insights .csp-ov-map.is-embedded > .csp-toolbar::after {
+  display: none;
+}
+
+.csp-insights .csp-ov-map.is-embedded > .csp-sections {
+  margin-top: 20px;
+}

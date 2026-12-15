@@ -15,6 +15,7 @@ import { humanize } from "../JsonView";
 import { CsScrollArea, EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import { PerformerCard, SpendCpaChart, TopPerformers } from "./InsightsPerformance";
+import { StrategyMapBoard, StrategyMapCharts, StrategyMapProvider } from "./StrategyMapView";
 import { AdMediaProvider } from "../meta-media";
 import RunBy from "../run-by";
 import { AdScopeControl } from "../AdScopeFields";
@@ -218,6 +219,8 @@ export default function IntelligenceView({ ctx }) {
   // Every section, in page order. Both looks show the same list; the pieces inside adapt to the look.
   const sections = <>
     <FailedDownloadsBanner ads={failedDownloads} total={analyzedAds.length} />
+    {/* The Overview's strategy map (being tried here): the grid first, its metric charts under Funnel balance. */}
+    {ads.length > 0 && <StrategyMapBoard embedded id="cs-in-map" />}
     {patterns.length > 0 ? <StrategicPatterns patterns={patterns} ads={ads} onOpenAd={openAd} /> : <Pending title="Most common patterns by spend" active={auditWorkActive} />}
     {topHooks.length > 0 ? <TopHooksSection key={selectedProductId} hooks={shownHooks} onOpenAd={openAd} /> : <Pending title="Top hooks" active={adWorkActive} cards={2} />}
     {hasOpeners
@@ -229,6 +232,7 @@ export default function IntelligenceView({ ctx }) {
     {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
     {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
     {ads.length > 0 ? <FunnelBalanceSection ads={ads} onOpenAd={openAd} /> : <Pending title="Funnel balance" active={adWorkActive} />}
+    {ads.length > 0 && <StrategyMapCharts />}
     {ads.length > 0 && <SpendCpaChart ads={ads} kpi={kpi} />}
     {hasPersonas
       ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
@@ -253,12 +257,14 @@ export default function IntelligenceView({ ctx }) {
   if (paper) {
     // Jump links for the sections that have something to show.
     const navItems = [
+      ads.length > 0 && { id: "cs-in-map", label: "Strategy map" },
       patterns.length > 0 && { id: "cs-in-patterns", label: "Patterns" },
       topHooks.length > 0 && { id: "cs-in-hooks", label: "Hooks" },
       hasOpeners && { id: "cs-in-openers", label: "Openers" },
       hasThemes && { id: "cs-in-themes", label: "Themes" },
       (ads.length > 0 || trendingAds.length > 0) && { id: "cs-in-top", label: "Top performers" },
       totalSpend > 0 && { id: "cs-in-funnel", label: "Funnel" },
+      ads.length > 0 && { id: "cs-ov-metrics", label: "Performance" },
       hasPersonas && { id: "cs-in-personas", label: "Personas" },
       angles.length > 0 && { id: "cs-in-angles", label: "Angles" },
     ].filter(Boolean);
@@ -320,7 +326,10 @@ export default function IntelligenceView({ ctx }) {
 
             {loading && !ads.length && !analyzeActive && <div className="csp-sections"><SectionSkeleton title="Loading insights…" active cards={3} /></div>}
             {nothingYet && <PaperEmpty icon={Zap} title="No analysis yet" hint="Run Analysis to break down this product's top-spending ads: hooks, angles, personas and the patterns they share." action={runButton} />}
-            <div className="csp-sections">{sections}</div>
+            {/* One map load feeds the board and the charts; the page's own media provider serves their thumbnails. */}
+            <StrategyMapProvider ctx={ctx} withMedia={false}>
+              <div className="csp-sections">{sections}</div>
+            </StrategyMapProvider>
           </>
         )}
         {drawer}
@@ -358,7 +367,9 @@ export default function IntelligenceView({ ctx }) {
           {coverageLead}{coverageRest}
         </div>
       )}
-      {sections}
+      <StrategyMapProvider ctx={ctx} withMedia={false}>
+        {sections}
+      </StrategyMapProvider>
         </div>
       )}
       {drawer}

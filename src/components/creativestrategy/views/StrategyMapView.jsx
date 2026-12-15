@@ -5,7 +5,13 @@
 // the variants it beat, and any ad opens the Insights drawer.
 // Data: GET /monthly-review/map. Grouping and verdict rules: ../strategy-map.js.
 // Styles: the "Monthly Review: Strategy map" block in creative-strategy.css.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+//
+// The map is in three parts that share one load and one set of pickers:
+// StrategyMapProvider (data, pickers, the cell panel and the ad drawer),
+// StrategyMapBoard (toolbar + grid) and StrategyMapCharts (the metric charts).
+// StrategyMapView puts them together; Insights places the board at the top of
+// the page and the charts further down.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { AlertCircle, ChevronDown, Info, Loader2, Play, Plus, Trophy, X, Zap } from "../icons";
 import { toast } from "@/components/ui/toast";
@@ -26,6 +32,7 @@ import { usePaperLook } from "../theme";
 import { PaperFacts, PaperSection } from "../paper/parts";
 import { ShiftTag } from "../paper/insights-parts";
 import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, columnAxisFor, VERDICTS, briefNotes, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
+import "../paper/overview.css";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
 const SOURCE_LABEL = { research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
@@ -47,7 +54,16 @@ const SOURCE_TONE = { research: "is-video", ad_derived: "is-warn", custom: "is-a
 /** The dropdown's value for the angle × format layout (not a column axis). */
 const ANGLE_VIEW = "__angle_format";
 
-export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = null }) {
+const StrategyMapContext = createContext(null);
+const useStrategyMap = () => useContext(StrategyMapContext);
+
+/**
+ * Loads the map once and holds what its parts share: whose ads, the layout and
+ * launch-month pickers, the cell panel and the ad drawer. `withMedia` wraps
+ * the parts in their own thumbnail provider; leave it off on a page that
+ * already has one (Insights).
+ */
+export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null, withMedia = true, children }) {
   const { selectedProductId, selectedBrandId, selectedBrand, goTo } = ctx;
   const { track } = useJobs();
   const [data, setData] = useState(null);
@@ -179,6 +195,56 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   });
   const actions = { busy, newBrief, ideaBrief, ideaStatic };
 
+  // The cell's detail opens over the page, like the ad drawer, instead of squeezing the grid.
+  const detailDialog = (
+        <DialogPrimitive.Root open={Boolean(detail)} onOpenChange={(open) => { if (!open) closeDetail(); }}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className={paper ? "csp-adp-overlay" : "cs-ad-drawer-overlay"} />
+            <DialogPrimitive.Content className={paper ? "csp-scope csp-adp csp-ov-panel" : "cs-ad-drawer is-narrow"} aria-describedby={undefined}>
+              <DialogPrimitive.Title className="sr-only">{detail?.title || "Details"}</DialogPrimitive.Title>
+              {/* cs-sm scopes the verdict colours; the media provider serves the thumbnails. */}
+              {detail && (
+                <AdMediaProvider productId={selectedProductId}>
+                  <div className={paper ? "csp-ov-detail" : "cs-sm min-h-0 flex-1 overflow-hidden"}>
+                    <DetailPanel detail={detail} baseline={baseline} media={media} actions={actions} onOpenAd={openAd} openingAd={openingAd} onClose={closeDetail} key={detailKey} />
+                  </div>
+                </AdMediaProvider>
+              )}
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+  );
+  const adDrawer = <AdDetailDrawer ad={drawerAd} onClose={() => setDrawerAd(null)} productId={selectedProductId} adAccountId={selectedBrand?.metaAdAccountId || null} sourceAd={drawerAd} />;
+
+  const value = {
+    ctx, data, map, media, loading, err, kpi, grid, baseline, axis, rowBy, month, months, activeId, scope, showNotes, onOpenMonth,
+    setAxis, setRowBy, setMonth, setSelectedId, setScope, setShowNotes, select, openChartGroup,
+  };
+  const body = <>{children}{detailDialog}{adDrawer}</>;
+  return (
+    <StrategyMapContext.Provider value={value}>
+      {withMedia ? <AdMediaProvider productId={selectedProductId} key={selectedProductId}>{body}</AdMediaProvider> : body}
+    </StrategyMapContext.Provider>
+  );
+}
+StrategyMapProvider.propTypes = { ctx: PropTypes.object.isRequired, refreshKey: PropTypes.string, onOpenMonth: PropTypes.func, withMedia: PropTypes.bool, children: PropTypes.node };
+
+/**
+ * The grid and its toolbar (whose ads, layout, launch month, notes), plus the
+ * picked month's facts. `after` goes under the grid, inside the same column.
+ * `embedded` (Insights): the toolbar doesn't stick, and with nothing to map
+ * the board shows nothing instead of its own empty state.
+ */
+export function StrategyMapBoard({ embedded = false, id, after = null }) {
+  const {
+    ctx, data, map, media, loading, err, kpi, grid, axis, rowBy, month, months, activeId, scope, showNotes, onOpenMonth,
+    setAxis, setRowBy, setMonth, setSelectedId, setScope, setShowNotes, select,
+  } = useStrategyMap();
+  const { selectedProductId, goTo } = ctx;
+  const paper = usePaperLook();
+  const baseline = grid?.rules.baseline ?? null;
+  const wrapClass = paper ? `csp-ov-map${embedded ? " is-embedded" : ""}` : `cs-sm${embedded ? " is-embedded" : ""}`;
+
   const scopeSwitch = paper ? (
     <div className="csp-pills" role="tablist" aria-label="Whose ads">
       {[["own", "Your ads"], ["competitors", "Competitors"]].map(([key, label]) => (
@@ -196,27 +262,28 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   if (scope === "competitors") {
     if (paper) {
       return (
-        <div className="csp-ov-map">
+        <div id={id} className={wrapClass}>
           <div className="csp-toolbar">{scopeSwitch}</div>
           <CompetitorMatrix ctx={ctx} />
         </div>
       );
     }
     return (
-      <div className="cs-sm">
+      <div id={id} className={wrapClass}>
         <div className="cs-sm-toolbar">{scopeSwitch}</div>
         <CompetitorMatrix ctx={ctx} />
       </div>
     );
   }
 
-  if (!selectedProductId) return <EmptyState icon={Zap} title="No product selected" hint="Select a product above to see its strategy map." className="min-h-[420px]" />;
+  if (!selectedProductId) return embedded ? null : <EmptyState icon={Zap} title="No product selected" hint="Select a product above to see its strategy map." className="min-h-[420px]" />;
   if (loading && !data) return <ProgressiveSection title="Strategy map" description="Reading saved analysis, research and concepts…" active cards={4} />;
   if (err && !map) return <ErrorBanner message={err} />;
   if (!map) return null;
   if (map.creatives.length === 0) {
+    if (embedded) return null;
     return (
-      <div className={paper ? "csp-ov-map" : "cs-sm"}>
+      <div className={wrapClass}>
       <div className={paper ? "csp-toolbar" : "cs-sm-toolbar"}>{scopeSwitch}</div>
       <EmptyState
         icon={Zap}
@@ -272,33 +339,12 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
     </>
   );
 
-  // The cell's detail opens over the page, like the ad drawer, instead of squeezing the grid.
-  const detailDialog = (
-        <DialogPrimitive.Root open={Boolean(detail)} onOpenChange={(open) => { if (!open) closeDetail(); }}>
-          <DialogPrimitive.Portal>
-            <DialogPrimitive.Overlay className={paper ? "csp-adp-overlay" : "cs-ad-drawer-overlay"} />
-            <DialogPrimitive.Content className={paper ? "csp-scope csp-adp csp-ov-panel" : "cs-ad-drawer is-narrow"} aria-describedby={undefined}>
-              <DialogPrimitive.Title className="sr-only">{detail?.title || "Details"}</DialogPrimitive.Title>
-              {/* cs-sm scopes the verdict colours; the media provider serves the thumbnails. */}
-              {detail && (
-                <AdMediaProvider productId={selectedProductId}>
-                  <div className={paper ? "csp-ov-detail" : "cs-sm min-h-0 flex-1 overflow-hidden"}>
-                    <DetailPanel detail={detail} baseline={baseline} media={media} actions={actions} onOpenAd={openAd} openingAd={openingAd} onClose={closeDetail} key={detailKey} />
-                  </div>
-                </AdMediaProvider>
-              )}
-            </DialogPrimitive.Content>
-          </DialogPrimitive.Portal>
-        </DialogPrimitive.Root>
-  );
-  const adDrawer = <AdDetailDrawer ad={drawerAd} onClose={() => setDrawerAd(null)} productId={selectedProductId} adAccountId={selectedBrand?.metaAdAccountId || null} sourceAd={drawerAd} />;
   const rowLabel = rowBy === "angle" ? "Angle" : "Persona";
 
   if (paper) {
     const axisLabel = COLUMN_AXES.find((a) => a.key === axis)?.label.toLowerCase() || "tag";
     return (
-      <AdMediaProvider productId={selectedProductId} key={selectedProductId}>
-        <div className="csp-ov-map">
+        <div id={id} className={wrapClass}>
           <ErrorBanner message={err} />
           <div className="csp-toolbar">
             {scopeSwitch}
@@ -348,19 +394,15 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
               </div>
             </PaperSection>
 
-            <CreativeMetricCharts map={map} month={month} onSelectGroup={openChartGroup} />
+            {after}
 
           </div>
-          {detailDialog}
         </div>
-        {adDrawer}
-      </AdMediaProvider>
     );
   }
 
   return (
-    <AdMediaProvider productId={selectedProductId} key={selectedProductId}>
-      <div className="cs-sm">
+      <div id={id} className={wrapClass}>
         <ErrorBanner message={err} />
 
         <div className="cs-sm-toolbar">
@@ -408,13 +450,27 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
             <Grid key={`${rowBy}|${axis}`} grid={grid} axis={axis} rowLabel={rowLabel} media={media} activeId={activeId} onSelect={select} />
           </div>
         </div>
-        {detailDialog}
 
-        <CreativeMetricCharts map={map} month={month} onSelectGroup={openChartGroup} />
+        {after}
 
       </div>
-      {adDrawer}
-    </AdMediaProvider>
+  );
+}
+StrategyMapBoard.propTypes = { embedded: PropTypes.bool, id: PropTypes.string, after: PropTypes.node };
+
+/** The metric charts (performance by angle, hook, …), filtered to the board's launch month; a column opens its ads in the board's panel. */
+export function StrategyMapCharts() {
+  const { map, month, openChartGroup } = useStrategyMap();
+  if (!map || map.creatives.length === 0) return null;
+  return <CreativeMetricCharts map={map} month={month} onSelectGroup={openChartGroup} />;
+}
+
+/** The whole map on one page: the board with its charts under the grid. */
+export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = null }) {
+  return (
+    <StrategyMapProvider ctx={ctx} refreshKey={refreshKey} onOpenMonth={onOpenMonth}>
+      <StrategyMapBoard after={<StrategyMapCharts />} />
+    </StrategyMapProvider>
   );
 }
 StrategyMapView.propTypes = { ctx: PropTypes.object.isRequired, refreshKey: PropTypes.string, onOpenMonth: PropTypes.func };
@@ -474,7 +530,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                   {col.isSuggested ? <span>Not matched to the ad angles</span> : col.isUnused ? <span>Not used yet</span> : (
                     <>
                       <span className="csp-meter"><i style={{ width: `${Math.round(col.share * 100)}%` }} /></span>
-                      <span>{money(col.spend)} · {Math.round(col.share * 100)}%{col.shift && <ShiftTag shift={col.shift} />}</span>
+                      <span className="csp-ov-colhead__stat">{money(col.spend)} · {Math.round(col.share * 100)}%{col.shift && <ShiftTag shift={col.shift} />}</span>
                     </>
                   )}
                 </div>
