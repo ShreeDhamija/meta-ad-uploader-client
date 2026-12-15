@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { BookOpen, Box, Check, ChevronDown, Copy, Cpu, FilePlus2, Loader2, Sparkles, ThumbsDown, ThumbsUp, X } from "../icons";
-import { DislikeSolid, LikeSolid } from "@mynaui/icons-react";
+import { DislikeSolid, LikeSolid, SparklesSolid } from "@mynaui/icons-react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
@@ -673,8 +673,8 @@ export function LibraryCard({ item, updating = null, setStatus, personaLabels, s
           <div className="csp-lb-card__actions">
             {thumbs}
             {onMoreLikeThis && (
-              <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="csp-btn is-quiet is-small" title="Write a few new ones from this one, for the same persona">
-                {moreBusy ? <Loader2 className="animate-spin" /> : <Sparkles />} More like this
+              <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="csp-btn is-outline is-small cs-more-btn" title="Write a few new ones from this one, for the same persona">
+                {moreBusy ? <Loader2 className="animate-spin" /> : <span className="cs-spark" aria-hidden="true"><Sparkles className="cs-spark__line" /><SparklesSolid className="cs-spark__fill" /></span>} More like this
               </button>
             )}
             <button type="button" onClick={copyContent} className="csp-icon-btn csp-lb-card__copybtn" aria-label="Copy text" title="Copy text">
@@ -717,8 +717,8 @@ export function LibraryCard({ item, updating = null, setStatus, personaLabels, s
         <div className="mt-4 flex items-center gap-2 border-t border-[#6c3403]/15 pt-3">
           {thumbs}
           {onMoreLikeThis && (
-            <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="cs-library-more" title="Write a few new ones from this one, for the same persona">
-              {moreBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} More like this
+            <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="cs-library-more cs-more-btn" title="Write a few new ones from this one, for the same persona">
+              {moreBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <span className="cs-spark" aria-hidden="true"><Sparkles className="cs-spark__line" /><SparklesSolid className="cs-spark__fill" /></span>} More like this
             </button>
           )}
           <button type="button" onClick={copyContent} className="cs-library-copy" aria-label="Copy text" title="Copy text">
@@ -751,7 +751,7 @@ function CopyThumbs({ item, updating = null, setStatus }) {
         aria-label={liked ? "Thumbs up. Press to take it back" : "Thumbs up"}
         title={liked ? "Liked. Click to take it back" : "Thumbs up: more like this"}
       >
-        {upBusy ? <Loader2 className="animate-spin" /> : liked ? <LikeSolid /> : <ThumbsUp />}
+        {upBusy ? <Loader2 className="animate-spin" /> : <><ThumbsUp className="cs-thumb__line" /><LikeSolid className="cs-thumb__fill" /></>}
       </button>
       <button
         type="button"
@@ -762,7 +762,7 @@ function CopyThumbs({ item, updating = null, setStatus }) {
         aria-label={disliked ? "Thumbs down. Press to take it back" : "Thumbs down"}
         title={disliked ? "Disliked. Click to take it back" : "Thumbs down: steer away from this"}
       >
-        {downBusy ? <Loader2 className="animate-spin" /> : disliked ? <DislikeSolid /> : <ThumbsDown />}
+        {downBusy ? <Loader2 className="animate-spin" /> : <><ThumbsDown className="cs-thumb__line" /><DislikeSolid className="cs-thumb__fill" /></>}
       </button>
     </span>
   );

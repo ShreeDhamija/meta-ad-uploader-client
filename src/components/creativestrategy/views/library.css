@@ -328,18 +328,45 @@
 /* "More like this" on a library card. */
 .cs-library-more {
   display: inline-flex;
+  height: 28px;
   align-items: center;
   gap: 5px;
-  border: 0;
+  padding: 0 10px;
+  border: 1px solid rgba(108, 52, 3, 0.25);
+  border-radius: 999px;
   background: none;
   color: #6c3403;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .cs-library-more:hover:not(:disabled) {
-  text-decoration: underline;
+  border-color: rgba(108, 52, 3, 0.45);
+  background: rgba(108, 52, 3, 0.05);
+}
+
+/* "More like this" sparkles (both looks): a yellow outline that fills on hover. */
+.cs-spark {
+  display: inline-flex;
+  color: #eab308;
+}
+
+.cs-spark svg,
+.csp-btn.is-outline .cs-spark svg {
+  width: 16px;
+  height: 16px;
+  color: #eab308;
+}
+
+.cs-spark .cs-spark__fill,
+.cs-more-btn:hover:not(:disabled) .cs-spark__line {
+  display: none;
+}
+
+.cs-more-btn:hover:not(:disabled) .cs-spark__fill {
+  display: block;
 }
 
 .cs-library-more:disabled {
