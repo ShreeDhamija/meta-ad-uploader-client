@@ -914,12 +914,23 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
 
   const chart = (
     <ResponsiveContainer width="100%" height={300}>
-      <ComposedChart data={data} margin={{ top: 16, right: hasLine ? 0 : 12, bottom: 0, left: -14 }} barCategoryGap="18%" barGap={3} onClick={openMonth}>
-        <CartesianGrid vertical={false} stroke="#e7e5e4" />
+      <ComposedChart data={data} margin={{ top: 16, right: hasLine ? 8 : 12, bottom: 0, left: 8 }} barCategoryGap="18%" barGap={3} onClick={openMonth}>
+        {/* No grid line along the top value, only the ones below it. */}
+        <CartesianGrid
+          vertical={false} stroke="#e7e5e4"
+          horizontal={({ key, offset, x1, y1, x2, y2 }) => (y1 <= (offset?.top ?? 16) + 1 ? <g key={key} /> : <line key={key} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#e7e5e4" />)}
+        />
         <XAxis dataKey="label" interval={0} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={{ fontSize: 12, fill: "#57534e" }} tickFormatter={tickLabel} />
-        <YAxis yAxisId="wins" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#a8a29e" }} />
+        <YAxis
+          yAxisId="wins" allowDecimals={false} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={{ fontSize: 11, fill: "#78716c" }}
+          label={{ value: "Winning concepts", angle: -90, position: "insideLeft", offset: 12, style: { fontSize: 11.5, fill: "#78716c", textAnchor: "middle" } }}
+        />
         {hasLine && (
-          <YAxis yAxisId="trend" orientation="right" width={56} allowDecimals={line === "kpi"} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: LINE_COLOR }} tickFormatter={lineFormat} />
+          <YAxis
+            yAxisId="trend" orientation="right" width={72} allowDecimals={line === "kpi"} tickLine={false} axisLine={{ stroke: LINE_COLOR, strokeOpacity: 0.5 }}
+            tick={{ fontSize: 11, fill: LINE_COLOR }} tickFormatter={lineFormat}
+            label={{ value: lineLabel, angle: 90, position: "insideRight", offset: 4, style: { fontSize: 11.5, fill: LINE_COLOR, textAnchor: "middle" } }}
+          />
         )}
         <Tooltip content={<TrendTooltip series={series} line={line} kpi={kpi} dim={dim} />} cursor={{ fill: "rgba(120, 113, 108, 0.08)" }} wrapperStyle={{ zIndex: 5 }} />
         {visible.map((s) => (
