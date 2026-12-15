@@ -1068,14 +1068,9 @@ function ConceptsTested({ month, media, token, windowEnd, reviewKpi, onOpen, ope
             plural(concepts.length, "concept"), plural(variantCount, "variant"), `${money(totals.spend)} spend`,
             totals.avg != null && `${KPI_LABEL[kpi]} ${formatKpi(kpi, totals.avg)} across the month`,
           ]} />
-          {/* Two-column masonry, cards dealt alternately so the sort reads left to right. */}
-          <div className="csp-masonry csp-ov-tc-grid">
-            {[0, 1].map((col) => (
-              <div key={col} className="csp-masonry__col">
-                {visible.filter((_, i) => i % 2 === col).map((c) => (
-                  <TestedConcept key={c.key} concept={c} monthSpend={totals.spend} avgKpi={totals.avg} media={media} token={token} onOpen={onOpen} opening={opening} />
-                ))}
-              </div>
+          <div className="csp-ov-tc-grid">
+            {visible.map((c) => (
+              <TestedConcept key={c.key} concept={c} monthSpend={totals.spend} avgKpi={totals.avg} media={media} token={token} onOpen={onOpen} opening={opening} />
             ))}
           </div>
           {main.length > 0 && small.length > 0 && (
