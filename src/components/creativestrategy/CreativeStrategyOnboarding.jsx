@@ -86,7 +86,7 @@ function buildScreens(runTime) {
         { text: "Your ads are analyzed again.", tabs: ["intelligence"] },
         { text: "Insights is refreshed.", tabs: ["intelligence"] },
         { text: "A new set of Weekly Ideas concepts is generated.", tabs: ["weekly"] },
-        { text: "Your Overview is rebuilt: each month's new concepts, the winners, and what the winners had in common.", tabs: ["monthly"] },
+        { text: "Your Monthly Review is rebuilt: each month's new concepts, the winners, and what the winners had in common.", tabs: ["monthly"] },
       ],
       footnote: "Research does not refresh on its own. Run it again when your product, positioning or reviews change.",
       image: null,

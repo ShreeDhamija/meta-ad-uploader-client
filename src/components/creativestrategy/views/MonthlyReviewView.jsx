@@ -195,7 +195,7 @@ export default function MonthlyReviewView({ ctx }) {
       {selectedProductId && (
         <div className="cs-monthly-tabs">
           <div className="cs-weekly-switchers-row">
-            <div className="cs-weekly-switcher" role="tablist" aria-label="Overview view">
+            <div className="cs-weekly-switcher" role="tablist" aria-label="Monthly Review view">
               {REVIEW_TABS.map((t) => (
                 <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`cs-weekly-switcher__item ${tab === t.key ? "is-active" : ""}`}>{t.label}</button>
               ))}
@@ -210,7 +210,7 @@ export default function MonthlyReviewView({ ctx }) {
       ) : !selectedProductId ? (
         <EmptyState icon={CalendarRange} title="No product selected" hint="Select a product above to see its monthly creative review." className="min-h-[420px]" />
       ) : loading && !data ? (
-        <ProgressiveSection title="Overview" description="Loading the stored review…" active cards={4} />
+        <ProgressiveSection title="Monthly Review" description="Loading the stored review…" active cards={4} />
       ) : !review ? (
         <EmptyState
           icon={CalendarRange}

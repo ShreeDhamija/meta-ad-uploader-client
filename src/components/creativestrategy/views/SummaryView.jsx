@@ -453,7 +453,7 @@ function SummaryBody({ ctx }) {
             id="csp-sm-untested"
             title="Untested hooks and formats"
             description="Preset hook styles and formats this product has never run."
-            actions={open("Open Overview", () => goTo("monthly"))}
+            actions={open("Open Monthly Review", () => goTo("monthly"))}
           >
             <SectionState loading={map.loading} empty={untestedEmpty} note={untestedNote}>
               <div className="csp-card csp-sm-untested">
@@ -555,7 +555,7 @@ function SummaryBody({ ctx }) {
       </section>
 
       <section>
-        <SummaryHeading title="Untested hooks and formats" openLabel="Open Overview" onOpen={() => goTo("monthly")} />
+        <SummaryHeading title="Untested hooks and formats" openLabel="Open Monthly Review" onOpen={() => goTo("monthly")} />
         <SectionState loading={map.loading} empty={untestedEmpty} note={untestedNote}>
           <div className="cs-ov-untested">
             {untestedRows.map(([label, values]) => (

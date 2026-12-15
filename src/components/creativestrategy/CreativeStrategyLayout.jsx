@@ -51,7 +51,7 @@ const NAV = [
   { key: "summary", label: "Summary", icon: LayoutDashboard, group: "Workspace" },
   { key: "products", label: "Products", icon: Box, group: "Workspace" },
   { key: "intelligence", label: "Insights", icon: Zap, group: "Analyse" },
-  { key: "monthly", label: "Overview", icon: CalendarRange, group: "Analyse" },
+  { key: "monthly", label: "Monthly Review", icon: CalendarRange, group: "Analyse" },
   { key: "research", label: "Research", icon: SearchCheck, group: "Analyse" },
   // Other brands' ads and the user's own references (the tab key stays "inspiration").
   { key: "inspiration", label: "Competitors", icon: Binoculars, group: "Analyse" },
