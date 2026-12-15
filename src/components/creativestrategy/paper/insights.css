@@ -21,6 +21,13 @@
   font-family: var(--csp-font-head);
 }
 
+/* A row that opens a popup but has nothing to open (an angle with no saved reasoning) is plain text. */
+.csp-insights .csp-item.is-link > .csp-item__head:disabled {
+  color: inherit;
+  background: transparent;
+  cursor: default;
+}
+
 /* Share of spend reads as green. */
 .csp-insights .csp-meter > i {
   background: var(--csp-good);

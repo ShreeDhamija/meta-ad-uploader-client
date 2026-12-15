@@ -70,11 +70,13 @@ export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
     <>
     <div ref={listRef} className="csp-card csp-list">
       {visible.map((item, index) => {
-        const open = expanded === index;
+        // A row with its own `onOpen` opens a popup instead of unfolding (null: nothing to open).
+        const link = "onOpen" in item;
+        const open = !link && expanded === index;
         const share = item.sharePct != null ? Math.max(Math.min(item.sharePct, 100), 0) : null;
         return (
-          <div key={`${item.title}-${index}`} className={cn("csp-item", open && "is-open")}>
-            <button type="button" className="csp-item__head" onClick={() => setExpanded(open ? null : index)} aria-expanded={open}>
+          <div key={`${item.title}-${index}`} className={cn("csp-item", open && "is-open", link && "is-link")}>
+            <button type="button" className="csp-item__head" disabled={link && !item.onOpen} onClick={() => (link ? item.onOpen() : setExpanded(open ? null : index))} aria-expanded={link ? undefined : open} aria-haspopup={link ? "dialog" : undefined}>
               {item.thumbAd !== undefined && <CreativeThumbnail ad={item.thumbAd} />}
               <span className="csp-item__main">
                 <span className="csp-item__title">
@@ -92,7 +94,7 @@ export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows" }) {
                   <span className="csp-meter" aria-hidden="true"><i style={{ width: `${Math.max(share, 2)}%` }} /></span>
                 </span>
               )}
-              <ChevronDown className="csp-item__chevron" />
+              {link ? item.onOpen && <ChevronRight className="csp-item__chevron" /> : <ChevronDown className="csp-item__chevron" />}
             </button>
             {open && (
               <div className="csp-item__detail">
