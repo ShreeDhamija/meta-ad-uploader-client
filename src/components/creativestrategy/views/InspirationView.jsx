@@ -343,7 +343,8 @@ export default function InspirationView({ ctx }) {
   const hasBrands = tracked.brands.length > 0;
   // A suggestion leaves the list as soon as its page is tracked.
   const trackedPages = new Set(tracked.brands.map((b) => b.pageId));
-  const openSuggestions = suggestions ? { ...suggestions, items: (suggestions.items || []).filter((s) => !trackedPages.has(s.pageId)) } : null;
+  // Four at a time, so the popup is an even two by two; tracking one brings the next in line forward.
+  const openSuggestions = suggestions ? { ...suggestions, items: (suggestions.items || []).filter((s) => !trackedPages.has(s.pageId)).slice(0, 4) } : null;
   const selectedBrandRow = swipe ? undefined : tracked.brands.find((b) => b.brandId === brandFilter);
 
   const toggleAllTime = async () => {

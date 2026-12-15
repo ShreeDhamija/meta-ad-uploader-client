@@ -13,7 +13,7 @@ import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { humanize } from "../JsonView";
-import { EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
+import { CsScrollArea, EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
 import { ResearchSectionBody, researchSectionMeta } from "./ResearchSections";
 import { useJobRunner } from "../JobsContext";
 import redditIcon from "@/assets/icons/signup/reddit.svg";
@@ -595,7 +595,7 @@ function SuggestedPersonasCard({ signals, busy, onBuild, orange = false }) {
         </header>
         <div className="csp-rs-persona__body">
           <p className="csp-rs-persona__summary">{note}</p>
-          <ul className="cs-rs-suggested__list">{rows}</ul>
+          <CsScrollArea className="cs-rs-suggested__scroll" viewportClassName="!absolute inset-0"><ul className="cs-rs-suggested__list">{rows}</ul></CsScrollArea>
         </div>
       </article>
     );
@@ -603,7 +603,7 @@ function SuggestedPersonasCard({ signals, busy, onBuild, orange = false }) {
   return (
     <article className="cs-rs-suggested is-classic">
       <header><h3>Suggested personas</h3><p>{note}</p></header>
-      <ul className="cs-rs-suggested__list">{rows}</ul>
+      <CsScrollArea className="cs-rs-suggested__scroll" viewportClassName="!absolute inset-0"><ul className="cs-rs-suggested__list">{rows}</ul></CsScrollArea>
     </article>
   );
 }

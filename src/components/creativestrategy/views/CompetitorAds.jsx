@@ -576,6 +576,8 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
   // seconds, so a hover plays from what is already there. Only a link the
   // server has saved is used: buffering ahead never costs a lookup.
   const [warmUrl, setWarmUrl] = useState(null);
+  // From the moment a hover starts fetching until the video is actually playing: the card shows a spinner.
+  const [starting, setStarting] = useState(false);
   const videoRef = useRef(null);
   const hover = useRef({ timer: null, over: false });
   const canPreview = Boolean(clientId) && ad.mediaType === "video" && !isRestricted(ad);
@@ -604,20 +606,21 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
     el.pause();
     try { el.currentTime = 0; } catch { /* not seekable yet */ }
   }, [preview, videoSrc]);
-  const videoFailed = () => { previewLinks.delete(ad.id); setPreview(null); setWarmUrl(null); };
+  const videoFailed = () => { previewLinks.delete(ad.id); setPreview(null); setWarmUrl(null); setStarting(false); };
   const enter = () => {
     if (!canPreview) return;
     hover.current.over = true;
     hover.current.timer = setTimeout(async () => {
+      setStarting(true);
       try {
         let link = previewLinks.get(ad.id);
         if (!link) { link = creativeApi.getCompetitorAdVideo(ad.id, clientId).then((r) => r.url); previewLinks.set(ad.id, link); }
         const url = await link;
         if (hover.current.over) setPreview(url);
-      } catch { previewLinks.delete(ad.id); }
+      } catch { previewLinks.delete(ad.id); setStarting(false); }
     }, warmUrl ? WARM_HOVER_DELAY_MS : HOVER_DELAY_MS);
   };
-  const leave = () => { hover.current.over = false; clearTimeout(hover.current.timer); setPreview(null); };
+  const leave = () => { hover.current.over = false; clearTimeout(hover.current.timer); setPreview(null); setStarting(false); };
   useEffect(() => () => clearTimeout(hover.current.timer), []);
   const paper = usePaperLook();
   const starLabel = ad.starred ? "Remove from swipe file" : "Add to swipe file";
@@ -637,8 +640,9 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
             {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" loading="lazy" />
               : isRestricted(ad) ? <span className="csp-is-card__restricted" title={RESTRICTED_NOTE}><EyeOff className="h-4 w-4" />Preview restricted by Meta</span>
                 : "No preview"}
-            {videoSrc && <video ref={videoRef} className={preview ? undefined : "is-warming"} src={videoSrc} muted loop playsInline preload="auto" aria-hidden={!preview} onError={videoFailed} />}
-            {ad.mediaType === "video" && !preview && <span className="csp-is-card__play"><Play className="h-3 w-3 fill-current" /></span>}
+            {videoSrc && <video ref={videoRef} className={preview ? undefined : "is-warming"} src={videoSrc} muted loop playsInline preload="auto" aria-hidden={!preview} onError={videoFailed} onPlaying={() => setStarting(false)} />}
+            {starting && <span className="csp-is-card__play is-loading" role="status" aria-label="Loading the preview"><Loader2 className="h-3 w-3 animate-spin" /></span>}
+            {ad.mediaType === "video" && !preview && !starting && <span className="csp-is-card__play"><Play className="h-3 w-3 fill-current" /></span>}
             {ad.isActive === false && <span className="csp-is-card__flag">Stopped</span>}
           </span>
           <span className="csp-is-card__body">
@@ -673,8 +677,9 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
         {ad.thumbnailUrl ? <img src={ad.thumbnailUrl} alt="" loading="lazy" />
           : isRestricted(ad) ? <span className="cs-comp-card__restricted" title={RESTRICTED_NOTE}><EyeOff className="h-4 w-4" />Preview restricted by Meta</span>
             : "No preview"}
-        {videoSrc && <video ref={videoRef} className={`cs-comp-card__preview ${preview ? "" : "is-warming"}`} src={videoSrc} muted loop playsInline preload="auto" aria-hidden={!preview} onError={videoFailed} />}
-        {ad.mediaType === "video" && !preview && <span className="cs-comp-card__play"><Play className="h-3 w-3 fill-current" /></span>}
+        {videoSrc && <video ref={videoRef} className={`cs-comp-card__preview ${preview ? "" : "is-warming"}`} src={videoSrc} muted loop playsInline preload="auto" aria-hidden={!preview} onError={videoFailed} onPlaying={() => setStarting(false)} />}
+        {starting && <span className="cs-comp-card__play is-loading" role="status" aria-label="Loading the preview"><Loader2 className="h-3 w-3 animate-spin" /></span>}
+        {ad.mediaType === "video" && !preview && !starting && <span className="cs-comp-card__play"><Play className="h-3 w-3 fill-current" /></span>}
         {ad.isActive === false && <span className="cs-comp-card__flag">Stopped</span>}
       </span>
       <span className="cs-comp-card__body">

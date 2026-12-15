@@ -14,6 +14,7 @@ import { humanize } from "../JsonView";
 import { MEDIA_LABEL, TIER_LABEL, adHook, isRestricted } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
 import { usePaperLook } from "../theme";
+import { CsScrollArea } from "../ui";
 import "../paper/inspiration.css";
 
 const MEDIA_COLOR = { video: "#8b6fd0", image: "#e58442", carousel: "#4a90d6", catalog: "#8d93a0", other: "#c9c2b8" };
@@ -139,7 +140,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
             </div>
             <DialogPrimitive.Close className={paper ? "csp-icon-btn" : "cs-ad-drawer__close"} aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
           </header>
-          <div className={paper ? "csp-is-research-dialog__scroll" : "cs-comp-modal__scroll"}>
+          <CsScrollArea className="cs-rep-scroll" viewportClassName="max-h-[calc(100dvh-176px)]">
             <div className={paper ? "csp-is-research-dialog__body" : "cs-comp-modal__body"}>
               {error && <p className={paper ? "csp-is-adp-error" : "text-sm text-red-600"} role="alert">{error}</p>}
               {!report && !error && <ReportSkeleton paper={paper} />}
@@ -167,7 +168,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                     </section>
                   )}
 
-                  <AdRow title="Top 5 ads" note="Strongest signals: rank by impressions, days running and variants." ads={report.topAds} onOpen={onOpenAd} paper={paper} />
+                  <AdRow title="Top 5 running ads" note="The strongest of the ads running now, not of all time: rank by impressions, days running and variants." ads={report.topAds} onOpen={onOpenAd} paper={paper} />
                   <AdRow title="5 longest-running ads" note="Still live. Brands rarely keep paying for ads that do not work." ads={report.longestRunning} onOpen={onOpenAd} paper={paper} />
                   <AdRow title="10 newest ads" note="What the brand is testing now." ads={report.newest} onOpen={onOpenAd} paper={paper} />
 
@@ -199,7 +200,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                 </div>
               )}
             </div>
-          </div>
+          </CsScrollArea>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

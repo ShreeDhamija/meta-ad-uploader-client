@@ -358,6 +358,42 @@ function evidenceQuotes(item) {
 
 // ── Section renderers ───────────────────────────────────────────────────────
 
+/**
+ * Paper: the numbered box of Ad comments for any section. A title on a tinted
+ * band, an optional paragraph, then each quote as a ruled line with a link out.
+ */
+function ThemeBox({ index, title, tags, quotes = [], children }) {
+  const lines = quotes.map((entry) => ({ ...entry, body: text(entry.body).replace(/^["“]+|["”]+$/g, "") })).filter((entry) => entry.body);
+  return (
+    <article className="cs-adc-theme">
+      <header className="cs-adc-theme__head">
+        {index != null && <span className="cs-adc-theme__num" aria-hidden="true">{index + 1}</span>}
+        <h5>{title}</h5>
+        {tags && <div className="cs-research-tags">{tags}</div>}
+      </header>
+      {isFilled(children) && <div className="cs-adc-theme__body">{children}</div>}
+      {lines.length > 0 && (
+        <ul className="cs-adc-theme__quotes">
+          {lines.map((entry, lineIndex) => (
+            <li key={lineIndex}>
+              <div className="cs-adc-theme__line">
+                <blockquote>“{entry.body}”</blockquote>
+                {entry.note && <small>{entry.note}</small>}
+              </div>
+              {entry.url && (
+                <a className="cs-adc-theme__link" href={entry.url} target="_blank" rel="noopener noreferrer" title={`Open the source (${sourceLabel(entry.url)})`} aria-label="Open the source">
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+ThemeBox.propTypes = { index: PropTypes.number, title: PropTypes.node, tags: PropTypes.node, quotes: PropTypes.array, children: PropTypes.node };
+
 /** Paper: one Reddit finding as a numbered box, like a theme under Ad comments. Each quote is a ruled line with a link to its thread. */
 function RedditTheme({ item, index }) {
   const evidence = list(item.evidence).map((entry) => ({ body: text(entry.quote || entry.text), url: entry.url }));
@@ -424,12 +460,10 @@ function redditBlocks(data, { paper } = {}) {
     .reduce((sum, key) => sum + list(data[key]).length, 0);
 
   return [
-    leadBlock(data.summary),
     statsBlock([
       { label: "Threads analyzed", value: data.threads_analyzed ?? (sources.length || null) },
       { label: "Communities", value: communities.size || null },
       { label: "Findings", value: findings || null },
-      { label: "Search country", value: data.coverage?.search_country },
     ]),
     themeBlock("positive", "What people like", ThumbsUp, "good", data.positive, { key: true }),
     themeBlock("negative", "What puts people off", ThumbsDown, "bad", data.negative, { key: true }),
@@ -707,7 +741,7 @@ function painCards(items) {
   ) : <ItemCard key={index} title={String(item)} />));
 }
 
-function languageEntryBlocks(entries, idPrefix = "language") {
+function languageEntryBlocks(entries, idPrefix = "language", paper = false) {
   const values = list(entries);
   const groups = new Map();
   values.forEach((entry) => {
@@ -715,6 +749,22 @@ function languageEntryBlocks(entries, idPrefix = "language") {
     if (!groups.has(category)) groups.set(category, []);
     groups.get(category).push(entry);
   });
+  // Paper: one numbered box per kind of language, two to a row, each phrase a ruled line.
+  if (paper && groups.size > 0) {
+    return [block(`${idPrefix}-groups`, (
+      <Block icon={Quote} label="Phrases by type">
+        <div className="cs-adc-themes is-inline is-two">
+          {[...groups.entries()].map(([category, items], index) => (
+            <ThemeBox key={category} index={index} title={`${words(category)} language`} tags={<Tag>{plural(items.length, "phrase")}</Tag>}
+              quotes={items.map((entry) => (typeof entry === "object" ? {
+                body: entry.phrase || entry.text, url: entry.source_url,
+                note: [entry.context || entry.reason, entry.reframe && `Reframe: ${entry.reframe}`].filter(Boolean).join(" "),
+              } : { body: entry }))} />
+          ))}
+        </div>
+      </Block>
+    ), { key: true, wide: true })];
+  }
   return [...groups.entries()].map(([category, items]) => block(`${idPrefix}-${category}`, (
     <Block icon={Quote} label={`${words(category)} language`} tone={toneFor(category)}>
       <div className="cs-research-quotes">
@@ -775,14 +825,14 @@ function reviewMiningBlocks(data) {
   ];
 }
 
-function languageBankBlocks(data) {
+function languageBankBlocks(data, { paper } = {}) {
   const entries = list(data.entries);
   if (entries.length === 0) {
     return [block("empty", <Note>No verbatim customer language was captured in this run. Review mining found too few on-topic customer quotes.</Note>, { key: true, wide: true })];
   }
   return [
     statsBlock([{ label: "Phrases", value: entries.length }]),
-    ...languageEntryBlocks(entries),
+    ...languageEntryBlocks(entries, "language", paper),
     ...genericBlocks(data, ["entries"]),
   ];
 }
@@ -979,16 +1029,26 @@ function evidenceCards(items, titleKey) {
   ));
 }
 
-function consumerReportBlocks(data) {
+function consumerReportBlocks(data, { paper } = {}) {
   const languageSummary = data.language_bank_summary && typeof data.language_bank_summary === "object" ? data.language_bank_summary : {};
   const languageGroups = Object.entries(languageSummary).filter(([, values]) => strings(values).length > 0);
+  // Paper: the numbered boxes of Ad comments; the evidence is the box's paragraph.
+  const evidenceList = (items, titleKey) => (paper ? (
+    <div className="cs-adc-themes is-inline">
+      {list(items).map((item, index) => (
+        <ThemeBox key={index} index={index} title={text(item[titleKey]) || String(item)}>
+          {text(item.supporting_evidence) && <p>{text(item.supporting_evidence)}</p>}
+        </ThemeBox>
+      ))}
+    </div>
+  ) : <Items columns={1}>{evidenceCards(items, titleKey)}</Items>);
   return [
     leadBlock(data.summary),
     list(data.purchase_drivers).length > 0 ? block("drivers", (
-      <Block icon={ThumbsUp} label="Why they buy" tone="good"><Items columns={1}>{evidenceCards(data.purchase_drivers, "driver")}</Items></Block>
+      <Block icon={ThumbsUp} label="Why they buy" tone="good">{evidenceList(data.purchase_drivers, "driver")}</Block>
     ), { key: true }) : null,
     list(data.common_objections).length > 0 ? block("objections", (
-      <Block icon={ShieldAlert} label="Why they hesitate" tone="bad"><Items columns={1}>{evidenceCards(data.common_objections, "objection")}</Items></Block>
+      <Block icon={ShieldAlert} label="Why they hesitate" tone="bad">{evidenceList(data.common_objections, "objection")}</Block>
     ), { key: true }) : null,
     text(data.opportunities_summary) ? block("opportunities", (
       <Callout icon={Compass} label="Where to play" tone="dark">{text(data.opportunities_summary)}</Callout>
@@ -998,6 +1058,14 @@ function consumerReportBlocks(data) {
     textBlock("landscape", "Competitive landscape", Swords, data.competitive_landscape, { wide: true }),
     languageGroups.length > 0 ? block("language", (
       <Block icon={Quote} label="Customer language">
+        {paper ? (
+          <div className="cs-adc-themes is-inline is-two">
+            {languageGroups.map(([group, values], index) => (
+              <ThemeBox key={group} index={index} title={words(group)} tags={<Tag>{plural(strings(values).length, "phrase")}</Tag>}
+                quotes={strings(values).map((value) => ({ body: value }))} />
+            ))}
+          </div>
+        ) : (
         <div className="cs-research-lanes">
           {languageGroups.map(([group, values]) => (
             <div key={group} className={`cs-research-lane is-${toneFor(group === "desire" || group === "transformation" ? "positive" : group === "pain" ? "negative" : "mixed")}`}>
@@ -1006,13 +1074,21 @@ function consumerReportBlocks(data) {
             </div>
           ))}
         </div>
+        )}
       </Block>
     ), { wide: true }) : null,
     list(data.review_highlights).length > 0 ? block("highlights", (
       <Block icon={Star} label="Review highlights">
+        {paper ? (
+          <div className="cs-adc-themes is-inline">
+            <ThemeBox title="Quoted from reviews" tags={<Tag>{plural(list(data.review_highlights).length, "review")}</Tag>}
+              quotes={list(data.review_highlights).map((review) => ({ body: review.text || review, url: review.source_url }))} />
+          </div>
+        ) : (
         <div className="cs-research-quotes">
           {list(data.review_highlights).map((review, index) => <QuoteCard key={index} quote={review.text || review} href={review.source_url} />)}
         </div>
+        )}
       </Block>
     )) : null,
     list(data.data_completeness).length > 0 ? block("completeness", (

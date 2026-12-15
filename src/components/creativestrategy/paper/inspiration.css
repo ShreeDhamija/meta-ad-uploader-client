@@ -1730,3 +1730,25 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
   opacity: 0;
   pointer-events: none;
 }
+
+/* ── 15. Brand report scroll, preview spinner, dashed Track a brand ──────── */
+/* The report scrolls in a shadcn scroll area; its viewport carries the height cap. */
+.cs-rep-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* While a hovered preview is being fetched, the play badge is a spinner above the video. */
+.csp-is-card__play.is-loading,
+.cs-comp-card__play.is-loading {
+  z-index: 2;
+}
+
+/* Track a brand reads as an empty slot: a dashed outline. */
+.csp-is-add {
+  border: 1.5px dashed rgba(var(--csp-ink-rgb, 38, 33, 28), 0.28);
+}
+
+.csp-is-add:hover:not(:disabled) {
+  border-color: rgba(var(--csp-ink-rgb, 38, 33, 28), 0.5);
+}
