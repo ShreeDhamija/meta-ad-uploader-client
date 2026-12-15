@@ -161,7 +161,7 @@ export default function WeeklyBoard({ board }) {
       return <PaperEmpty icon={Inbox} title="Nothing in this tab" hint={`No ${statusLabel(status).toLowerCase()} concepts under ${currentTab?.title.toLowerCase()}.`} action={<button type="button" className="csp-btn is-outline" onClick={() => setGroup(otherTab.key)}>See {otherTab.title.toLowerCase()}</button>} />;
     }
     if (status === "pending" && total > 0) {
-      return <PaperEmpty icon={PartyPopper} title="All caught up" hint="Every concept has been reviewed. Approved ones are ready for briefs and statics." action={statusCounts.approved > 0 ? <button type="button" className="csp-btn is-outline" onClick={() => setStatus("approved")}>See approved</button> : null} />;
+      return <PaperEmpty icon={PartyPopper} title="All caught up" hint="Every concept has been reviewed. Starred ones are ready for briefs and statics." action={statusCounts.approved > 0 ? <button type="button" className="csp-btn is-outline" onClick={() => setStatus("approved")}>See approved</button> : null} />;
     }
     return <PaperEmpty icon={Inbox} title="Nothing here" hint={`No ${statusLabel(status).toLowerCase()} concepts yet.`} />;
   };

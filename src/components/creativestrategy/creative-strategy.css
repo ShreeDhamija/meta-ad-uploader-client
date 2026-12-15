@@ -7081,19 +7081,23 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
   height: 24px;
   align-items: center;
   justify-content: center;
+  border: 1.5px solid currentColor;
   border-radius: 999px;
-  color: #fff;
-  background: #ef4444;
-  transition: background-color 150ms ease;
+  color: #dc2626;
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .cs-decide__dot svg {
   width: 14px;
   height: 14px;
-  stroke-width: 2.5;
+  stroke-width: 2;
 }
 
+/* Like the star: an outline at rest, filled on hover. */
 .cs-decide__cross:hover:not(:disabled) .cs-decide__dot {
+  border-color: #dc2626;
+  color: #fff;
   background: #dc2626;
 }
 

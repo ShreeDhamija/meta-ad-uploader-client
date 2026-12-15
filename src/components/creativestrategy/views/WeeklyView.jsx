@@ -573,7 +573,7 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className={`cs-weekly-pill is-tier tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
           {isAnalysisIdea(idea) && <span className="cs-weekly-pill" title={`Developed from the ad analysis idea "${String(idea.referenceSource).replace(/^seed:\s*/i, "")}"`}>From ad analysis gap</span>}
-          {approved && <span className="cs-weekly-pill is-status is-approved">Approved</span>}
+          {approved && <span className="cs-weekly-pill is-status is-approved">Starred</span>}
           {rejected && <span className="cs-weekly-pill is-status">Dismissed</span>}
           {archived && <span className="cs-weekly-pill is-status" title="Left pending for 4 weeks">Archived</span>}
         </div>

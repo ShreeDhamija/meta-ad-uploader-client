@@ -39,7 +39,7 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
           <span className={`csp-tag tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
           {seedName && <span className="csp-tag is-plain" title={`Developed from the ad analysis idea "${seedName}"`}>From ad analysis gap</span>}
           {scaleTest && <span className="csp-tag is-plain" title={scaleTestHint}>Scale test</span>}
-          {approved && <span className="csp-tag is-good"><CircleCheck />Approved</span>}
+          {approved && <span className="csp-tag is-good"><CircleCheck />Starred</span>}
           {rejected && <span className="csp-tag is-plain">Dismissed</span>}
           {archived && <span className="csp-tag is-plain" title="Left pending for 4 weeks">Archived</span>}
         </div>

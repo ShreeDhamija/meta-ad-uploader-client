@@ -64,7 +64,7 @@ export const scaleTestOf = (idea) => {
 
 export const STATUSES = [
   { key: "pending", label: "Pending" },
-  { key: "approved", label: "Approved" },
+  { key: "approved", label: "Starred" },
   { key: "rejected", label: "Dismissed" },
   // Set by the server: pending concepts nobody reviewed within 4 weeks.
   { key: "archived", label: "Archived", hint: "Concepts left pending for 4 weeks move here. Restore one to put it back on the list." },
@@ -290,8 +290,8 @@ export function ConceptDecision({ idea, updating = null, approve, updateStatus, 
         onClick={() => (approved ? updateStatus(idea.id, "pending") : approve(idea.id))}
         disabled={busy}
         aria-pressed={approved}
-        aria-label={approved ? "Approved. Press to take back" : "Approve"}
-        title={approved ? "Approved. Click to take it back" : "Approve: going into production"}
+        aria-label={approved ? "Starred. Press to take back" : "Star"}
+        title={approved ? "Starred. Click to take it back" : "Star: going into production"}
       >
         {starBusy ? <Loader2 className="animate-spin" /> : <span className="cs-decide__ring" aria-hidden="true">{approved ? <StarSolid /> : <Star />}</span>}
       </button>
