@@ -667,17 +667,20 @@
   gap: 10px;
 }
 
+/* Each tile is the white card of the scorecards at the top of Insights
+   (colour, rounding, ring and shadow), at this section's own size. */
 .csp-rs-prose:not(#_) .cs-research-stats > div {
   padding: 18px 20px 20px;
   border: 0;
-  border-radius: 16px;
-  background: var(--csp-wash);
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+  box-shadow: var(--csp-card-sh);
 }
 
 .csp-rs-prose:not(#_) .cs-research-stats dt {
   color: var(--csp-ink-60);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 18px;
 }
 
@@ -685,7 +688,8 @@
   margin-top: 8px;
   color: var(--csp-ink);
   font-size: 23px;
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   letter-spacing: -0.025em;
 }
@@ -1327,7 +1331,7 @@
 }
 
 /* A tile inside a tile turns white so it still reads as a separate piece. */
-.csp-rs-prose:not(#_) :is(.cs-research-item, .cs-research-lane, .cs-research-avatar, .cs-research-competitor, .cs-research-quote, .cs-adc-fold) :is(.cs-research-item, .cs-research-quote, .cs-research-tiles p, .cs-persona-pairs li, .cs-research-stats > div, .cs-research-table-wrap, .cs-brand-kit__swatch) {
+.csp-rs-prose:not(#_) :is(.cs-research-item, .cs-research-lane, .cs-research-avatar, .cs-research-competitor, .cs-research-quote, .cs-adc-fold) :is(.cs-research-item, .cs-research-quote, .cs-research-tiles p, .cs-persona-pairs li, .cs-research-table-wrap, .cs-brand-kit__swatch) {
   background: var(--csp-raised);
 }
 
@@ -1786,7 +1790,8 @@
 .csp-rs-prose:not(#_) .cs-research-stats > div {
   padding: 12px 14px 14px;
   border-radius: 14px;
-  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
+  /* The hairline ring of the Insights scorecards, with a soft shadow under it. */
+  box-shadow: 0 0 0 1px rgba(38, 33, 28, 0.06), 0 1px 2px rgba(38, 33, 28, 0.07), 0 4px 10px -4px rgba(38, 33, 28, 0.1);
 }
 
 .csp-rs-prose:not(#_) .cs-research-stats dt {
@@ -2448,6 +2453,148 @@
   padding-top: 4px;
 }
 
+/* Ad comment themes: a numbered, bordered box each, so one theme ends before
+   the next starts. Its title sits on a tinted band; each quoted comment is a
+   full-width ruled line (platform logo, comment, link out); the possible
+   answer is the box's tinted foot. */
+.csp-rs-prose:not(#_) .csp-rs-fold > .cs-adc-fold__body:has(> .cs-adc-themes) {
+  padding: 0 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-themes {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 18px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme {
+  overflow: hidden;
+  border: 1px solid rgba(var(--csp-ink-rgb), 0.1);
+  border-radius: 14px;
+  background: var(--csp-surface);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 10px;
+  padding: 12px 16px;
+  background: var(--csp-wash);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__num {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--csp-accent);
+  background: var(--csp-accent-soft);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__head h5 {
+  min-width: 0;
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__head .cs-research-tags {
+  flex-shrink: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__quotes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__quotes > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__platform {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__quotes blockquote {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  color: var(--csp-ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__link {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: -3px -6px -3px 0;
+  border-radius: 8px;
+  color: var(--csp-ink-45);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__link:hover {
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__link svg {
+  width: 15px;
+  height: 15px;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__answer {
+  display: grid;
+  gap: 5px;
+  padding: 13px 16px 14px;
+  color: #33264f;
+  background: var(--csp-accent-soft);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__answer > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--csp-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__answer > span svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__answer p {
+  margin: 0;
+}
+
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
 @media (max-width: 980px) {
   .csp-rs-personas,
@@ -2510,4 +2657,178 @@
     padding-right: 14px;
     padding-left: 14px;
   }
+}
+
+/* ── Run note and suggested personas (both looks) ─────────────────────────── */
+/* The time note sits right under the Run Research button, flush right. */
+.cs-rs-run {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.cs-rs-run__note {
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* One card for every audience research saw signs of. It is as tall as the
+   persona cards in its row and scrolls inside when the list is longer. */
+.cs-rs-suggested {
+  min-height: 0;
+}
+
+.cs-rs-suggested .csp-rs-persona__body {
+  min-height: 0;
+}
+
+.cs-rs-suggested .csp-rs-persona__summary {
+  flex: none;
+}
+
+/* A shadcn scroll area fills what is left of the card; the list scrolls in it. */
+.cs-rs-suggested__scroll {
+  flex: 1 1 0;
+  min-height: 150px;
+}
+
+.cs-rs-suggested__list {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+  padding: 0 10px 0 0;
+  list-style: none;
+}
+
+.cs-rs-suggested__list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--csp-wash, #f7f4ef);
+}
+
+.cs-rs-suggested__text {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cs-rs-suggested__text strong {
+  color: var(--csp-ink, #30150a);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.cs-rs-suggested__text p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--csp-ink-70, #6b5a52);
+  font-size: 12.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.cs-rs-suggested__list > li > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cs-rs-suggested__source {
+  color: #8a746c;
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+/* Classic look: a dashed card in the persona grid, stretched to its row. */
+.cs-rs-suggested.is-classic {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 12px;
+  padding: 18px;
+  border: 1.5px dashed rgba(108, 52, 3, 0.34);
+  border-radius: 28px;
+  background: #fff;
+}
+
+.cs-rs-suggested.is-classic h3 {
+  color: #30150a;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.cs-rs-suggested.is-classic header p {
+  margin-top: 4px;
+  color: #8a746c;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Reddit findings use the Ad comments theme boxes, outside a fold: no fold
+   padding, and a wide block lays its boxes out in two columns. */
+.csp-rs-prose:not(#_) .cs-adc-themes.is-inline {
+  align-items: start;
+  padding: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-themes.is-inline.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .csp-rs-prose:not(#_) .cs-adc-themes.is-inline.is-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The summary line that opens a section: a beige box, smaller quiet type. */
+.csp-rs-prose:not(#_) .cs-research-lead {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--csp-box-bg, #f7f5ef);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line, rgba(38, 33, 28, 0.07));
+}
+
+.csp-rs-prose:not(#_) .cs-research-lead p {
+  color: var(--csp-ink-70);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+}
+
+/* Theme boxes used outside Ad comments: a paragraph under the title, and a
+   quiet note under a quoted line. */
+.csp-rs-prose:not(#_) .cs-adc-theme__body {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.08);
+  color: var(--csp-ink-70);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__body p {
+  margin: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__line {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.csp-rs-prose:not(#_) .cs-adc-theme__line small {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 1.45;
 }

@@ -21,6 +21,49 @@
   font-family: var(--csp-font-head);
 }
 
+/* A row that opens a popup but has nothing to open (an angle with no saved reasoning) is plain text. */
+.csp-insights .csp-item.is-link > .csp-item__head:disabled {
+  color: inherit;
+  background: transparent;
+  cursor: default;
+}
+
+/* Angles, formats and visual styles: the rows sit two across inside the one card. */
+.csp-insights .csp-list.is-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.csp-insights .csp-list.is-grid > .csp-item {
+  border-top: 0;
+}
+
+.csp-insights .csp-list.is-grid > .csp-item:nth-child(n + 3) {
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-insights .csp-list.is-grid > .csp-item:nth-child(even) {
+  border-left: 1px solid var(--csp-line);
+}
+
+.csp-insights .csp-list.is-grid > .csp-item > .csp-item__head {
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .csp-insights .csp-list.is-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-insights .csp-list.is-grid > .csp-item:nth-child(n + 2) {
+    border-top: 1px solid var(--csp-line);
+  }
+
+  .csp-insights .csp-list.is-grid > .csp-item:nth-child(even) {
+    border-left: 0;
+  }
+}
+
 /* Share of spend reads as green. */
 .csp-insights .csp-meter > i {
   background: var(--csp-good);
@@ -497,4 +540,78 @@
   .csp-adtiles.is-two {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ── Top performers: trending ring, creative read pills, Card details menu ── */
+.csp-section .cs-top-card.is-trending {
+  box-shadow: 0 0 0 2px #f97316;
+}
+
+.csp-section .cs-top-card.is-trending.is-clickable:hover {
+  box-shadow: 0 0 0 2px #f97316, 0 6px 16px rgba(var(--csp-shadow-rgb), 0.1);
+}
+
+.cs-top-card__reads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cs-top-card__reads .csp-tag {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-top-card__reads .csp-tag b {
+  margin-right: 4px;
+  color: var(--csp-ink-60);
+  font-weight: 500;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-top-fields {
+  justify-content: flex-start;
+}
+
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-top-fields > svg:first-child {
+  color: var(--csp-ink-60);
+}
+
+.csp-top-fields__menu .csp-top-fields__group {
+  padding: 8px 8px 4px;
+  color: var(--csp-ink-60, #6b6b6b);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Week-over-week spend change beside a card's Spend figure. */
+.csp-section .cs-top-card__headline .cs-top-card__week {
+  display: flex;
+  width: fit-content;
+  margin: 0;
+  padding: 0 6px 0 4px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* The Overview's strategy map, copied to the top of Insights to try it here.
+   Its toolbar scrolls with it: the page's section nav is the one sticky row. */
+.csp-insights .csp-ov-map.is-embedded > .csp-toolbar {
+  position: static;
+  margin-top: 0;
+  padding-top: 0;
+  background: transparent;
+}
+
+.csp-insights .csp-ov-map.is-embedded > .csp-toolbar::after {
+  display: none;
+}
+
+.csp-insights .csp-ov-map.is-embedded > .csp-sections {
+  margin-top: 20px;
 }

@@ -51,7 +51,7 @@ const NAV = [
   { key: "summary", label: "Summary", icon: LayoutDashboard, group: "Workspace" },
   { key: "products", label: "Products", icon: Box, group: "Workspace" },
   { key: "intelligence", label: "Insights", icon: Zap, group: "Analyse" },
-  { key: "monthly", label: "Overview", icon: CalendarRange, group: "Analyse" },
+  { key: "monthly", label: "Monthly Review", icon: CalendarRange, group: "Analyse" },
   { key: "research", label: "Research", icon: SearchCheck, group: "Analyse" },
   // Other brands' ads and the user's own references (the tab key stays "inspiration").
   { key: "inspiration", label: "Competitors", icon: Binoculars, group: "Analyse" },
@@ -82,11 +82,11 @@ const DESCRIPTIONS = {
   products: "Create and manage products for the selected account.",
   intelligence: "What's working in your Meta ads: each top-spending ad is broken down (hook, angle, persona), then reviewed together for patterns. Refreshes every Monday, or click Run Analysis.",
   monthly: "An overview of the angles, hooks and formats your top ads cover, so the empty gaps are easy to spot.",
-  research: "Who buys this product and why: personas, a brand deep dive, the words customers use, what competitors run, and what people say under your ads. Briefs and weekly ideas are built on it.",
+  research: "Who buys this product and why: personas, a brand deep dive, what competitors run, and what people are saying about your brand.",
   library: "Generate draft hooks, headlines, and primary text from personas and analyzed ads.",
   generate: "Generate static image ads, video scripts, and creative briefs from brand/product context.",
   inspiration: "Track other brands' ads and upload your own references. Their top ads are analyzed and feed research and weekly strategy.",
-  weekly: "New ad concepts for this account, built from your latest ad results and research. A fresh set lands every Monday. Approve the ones you like to turn them into briefs.",
+  weekly: "New ad concepts for this account, built from your latest ad results and research. A fresh set lands every Monday.",
 };
 
 /** shadcn tooltip to the right of an icon-only sidebar control; plain child otherwise. */
@@ -367,7 +367,9 @@ export default function CreativeStrategyLayout() {
   useEffect(() => {
     if (!userId || restoredUser !== userId || !brandsLoaded || brandsLoading) return;
     setProductError(null);
-    if (previousBrand.current !== selectedBrandId) setSelectedProductId(null);
+    // A new account: its only product (when it has one) is selected at once, so tabs start
+    // loading it instead of showing "No product selected" until the product list arrives.
+    if (previousBrand.current !== selectedBrandId) setSelectedProductId(brands.find((brand) => brand.id === selectedBrandId)?.soleProductId || null);
     previousBrand.current = selectedBrandId;
     setProducts([]);
     if (selectedBrandId && brands.some((brand) => brand.id === selectedBrandId)) loadProducts(selectedBrandId);

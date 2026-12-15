@@ -214,8 +214,10 @@ export default function GenerateView({ ctx }) {
   const [visualSelection, setVisualSelection] = useState(null);
   // Paper: "What each image is built from" opens on demand.
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  // Paper: the shape of the run just started ({ count, ratios }), for its placeholder tiles.
+  // Paper: the shape of the run just started ({ count, ratios }), for its placeholder tiles
+  // while the server is still answering; `launchedShapes` keeps it per job id after that.
   const [pendingRun, setPendingRun] = useState(null);
+  const launchedShapes = useRef({});
 
   const [formatSlug, setFormatSlug] = useState("");
   const [creativityMode, setCreativityMode] = useState("inspired");
@@ -289,12 +291,13 @@ export default function GenerateView({ ctx }) {
     [formats, formatSlug],
   );
 
-  const { job, start } = useJobRunner({
+  // Only for `starting` and `launch`. Progress, placeholders and refreshes follow
+  // every image job for this product (generateJobs below), not just the newest.
+  const { starting: generateStarting, launch: launchGenerate } = useJobRunner({
     kind: "generate_ad",
     productId: selectedProductId,
     enabled: Boolean(selectedProductId),
     restoreFinished: false,
-    onComplete: () => loadLatest(selectedProductId),
   });
 
   const handleVisualChange = useCallback((selection) => {
@@ -314,24 +317,30 @@ export default function GenerateView({ ctx }) {
       for (const field of selectedFormat?.requiresUserInput || []) {
         if (userInputs[field.key] != null && userInputs[field.key] !== "") cleanedInputs[field.key] = userInputs[field.key];
       }
-      const { jobId } = await creativeApi.runGenerate({
-        productId: selectedProductId,
-        aiSelections: models.forRun(RUN_OPERATIONS.statics),
-        generationMode,
-        brandExampleAdIds: visualSelection?.brandExampleAdIds,
-        productAssetIds: visualSelection?.productAssetIds,
-        conceptReferenceIds: visualSelection?.conceptReferenceIds,
-        formatSlug: generationMode === "manual" ? formatSlug || undefined : undefined,
-        creativityMode,
-        productionStyle,
-        aspectRatio: aspectRatio.split("+")[0] || undefined,
-        includePortrait: aspectRatio.includes("+"),
-        variationCount,
-        userInputs: generationMode === "manual" && Object.keys(cleanedInputs).length ? cleanedInputs : undefined,
+      // The tiles take their shape from the click, not from the server reply.
+      const shape = { count: variationCount, ratios: aspectRatio ? aspectRatio.split("+") : [null] };
+      setPendingRun(shape);
+      const jobId = await launchGenerate(async () => {
+        const id = (await creativeApi.runGenerate({
+          productId: selectedProductId,
+          aiSelections: models.forRun(RUN_OPERATIONS.statics),
+          generationMode,
+          brandExampleAdIds: visualSelection?.brandExampleAdIds,
+          productAssetIds: visualSelection?.productAssetIds,
+          conceptReferenceIds: visualSelection?.conceptReferenceIds,
+          formatSlug: generationMode === "manual" ? formatSlug || undefined : undefined,
+          creativityMode,
+          productionStyle,
+          aspectRatio: aspectRatio.split("+")[0] || undefined,
+          includePortrait: aspectRatio.includes("+"),
+          variationCount,
+          userInputs: generationMode === "manual" && Object.keys(cleanedInputs).length ? cleanedInputs : undefined,
+        })).jobId;
+        // Known before the job is tracked, so its first render already has the right tiles.
+        if (id) launchedShapes.current[id] = shape;
+        return id;
       });
-      start(jobId);
-      setPendingRun({ count: variationCount, ratios: aspectRatio ? aspectRatio.split("+") : [null] });
-      models.reset(RUN_OPERATIONS.statics);
+      if (jobId) models.reset(RUN_OPERATIONS.statics);
     } catch (error) {
       setErr(error.message);
     }
@@ -390,6 +399,33 @@ export default function GenerateView({ ctx }) {
       return true;
     } catch (error) { setErr(error.message); return false; }
   };
+
+  // Every image job for this product, wherever it was started (this tab, Weekly,
+  // a competitor or top ad). Several can run at once.
+  const generateJobs = useMemo(() => Object.values(allJobs).filter((item) => (item.type || item.meta?.kind) === "generate_ad" && item.meta?.productId === selectedProductId), [allJobs, selectedProductId]);
+  const activeGenerateJobs = useMemo(() => generateJobs.filter(isActive), [generateJobs]);
+
+  // New images land in the grid as each variation finishes, and once more when
+  // a job ends, for every job seen running here. A job that finished while this
+  // tab was closed is already in the first page load.
+  const seenGenerate = useRef(new Map()); // job id → variations done when last seen
+  useEffect(() => {
+    let changed = false;
+    for (const item of generateJobs) {
+      const done = Number(item.progress?.done) || 0;
+      const seen = seenGenerate.current.get(item.id);
+      if (isActive(item)) {
+        if (seen === undefined) seenGenerate.current.set(item.id, done);
+        else if (done > seen) { seenGenerate.current.set(item.id, done); changed = true; }
+      } else if (seen !== undefined && seen !== "finished") {
+        seenGenerate.current.set(item.id, "finished");
+        changed = true;
+      }
+    }
+    if (changed) loadLatest(selectedProductId);
+    // Runs when a job's progress or state changes; loadLatest reads the latest render's items.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [generateJobs]);
 
   // When an edit finishes, reload just that ad and show its newest version.
   const watchedEdits = useRef(new Set());
@@ -500,11 +536,25 @@ export default function GenerateView({ ctx }) {
   const staticPath = visualSelection?.conceptReferenceIds?.length ? "concept"
     : generationMode === "strategist" || (formatSlug && hasFilledInputs) ? "template" : "reference";
   const imageItems = items;
-  const generationActive = job && (job.status == null || job.status === "queued" || job.status === "running");
-  // A run started elsewhere (a brief, Weekly, a competitor ad) has no known shape: square
-  // tiles, as many as the job reports (one until it says).
-  useEffect(() => { if (!generationActive) setPendingRun(null); }, [generationActive]);
-  const pendingTiles = generationActive ? Array.from({ length: pendingRun?.count || Number(job?.progress?.total) || 1 }, () => pendingRun?.ratios || [null]) : null;
+  // On from the click (generateStarting), so the button and tiles change before the server answers.
+  const generationActive = generateStarting || activeGenerateJobs.length > 0;
+  useEffect(() => { if (!generateStarting) setPendingRun(null); }, [generateStarting]);
+  // One tile (or pair) per variation still to come, across every running job.
+  // A run started here keeps the shape of its click; one started elsewhere
+  // (Weekly, a competitor or top ad) uses the plan the server reports.
+  const tilesFor = (item) => {
+    const shape = launchedShapes.current[item.id];
+    const plan = item.plan || {};
+    // The server caps a run at 8 variations (generate-ad-job.ts MAX_VARIATIONS).
+    const count = Math.min(8, shape?.count || Number(plan.variationCount) || Number(item.progress?.total) || 1);
+    const ratios = shape?.ratios
+      || (plan.includePortrait && (plan.aspectRatio === "1:1" || plan.aspectRatio === "4:5") ? [plan.aspectRatio, "9:16"] : [plan.aspectRatio || null]);
+    const left = Math.max(0, count - (Number(item.progress?.done) || 0));
+    return Array.from({ length: left }, () => ratios);
+  };
+  const pendingTiles = generationActive
+    ? [...(generateStarting && pendingRun ? Array.from({ length: pendingRun.count }, () => pendingRun.ratios) : []), ...activeGenerateJobs.flatMap(tilesFor)]
+    : null;
 
   // The Statics / Briefs switcher sits at the top of each workspace's sidebar.
   const modeSwitcher = paper ? (
@@ -540,7 +590,8 @@ export default function GenerateView({ ctx }) {
   const conceptWarning = visualSelection?.conceptReferenceIds.length > variationCount && <Hint classic="text-xs text-amber-800" tone="warn" loose>Increase variations to use all selected concept references.</Hint>;
   const generateButton = (
     <button type="button" onClick={runStatics} disabled={bulkBusy || !selectedProductId || !visualSelection?.ready || visualSelection.productId !== selectedProductId || generationActive || visualSelection.conceptReferenceIds.length > variationCount} className={paper ? "cs-primary-button" : "cs-primary-button w-full"}>
-      Generate Ads
+      {paper && generationActive && <Loader2 className="h-4 w-4 animate-spin" />}
+      {paper && generationActive ? "Generating…" : "Generate Ads"}
     </button>
   );
   const visualPicker = <VisualInspiration key={selectedProductId || "none"} productId={selectedProductId} clientId={ctx.selectedBrandId} onChange={handleVisualChange} />;
@@ -608,7 +659,7 @@ export default function GenerateView({ ctx }) {
   const staticResults = !selectedProductId ? (
     <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a brand and product above to configure and generate static ads." />
   ) : formatsLoading || (generatedLoading && imageItems.length === 0) ? (
-    <GenerateLoading label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
+    <GenerateLoading skeleton="images" label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
   ) : generationActive && imageItems.length === 0 && !paper ? (
     <GenerateLoading label="Generating static variations…" />
   ) : imageItems.length === 0 && !generationActive ? (
@@ -950,7 +1001,7 @@ function BriefPanel({ productId, clientId, highlight = null }) {
       {!productId ? (
         <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a product above before generating briefs." />
       ) : history.loading && batches.length === 0 ? (
-        <GenerateLoading label="Loading saved briefs…" />
+        <GenerateLoading skeleton="briefs" label="Loading saved briefs…" />
       ) : busy && batches.length === 0 ? (
         <GenerateLoading label="Writing… it will appear here when it's done." />
       ) : batches.length === 0 ? (
@@ -1027,8 +1078,35 @@ function WorkspaceEmpty({ icon: Icon, title, hint }) {
   );
 }
 
-function GenerateLoading({ label }) {
+// `skeleton` (paper): placeholder image tiles or brief cards instead of a spinner, for page load and product switch.
+function GenerateLoading({ label, skeleton = null }) {
   const paper = usePaperLook();
+  if (paper && skeleton === "images") {
+    return (
+      <div className="csp-gn-days" role="status" aria-busy="true" aria-label={label}>
+        <section>
+          <h3 className="csp-gn-day"><span className="csp-skel" style={{ width: 120, height: 16 }} /></h3>
+          <div className="csp-gn-gallery">
+            {Array.from({ length: 8 }).map((_, index) => <div key={index}><span className="csp-skel csp-gn-skel-shot" /></div>)}
+          </div>
+        </section>
+      </div>
+    );
+  }
+  if (paper && skeleton === "briefs") {
+    return (
+      <div className="csp-gn-skel-briefs" role="status" aria-busy="true" aria-label={label}>
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="csp-card csp-gn-skel-brief" aria-hidden="true">
+            <span className="csp-skel" style={{ width: "38%", height: 18 }} />
+            <span className="csp-skel" style={{ width: "100%", height: 12 }} />
+            <span className="csp-skel" style={{ width: "92%", height: 12 }} />
+            <span className="csp-skel" style={{ width: "64%", height: 12 }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (paper) return <div className="csp-loading csp-gn-blank" role="status"><Loader2 className="animate-spin" /><span>{label}</span></div>;
   return (
     <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 text-sm text-neutral-500">
@@ -1872,7 +1950,7 @@ OptHelp.propTypes = { text: PropTypes.string.isRequired };
 ModelsOpt.propTypes = { models: PropTypes.object.isRequired, operations: PropTypes.arrayOf(PropTypes.string).isRequired, children: PropTypes.node.isRequired };
 Hint.propTypes = { classic: PropTypes.string, tone: PropTypes.string, loose: PropTypes.bool, children: PropTypes.node };
 WorkspaceEmpty.propTypes = { icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, hint: PropTypes.string.isRequired };
-GenerateLoading.propTypes = { label: PropTypes.string.isRequired };
+GenerateLoading.propTypes = { label: PropTypes.string.isRequired, skeleton: PropTypes.oneOf(["images", "briefs"]) };
 GeneratingNotice.propTypes = { label: PropTypes.string.isRequired };
 SidebarSelect.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, options: PropTypes.array.isRequired, compact: PropTypes.bool, help: PropTypes.string };
 SidebarNumber.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.number.isRequired, min: PropTypes.number.isRequired, max: PropTypes.number.isRequired, onChange: PropTypes.func.isRequired, compact: PropTypes.bool, help: PropTypes.string };

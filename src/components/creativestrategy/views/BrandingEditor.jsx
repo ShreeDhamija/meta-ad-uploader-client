@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { creativeApi } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
-import RunModelControls from "../RunModelControls";
-import { useRunModels } from "../useRunModels";
-import { RUN_OPERATIONS } from "../run-model-operations";
 import { useJobRunner } from "../JobsContext";
 import TextareaAutosize from "react-textarea-autosize";
 import { CsScrollArea, ViewLoading, ErrorBanner, EmptyState } from "../ui";
@@ -76,10 +73,12 @@ GuideArea.propTypes = { rows: PropTypes.number, maxHeight: PropTypes.number, cla
 
 const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
+/** The product's images and a reload, for sections rendered inside BrandingEditor (paper look). */
+export const ProductAssetsContext = createContext(null);
+
 // `children` (paper look) sit between the guidelines and the image library.
 // `onGuidelines` hears the saved source notes, for the note under the product link.
 export default function BrandingEditor({ clientId, productId, productName, setUnsavedChanges, onGuidelines, children }) {
-  const models = useRunModels(productId);
   const [g, setG] = useState(EMPTY);
   const [loadedGuidelines, setLoadedGuidelines] = useState(EMPTY);
   const [refreshPending, setRefreshPending] = useState(false);
@@ -104,6 +103,9 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
     try { const r = await creativeApi.getAssets(productId); setAssets(r.assets || []); } catch { /* non-fatal */ }
   }, [productId]);
   useEffect(() => { loadAssets(); }, [loadAssets]);
+  // Shared with `children` (the Packaging section's pack photos), so an upload
+  // there shows in the library below and the other way round.
+  const assetsContext = useMemo(() => ({ productId, assets, loadAssets }), [productId, assets, loadAssets]);
 
   const load = useCallback(async () => {
     if (!clientId) { setG(EMPTY); setLoadedGuidelines(EMPTY); setLoading(false); return; }
@@ -354,8 +356,8 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
             </>
           )}
         </PaperSection>
-        {children}
-        <ProductImageLibrary productId={productId} productName={productName} models={models} assets={assets} loadAssets={loadAssets} />
+        <ProductAssetsContext.Provider value={assetsContext}>{children}</ProductAssetsContext.Provider>
+        <ProductImageLibrary productId={productId} productName={productName} assets={assets} loadAssets={loadAssets} />
         {saveBar}
       </>
     );
@@ -378,7 +380,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
         <ErrorBanner message={err} />
       </section>
 
-      <ProductImageLibrary productId={productId} productName={productName} models={models} assets={assets} loadAssets={loadAssets} />
+      <ProductImageLibrary productId={productId} productName={productName} assets={assets} loadAssets={loadAssets} />
 
       {saveBar}
     </div>
@@ -391,14 +393,14 @@ BrandingEditor.propTypes = { clientId: PropTypes.string, productId: PropTypes.st
 const ADD_MODES = [
   { key: "page", label: "From a webpage", icon: Globe },
   { key: "upload", label: "Upload", icon: Upload },
-  { key: "url", label: "Image URL", icon: Link },
 ];
 
-function ProductImageLibrary({ productId, productName, models, assets, loadAssets }) {
+// Images are added by upload or by picking from a scanned webpage. (Pasting an
+// image link and the AI auto-import were removed from this screen.)
+function ProductImageLibrary({ productId, productName, assets, loadAssets }) {
   const [filter, setFilter] = useState("all");
   const [mode, setMode] = useState("page");
   const [assetType, setAssetType] = useState("hero_product");
-  const [imageUrl, setImageUrl] = useState("");
   const [pageUrl, setPageUrl] = useState("");
   const [candidates, setCandidates] = useState([]);
   const [picked, setPicked] = useState(() => new Set());
@@ -434,23 +436,11 @@ function ProductImageLibrary({ productId, productName, models, assets, loadAsset
       setNotice(`Added as ${assetLabel(assetType).toLowerCase()}.`);
     });
   };
-  const addUrl = () => imageUrl.trim() && run("url", async () => {
-    await creativeApi.addAsset(productId, { assetUrl: imageUrl.trim(), assetType });
-    setImageUrl("");
-    await loadAssets();
-    setNotice(`Added as ${assetLabel(assetType).toLowerCase()}.`);
-  });
   const scan = () => pageUrl.trim() && run("scan", async () => {
     setCandidates([]); setPicked(new Set());
     const r = await creativeApi.scrapeAssets(productId, pageUrl.trim());
     setCandidates(r.images || []);
     if (!(r.images || []).length) setNotice("No usable images found on that page.");
-  });
-  const autoImport = () => run("import", async () => {
-    const r = await creativeApi.importBrandAssets(productId, pageUrl.trim() || undefined, models.forRun(RUN_OPERATIONS.assets));
-    models.reset(RUN_OPERATIONS.assets);
-    setNotice(r.message || `Imported ${r.imported} · skipped ${r.skipped} of ${r.total_candidates} images found.`);
-    await loadAssets();
   });
   const saveScraped = () => picked.size && run("save", async () => {
     await creativeApi.saveScrapedAssets(productId, [...picked], assetType);
@@ -502,12 +492,6 @@ function ProductImageLibrary({ productId, productName, models, assets, loadAsset
       {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" />}Save {picked.size || ""} selected
     </button>
   );
-  const autoImportButton = (
-    <button type="button" onClick={autoImport} disabled={Boolean(busy)} className="cs-primary-button !h-10 !min-h-10 !rounded-[14px] !px-4 !text-[13px]">
-      {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{busy === "import" ? "Importing…" : "Auto-import"}
-    </button>
-  );
-  const importModels = <RunModelControls models={models} operations={RUN_OPERATIONS.assets} title="Model for the next auto-import" disabled={busy === "import"} />;
 
   // Paper look: an "add images" card, then the library as tiles on the canvas.
   if (paper) {
@@ -541,21 +525,11 @@ function ProductImageLibrary({ productId, productName, models, assets, loadAsset
                 </label>
               )}
 
-              {mode === "url" && (
-                <form className="csp-pr-inlineform" onSubmit={(e) => { e.preventDefault(); addUrl(); }}>
-                  <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…/product.jpg" aria-label="Image URL" className="csp-input" />
-                  <button type="submit" disabled={!imageUrl.trim() || Boolean(busy)} className="csp-btn is-outline">
-                    {busy === "url" ? <Loader2 className="animate-spin" /> : <Plus />}Add image
-                  </button>
-                </form>
-              )}
-
               {mode === "page" && (
                 <>
                   <label className="csp-field">
                     <span className="csp-label">Page to read</span>
                     <input value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} placeholder="https://your-store.com/product" className="csp-input" />
-                    <span className="csp-hint">Leave blank to use the product URL for auto-import.</span>
                   </label>
                   <div className="csp-pr-choices">
                     <div className="csp-pr-choice">
@@ -564,12 +538,7 @@ function ProductImageLibrary({ productId, productName, models, assets, loadAsset
                         {busy === "scan" ? <Loader2 className="animate-spin" /> : <ScanSearch />}{busy === "scan" ? "Scanning…" : "Review images"}
                       </button>
                     </div>
-                    <div className="csp-pr-choice">
-                      <div><strong>Auto-import</strong><p>AI picks up to 8 useful images and tags each one. Review the result below.</p></div>
-                      {autoImportButton}
-                    </div>
                   </div>
-                  <div className="csp-pr-models">{importModels}</div>
                 </>
               )}
 
@@ -645,31 +614,17 @@ function ProductImageLibrary({ productId, productName, models, assets, loadAsset
               </label>
             )}
 
-            {mode === "url" && (
-              <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); addUrl(); }}>
-                <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…/product.jpg" className="cs-brand-input flex-1" />
-                <button type="submit" disabled={!imageUrl.trim() || Boolean(busy)} className="cs-brand-secondary">
-                  {busy === "url" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}Add image
-                </button>
-              </form>
-            )}
-
             {mode === "page" && (
               <div className="grid gap-3">
-                <input value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} placeholder="Page URL (leave blank to use the product URL for auto-import)" className="cs-brand-input" />
-                <div className="grid gap-3 md:grid-cols-2">
+                <input value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} placeholder="Page URL, e.g. https://your-store.com/product" className="cs-brand-input" />
+                <div className="grid gap-3">
                   <div className="cs-brand-option">
                     <div><strong>Review images</strong><p>Scan the page and pick which images to keep, then tag them yourself.</p></div>
                     <button type="button" onClick={scan} disabled={!pageUrl.trim() || Boolean(busy)} className="cs-brand-secondary">
                       {busy === "scan" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanSearch className="h-4 w-4" />}{busy === "scan" ? "Scanning…" : "Review images"}
                     </button>
                   </div>
-                  <div className="cs-brand-option">
-                    <div><strong>Auto-import</strong><p>AI picks up to 8 useful images and tags each one. Review the result below.</p></div>
-                    {autoImportButton}
-                  </div>
                 </div>
-                {importModels}
               </div>
             )}
 
@@ -715,7 +670,7 @@ function ProductImageLibrary({ productId, productName, models, assets, loadAsset
     </section>
   );
 }
-ProductImageLibrary.propTypes = { productId: PropTypes.string, productName: PropTypes.string, models: PropTypes.object.isRequired, assets: PropTypes.array.isRequired, loadAssets: PropTypes.func.isRequired };
+ProductImageLibrary.propTypes = { productId: PropTypes.string, productName: PropTypes.string, assets: PropTypes.array.isRequired, loadAssets: PropTypes.func.isRequired };
 
 // ── Guideline building blocks ────────────────────────────────────────────────
 
@@ -1005,7 +960,8 @@ async function drawSpecimen(file) {
   }
 }
 
-function BrandFontUpload({ clientId, font, onChange }) {
+// Also on the Add Product popup's photos screen (ProductVisualsFields).
+export function BrandFontUpload({ clientId, font, onChange }) {
   const paper = usePaperLook();
   const [licensed, setLicensed] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -14,8 +14,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ArrowLeft, ArrowRight, Check, History, Inbox, ScanSearch, Sparkles } from "./icons";
 import FacebookReauthDialog from "@/components/FacebookReauthDialog";
 import { cn } from "@/lib/utils";
-import AddProductForm from "./AddProductForm";
-import { ViewLoading } from "./ui";
+import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "./AddProductForm";
+import { CsScrollArea, ViewLoading } from "./ui";
 import { usePaperLook } from "./theme";
 import "./paper/onboarding.css";
 
@@ -70,7 +70,7 @@ function buildScreens(runTime) {
     {
       id: "stages",
       title: "What happens after you add a product",
-      intro: "It all runs on its own in about 10–15 minutes, and you can leave the page while it works. Here's what we generate for you:",
+      intro: "It all runs on its own in about 20 minutes, and you can leave the page while it works. Here's what we generate for you:",
       items: [
         { label: "Research", text: "Market analysis, customer personas, real reviews, Reddit and forum threads, and a look at your competitors.", tabs: ["research"] },
         { label: "Insights", text: "Your top Meta ads broken down one by one, then reviewed together as a strategy audit.", tabs: ["intelligence"] },
@@ -86,7 +86,7 @@ function buildScreens(runTime) {
         { text: "Your ads are analyzed again.", tabs: ["intelligence"] },
         { text: "Insights is refreshed.", tabs: ["intelligence"] },
         { text: "A new set of Weekly Ideas concepts is generated.", tabs: ["weekly"] },
-        { text: "Your Overview is rebuilt: each month's new concepts, the winners, and what the winners had in common.", tabs: ["monthly"] },
+        { text: "Your Monthly Review is rebuilt: each month's new concepts, the winners, and what the winners had in common.", tabs: ["monthly"] },
       ],
       footnote: "Research does not refresh on its own. Run it again when your product, positioning or reviews change.",
       image: null,
@@ -346,7 +346,9 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
           </div>
         </div>
 
-        <div className="cs-onboarding__body min-h-0 flex-1 overflow-y-auto px-8 py-6 max-md:px-5">
+        {/* The shadcn scroll area, capped to what the popup leaves between its top bar and footer. */}
+        <CsScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[calc(100dvh-200px)]">
+        <div className="cs-onboarding__body px-8 py-6 max-md:px-5">
           {screen.product ? (
             <div key={screen.id} className="cs-onboarding__swap mx-auto flex w-full max-w-[480px] flex-col md:min-h-[420px]">
               {created ? (
@@ -359,14 +361,15 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
                     ctx={productSetup}
                     initialBrandId={productSetup.selectedBrandId || null}
                     onCreated={setCreated}
-                    renderHeader={({ onSetupStep, brand }) => (
+                    renderHeader={({ stepKey, step, stepCount, brand }) => (
                       <div className="text-center">
+                        {stepCount > 1 && <p className="cs-onboarding__step mb-1">Part {step} of {stepCount}</p>}
                         <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
-                          {onSetupStep ? "One-time account setup" : screen.title}
+                          {stepKey === "product" ? screen.title : addProductStepText(stepKey, brand).title}
                         </h2>
                         <p className="cs-onboarding__intro mt-2 text-[15px] leading-relaxed text-neutral-600">
-                          {onSetupStep
-                            ? `We ask this once. It applies to every product in ${brand?.name || "this account"}, and you can change it any time with Edit account setup on the Products page.`
+                          {stepKey !== "product"
+                            ? addProductStepText(stepKey, brand).description
                             : "Pick the ad account it runs in and paste the product page. We'll build its research, insights and first concepts from it."}
                         </p>
                       </div>
@@ -427,6 +430,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
             </div>
           )}
         </div>
+        </CsScrollArea>
 
         {/* Navigation. On Add a product, creating it is the way forward. */}
         <div className="cs-onboarding__foot flex items-center justify-between gap-3 border-t border-[rgba(108,52,3,0.16)] px-8 py-5 max-md:px-5">
@@ -440,7 +444,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
           </button>
           {(!screen.product || created) && (
             <button ref={nextRef} type="button" onClick={goNext} className="cs-primary-button min-w-[140px]">
-              {screen.product ? "Go to the app" : isLast ? "Continue to app" : "Next"}
+              {screen.product ? "Finish" : isLast ? "Continue to app" : "Next"}
             </button>
           )}
         </div>
@@ -455,11 +459,9 @@ function SetupStarted({ created }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
       <span className="cs-onboarding__done flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-6 w-6" /></span>
-      <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)]">{created.name} is set up</h2>
+      <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)]">{setupDoneTitle(created)}</h2>
       <p className="cs-onboarding__intro max-w-sm text-sm text-neutral-500">
-        {created.started
-          ? "We're now reading the product page, analyzing your ads, running research, and writing your copy library and first weekly strategy. It all runs on its own and takes about 10–15 minutes, so you can leave this page."
-          : "The product was created, but its automatic setup couldn't start. Run each step from its tab when you're ready."}
+        {created.started ? SETUP_STARTED_TEXT : SETUP_NOT_STARTED_TEXT}
       </p>
       {created.started && (
         <div className="cs-setup-tracker-note text-left">

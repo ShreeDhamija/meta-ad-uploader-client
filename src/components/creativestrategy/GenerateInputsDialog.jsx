@@ -3,7 +3,9 @@
 // should know. Both are optional and go to the same places the Generate tab's
 // Persona and Direction fields do. The source ad stays the reference; the
 // persona decides who the new version speaks to, and the notes steer it.
-// Statics made from an ad skip this: they copy the ad's layout as before.
+// Statics from a tracked brand's ad ask too (`isStatic`): the notes steer the
+// copy and details, and change the layout only when they ask to. Statics from
+// your own ad skip this.
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Loader2, Sparkles, X } from "./icons";
@@ -17,7 +19,7 @@ const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").
 /**
  * `request` opens the popup: { title, sourcePersona? }. `sourcePersona` is the
  * persona saved on the source ad (your own ads only); it is preselected when
- * it is one of the product's personas. onConfirm gets { persona, notes }, each
+ * it is one of the product's personas; `isStatic` words it for a static ad. onConfirm gets { persona, notes }, each
  * undefined when left empty.
  */
 export default function GenerateInputsDialog({ request, productId, onClose, onConfirm }) {
@@ -29,6 +31,7 @@ export default function GenerateInputsDialog({ request, productId, onClose, onCo
   const [notes, setNotes] = useState("");
   const open = Boolean(request);
   const sourcePersona = request?.sourcePersona || "";
+  const isStatic = Boolean(request?.isStatic);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -61,7 +64,7 @@ export default function GenerateInputsDialog({ request, productId, onClose, onCo
           <header className={paper ? "csp-gn-ask__head" : "cs-comp-addmodal__head"}>
             <div className="min-w-0">
               <DialogPrimitive.Title className={paper ? undefined : "cs-ad-drawer__title"}>{request?.title || "Generate from this ad"}</DialogPrimitive.Title>
-              <p className={paper ? "csp-hint" : "cs-comp-note mt-1"}>Both are optional. The ad stays the reference either way.</p>
+              <p className={paper ? "csp-hint" : "cs-comp-note mt-1"}>{isStatic ? "Both are optional. The static keeps this ad's layout and concept, in your brand's style, unless your notes ask for a different layout." : "Both are optional. The ad stays the reference either way."}</p>
             </div>
             <DialogPrimitive.Close className={paper ? "csp-icon-btn" : "cs-ad-drawer__close"} aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
           </header>
@@ -79,14 +82,14 @@ export default function GenerateInputsDialog({ request, productId, onClose, onCo
               <span className={noteClass}>
                 {personas?.length === 0 ? "No personas yet for this product. Run Research to pick one here."
                   : fromAd ? "Taken from this ad. Pick another to test the same idea on someone else."
-                    : persona ? "The brief will be written for this persona only."
+                    : persona ? `The ${isStatic ? "static's copy" : "brief"} will be written for this persona only.`
                       : "Leave on Auto and the writer chooses from this product's personas."}
               </span>
             </label>
             <label className={paper ? "csp-field" : "cs-gen-inputs__field"}>
               <span className={paper ? "csp-label" : undefined}>Notes</span>
               <textarea autoFocus rows={4} maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} className={paper ? "csp-textarea" : "cs-generate-textarea w-full"}
-                placeholder="Anything the writer should know: what to keep, what to change, an offer to mention…" />
+                placeholder={isStatic ? "e.g. mention the bundle offer, show a woman in her 40s, keep the headline short" : "Anything the writer should know: what to keep, what to change, an offer to mention…"} />
             </label>
             <div className={paper ? "csp-dialog__actions" : "cs-gen-inputs__actions"}>
               <button type="button" className={paper ? "csp-btn is-quiet" : "cs-weekly-static-button"} onClick={onClose}>Cancel</button>
@@ -99,6 +102,6 @@ export default function GenerateInputsDialog({ request, productId, onClose, onCo
   );
 }
 GenerateInputsDialog.propTypes = {
-  request: PropTypes.shape({ title: PropTypes.string, sourcePersona: PropTypes.string }),
+  request: PropTypes.shape({ title: PropTypes.string, sourcePersona: PropTypes.string, isStatic: PropTypes.bool }),
   productId: PropTypes.string, onClose: PropTypes.func.isRequired, onConfirm: PropTypes.func.isRequired,
 };

@@ -266,3 +266,110 @@
     max-width: none;
   }
 }
+
+/* ── Generate popup (LibraryGenerateDialog): fields scroll, actions stay put ── */
+.cs-comp-addmodal.cs-lb-gen {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.cs-lb-gen__scroll {
+  max-height: calc(86vh - 190px);
+}
+
+/* Room on every side, so the scroll area doesn't clip the fields' shadows and rings. */
+.cs-lb-gen__form {
+  display: grid;
+  gap: 18px;
+  padding: 6px 14px 6px 6px;
+}
+
+/* Persona and awareness dropdowns: the full width of the popup, text cut with
+   an ellipsis, and the chevron kept clear of the right edge. */
+.cs-comp-addmodal.cs-lb-gen button.cs-lb-gen__pick {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 16px 0 15px;
+  text-align: left;
+}
+
+.cs-lb-gen__pick > span:first-child,
+.cs-lb-gen__pick-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-lb-gen__pick svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.55;
+}
+
+.cs-lb-gen__menu {
+  min-width: var(--radix-dropdown-menu-trigger-width);
+}
+
+.cs-lb-gen__menu .cs-comp-option {
+  gap: 10px;
+}
+
+.cs-lb-gen__actions {
+  padding-top: 2px;
+}
+
+/* "More like this" on a library card. */
+.cs-library-more {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border: 1px solid rgba(108, 52, 3, 0.25);
+  border-radius: 999px;
+  background: none;
+  color: #6c3403;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.cs-library-more:hover:not(:disabled) {
+  border-color: rgba(108, 52, 3, 0.45);
+  background: rgba(108, 52, 3, 0.05);
+}
+
+/* "More like this" sparkles (both looks): a yellow outline that fills on hover. */
+.cs-spark {
+  display: inline-flex;
+  color: #eab308;
+}
+
+.cs-spark svg,
+.csp-btn.is-outline .cs-spark svg {
+  width: 16px;
+  height: 16px;
+  color: #eab308;
+}
+
+.cs-spark .cs-spark__fill,
+.cs-more-btn:hover:not(:disabled) .cs-spark__line {
+  display: none;
+}
+
+.cs-more-btn:hover:not(:disabled) .cs-spark__fill {
+  display: block;
+}
+
+.cs-library-more:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

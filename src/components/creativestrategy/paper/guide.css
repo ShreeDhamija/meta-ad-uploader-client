@@ -1,0 +1,94 @@
+/* ── Guide button and popup (paper/Guide.jsx) ─────────────────────────────── */
+/* Borrows the dropdown-trigger look (csp-pick) but not its 150px minimum width
+   or its chevron-side padding: hugs "Guide" with the same space on both sides. */
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-guide-btn,
+.csp-scope button.csp-pick.csp-guide-btn {
+  min-width: 0;
+  justify-content: center;
+  padding: 0 15px;
+  cursor: pointer;
+}
+
+.csp-guide-btn > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.csp-guide-btn > span:first-child > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--csp-ink-60);
+}
+
+.csp-guide {
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.csp-guide__scroll {
+  max-height: min(70vh, 560px);
+}
+
+.csp-guide__body {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.csp-guide .csp-subhead {
+  margin: 0;
+  color: var(--csp-ink);
+  font-size: 14px;
+}
+
+.csp-guide__section {
+  margin: 6px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--csp-line, rgba(0, 0, 0, 0.08));
+  color: var(--csp-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.csp-guide p {
+  margin: 0;
+  color: var(--csp-ink);
+}
+
+.csp-guide dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.csp-guide dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--csp-ink);
+  font-weight: 700;
+}
+
+.csp-guide dt svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.csp-guide dt svg.is-good { color: var(--csp-good-ink); }
+.csp-guide dt svg.is-bad { color: var(--csp-bad-ink); }
+
+.csp-guide dd {
+  margin: 1px 0 0;
+  color: var(--csp-ink);
+}
+
+.csp-guide p.csp-guide__foot {
+  color: var(--csp-ink-60);
+  font-size: 12px;
+}

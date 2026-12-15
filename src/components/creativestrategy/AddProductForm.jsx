@@ -1,5 +1,10 @@
-// The "Add a new product" form: account, name, product URL, type, optional ad
-// filter, then (for an account's first product) the one-time account setup.
+// The "Add a new product" form, in up to three screens:
+//   1. account, name, product URL, type, optional ad filter and, for an
+//      account's first product, its brand type (plus the HIPAA switch when the
+//      type is one it can apply to);
+//   2. for an account's first product, the rest of the one-time account setup;
+//   3. for a physical product, optional packaging photos (or images reused from the
+//      account's other products), packaging description and headline font.
 // Creating the product starts its setup cascade in the job tracker.
 // Used by Products → Add New Product and by the onboarding's last screen.
 import { Button } from "@/components/ui/button";
@@ -16,19 +21,50 @@ import { toast } from "@/components/ui/toast";
 import { useJobs } from "./JobsContext";
 import ProductUrlField, { isValidProductUrl, normalizeProductUrl } from "./ProductUrlField";
 import { ErrorBanner } from "./ui";
-import { AccountSetupFields, useAccountSetupForm } from "./AccountSetup";
+import { AccountSetupFields, BrandTypeField, HIPAA_BRAND_TYPES, HipaaField, useAccountSetupForm } from "./AccountSetup";
 import { AdScopeFields, EMPTY_AD_SCOPE, adScopePayload } from "./AdScopeFields";
+import ProductVisualsFields, { EMPTY_VISUALS, hasVisuals, saveProductVisuals } from "./ProductVisualsFields";
 import { usePaperLook } from "./theme";
 import "./paper/products.css";
 
-const TYPES = ["physical", "saas", "info", "service"];
+// "info" and "service" were handled the same everywhere except one line of UGC
+// footage advice, so they are one choice now. Products saved as "info" still work.
+const TYPES = [
+  { value: "physical", label: "Physical product" },
+  { value: "saas", label: "Software or app" },
+  { value: "service", label: "Info/Service" },
+];
+const EMPTY_FORM = { name: "", url: "", productType: "physical" };
+
+// Shared by the two places that show this form (Products and the onboarding).
+/** Title and description for each screen. */
+export function addProductStepText(stepKey, brand) {
+  if (stepKey === "account") {
+    return {
+      title: "One-time account setup",
+      description: <>We ask this once. It applies to every product in {brand?.name || "this account"}, and you can change it any time with <strong>Edit account setup</strong> on the Products page.</>,
+    };
+  }
+  if (stepKey === "visuals") {
+    return {
+      title: <>Product photos and packaging <span className="cs-step-optional">(Optional)</span></>,
+      description: <span className="cs-step-small">You can add these later on the product page, but they give the best results for generating static ads.</span>,
+    };
+  }
+  return { title: "Add a new product", description: "Add the product details and we’ll use them to build its research, insights, and creative strategy." };
+}
+/** The last screen, once the product exists. */
+export const setupDoneTitle = (created) => (created?.started ? `${created.name} is being set up` : `${created?.name || "The product"} was added`);
+export const SETUP_STARTED_TEXT = "We're reading the product page, analyzing your ads, running research, and writing your copy library and first weekly strategy. It all runs on its own and can take about 20 minutes, so you can close this. We'll email you when it's done.";
+export const SETUP_NOT_STARTED_TEXT = "The product was created, but its automatic setup couldn't start. Run each step from its tab when you're ready.";
 
 /**
  * `ctx` needs: brands, brandsLoading, selectedBrandId, setSelectedBrandId,
  * setSelectedProductId, reloadBrands, reloadProducts, showSetupPopup, markSetupPopupSeen.
  * `lockedBrandId` creates in that account (no picker); otherwise the user picks one,
- * starting from `initialBrandId`. `renderHeader({ onSetupStep, step, needsAccountSetup, brand })`
- * draws the title above the form. `onCreated({ name, started, firstProduct })` runs once it exists.
+ * starting from `initialBrandId`. `renderHeader({ stepKey, step, stepCount, onSetupStep, needsAccountSetup, brand })`
+ * draws the title above the form; `stepKey` is "product", "account" or "visuals".
+ * `onCreated({ name, started, firstProduct })` runs once it exists.
  */
 export default function AddProductForm({ ctx, lockedBrandId = null, initialBrandId = null, renderHeader = null, onCreated }) {
   const { brands, brandsLoading, selectedBrandId } = ctx;
@@ -37,26 +73,35 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   const [accountQuery, setAccountQuery] = useState("");
   const createBrandId = lockedBrandId || formBrandId;
   const createBrand = brands.find((brand) => brand.id === createBrandId);
-  const [form, setForm] = useState({ name: "", url: "", productType: "physical" });
+  const [form, setForm] = useState(EMPTY_FORM);
   // Which of the account's ads belong to the new product (name phrases, minimum spend).
   const [adScope, setAdScope] = useState(EMPTY_AD_SCOPE);
-  // The first product of an account is added in two screens: the product, then the one-time account setup.
-  const [step, setStep] = useState(1);
+  // Packaging photos, reused images and packaging description: kept here until the product exists.
+  const [visuals, setVisuals] = useState(EMPTY_VISUALS);
+  const [stepIndex, setStepIndex] = useState(0);
   const [err, setErr] = useState(null);
   const [creating, setCreating] = useState(false);
   const { track } = useJobs();
   const urlValid = isValidProductUrl(form.url);
-  // Account setup (optimization goal, HIPAA, brand notes) is asked once, with
-  // the account's very first product. Every later product skips it; it is then
-  // changed from "Edit account setup".
+  // Account setup (brand type, optimization goal, HIPAA, brand notes) is asked
+  // once, with the account's very first product. Every later product skips it;
+  // it is then changed from "Edit account setup".
   const needsAccountSetup = Boolean(createBrand) && !createBrand.setupCompletedAt && !(Number(createBrand.productCount) > 0);
   const setupForm = useAccountSetupForm(createBrand, needsAccountSetup);
-  const onSetupStep = needsAccountSetup && step === 2;
+  // A health-type brand gets the HIPAA switch on the first screen, under its brand type; the setup screen then leaves it out.
+  const hipaaUpFront = needsAccountSetup && HIPAA_BRAND_TYPES.includes(setupForm.value.brandType);
+  const isPhysical = form.productType === "physical";
+  const steps = ["product", needsAccountSetup && "account", isPhysical && "visuals"].filter(Boolean);
+  const stepKey = steps[Math.min(stepIndex, steps.length - 1)];
+  const step = steps.indexOf(stepKey) + 1;
+  const isLastStep = step === steps.length;
+  const onSetupStep = stepKey === "account";
+  const goBack = () => { setErr(null); setStepIndex(Math.max(0, step - 2)); };
 
   const add = async (e) => {
     e.preventDefault();
     if (!createBrand || !form.name.trim() || !urlValid) return;
-    if (needsAccountSetup && step === 1) { setErr(null); setStep(2); return; }
+    if (!isLastStep) { setErr(null); setStepIndex(step); return; }
     setErr(null);
     setCreating(true);
     // The setup popup is a one-time explainer for the user's very first product
@@ -78,6 +123,12 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
         clientId: createBrandId, aiSelections: {}, // saved model defaults
       });
       if (response.product?.id) {
+        // The photos screen, now that there is a product to put it on. A failure
+        // never blocks the product: everything can be added on its page.
+        if (isPhysical && hasVisuals(visuals)) {
+          const failed = await saveProductVisuals(response.product.id, visuals);
+          if (failed.length) toast.error(`Couldn't save ${failed.join(", ")}. Add them on the product page.`);
+        }
         ctx.setSelectedProductId(response.product.id);
         if (response.cascade?.jobId) {
           track(response.cascade.jobId, {
@@ -92,8 +143,10 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
       onCreated({ name: response.product?.name || form.name.trim(), started, firstProduct });
       // Point at the job tracker in the top bar, where setup now runs.
       window.dispatchEvent(new CustomEvent("cs-jobs-attention"));
-      setForm({ name: "", url: "", productType: "physical" });
+      setForm(EMPTY_FORM);
       setAdScope(EMPTY_AD_SCOPE);
+      setVisuals(EMPTY_VISUALS);
+      setStepIndex(0);
       await ctx.reloadBrands();
       if (selectedBrandId === createBrandId) await ctx.reloadProducts();
       else ctx.setSelectedBrandId(createBrandId);
@@ -106,18 +159,22 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const paper = usePaperLook();
   const visibleBrands = brands.filter((brand) => `${brand.name} ${brand.metaAdAccountId}`.toLowerCase().includes(accountQuery.trim().toLowerCase()));
-  const pickBrand = (brand) => { setFormBrandId(brand.id); setAccountOpen(false); setAccountQuery(""); setStep(1); };
+  const pickBrand = (brand) => { setFormBrandId(brand.id); setAccountOpen(false); setAccountQuery(""); setStepIndex(0); };
   const accountLabel = createBrand?.name || (brandsLoading ? "Loading accounts…" : "Select account");
-  const submitLabel = needsAccountSetup && step === 1 ? "Next" : creating ? "Creating & starting setup…" : "Create Product & Start Setup";
+  const submitLabel = !isLastStep ? "Next" : creating ? "Creating & starting setup…" : "Create product and start setup";
   const scopeNote = <>Use this when the ad account runs more than one product, or to ignore small tests. It is applied to every run, so other products&apos; ads are never mixed in. Leave it empty to use every ad.</>;
+  const typeOptions = TYPES.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>);
+  const setType = (productType) => setForm((f) => ({ ...f, productType }));
+  const headerArgs = { stepKey, step, stepCount: steps.length, onSetupStep, needsAccountSetup, brand: createBrand };
+  const visualsFields = <ProductVisualsFields brandId={createBrandId} value={visuals} onChange={setVisuals} disabled={creating} />;
 
   // Paper look: labelled fields with room between them. Same state and handlers.
   if (paper) {
     return (
       <>
-        {renderHeader?.({ onSetupStep, step, needsAccountSetup, brand: createBrand })}
+        {renderHeader?.(headerArgs)}
         <form onSubmit={add} className="csp-pr-form">
-          {!onSetupStep && !lockedBrandId && (
+          {stepKey === "product" && !lockedBrandId && (
             <div className="csp-field">
               <span className="csp-label" id="cs-pr-account-label">Account</span>
               <Popover open={accountOpen} onOpenChange={setAccountOpen}>
@@ -143,7 +200,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
             </div>
           )}
           {createBrand && <>
-            {!onSetupStep && <>
+            {stepKey === "product" && <>
               <label className="csp-field">
                 <span className="csp-label">Product name</span>
                 <Input placeholder="e.g. Daily Barrier Cream" value={form.name} onChange={set("name")} className="csp-input" autoFocus />
@@ -159,19 +216,15 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
               </div>
               <div className="csp-field">
                 <span className="csp-label" id="cs-pr-type-label">Product type</span>
-                <Select value={form.productType} onValueChange={(v) => setForm((f) => ({ ...f, productType: v }))}>
-                  <SelectTrigger className="csp-select capitalize" aria-labelledby="cs-pr-type-label">
+                <Select value={form.productType} onValueChange={setType}>
+                  <SelectTrigger className="csp-select" aria-labelledby="cs-pr-type-label">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="cs-select-content bg-white">
-                    {TYPES.map((type) => (
-                      <SelectItem key={type} value={type} className="capitalize">
-                        {type}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
+                  <SelectContent className="cs-select-content bg-white">{typeOptions}</SelectContent>
                 </Select>
               </div>
+              {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
+              {hipaaUpFront && <HipaaField form={setupForm} disabled={creating} />}
               <details className="csp-pr-more">
                 <summary>
                   <Filter aria-hidden="true" />
@@ -184,11 +237,12 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
                 </div>
               </details>
             </>}
-            {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} />}
+            {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType hideHipaa={hipaaUpFront} />}
+            {stepKey === "visuals" && visualsFields}
             <ErrorBanner message={err} />
             <div className="csp-pr-form__actions">
-              {onSetupStep && (
-                <button type="button" disabled={creating} onClick={() => { setErr(null); setStep(1); }} className="csp-btn is-raised is-large">
+              {step > 1 && (
+                <button type="button" disabled={creating} onClick={goBack} className="csp-btn is-raised is-large">
                   <ArrowLeft aria-hidden="true" /> Back
                 </button>
               )}
@@ -204,19 +258,19 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
 
   return (
     <>
-      {renderHeader?.({ onSetupStep, step, needsAccountSetup, brand: createBrand })}
+      {renderHeader?.(headerArgs)}
       <form onSubmit={add} className="mt-3 space-y-4">
-        {!onSetupStep && !lockedBrandId && <div className="space-y-2">
+        {stepKey === "product" && !lockedBrandId && <div className="space-y-2">
           <p className="text-sm font-medium text-neutral-700">Select an account first</p>
           <Popover open={accountOpen} onOpenChange={setAccountOpen}>
             <PopoverTrigger asChild><Button type="button" variant="outline" role="combobox" aria-expanded={accountOpen} disabled={creating || brandsLoading} className="w-full justify-between rounded-2xl border-gray-300 bg-white shadow hover:bg-white">
-              <span className="truncate font-normal">{createBrand?.name || (brandsLoading ? "Loading accounts…" : "Select account")}</span><ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+              <span className="truncate font-normal">{accountLabel}</span><ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </Button></PopoverTrigger>
             <PopoverContent align="start" className="z-[60] w-[var(--radix-popover-trigger-width)] rounded-2xl bg-white p-0 shadow-lg">
               <Command shouldFilter={false} className="rounded-2xl">
                 <CommandInput wrapperClassName="border-gray-200 bg-gray-50" placeholder="Search accounts…" value={accountQuery} onValueChange={setAccountQuery} />
                 <CommandList className="p-1"><CommandEmpty>No accounts found.</CommandEmpty>
-                  {brands.filter((brand) => `${brand.name} ${brand.metaAdAccountId}`.toLowerCase().includes(accountQuery.trim().toLowerCase())).map((brand) => <CommandItem key={brand.id} value={brand.id} onSelect={() => { setFormBrandId(brand.id); setAccountOpen(false); setAccountQuery(""); setStep(1); }} className="m-1 cursor-pointer rounded-xl px-3 py-2 data-[selected=true]:bg-gray-100">
+                  {visibleBrands.map((brand) => <CommandItem key={brand.id} value={brand.id} onSelect={() => pickBrand(brand)} className="m-1 cursor-pointer rounded-xl px-3 py-2 data-[selected=true]:bg-gray-100">
                     <span className="min-w-0 flex-1 truncate">{brand.name}</span>{createBrandId === brand.id && <Check className="h-4 w-4 text-blue-500" />}
                   </CommandItem>)}
                 </CommandList>
@@ -225,7 +279,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
           </Popover>
         </div>}
         {createBrand && <>
-        {!onSetupStep && <>
+        {stepKey === "product" && <>
         <Input
           aria-label="Product name"
           placeholder="Product name"
@@ -240,39 +294,34 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
           adAccountId={createBrand.metaAdAccountId}
           disabled={creating}
         />
-        <Select value={form.productType} onValueChange={(v) => setForm((f) => ({ ...f, productType: v }))}>
-          <SelectTrigger className="cs-modal-input w-full capitalize">
+        <Select value={form.productType} onValueChange={setType}>
+          <SelectTrigger className="cs-modal-input w-full" aria-label="Product type">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className="cs-select-content bg-white">
-            {TYPES.map((type) => (
-              <SelectItem key={type} value={type} className="capitalize">
-                {type}
-              </SelectItem>
-            ))}
-          </SelectContent>
+          <SelectContent className="cs-select-content bg-white">{typeOptions}</SelectContent>
         </Select>
+        {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
+              {hipaaUpFront && <HipaaField form={setupForm} disabled={creating} />}
         <details className="group rounded-2xl border border-gray-200 px-5 py-4">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-gray-700 [&::-webkit-details-marker]:hidden">
             <Filter className="h-4 w-4 text-blue-500" />
             Filter ads <span className="font-normal text-gray-400">(optional)</span>
           </summary>
-          <p className="mb-4 mt-2 text-xs leading-relaxed text-gray-400">
-            Use this when the ad account runs more than one product, or to ignore small tests. It is applied to every run, so other products&apos; ads are never mixed in. Leave it empty to use every ad.
-          </p>
+          <p className="mb-4 mt-2 text-xs leading-relaxed text-gray-400">{scopeNote}</p>
           <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
         </details>
         </>}
-        {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} />}
+        {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType hideHipaa={hipaaUpFront} />}
+        {stepKey === "visuals" && visualsFields}
         <ErrorBanner message={err} />
         <DialogFooter className="gap-2 sm:space-x-0">
-          {onSetupStep && (
-            <button type="button" disabled={creating} onClick={() => { setErr(null); setStep(1); }} className="cs-onboarding__back h-[52px] rounded-[20px]">
+          {step > 1 && (
+            <button type="button" disabled={creating} onClick={goBack} className="cs-onboarding__back h-[52px] rounded-[20px]">
               <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
             </button>
           )}
           <button type="submit" disabled={!form.name.trim() || !urlValid || creating} className="cs-primary-button cs-modal-submit w-full">
-            {needsAccountSetup && step === 1 ? "Next" : creating ? "Creating & starting setup…" : "Create Product & Start Setup"}
+            {submitLabel}
           </button>
         </DialogFooter>
         </>}

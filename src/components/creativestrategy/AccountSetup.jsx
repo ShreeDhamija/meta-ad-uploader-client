@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Settings2, Target } from "./icons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { creativeApi } from "@/lib/creativeApi";
 import { EMPTY_GOAL, conversionEventName, fetchConversionEvents, loadOptimizationGoal, saveOptimizationGoal } from "@/lib/optimizationGoal";
@@ -114,12 +115,56 @@ export function useAccountSetupForm(brand, active) {
   return { value, setValue, events: events || [], eventsLoading, loading, hasSavedGoal, save, hasAdAccount: Boolean(adAccountId) };
 }
 
+const BRAND_TYPE_HINT = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
+
+/**
+ * The brand type, as the app's own dropdown. On the first screen of Add
+ * Product (an account's first product), and in "Edit account setup".
+ */
+export function BrandTypeField({ form, disabled = false }) {
+  const paper = usePaperLook();
+  const { value, setValue } = form;
+  const picker = (
+    <Select value={value.brandType || ""} onValueChange={(brandType) => setValue((current) => ({ ...current, brandType }))} disabled={disabled}>
+      <SelectTrigger className={paper ? "csp-select" : "cs-modal-input w-full"} aria-labelledby="cs-brand-type-label">
+        <SelectValue placeholder="Choose a brand type" />
+      </SelectTrigger>
+      <SelectContent className="cs-select-content bg-white">
+        {BRAND_TYPES.map((t) => <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+  if (paper) {
+    return (
+      <div className="csp-field">
+        <span className="csp-label" id="cs-brand-type-label">Brand type</span>
+        <span className="csp-hint">{BRAND_TYPE_HINT}</span>
+        {picker}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <span id="cs-brand-type-label" className="block text-sm font-medium text-gray-700">Brand type</span>
+      <span className="block text-xs leading-relaxed text-gray-400">{BRAND_TYPE_HINT}</span>
+      {picker}
+    </div>
+  );
+}
+BrandTypeField.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool };
+
+// Brand types where HIPAA mode can apply. For these the toggle is offered right
+// under the brand type on the first screen of Add Product.
+export const HIPAA_BRAND_TYPES = ["supplements", "regulated"];
+
 const LABEL = "text-sm font-medium text-gray-700";
 const HINT = "mt-0.5 text-xs leading-relaxed text-gray-400";
 const FIELD = "border border-gray-300 rounded-2xl bg-white text-sm shadow focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60";
 
 // Laid out like the Analytics onboarding card, which edits the same goal.
-export function AccountSetupFields({ form, disabled = false }) {
+// `hideBrandType`: Add Product asks the brand type on its first screen instead.
+// `hideHipaa`: Add Product already showed the HIPAA toggle under the brand type.
+export function AccountSetupFields({ form, disabled = false, hideBrandType = false, hideHipaa = false }) {
   const { value, setValue, events, eventsLoading, loading, hasSavedGoal, hasAdAccount } = form;
   const set = (patch) => setValue((current) => ({ ...current, ...patch }));
   const isCpa = value.mode === "cpa";
@@ -130,8 +175,6 @@ export function AccountSetupFields({ form, disabled = false }) {
     : events;
   const paper = usePaperLook();
   const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
-  const brandTypeHint = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
-  const hipaaHint = <>For telehealth and similar. Copy, scripts and briefs then avoid first-person patient stories, naming the viewer&apos;s condition, and guarantee claims.</>;
   const notesPlaceholder = "e.g. what a winning ad means for you, claims or offers to avoid, key dates, whether you can shoot new video or only edit";
   const targetInput = (className) => (
     <input type="number" min="0" step={isCpa ? "1" : "0.1"} disabled={disabled}
@@ -202,22 +245,9 @@ export function AccountSetupFields({ form, disabled = false }) {
           </section>
         )}
 
-        <label className="csp-pr-group csp-field">
-          <span className="csp-label">Brand type</span>
-          <span className="csp-hint">{brandTypeHint}</span>
-          <select value={value.brandType} disabled={disabled} onChange={(e) => set({ brandType: e.target.value })} className="csp-input csp-pr-native">
-            <option value="">Choose a brand type</option>
-            {BRAND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-          </select>
-        </label>
+        {!hideBrandType && <section className="csp-pr-group"><BrandTypeField form={form} disabled={disabled} /></section>}
 
-        <label className="csp-pr-group csp-pr-group__row">
-          <span className="min-w-0">
-            <span className="csp-label">HIPAA / regulated health brand</span>
-            <span className="csp-hint">{hipaaHint}</span>
-          </span>
-          <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="csp-pr-switch shrink-0" />
-        </label>
+        {!hideHipaa && <HipaaField form={form} disabled={disabled} />}
 
         <label className="csp-pr-group csp-field">
           <span className="csp-label">Anything else we should know about the brand? <span className="csp-pr-soft">(optional)</span></span>
@@ -304,24 +334,9 @@ export function AccountSetupFields({ form, disabled = false }) {
         </div>
       )}
 
-      <label className="block space-y-2 rounded-2xl border border-gray-200 px-5 py-4">
-        <span className={`block ${LABEL}`}>Brand type</span>
-        <span className={`block ${HINT}`}>Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.</span>
-        <select value={value.brandType} disabled={disabled} onChange={(e) => set({ brandType: e.target.value })} className={`block w-full px-3 py-2.5 ${FIELD}`}>
-          <option value="">Choose a brand type</option>
-          {BRAND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-        </select>
-      </label>
+      {!hideBrandType && <div className="rounded-2xl border border-gray-200 px-5 py-4"><BrandTypeField form={form} disabled={disabled} /></div>}
 
-      <label className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
-        <span>
-          <span className={`block ${LABEL}`}>HIPAA / regulated health brand</span>
-          <span className={`block ${HINT}`}>
-            For telehealth and similar. Copy, scripts and briefs then avoid first-person patient stories, naming the viewer&apos;s condition, and guarantee claims.
-          </span>
-        </span>
-        <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={(checked) => set({ hipaaMode: checked })} className="shrink-0" />
-      </label>
+      {!hideHipaa && <HipaaField form={form} disabled={disabled} />}
 
       <div className="space-y-2 rounded-2xl border border-gray-200 px-5 py-4">
         <p className={LABEL}>Anything else we should know about the brand? <span className="font-normal text-gray-400">(optional)</span></p>
@@ -333,7 +348,45 @@ export function AccountSetupFields({ form, disabled = false }) {
     </div>
   );
 }
-AccountSetupFields.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool };
+AccountSetupFields.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool, hideBrandType: PropTypes.bool, hideHipaa: PropTypes.bool };
+
+/**
+ * The HIPAA mode switch. In the account setup, and on the first screen of Add
+ * Product once a brand type it can apply to is chosen (HIPAA_BRAND_TYPES).
+ */
+export function HipaaField({ form, disabled = false }) {
+  const paper = usePaperLook();
+  const { value, setValue } = form;
+  const setHipaa = (checked) => setValue((current) => ({ ...current, hipaaMode: checked }));
+  const hint = <>For telehealth and similar. Video scripts and UGC briefs follow full telehealth ad rules: no &ldquo;I&rdquo; or &ldquo;my&rdquo; (a UGC creator may say &ldquo;I&rdquo; only about booking and the visit), never name or hint at the viewer&apos;s condition, and no promises of results, approval or same-day care. Other copy avoids first-person patient stories, naming the viewer&apos;s condition and guarantee claims.</>;
+  // "Regulated" covers finance too, so this only nudges; HIPAA mode is never switched on for them.
+  const nudge = value.brandType === "regulated" && !value.hipaaMode
+    ? "Health brand? Turn on HIPAA mode so copy follows telehealth ad rules."
+    : "";
+  if (paper) {
+    return (
+      <label className="csp-pr-group csp-pr-group__row">
+        <span className="min-w-0">
+          <span className="csp-label">HIPAA / regulated health brand</span>
+          <span className="csp-hint">{hint}</span>
+          {nudge && <span className="csp-hint" style={{ color: "var(--csp-warn-ink)" }}>{nudge}</span>}
+        </span>
+        <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={setHipaa} className="csp-pr-switch shrink-0" />
+      </label>
+    );
+  }
+  return (
+    <label className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
+      <span>
+        <span className={`block ${LABEL}`}>HIPAA / regulated health brand</span>
+        <span className={`block ${HINT}`}>{hint}</span>
+        {nudge && <span className="mt-1 block text-xs leading-relaxed text-amber-700">{nudge}</span>}
+      </span>
+      <Switch checked={value.hipaaMode} disabled={disabled} onCheckedChange={setHipaa} className="shrink-0" />
+    </label>
+  );
+}
+HipaaField.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool };
 
 /** One line describing a brand's saved goal, from the brand row the service returns. */
 export function goalSummary(brand) {

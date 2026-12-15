@@ -2,7 +2,8 @@
 // paper board (paper/WeeklyBoard): labels, filters, the ad a concept builds on,
 // its generated statics and its brief.
 import PropTypes from "prop-types";
-import { ChevronRight, ExternalLink, Loader2, Zap } from "../icons";
+import { ChevronRight, ExternalLink, Loader2, RotateCcw, Star, X, Zap } from "../icons";
+import { StarSolid } from "@mynaui/icons-react";
 import { kpiPill, useKpi } from "../kpi";
 import { AdThumbImg } from "../meta-media";
 import { adsManagerAdUrl } from "./AdDetailDrawer";
@@ -31,9 +32,39 @@ export const TIERS = [
 /** Fresh concepts developed from an ad-analysis gap idea cite "seed:<name>". */
 export const isAnalysisIdea = (idea) => /^seed:/i.test(String(idea.referenceSource ?? ""));
 
+// The tags a concept shares with ads (the ones the Strategy map groups ads by),
+// in the order the card lists them. `key` is the filter's name, `field` the
+// concept's property. Concepts written before the tags existed have none.
+export const IDEA_TAGS = [
+  { key: "creativeFormat", field: "conceptClassification", label: "Creative format" },
+  { key: "hook", field: "hookStyle", label: "Hook style" },
+  { key: "emotion", field: "emotionalTrigger", label: "Emotion" },
+  { key: "theme", field: "messagingTheme", label: "Messaging theme" },
+  { key: "visual", field: "visualStyle", label: "Visual style" },
+  { key: "benefit", field: "benefitType", label: "Benefit type" },
+];
+/** A tag as written, for matching: "Social Proof" and "social proof" are one value. */
+export const tagKey = (value) => String(value ?? "").trim().toLowerCase();
+/** A tag for reading: "product_benefit" → "Product benefit". */
+export const tagLabel = (value) => String(value ?? "").trim().replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+/** The tags this concept has, as [{ key, label, value }]. */
+export const ideaTags = (idea) => IDEA_TAGS.map((tag) => ({ ...tag, value: String(idea?.[tag.field] ?? "").trim() })).filter((tag) => tag.value);
+
+/** A concept built on an under-spent winner: something efficient for its funnel stage on little spend. */
+export const isScaleTest = (idea) => /^sleeper:/i.test(String(idea.referenceSource ?? "")) || tagKey(idea.testType) === "scale test";
+/** What a scale test is testing, in words ("hook style: authority"), when it cites a tag value. */
+export const scaleTestOf = (idea) => {
+  const ref = String(idea.referenceSource ?? "");
+  if (!/^sleeper:/i.test(ref)) return "";
+  return ref.replace(/^sleeper:\s*/i, "").split("+").map((part) => {
+    const [name, ...rest] = part.split("=");
+    return `${name.replace(/_/g, " ").trim()}: ${rest.join("=").trim()}`;
+  }).join(", ");
+};
+
 export const STATUSES = [
   { key: "pending", label: "Pending" },
-  { key: "approved", label: "Approved" },
+  { key: "approved", label: "Starred" },
   { key: "rejected", label: "Dismissed" },
   // Set by the server: pending concepts nobody reviewed within 4 weeks.
   { key: "archived", label: "Archived", hint: "Concepts left pending for 4 weeks move here. Restore one to put it back on the list." },
@@ -173,6 +204,62 @@ function BriefSection({ title, children }) {
   return <div><p className="font-semibold text-[#3b170b]">{title}</p>{children}</div>;
 }
 
+// ── What a week's concepts hold: the summary at the top of the board ─────────
+const TIER_WORDS = {
+  iteration: ["iteration", "iterations"], format_transformation: ["format flip", "format flips"], big_swing: ["big swing", "big swings"],
+  inspired: ["inspired", "inspired"], net_new: ["net-new", "net-new"],
+};
+// The spread worth a glance, most used value first. The last two need the
+// tags concepts share with ads, so they are absent on older weeks.
+const DIGEST_ROWS = [
+  { key: "angle", label: "Angles", field: "suggestedAngle" },
+  { key: "persona", label: "Personas", field: "targetPersona" },
+  { key: "awareness", label: "Awareness", field: "awarenessStage", readable: true },
+  { key: "creativeFormat", label: "Creative formats", field: "conceptClassification", readable: true },
+  { key: "hook", label: "Hook styles", field: "hookStyle", readable: true },
+];
+
+/**
+ * A week's concepts in a few lines: how many of each kind, then how they
+ * spread across angles, personas, awareness, creative formats and hook styles.
+ * Counted from the concepts themselves, so it always matches the cards below.
+ * → { total, lead: [sentence], rows: [{ key, label, values: [{ label, count }] }] }, or null.
+ */
+export function weekDigest(ideas) {
+  const total = ideas?.length || 0;
+  if (!total) return null;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const tiersOf = (group) => Object.keys(TIER_WORDS).filter((tier) => tierGroupOf(tier) === group)
+    .map((tier) => { const n = ideas.filter((idea) => idea.tier === tier).length; return n ? plural(n, ...TIER_WORDS[tier]) : null; })
+    .filter(Boolean).join(", ");
+  const part = (n, name, group) => { const tiers = tiersOf(group); return `${n} ${name}${tiers ? ` (${tiers})` : ""}`; };
+  const onAds = ideas.filter((idea) => conceptGroupOf(idea) === "ads").length;
+  const fresh = total - onAds;
+  const video = ideas.filter((idea) => idea.format === "video").length;
+  const statics = ideas.filter((idea) => idea.format === "static").length;
+  const scaleTests = ideas.filter(isScaleTest).length;
+
+  const lead = [
+    `${plural(total, "concept", "concepts")}: ${[onAds > 0 && part(onAds, "built on your ads", "ads"), fresh > 0 && part(fresh, "fresh", "fresh")].filter(Boolean).join(" and ")}.`,
+    video + statics > 0 && `${[video > 0 && `${video} video`, statics > 0 && `${statics} static`].filter(Boolean).join(" and ")}.`,
+    scaleTests > 0 && `${scaleTests === 1 ? "1 is a scale test" : `${scaleTests} are scale tests`} of under-spent winners.`,
+  ].filter(Boolean);
+
+  const rows = DIGEST_ROWS.map((row) => {
+    const seen = new Map();
+    for (const idea of ideas) {
+      const raw = String(idea[row.field] ?? "").trim();
+      if (!raw) continue;
+      const entry = seen.get(tagKey(raw)) || { label: row.readable ? tagLabel(raw) : raw, count: 0 };
+      entry.count += 1;
+      seen.set(tagKey(raw), entry);
+    }
+    return { key: row.key, label: row.label, values: [...seen.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) };
+  }).filter((row) => row.values.length > 0);
+
+  return { total, lead, rows };
+}
+
 export function formatTier(value) {
   return TIERS.find((tier) => tier.key === value)?.label || value || "Concept";
 }
@@ -181,3 +268,51 @@ AnchorAdRow.propTypes = { idea: PropTypes.object.isRequired, onOpen: PropTypes.f
 ConceptStatics.propTypes = { statics: PropTypes.array.isRequired, generating: PropTypes.bool.isRequired };
 Brief.propTypes = { brief: PropTypes.object.isRequired };
 BriefSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
+
+/**
+ * A concept's review buttons, both looks: an outlined star that fills once
+ * approved (pressing it again un-approves), a red cross that dismisses, and
+ * Reset / Restore for a dismissed or archived concept.
+ */
+export function ConceptDecision({ idea, updating = null, approve, updateStatus, className = "" }) {
+  const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
+  const rejected = idea.status === "rejected";
+  const archived = idea.status === "archived";
+  const busy = Boolean(updating);
+  const starBusy = updating === `${idea.id}:approved` || (approved && updating === `${idea.id}:pending`);
+  const rejecting = updating === `${idea.id}:rejected`;
+  const resetting = !approved && updating === `${idea.id}:pending`;
+  return (
+    <div className={`cs-decide ${className}`.trim()}>
+      <button
+        type="button"
+        className={`cs-decide__star${approved ? " is-on" : ""}`}
+        onClick={() => (approved ? updateStatus(idea.id, "pending") : approve(idea.id))}
+        disabled={busy}
+        aria-pressed={approved}
+        aria-label={approved ? "Starred. Press to take back" : "Star"}
+        title={approved ? "Starred. Click to take it back" : "Star: going into production"}
+      >
+        {starBusy ? <Loader2 className="animate-spin" /> : approved ? <StarSolid /> : <Star />}
+      </button>
+      {!rejected && (
+        <button type="button" className="cs-decide__cross" onClick={() => updateStatus(idea.id, "rejected")} disabled={busy} aria-label="Dismiss" title="Dismiss: don't suggest this direction again">
+          {rejecting ? <Loader2 className="animate-spin" /> : <span className="cs-decide__dot" aria-hidden="true"><X /></span>}
+        </button>
+      )}
+      {(rejected || archived) && (
+        <button type="button" className="cs-decide__reset" onClick={() => updateStatus(idea.id, "pending")} disabled={busy}>
+          {resetting ? <Loader2 className="animate-spin" /> : <RotateCcw />}
+          {archived ? "Restore" : "Reset"}
+        </button>
+      )}
+    </div>
+  );
+}
+ConceptDecision.propTypes = {
+  idea: PropTypes.object.isRequired,
+  updating: PropTypes.string,
+  approve: PropTypes.func.isRequired,
+  updateStatus: PropTypes.func.isRequired,
+  className: PropTypes.string,
+};

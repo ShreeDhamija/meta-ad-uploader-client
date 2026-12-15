@@ -57,19 +57,37 @@ const PAPER_SECTIONS = [
 ];
 
 /** One request per section: its data, whether it is still loading, and a way to reload or patch it. */
+// Switching product or brand (new `deps`) drops the old data at once so the section shows
+// its placeholder, not the previous product's figures; `reload` refreshes in place.
+// Each section's last result this session, so reopening the tab draws at once
+// while the fresh answers load. In memory only: a page reload starts empty.
+const sectionCache = new Map();
+const SECTION_CACHE_MAX_AGE = 30 * 60 * 1000;
+
 function useSection(load, deps) {
-  const [state, setState] = useState({ data: null, loading: true });
+  const key = JSON.stringify(deps);
+  // The loader's own text tells the sections apart; the deps tell the products apart.
+  const cacheKey = `${String(load)}|${key}`;
+  const [state, setState] = useState(() => {
+    const seen = sectionCache.get(cacheKey);
+    return seen && Date.now() - seen.at < SECTION_CACHE_MAX_AGE ? { data: seen.data, loading: false, key } : { data: null, loading: true, key };
+  });
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     let active = true;
     load()
-      .then((data) => { if (active) setState({ data, loading: false }); })
-      .catch(() => { if (active) setState((current) => ({ data: current.data, loading: false })); });
+      .then((data) => {
+        sectionCache.set(cacheKey, { data, at: Date.now() });
+        if (sectionCache.size > 60) sectionCache.delete(sectionCache.keys().next().value);
+        if (active) setState({ data, loading: false, key });
+      })
+      .catch(() => { if (active) setState((current) => ({ data: current.key === key ? current.data : null, loading: false, key })); });
     return () => { active = false; };
   }, [...deps, nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   const setData = useCallback((update) => setState((current) => ({ ...current, data: typeof update === "function" ? update(current.data) : update })), []);
-  return { ...state, reload, setData };
+  const stale = state.key !== key;
+  return { data: stale ? null : state.data, loading: stale || state.loading, reload, setData };
 }
 
 export default function SummaryView({ ctx }) {
@@ -449,7 +467,7 @@ function SummaryBody({ ctx }) {
             id="csp-sm-untested"
             title="Untested hooks and formats"
             description="Preset hook styles and formats this product has never run."
-            actions={open("Open Overview", () => goTo("monthly"))}
+            actions={open("Open Monthly Review", () => goTo("monthly"))}
           >
             <SectionState loading={map.loading} empty={untestedEmpty} note={untestedNote}>
               <div className="csp-card csp-sm-untested">
@@ -551,7 +569,7 @@ function SummaryBody({ ctx }) {
       </section>
 
       <section>
-        <SummaryHeading title="Untested hooks and formats" openLabel="Open Overview" onOpen={() => goTo("monthly")} />
+        <SummaryHeading title="Untested hooks and formats" openLabel="Open Monthly Review" onOpen={() => goTo("monthly")} />
         <SectionState loading={map.loading} empty={untestedEmpty} note={untestedNote}>
           <div className="cs-ov-untested">
             {untestedRows.map(([label, values]) => (

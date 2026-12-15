@@ -6,7 +6,42 @@
 const CREATIVE_API_URL =
   import.meta.env.VITE_CREATIVE_API_URL || "http://localhost:3001";
 
+// ── Session cache ────────────────────────────────────────────────────────────
+// The last answer to each GET, kept in memory so a tab that was already open
+// can draw at once when it is opened again. It is only ever a first paint: the
+// tab still asks the service and swaps in the fresh answer. Nothing is stored
+// in the browser, so reloading the page starts empty.
+const CACHE_LIMIT = 24;
+// Answers carry signed media links that expire after an hour.
+const CACHE_MAX_AGE = 30 * 60 * 1000;
+const responseCache = new Map();
+let peeking = false;
+let peekedPath = null;
+
+function remember(path, data) {
+  responseCache.delete(path);
+  responseCache.set(path, { data, at: Date.now() });
+  // Oldest out first.
+  while (responseCache.size > CACHE_LIMIT) responseCache.delete(responseCache.keys().next().value);
+}
+
+/**
+ * The last answer this session got for a GET, or null. Pass the call itself:
+ * `peekCached(() => creativeApi.getInsights(productId))`. Nothing is sent.
+ */
+export function peekCached(call) {
+  peeking = true;
+  peekedPath = null;
+  try { Promise.resolve(call()).catch(() => {}); } catch { /* No answer to peek at. */ } finally { peeking = false; }
+  const hit = peekedPath ? responseCache.get(peekedPath) : null;
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_MAX_AGE) { responseCache.delete(peekedPath); return null; }
+  return hit.data;
+}
+
 async function request(path, { method = "GET", body, binary = false } = {}) {
+  // peekCached only wants to know which path the call asks for.
+  if (peeking) { peekedPath = method === "GET" && !binary ? path : null; return undefined; }
   const headers = { "Content-Type": "application/json" };
   // Dev-only identity stub — hardcoded to the owner's Facebook user id so the
   // worker finds the matching Meta token in Firestore. In production the shared
@@ -29,6 +64,7 @@ async function request(path, { method = "GET", body, binary = false } = {}) {
       : data.error || `HTTP ${res.status}`;
     throw new Error(message);
   }
+  if (method === "GET") remember(path, data);
   return data;
 }
 
@@ -85,6 +121,9 @@ export const creativeApi = {
   getAssets: (productId) => request(`/products/${encodeURIComponent(productId)}/assets`),
   addAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets`, { method: "POST", body }),
   uploadAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets/upload`, { method: "POST", body }),
+  // Images of the account's other products, and copying some onto this one.
+  getBrandAssets: (clientId, excludeProductId) => request(`/products/brand-assets?clientId=${encodeURIComponent(clientId)}${excludeProductId ? `&excludeProductId=${encodeURIComponent(excludeProductId)}` : ""}`),
+  copyAssets: (productId, assetIds) => request(`/products/${encodeURIComponent(productId)}/assets/copy`, { method: "POST", body: { assetIds } }),
   scrapeAssets: (productId, url) => request(`/products/${encodeURIComponent(productId)}/assets/scrape`, { method: "POST", body: { url } }),
   saveScrapedAssets: (productId, images, assetType) => request(`/products/${encodeURIComponent(productId)}/assets/save-scraped`, { method: "POST", body: { images, assetType } }),
   importBrandAssets: (productId, url, aiSelections) => request(`/products/${encodeURIComponent(productId)}/assets/import`, { method: "POST", body: { url, aiSelections } }),
@@ -124,7 +163,10 @@ export const creativeApi = {
   getAdCommentThread: (productId, adId) => request(`/ad-comments/ads/${encodeURIComponent(adId)}?productId=${encodeURIComponent(productId)}`),
   runAdComments: (productId) => request("/ad-comments/run", { method: "POST", body: { productId } }),
   // itemTypes: optional subset of ["hook", "headline", "primary_text"]; omitted = full library.
-  runLibrary: (productId, aiSelections, itemTypes) => request("/library/run", { method: "POST", body: { productId, aiSelections, ...(itemTypes ? { itemTypes } : {}) } }),
+  // options (all optional, from the Generate popup): { personas: [name], brief: { direction, angle, awareness, primaryTextLength } }.
+  runLibrary: (productId, aiSelections, itemTypes, options = {}) => request("/library/run", { method: "POST", body: { productId, aiSelections, ...(itemTypes ? { itemTypes } : {}), ...(options.personas?.length ? { personas: options.personas } : {}), ...(options.brief ? { brief: options.brief } : {}) } }),
+  // "More like this" on a library card: a few new items of the same type, written from that one.
+  runLibraryMoreLikeThis: (id, aiSelections) => request(`/library/${encodeURIComponent(id)}/more-like-this`, { method: "POST", body: { aiSelections } }),
   getLibrary: (productId) => request(`/library?productId=${encodeURIComponent(productId)}`),
   setLibraryStatus: (id, status) => request(`/library/${encodeURIComponent(id)}/status`, { method: "POST", body: { status } }),
   getVisualSources: (productId) => request(`/generate/visual-sources?productId=${encodeURIComponent(productId)}`),
@@ -159,10 +201,13 @@ export const creativeApi = {
   getCompetitorOverview: (linkId, productId) => request(`/competitors/${encodeURIComponent(linkId)}/overview${productId ? `?productId=${encodeURIComponent(productId)}` : ""}`),
   researchCompetitor: (linkId, productId) => request(`/competitors/${encodeURIComponent(linkId)}/research`, { method: "POST", body: { productId } }),
   getCompetitorAllTime: (linkId) => request(`/competitors/${encodeURIComponent(linkId)}/all-time`),
+  getCompetitorReport: (linkId) => request(`/competitors/${encodeURIComponent(linkId)}/report`),
+  getCompetitorSuggestions: (clientId, productId) => request(`/competitors/suggestions?clientId=${encodeURIComponent(clientId)}&productId=${encodeURIComponent(productId)}`),
   getCompetitorAds: (clientId, filters = {}) => request(`/competitors/ads?${competitorQuery(clientId, filters)}`),
   getCompetitorAdFacets: (clientId, filters = {}) => request(`/competitors/ads/facets?${competitorQuery(clientId, filters)}`),
   getCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}?clientId=${encodeURIComponent(clientId)}`),
-  getCompetitorAdVideo: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/video?clientId=${encodeURIComponent(clientId)}`),
+  // cachedOnly: answer only from the link the server already has (url is null when it has none), so buffering ahead never costs a lookup.
+  getCompetitorAdVideo: (id, clientId, { cachedOnly = false } = {}) => request(`/competitors/ads/${encodeURIComponent(id)}/video?clientId=${encodeURIComponent(clientId)}${cachedOnly ? "&cachedOnly=1" : ""}`),
   prepareCompetitorReference: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/reference`, { method: "POST", body: { clientId } }),
   getCompetitorMatrix: (clientId, by) => request(`/competitors/matrix?clientId=${encodeURIComponent(clientId)}${by ? `&by=${encodeURIComponent(by)}` : ""}`),
   starCompetitorAd: (id, clientId) => request(`/competitors/ads/${encodeURIComponent(id)}/star`, { method: "POST", body: { clientId } }),

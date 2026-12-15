@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Settings2, Zap } from "../icons";
-import { matchInsightAds, funnelBuckets, funnelStageAds } from "../insight-metrics";
-import { creativeApi } from "@/lib/creativeApi";
+import { matchInsightAds, funnelBuckets, funnelStageAds, shareShift } from "../insight-metrics";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
@@ -13,8 +13,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from "@/components/ui/badge";
 import { humanize } from "../JsonView";
 import { CsScrollArea, EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
-import { useJobRunner } from "../JobsContext";
+import { useJobRunner, useJobs } from "../JobsContext";
+import { toast } from "@/components/ui/toast";
 import { PerformerCard, SpendCpaChart, TopPerformers } from "./InsightsPerformance";
+import { StrategyMapBoard, StrategyMapCharts, StrategyMapProvider } from "./StrategyMapView";
 import { AdMediaProvider } from "../meta-media";
 import RunBy from "../run-by";
 import { AdScopeControl } from "../AdScopeFields";
@@ -23,7 +25,7 @@ import AdDetailDrawer, { CreativeThumbnail, HookDetails, MediaTag, computeAccoun
 import { cn } from "@/lib/utils";
 import { usePaperLook } from "../theme";
 import { PaperEmpty, PaperSection, SectionNav, StatTiles } from "../paper/parts";
-import { PaperAdTile, PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
+import { HOOKS_SHOWN, PaperAdTile, PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
 import "../paper/insights.css";
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
@@ -40,7 +42,8 @@ export default function IntelligenceView({ ctx }) {
   const [ads, setAds] = useState([]);
   const [audit, setAudit] = useState(null);
   const [err, setErr] = useState(null);
-  const [loading, setLoading] = useState(false);
+  // On from the first render when there is a product to read, so the placeholders show before the first answer and not the empty state.
+  const [loading, setLoading] = useState(() => Boolean(selectedProductId));
   const [angles, setAngles] = useState([]);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [updatedBy, setUpdatedBy] = useState(null);
@@ -48,6 +51,8 @@ export default function IntelligenceView({ ctx }) {
   currentProduct.current = selectedProductId;
   const requestId = useRef(0);
   const [trending, setTrending] = useState(null);
+  // { through, hasPreviousRun }: the newest day of spend data, and whether an earlier analysis exists to compare with.
+  const [weekly, setWeekly] = useState(null);
   // Which of the account's ads are this product's (name phrases, minimum spend).
   const [adScope, setAdScope] = useState(null);
   // The account's main metric (account setup): "roas" shows ROAS per ad, else CPA.
@@ -57,23 +62,51 @@ export default function IntelligenceView({ ctx }) {
   // The ad whose full analysis is open in the right-hand drawer.
   const [drawerAd, setDrawerAd] = useState(null);
 
+  // The newest read whose answer is on screen, for the page and for its angles.
+  // An answer is used when it is newer than that, not only when it is the very
+  // latest asked for: while an analysis runs the page asks again every few
+  // seconds, and a slow answer used to be thrown away each time a newer
+  // question had gone out, so nothing showed until the run ended.
+  const shownRequest = useRef(0);
+  const shownAngles = useRef(0);
   const load = useCallback(async (pid, { silent = false } = {}) => {
     const request = ++requestId.current;
     if (!pid) return;
-    if (!silent) { setLoading(true); setErr(null); }
-    try {
-      const [r, ang] = await Promise.all([creativeApi.getInsights(pid), creativeApi.getAngles(pid).catch(() => ({ angles: [] }))]);
-      if (currentProduct.current !== pid || request !== requestId.current) return;
+    const newerThan = (shown) => currentProduct.current === pid && request > shown.current;
+    const apply = (r) => {
       setUpdatedAt(r.updatedAt || null);
       setUpdatedBy(r.updatedBy || null);
       setAdScope(r.adScope ?? null);
       setGoal(r.goal ?? null);
-      setAds(r.ads || []); setAudit(r.audit || null); setAngles(ang.angles || []); setTrending(r.trending || null);
-    } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally { if (!silent && currentProduct.current === pid) setLoading(false); }
+      setAds(r.ads || []); setAudit(r.audit || null); setTrending(r.trending || null); setWeekly(r.weekly || null);
+    };
+    if (!silent) {
+      // Opened before this session: draw the last answer at once, then refresh it quietly.
+      const seen = peekCached(() => creativeApi.getInsights(pid));
+      if (seen) {
+        apply(seen);
+        setAngles(peekCached(() => creativeApi.getAngles(pid))?.angles || []);
+        silent = true;
+      } else { setLoading(true); setErr(null); }
+    }
+    // Angles only feed the Ad angles section near the foot of the page, so the page does not wait for them.
+    creativeApi.getAngles(pid).then((ang) => { if (newerThan(shownAngles)) { shownAngles.current = request; setAngles(ang.angles || []); } }).catch(() => {});
+    try {
+      const r = await creativeApi.getInsights(pid);
+      if (!newerThan(shownRequest)) return;
+      shownRequest.current = request;
+      apply(r);
+      setLoading(false);
+    } catch (e) { if (!silent && currentProduct.current === pid) setErr(e.message); } finally {
+      // Loading ends when an answer is shown (above) or when the newest read
+      // fails. A read that a later one overtook never ends it: that used to
+      // show "No analysis yet" until the later one answered.
+      if (currentProduct.current === pid && request === requestId.current) setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    setAds([]); setAudit(null); setAngles([]); setTrending(null); setUpdatedAt(null); setErr(null); setDrawerAd(null);
+    setAds([]); setAudit(null); setAngles([]); setTrending(null); setWeekly(null); setUpdatedAt(null); setErr(null); setDrawerAd(null);
     if (selectedProductId) load(selectedProductId);
   }, [load, selectedProductId]);
 
@@ -90,20 +123,32 @@ export default function IntelligenceView({ ctx }) {
   }, [selectedProductId]);
 
   // Tracked jobs (persist across tab switches + reload on completion).
-  const { job: analyzeJob, start: startAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", onComplete: () => load(selectedProductId) });
+  const { job: analyzeJob, starting: analyzeStarting, launch: launchAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", skipOldResults: true, onComplete: () => load(selectedProductId) });
   const analyzeActive = isActiveJob(analyzeJob);
+  // On from the click, before the server has answered with the job.
+  const analyzeBusy = analyzeActive || analyzeStarting;
 
   useEffect(() => {
     if (!analyzeActive || !selectedProductId) return undefined;
-    load(selectedProductId, { silent: true });
-    const interval = window.setInterval(() => load(selectedProductId, { silent: true }), 2500);
+    // One question at a time: a tick is skipped while the last answer is still on its way.
+    let waiting = false;
+    const poll = async () => {
+      if (waiting) return;
+      waiting = true;
+      try { await load(selectedProductId, { silent: true }); } finally { waiting = false; }
+    };
+    poll();
+    const interval = window.setInterval(poll, 2500);
     return () => window.clearInterval(interval);
   }, [analyzeActive, load, selectedProductId]);
 
   const run = async () => {
     if (!selectedProductId) return;
     setErr(null);
-    try { const { jobId } = await creativeApi.runInsights(selectedProductId, models.forRun(RUN_OPERATIONS.intelligence)); startAnalyze(jobId); models.reset(RUN_OPERATIONS.intelligence); }
+    try {
+      const jobId = await launchAnalyze(async () => (await creativeApi.runInsights(selectedProductId, models.forRun(RUN_OPERATIONS.intelligence))).jobId);
+      if (jobId) models.reset(RUN_OPERATIONS.intelligence);
+    }
     catch (e) { setErr(e.message); }
   };
   const a = audit || {};
@@ -132,6 +177,15 @@ export default function IntelligenceView({ ctx }) {
   const trendingAds = trending?.trending_ads || [];
 
   const topHooks = deriveHooksFromAds(ads, a.top_hooks);
+  // Top hooks as they ranked a week ago (by the 30 days of spend ending then). A hook in
+  // today's top list that was not in that one is new this week. The first analysis marks none.
+  const savedAdIds = new Set(ads.map((ad) => ad.adId));
+  const hooksBefore = weekly?.hasPreviousRun
+    ? deriveHooksFromAds(ads.filter((ad) => ad.spendMonthAgo > 0).map((ad) => ({ ...ad, spend: ad.spendMonthAgo })), []).slice(0, HOOKS_SHOWN)
+    : [];
+  const shownHooks = hooksBefore.length
+    ? topHooks.map((hook, index) => (index < HOOKS_SHOWN && savedAdIds.has(hook.adId) && !hooksBefore.some((before) => isSimilarHook(before.hookText, hook.hookText)) ? { ...hook, isNew: true } : hook))
+    : topHooks;
   // A top ad opens with the same hook text Top hooks shows for it.
   const hookTextById = new Map(topHooks.map((hook) => [hook.adId, hook.hookText]));
   // openedFrom "hook" leads the drawer with the copy and why the hook works.
@@ -149,6 +203,9 @@ export default function IntelligenceView({ ctx }) {
     ads.length > 0, patterns.length > 0, topHooks.length > 0, Array.isArray(a.messaging_themes) && a.messaging_themes.length > 0,
     Array.isArray(a.persona_ad_mapping) && a.persona_ad_mapping.length > 0, Array.isArray(a.visual_openers) && a.visual_openers.length > 0,
   ].filter(Boolean).length;
+  // Angles answer sooner than the rest. Until the page's own data is in they
+  // stay back, so the foot of the page does not show up alone above the placeholders.
+  const showAngles = angles.length > 0 && (ads.length > 0 || !loading);
   const angleGroups = angles.reduce((groups, angle) => {
     const key = angle.status || "uncategorized";
     if (!groups[key]) groups[key] = [];
@@ -157,9 +214,9 @@ export default function IntelligenceView({ ctx }) {
   }, {});
 
   const runButton = (
-    <button type="button" onClick={run} disabled={!selectedProductId || analyzeActive} className="cs-primary-button">
-      {analyzeActive && <Loader2 className="h-4 w-4 animate-spin" />}
-      {analyzeActive ? "Running Analysis…" : "Run Analysis"}
+    <button type="button" onClick={run} disabled={!selectedProductId || analyzeBusy} className="cs-primary-button">
+      {analyzeBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+      {analyzeBusy ? "Running Analysis…" : "Run Analysis"}
     </button>
   );
   const headerActions = renderHeaderActions(
@@ -202,8 +259,10 @@ export default function IntelligenceView({ ctx }) {
   // Every section, in page order. Both looks show the same list; the pieces inside adapt to the look.
   const sections = <>
     <FailedDownloadsBanner ads={failedDownloads} total={analyzedAds.length} />
+    {/* The Overview's strategy map (being tried here): the grid first, its metric charts under Funnel balance. */}
+    {ads.length > 0 && <StrategyMapBoard embedded id="cs-in-map" />}
     {patterns.length > 0 ? <StrategicPatterns patterns={patterns} ads={ads} onOpenAd={openAd} /> : <Pending title="Most common patterns by spend" active={auditWorkActive} />}
-    {topHooks.length > 0 ? <TopHooksSection key={selectedProductId} hooks={topHooks} onOpenAd={openAd} /> : <Pending title="Top hooks" active={adWorkActive} cards={2} />}
+    {topHooks.length > 0 ? <TopHooksSection key={selectedProductId} hooks={shownHooks} onOpenAd={openAd} /> : <Pending title="Top hooks" active={adWorkActive} cards={2} />}
     {hasOpeners
       ? <VisualOpenersSection openers={a.visual_openers} ads={ads} onOpenAd={openAd} />
       : <Pending title="Visual openers" active={auditWorkActive} cards={2} />}
@@ -213,14 +272,18 @@ export default function IntelligenceView({ ctx }) {
     {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
     {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
     {ads.length > 0 ? <FunnelBalanceSection ads={ads} onOpenAd={openAd} /> : <Pending title="Funnel balance" active={adWorkActive} />}
+    {ads.length > 0 && <StrategyMapCharts />}
     {ads.length > 0 && <SpendCpaChart ads={ads} kpi={kpi} />}
-    {hasPersonas
-      ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
-      : <Pending title="Customer persona performance" active={auditWorkActive} cards={2} />}
 
     {/* The audit's untapped angles and gaps are listed under Ad angles → Untapped. */}
 
-    {angles.length > 0 && <AngleGroups groups={angleGroups} ads={ads} onOpenAd={openAd} kpi={kpi} />}
+    {showAngles && <AngleSection groups={angleGroups} ads={ads} onOpenAd={openAd} productId={selectedProductId} brandId={ctx.selectedBrandId} />}
+    {/* The other tags each ad's analysis carries, laid out like Ad angles. */}
+    {AD_TAG_SECTIONS.map((section) => <AdTagSection key={section.id} section={section} ads={ads} onOpenAd={openAd} />)}
+    {/* Personas close the page. */}
+    {hasPersonas
+      ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
+      : <Pending title="Customer persona performance" active={auditWorkActive} cards={2} />}
   </>;
   const drawer = (
     <AdDetailDrawer
@@ -237,14 +300,17 @@ export default function IntelligenceView({ ctx }) {
   if (paper) {
     // Jump links for the sections that have something to show.
     const navItems = [
+      ads.length > 0 && { id: "cs-in-map", label: "Strategy map" },
       patterns.length > 0 && { id: "cs-in-patterns", label: "Patterns" },
       topHooks.length > 0 && { id: "cs-in-hooks", label: "Hooks" },
       hasOpeners && { id: "cs-in-openers", label: "Openers" },
       hasThemes && { id: "cs-in-themes", label: "Themes" },
       (ads.length > 0 || trendingAds.length > 0) && { id: "cs-in-top", label: "Top performers" },
       totalSpend > 0 && { id: "cs-in-funnel", label: "Funnel" },
+      ads.length > 0 && { id: "cs-ov-metrics", label: "Trends" },
+      showAngles && { id: "cs-in-angles", label: "Angles" },
+      ...AD_TAG_SECTIONS.filter((section) => ads.some((ad) => [].concat(section.valuesOf(ad) ?? []).some(Boolean))).map((section) => ({ id: section.id, label: section.nav })),
       hasPersonas && { id: "cs-in-personas", label: "Personas" },
-      angles.length > 0 && { id: "cs-in-angles", label: "Angles" },
     ].filter(Boolean);
     const nothingYet = !ads.length && !loading && !analyzeActive;
     return (
@@ -304,7 +370,10 @@ export default function IntelligenceView({ ctx }) {
 
             {loading && !ads.length && !analyzeActive && <div className="csp-sections"><SectionSkeleton title="Loading insights…" active cards={3} /></div>}
             {nothingYet && <PaperEmpty icon={Zap} title="No analysis yet" hint="Run Analysis to break down this product's top-spending ads: hooks, angles, personas and the patterns they share." action={runButton} />}
-            <div className="csp-sections">{sections}</div>
+            {/* One map load feeds the board and the charts; the page's own media provider serves their thumbnails. */}
+            <StrategyMapProvider ctx={ctx} withMedia={false}>
+              <div className="csp-sections">{sections}</div>
+            </StrategyMapProvider>
           </>
         )}
         {drawer}
@@ -342,7 +411,9 @@ export default function IntelligenceView({ ctx }) {
           {coverageLead}{coverageRest}
         </div>
       )}
-      {sections}
+      <StrategyMapProvider ctx={ctx} withMedia={false}>
+        {sections}
+      </StrategyMapProvider>
         </div>
       )}
       {drawer}
@@ -527,14 +598,20 @@ function clusterAdCount(cluster, matched) {
  * and spend bar; opening it shows extra detail and every ad, each of which
  * opens the ad drawer.
  */
-function ExpandableClusters({ items, onOpenAd }) {
+// Patterns, visual openers and messaging themes show their top rows until "Show all" (Top hooks keeps its own count).
+const INSIGHT_ROWS_SHOWN = 3;
+
+/** Rows that open to their ads. New look: only the top `limit` show until "Show all" (0: every row). The classic look lists them all. */
+function ExpandableClusters({ items, onOpenAd, limit = 0, noun = "rows", grid = false }) {
   const paper = usePaperLook();
   const [expanded, setExpanded] = useState(null);
-  if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} />;
-  return <div className="space-y-2">{items.map((item, index) => {
-    const open = expanded === index;
+  if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} limit={limit} noun={noun} grid={grid} />;
+  return <div className={grid ? "grid gap-2 sm:grid-cols-2" : "space-y-2"}>{items.map((item, index) => {
+    // A row with its own `onOpen` opens a popup instead of unfolding (null: nothing to open).
+    const link = "onOpen" in item;
+    const open = !link && expanded === index;
     return <div key={`${item.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
-      <button type="button" onClick={() => setExpanded(open ? null : index)} aria-expanded={open} className="flex w-full items-start gap-3 p-3 text-left">
+      <button type="button" disabled={link && !item.onOpen} onClick={() => (link ? item.onOpen() : setExpanded(open ? null : index))} aria-expanded={link ? undefined : open} aria-haspopup={link ? "dialog" : undefined} className="flex w-full items-start gap-3 p-3 text-left">
         {item.thumbAd !== undefined && <CreativeThumbnail ad={item.thumbAd} />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2"><strong className="text-[15px] text-neutral-800">{item.title}</strong>{item.badge}</div>
@@ -542,7 +619,7 @@ function ExpandableClusters({ items, onOpenAd }) {
           <MetricPills className="mt-2" items={item.pills} />
           {item.sharePct != null && <div className="cs-intel-spend-bar mt-3"><div style={{ width: `${Math.max(Math.min(item.sharePct, 100), 2)}%` }} /></div>}
         </div>
-        {open ? <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400" /> : <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />}
+        {link && !item.onOpen ? null : open ? <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400" /> : <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />}
       </button>
       {open && <div className="cs-intel-expanded-stack">
         {item.details}
@@ -555,7 +632,7 @@ function ExpandableClusters({ items, onOpenAd }) {
     </div>;
   })}</div>;
 }
-ExpandableClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
+ExpandableClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string, grid: PropTypes.bool };
 
 
 /** learning_sheet_level: the audit's confidence in a pattern (its own call, not the brand's Learnings list). */
@@ -570,6 +647,7 @@ const CONFIDENCE_TONE = { gospel: "good", tested: "accent", suspected: "warn", d
 
 export function StrategicPatterns({ patterns, ads, onOpenAd }) {
   if (!patterns.length) return null;
+  const shiftOf = shareShift(ads);
   const items = patterns.map((pattern) => {
     const pct = Number(pattern.spend_pct || 0);
     const level = String(pattern.learning_sheet_level || "").toLowerCase();
@@ -582,11 +660,12 @@ export function StrategicPatterns({ patterns, ads, onOpenAd }) {
       tag: level ? { label: `Confidence: ${humanize(pattern.learning_sheet_level)}`, tone: CONFIDENCE_TONE[level] || "accent", title: CONFIDENCE_HINT[level] || undefined } : null,
       pills: [`${pct.toFixed(0)}% of spend`, pattern.emotional_driver && `Driver: ${pattern.emotional_driver}`, `${clusterAdCount(pattern, matched)} ads`, pattern.saturation_risk && `${humanize(pattern.saturation_risk)} saturation risk`],
       sharePct: pct,
+      shift: shiftOf(matched),
       ads: matched,
     };
   });
   return <InsightSection id="cs-in-patterns" title="Most common patterns by spend" description="The storytelling moves your ads use most, ranked by how much spend sits behind them. A pattern is how an ad makes its point, not just its topic.">
-    <ExpandableClusters items={items} onOpenAd={onOpenAd} />
+    <ExpandableClusters items={items} onOpenAd={onOpenAd} limit={INSIGHT_ROWS_SHOWN} noun="patterns" />
   </InsightSection>;
 }
 StrategicPatterns.propTypes = { patterns: PropTypes.array.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
@@ -669,6 +748,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
     return { ...theme, matchedAds, spend, purchases, cpa: kpiFromTotals(kpi, { spend, conversions: purchases, value }), repAd };
   }).sort((x, y) => y.spend - x.spend);
   const totalSpend = enriched.reduce((sum, theme) => sum + theme.spend, 0);
+  const shiftOf = shareShift(ads);
   const items = enriched.map((theme) => ({
     title: theme.theme,
     description: theme.description,
@@ -677,6 +757,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
     tag: theme.proven ? { label: "Proven", tone: "good" } : null,
     pills: [`${money(theme.spend)} spend`, `${theme.matchedAds.length} ads`, theme.cpa ? `${formatKpi(kpi, theme.cpa)} ${KPI_LABEL[kpi]}` : null, theme.awareness_level && humanize(theme.awareness_level)],
     sharePct: totalSpend > 0 ? (theme.spend / totalSpend) * 100 : null,
+    shift: shiftOf(theme.matchedAds),
     ads: [...theme.matchedAds].sort((x, y) => (y.spend || 0) - (x.spend || 0)),
   }));
   return <InsightSection
@@ -687,7 +768,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
       ? `The core desire or problem each ad leads with. Each ad sits in one theme; proven themes have 3+ ads, real spend and ${kpi === "roas" ? "ROAS at or above" : "CPA at or below"} your average.`
       : `The core desire or problem each ad leads with, like "saves you time" or "finally sleep through the night". Every ad is placed in exactly one theme, so you can see where your spend is concentrated and which messages pay off. Proven themes have 3+ ads, a real share of spend and ${kpi === "roas" ? "a ROAS at or above your average" : "a CPA at or below your average"}. ${enriched.length} theme${enriched.length === 1 ? "" : "s"} detected.`}
   >
-    <ExpandableClusters items={items} onOpenAd={onOpenAd} />
+    <ExpandableClusters items={items} onOpenAd={onOpenAd} limit={INSIGHT_ROWS_SHOWN} noun="themes" />
   </InsightSection>;
 }
 MessagingThemesSection.propTypes = { themes: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
@@ -777,6 +858,7 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
   }).sort((x, y) => y.spend - x.spend);
   const coveredAds = new Map(enriched.flatMap(item => item.matchedAds.map(ad => [ad.adId, ad])));
   const total = [...coveredAds.values()].reduce((sum, ad) => sum + (ad.spend || 0), 0);
+  const personaShift = shareShift([...coveredAds.values()]);
   // Angles a persona's ads use, and ones the analysis thinks they would respond to that none of their ads use yet.
   const personaAngles = (persona) => {
     const inUse = persona.top_angles_used || [];
@@ -795,6 +877,7 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
         pills: [`${persona.matchedAds.length} ads`, `${money(persona.spend)} spend`, persona.cpa ? `${formatKpi(kpi, persona.cpa)} ${KPI_LABEL[kpi]}` : null],
         sharePct: total > 0 ? (persona.spend / total) * 100 : 0,
         shareLabel: "of mapped spend",
+        shift: personaShift(persona.matchedAds),
         ads: persona.matchedAds,
         adsTitle: "Supporting ads",
         details: (inUse.length > 0 || untested.length > 0) && <>
@@ -848,6 +931,7 @@ PersonaPerformanceSection.propTypes = { mappings: PropTypes.any, ads: PropTypes.
 
 function VisualOpenersSection({ openers, ads, onOpenAd }) {
   if (!Array.isArray(openers) || !openers.length) return null;
+  const shiftOf = shareShift(ads);
   const items = openers.map((opener) => {
     const matched = resolveClusterAds(opener, ads);
     const pct = Number(opener.spend_pct || 0);
@@ -857,11 +941,12 @@ function VisualOpenersSection({ openers, ads, onOpenAd }) {
       thumbAd: matched[0] ?? null,
       pills: [`${clusterAdCount(opener, matched)} ads`, `${Math.round(pct)}% spend`, opener.avg_hook_rate > 0 ? `${(opener.avg_hook_rate * 100).toFixed(1)}% avg hook rate` : null],
       sharePct: pct,
+      shift: shiftOf(matched),
       ads: matched,
     };
   });
   return <InsightSection id="cs-in-openers" title="Visual openers" description="Video ads — what appears in the first 2–5 seconds.">
-    <ExpandableClusters items={items} onOpenAd={onOpenAd} />
+    <ExpandableClusters items={items} onOpenAd={onOpenAd} limit={INSIGHT_ROWS_SHOWN} noun="openers" />
   </InsightSection>;
 }
 VisualOpenersSection.propTypes = { openers: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
@@ -919,97 +1004,248 @@ const ANGLE_STATUS_HELP = {
   untapped: "Flagged as a gap by the ad analysis (an angle a persona responds to, or an awareness stage, that no current ad covers), and not in your Research persona lists. Open an angle to see the reasoning and ideas to test it.",
 };
 
-function AngleGroups({ groups, ads, onOpenAd, kpi = "cpa" }) {
+const ANGLE_TABS = ["proven", "in_research", "untapped", "uncategorized"];
+const ANGLE_TAB_LABEL = { proven: "Proven", in_research: "In research", untapped: "Untapped", uncategorized: "Other" };
+
+/** A group of ads' totals: spend, the account's main metric (blended CPA or ROAS) and average hook rate. */
+function adTotals(groupAds, kpi) {
+  const total = (key) => groupAds.reduce((sum, ad) => sum + (ad[key] || 0), 0);
+  const spend = total("spend");
+  return {
+    spend,
+    metric: kpiFromTotals(kpi, { spend, conversions: total("purchases"), value: total("purchaseValue") }),
+    hookRate: mean(groupAds.map((ad) => ad.hookRate).filter((rate) => rate > 0)),
+  };
+}
+
+const adGroupPills = (kpi, totals, count) => [
+  `${money(totals.spend)} spend`,
+  `${count} ad${count === 1 ? "" : "s"}`,
+  totals.metric ? `${formatKpi(kpi, totals.metric)} ${KPI_LABEL[kpi]}` : null,
+  totals.hookRate ? `${(totals.hookRate * 100).toFixed(1)}% avg hook rate` : null,
+];
+
+const bySpend = (x, y) => (y.spend || 0) - (x.spend || 0);
+
+/**
+ * Rows like Messaging themes, two across (four show before "Show all"), and a
+ * row opens a popup of its ads instead of unfolding. An item that brings its own `onOpen` keeps it (null: nothing to open).
+ */
+function PopupClusters({ items, ads, onOpenAd, noun, limit = 4 }) {
   const paper = usePaperLook();
-  const [selectedAngle, setSelectedAngle] = useState(null);
+  const kpi = useKpi();
+  const [openItem, setOpenItem] = useState(null);
+  const rows = items.map((item) => ("onOpen" in item ? item : { ...item, onOpen: () => setOpenItem(item) }));
+  // Account average of the main metric, which each ad card is compared with.
+  const average = adTotals(ads, kpi).metric;
+  const popupAds = openItem?.ads || [];
+  return <>
+    <ExpandableClusters items={rows} onOpenAd={onOpenAd} limit={limit} noun={noun} grid />
+    <Dialog open={Boolean(openItem)} onOpenChange={(open) => { if (!open) setOpenItem(null); }}>
+      <DialogContent disableSlide className={cn("max-w-5xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
+        <DialogHeader><DialogTitle>{openItem?.title}</DialogTitle><DialogDescription>{openItem?.popupDescription || "Ads in this group, highest spend first. Open an ad for its full analysis."}</DialogDescription></DialogHeader>
+        <CsScrollArea viewportClassName="max-h-[70vh]"><div className="cs-angle-ads pr-3">
+          {popupAds.length ? popupAds.map((ad, index) => {
+            const hookLine = ad.firstSpokenSentence || ad.firstOverlayHeadline || ad.headlineText;
+            // Spend and CPA, then the hook and why it works, all in one card.
+            return <article key={ad.adId} className="cs-angle-ad">
+              <PerformerCard ad={ad} rank={index + 1} avgCpa={average} kpi={kpi} onOpen={(item) => onOpenAd(item)} openDetails compact>
+                {(ad.whyItWorks || hookLine) && <div className="cs-angle-ad__why">
+                  {hookLine && <p className="mb-1.5 text-stone-700">“{hookLine}”</p>}
+                  {ad.whyItWorks && <><strong>Why it works</strong>{ad.whyItWorks}</>}
+                </div>}
+              </PerformerCard>
+            </article>;
+          }) : <p className={paper ? "csp-muted" : "text-sm text-stone-500"}>No saved ads available here. Run Analysis to refresh.</p>}
+        </div></CsScrollArea>
+      </DialogContent>
+    </Dialog>
+  </>;
+}
+PopupClusters.propTypes = { items: PropTypes.array.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired, noun: PropTypes.string, limit: PropTypes.number };
+
+/** Ad angles: the top ones by spend, with a switcher between Proven, In research and Untapped. */
+function AngleSection({ groups, ads, onOpenAd, productId, brandId }) {
+  const kpi = useKpi();
+  const [tab, setTab] = useState(null);
   const [detailAngle, setDetailAngle] = useState(null);
-  const matchingAds = selectedAngle ? ads.filter((ad) => selectedAngle.adIds?.includes(ad.adId)).sort((x, y) => (y.spend || 0) - (x.spend || 0)) : [];
-  // Account average of the main metric: blended CPA, or blended ROAS.
-  const avgCpa = (() => {
-    const spend = ads.reduce((sum, ad) => sum + (ad.spend || 0), 0);
-    if (kpi === "roas") {
-      const revenue = ads.reduce((sum, ad) => sum + (ad.purchaseValue || 0), 0);
-      return spend > 0 && revenue > 0 ? revenue / spend : null;
-    }
-    const purchases = ads.reduce((sum, ad) => sum + (ad.purchases || 0), 0);
-    return purchases > 0 ? spend / purchases : null;
-  })();
-  const order = ["proven", "in_research", "untapped", "uncategorized"];
-  const entries = Object.entries(groups).sort(([first], [second]) => {
-    const firstIndex = order.indexOf(first);
-    const secondIndex = order.indexOf(second);
-    return (firstIndex === -1 ? 99 : firstIndex) - (secondIndex === -1 ? 99 : secondIndex);
-  });
+  const tabs = ANGLE_TABS.filter((key) => groups[key]?.length);
+  const status = tabs.includes(tab) ? tab : tabs[0];
+  if (!status) return null;
+
+  let items;
+  if (status === "proven") {
+    const byId = new Map(ads.map((ad) => [ad.adId, ad]));
+    const shiftOf = shareShift(ads);
+    const enriched = groups.proven.map((angle) => {
+      const matched = (angle.adIds || []).map((id) => byId.get(id)).filter(Boolean).sort(bySpend);
+      return { angle, matched, totals: adTotals(matched, kpi) };
+    }).sort((x, y) => y.totals.spend - x.totals.spend);
+    const totalSpend = enriched.reduce((sum, row) => sum + row.totals.spend, 0);
+    items = enriched.map(({ angle, matched, totals }) => ({
+      title: angle.name,
+      thumbAd: matched[0] ?? null,
+      pills: adGroupPills(kpi, totals, matched.length || angle.ad_count || 0),
+      sharePct: totalSpend > 0 ? (totals.spend / totalSpend) * 100 : null,
+      shift: shiftOf(matched),
+      ads: matched,
+      popupDescription: "Ads using this proven angle, highest spend first. Open an ad for its full analysis.",
+    }));
+  } else {
+    // No ads lead with these yet, so there is no spend to rank by: the ones with the most reasoning and test ideas come first.
+    const depth = (angle) => (angle.evidence?.ideas?.length || 0) * 2 + (angle.evidence?.research?.length || 0) + (angle.evidence?.gaps?.length || 0);
+    items = [...groups[status]].sort((x, y) => depth(y) - depth(x)).map((angle) => {
+      const evidence = angle.evidence || {};
+      const personas = [...new Set([...(angle.associated_personas || []), ...(evidence.research || []).map((item) => item.persona), ...(evidence.gaps || []).map((item) => item.persona)].filter(Boolean))];
+      const ideas = evidence.ideas?.length || 0;
+      return {
+        title: angle.name,
+        tag: evidence.ideas?.some((idea) => idea.test_first) ? { label: "Test first", tone: "good" } : null,
+        pills: [
+          personas.length === 1 ? `For ${personas[0]}` : personas.length > 1 ? `${personas.length} personas` : null,
+          ideas ? `${ideas} idea${ideas === 1 ? "" : "s"} to test` : null,
+        ],
+        ads: [],
+        // Opens the reasoning and test ideas; an angle without any has nothing to open.
+        onOpen: angle.evidence ? () => setDetailAngle(angle) : null,
+      };
+    });
+  }
+
+  const switcher = tabs.length > 1 && (
+    <div className="cs-weekly-switcher is-compact" role="group" aria-label="Angle status">
+      {tabs.map((key) => (
+        <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={status === key} className={`cs-weekly-switcher__item ${status === key ? "is-active" : ""}`}>
+          {ANGLE_TAB_LABEL[key]} <span>{groups[key].length}</span>
+        </button>
+      ))}
+    </div>
+  );
 
   return (
-    <InsightSection id="cs-in-angles" title="Ad angles" noDivider description={paper ? "Every angle found for this product, grouped by how proven it is. Open one to see its ads or the reasoning behind it." : undefined}>
-      <div className="cs-intel-angle-groups">
-        {entries.map(([status, items]) => {
-          const pills = <div className="cs-intel-angle-group__pills">
-            {items.map((angle, index) => (
-              status === "proven" ? <button key={index} type="button" onClick={() => setSelectedAngle(angle)} className="cs-intel-angle-pill is-proven" aria-label={`View ads for ${angle.name}`}>
-                <span className="min-w-0">{angle.name}</span>
-                {angle.ad_count ? <span className="cs-intel-angle-pill__count">{angle.ad_count} ad{angle.ad_count === 1 ? "" : "s"}</span> : null}
-                <span className="cs-intel-angle-pill__open"><ChevronRight className="h-3 w-3" /></span>
-              </button> : angle.evidence ? <button key={index} type="button" onClick={() => setDetailAngle(angle)} className="cs-intel-angle-pill is-openable" aria-label={`Why ${angle.name} is ${humanize(status)}`}>
-                {angle.name}<ChevronRight className="h-3 w-3 shrink-0" />
-              </button> : <span key={index} className="cs-intel-angle-pill">{angle.name}</span>
-            ))}
-          </div>;
-          // Untapped is usually the longest list: it takes the height of the
-          // tallest other card and scrolls instead of stretching the row.
-          const scrolls = status === "untapped";
-          return <section key={status} className={`cs-intel-angle-group ${scrolls ? "is-scrolling" : ""}`}>
-            <div className="cs-intel-angle-group__header">
-              <h3>{humanize(status)}</h3>
-              <span>{items.length}</span>
-            </div>
-            {ANGLE_STATUS_HELP[status] && <p className="mb-2 text-xs leading-relaxed text-neutral-500">{ANGLE_STATUS_HELP[status]}</p>}
-            {scrolls
-              // Radix sets an inline position: relative on the scroll root, so the
-              // absolute positioning lives on a wrapper div.
-              ? <div className="cs-intel-angle-group__scroll"><div className="cs-intel-angle-group__scroll-fill"><CsScrollArea className="h-full" viewportClassName="h-full"><div className="pr-3">{pills}</div></CsScrollArea></div></div>
-              : pills}
-          </section>;
-        })}
-      </div>
-      <Dialog open={Boolean(selectedAngle)} onOpenChange={(open) => { if (!open) setSelectedAngle(null); }}>
-        <DialogContent disableSlide className={cn("max-w-5xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
-          <DialogHeader><DialogTitle>{selectedAngle?.name}</DialogTitle><DialogDescription>Ads using this proven angle, highest spend first. Open an ad for its full analysis.</DialogDescription></DialogHeader>
-          <CsScrollArea viewportClassName="max-h-[70vh]"><div className="cs-angle-ads pr-3">
-            {matchingAds.length ? matchingAds.map((ad, index) => {
-              const hookLine = ad.firstSpokenSentence || ad.firstOverlayHeadline || ad.headlineText;
-              // Spend and CPA, then the hook and why it works, all in one card.
-              return <article key={ad.adId} className="cs-angle-ad">
-                <PerformerCard ad={ad} rank={index + 1} avgCpa={avgCpa} kpi={kpi} onOpen={(item) => onOpenAd(item)} openDetails compact>
-                  {(ad.whyItWorks || hookLine) && <div className="cs-angle-ad__why">
-                    {hookLine && <p className="mb-1.5 text-stone-700">“{hookLine}”</p>}
-                    {ad.whyItWorks && <><strong>Why it works</strong>{ad.whyItWorks}</>}
-                  </div>}
-                </PerformerCard>
-              </article>;
-            }) : <p className={paper ? "csp-muted" : "text-sm text-stone-500"}>No saved ads available for this angle. Run Analysis to refresh.</p>}
-          </div></CsScrollArea>
-        </DialogContent>
-      </Dialog>
-      <AngleDetailDialog angle={detailAngle} onClose={() => setDetailAngle(null)} />
+    <InsightSection id="cs-in-angles" title="Ad angles" description={ANGLE_STATUS_HELP[status]}>
+      {/* The status switcher sits on the left, above the rows. */}
+      {switcher && <div className="mb-3 flex justify-start">{switcher}</div>}
+      <PopupClusters key={status} items={items} ads={ads} onOpenAd={onOpenAd} noun="angles" />
+      <AngleDetailDialog angle={detailAngle} onClose={() => setDetailAngle(null)} productId={productId} brandId={brandId} />
     </InsightSection>
   );
 }
-AngleGroups.propTypes = { groups: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired, kpi: PropTypes.oneOf(["cpa", "roas"]) };
+AngleSection.propTypes = { groups: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired, productId: PropTypes.string, brandId: PropTypes.string };
+
+// Sections built from a tag each ad's analysis carries, laid out like Ad angles.
+const AD_TAG_SECTIONS = [
+  { id: "cs-in-formats", nav: "Formats", title: "Ad formats", noun: "formats", valuesOf: (ad) => ad.conceptClassification,
+    description: "The kind of ad each creative is, like a testimonial, a demo or a comparison. Each ad has one format." },
+  { id: "cs-in-styles", nav: "Visual styles", title: "Visual styles", noun: "visual styles", valuesOf: (ad) => ad.visualStyle,
+    description: "How each ad looks, like a UGC selfie, a studio product shot or a split screen. Each ad has one visual style." },
+];
+
+/** "ugc_selfie" → "Ugc selfie"; a label already written out is left as it is. */
+const tagLabel = (value) => { const text = String(value).replace(/_/g, " ").trim(); return text.charAt(0).toUpperCase() + text.slice(1); };
+
+/** Ads grouped by a tag's values (spelling and case differences are merged), biggest spend first. Also the ads that carry any value. */
+function groupAdsByTag(ads, valuesOf) {
+  const groups = new Map();
+  const tagged = [];
+  for (const ad of ads) {
+    const values = [...new Set([].concat(valuesOf(ad) ?? []).map((value) => String(value ?? "").trim()).filter(Boolean))];
+    if (!values.length) continue;
+    tagged.push(ad);
+    for (const value of values) {
+      const key = value.toLowerCase().replace(/[_\s]+/g, " ");
+      if (!groups.has(key)) groups.set(key, { title: tagLabel(value), ads: [] });
+      const group = groups.get(key);
+      if (!group.ads.includes(ad)) group.ads.push(ad);
+    }
+  }
+  return { groups: [...groups.values()], tagged };
+}
+
+function AdTagSection({ section, ads, onOpenAd }) {
+  const kpi = useKpi();
+  const { groups, tagged } = groupAdsByTag(ads, section.valuesOf);
+  if (!groups.length) return null;
+  const totalSpend = tagged.reduce((sum, ad) => sum + (ad.spend || 0), 0);
+  const shiftOf = shareShift(tagged);
+  const items = groups.map((group) => {
+    const groupAds = [...group.ads].sort(bySpend);
+    return { title: group.title, groupAds, totals: adTotals(groupAds, kpi) };
+  }).sort((x, y) => y.totals.spend - x.totals.spend).map(({ title, groupAds, totals }) => ({
+    title,
+    thumbAd: groupAds[0] ?? null,
+    pills: adGroupPills(kpi, totals, groupAds.length),
+    sharePct: totalSpend > 0 ? (totals.spend / totalSpend) * 100 : null,
+    shareLabel: section.multi ? "of tagged spend" : undefined,
+    shift: shiftOf(groupAds),
+    ads: groupAds,
+    popupDescription: "Ads in this group, highest spend first. Open an ad for its full analysis.",
+  }));
+  return (
+    <InsightSection id={section.id} title={section.title} description={section.description}>
+      <PopupClusters items={items} ads={ads} onOpenAd={onOpenAd} noun={section.noun} />
+    </InsightSection>
+  );
+}
+AdTagSection.propTypes = { section: PropTypes.object.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
 
 /**
  * Why an angle is In research / Untapped, from saved research and the ad
- * analysis (insights /angles `evidence`), plus ideas for using it.
- * "Turn into a concept" is a placeholder until it's wired to Weekly Strategy.
+ * analysis (insights /angles `evidence`), plus ideas for using it. The
+ * buttons at the foot write a brief on the angle straight away.
  */
-function AngleDetailDialog({ angle, onClose }) {
+
+/** The Research persona a brief on this angle is written for; none when Research names nobody for it. */
+const anglePersona = (angle) => angle.evidence?.research?.[0]?.persona || angle.associated_personas?.[0] || undefined;
+
+/**
+ * What the brief writer is told about the angle. It reads the product's
+ * research and ad analysis itself; these notes hold it to this angle and pass
+ * on what the popup shows: why the angle is here and, when the analysis has a
+ * test idea in the asked-for format, that idea's hook, stage and proof.
+ */
+function angleBriefNotes(angle, format) {
+  const evidence = angle.evidence || {};
+  const ideas = (evidence.ideas || []).filter((idea) => !idea.format || new RegExp(format, "i").test(idea.format));
+  const idea = ideas.find((item) => item.test_first) || ideas[0] || null;
+  const gap = (evidence.gaps || []).find((item) => item.reason);
+  return [
+    `Build this brief on one angle: ${angle.name}. Keep to this angle; do not swap it for another.`,
+    angle.status === "untapped" ? "The ad analysis flagged it as a gap: no current ad leads with it." : "Research lists it for this persona, and no current ad leads with it yet.",
+    evidence.research?.[0]?.what_it_looks_like && `What it looks like for the persona: ${evidence.research[0].what_it_looks_like}`,
+    gap && `Gap found in the current ads: ${gap.reason}`,
+    idea && `A test idea from the ad analysis to build on: "${idea.concept_name}".`,
+    idea?.hook && `Hook to open with: "${idea.hook}"`,
+    idea?.awareness_stage && `Awareness stage: ${humanize(idea.awareness_stage)}.`,
+    idea?.why_this_now && `Why now: ${idea.why_this_now}`,
+    idea?.hypothesis && `Hypothesis: ${idea.hypothesis}`,
+    idea?.proof && `Proof to use: ${idea.proof}`,
+    idea?.success_read && `Call it a winner if: ${idea.success_read}`,
+  ].filter(Boolean).join("\n");
+}
+
+function AngleDetailDialog({ angle, onClose, productId, brandId }) {
   const paper = usePaperLook();
-  const [conceptNote, setConceptNote] = useState(false);
+  const { track } = useJobs();
+  // The format whose brief is being started.
+  const [busy, setBusy] = useState(null);
+  const writeBrief = async (format) => {
+    if (!angle || !productId || busy) return;
+    setBusy(format);
+    try {
+      const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, source: "insights", persona: anglePersona(angle), notes: angleBriefNotes(angle, format) });
+      track(jobId, { kind: "generate_brief", brandId, productId, label: `${format === "video" ? "Video" : "Static"} brief · ${angle.name}` });
+      toast.success(`Writing a ${format} brief on this angle. It'll be in Generate → Briefs.`);
+    } catch (error) {
+      toast.error(error.message || "Couldn't start that");
+    } finally {
+      setBusy(null);
+    }
+  };
   const evidence = angle?.evidence || { research: [], gaps: [], ideas: [] };
   const empty = !evidence.research.length && !evidence.gaps.length && !evidence.ideas.length;
   return (
-    <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) { setConceptNote(false); onClose(); } }}>
+    <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && (paper
@@ -1093,15 +1329,18 @@ function AngleDetailDialog({ angle, onClose }) {
           </section>}
           {empty && <p className="text-sm text-stone-500">No saved research or analysis notes mention this angle by name. Run Analysis to refresh.</p>}
         </div></CsScrollArea>}
-        <div className="flex flex-col gap-2">
-          <button type="button" onClick={() => setConceptNote(true)} className="cs-weekly-brief-button w-full">Turn into a concept</button>
-          {conceptNote && <span className={paper ? "csp-muted text-center" : "text-center text-xs text-neutral-500"}>Not wired up yet — this will add a card to Weekly Ideas.</span>}
+        <div className="flex gap-2">
+          {[["video", "Generate video brief"], ["static", "Generate static brief"]].map(([format, label]) => (
+            <button key={format} type="button" onClick={() => writeBrief(format)} disabled={!productId || busy != null} className="cs-weekly-brief-button flex-1">
+              {busy === format && <Loader2 className="h-4 w-4 animate-spin" />}{label}
+            </button>
+          ))}
         </div>
       </DialogContent>
     </Dialog>
   );
 }
-AngleDetailDialog.propTypes = { angle: PropTypes.object, onClose: PropTypes.func.isRequired };
+AngleDetailDialog.propTypes = { angle: PropTypes.object, onClose: PropTypes.func.isRequired, productId: PropTypes.string, brandId: PropTypes.string };
 
 function isActiveJob(job) {
   return Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));

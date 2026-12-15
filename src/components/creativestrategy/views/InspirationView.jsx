@@ -8,7 +8,7 @@
 // analyze inline and are never stored.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Flame, Heart, Loader2, Search, SlidersHorizontal, Star, Upload } from "../icons";
+import { Box, Flame, Heart, Loader2, Search, SlidersHorizontal, Star, Upload, X } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -18,7 +18,7 @@ import { EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import { humanize } from "../JsonView";
 import { FilterChips } from "../paper/parts";
-import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON, SignalInfo } from "./CompetitorAds";
+import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON, SignalInfo, WARM_VIDEO_COUNT } from "./CompetitorAds";
 import CompetitorBrandPanel from "./CompetitorBrandPanel";
 import { MEDIA_LABEL, TIER_LABEL } from "../competitor-labels";
 import { usePaperLook } from "../theme";
@@ -78,6 +78,31 @@ function AdMasonry({ children }) {
   );
 }
 AdMasonry.propTypes = { children: PropTypes.array.isRequired };
+
+/**
+ * Paper toolbar: the sort sits at the right end of the filter row. Once the row is
+ * too narrow and it drops to a line of its own, it starts that line instead of
+ * hanging at its far end. Returns a ref for the row and whether it has wrapped.
+ */
+function useToolbarEndWrap() {
+  const [row, setRow] = useState(null);
+  const [wrapped, setWrapped] = useState(false);
+  useLayoutEffect(() => {
+    if (!row || typeof ResizeObserver === "undefined") return undefined;
+    const check = () => {
+      const first = row.firstElementChild;
+      const end = row.querySelector(":scope > .csp-is-toolbar__end");
+      setWrapped(Boolean(first && end && first !== end && end.offsetTop > first.offsetTop + 4));
+    };
+    check();
+    // The row grows taller when it wraps, so watching its size covers both
+    // the window narrowing and the filters getting wider.
+    const observer = new ResizeObserver(check);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [row]);
+  return [setRow, wrapped];
+}
 const EMPTY_FILTERS = { media: [], format: [], hook: [], awareness: [], tier: [], status: [] };
 const VIEWS = [{ value: "tracked", label: "Tracked brands" }, { value: "swipe", label: "Swipe file" }];
 const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest", label: "Newest" }, { value: "longest", label: "Longest running" }, { value: "rank", label: "Top by impressions" }];
@@ -116,6 +141,9 @@ export default function InspirationView({ ctx }) {
   const adsTicket = useRef(0);
   // Single-brand view only: the brand's best ads ever, stopped ones included (fetched on demand).
   const [allTime, setAllTime] = useState(null); // null | { loading } | { items, fetchedAt }
+  const [toolbarRef, toolbarWrapped] = useToolbarEndWrap();
+  // Brands worth tracking that are not tracked yet (built once per product, so the first answer can be "pending").
+  const [suggestions, setSuggestions] = useState(null);
 
   const load = async (cid) => {
     try { const r = await creativeApi.getInspo(cid, selectedProductId || undefined); setItems(r.items); }
@@ -162,6 +190,24 @@ export default function InspirationView({ ctx }) {
   }, [selectedBrandId, selectedProductId]);
 
   useEffect(() => { loadAds(0); }, [loadAds]);
+  useEffect(() => {
+    setSuggestions(null);
+    if (!selectedBrandId || !selectedProductId) return undefined;
+    let stopped = false;
+    let timer = null;
+    let tries = 0;
+    const ask = async () => {
+      try {
+        const r = await creativeApi.getCompetitorSuggestions(selectedBrandId, selectedProductId);
+        if (stopped) return;
+        // Still being built: look again, for up to two and a half minutes.
+        if (r.status === "pending" && ++tries < 30) { setSuggestions(r); timer = setTimeout(ask, 5000); }
+        else setSuggestions(r.status === "pending" ? null : r);
+      } catch { /* suggestions are an extra; the page works without them */ }
+    };
+    ask();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [selectedBrandId, selectedProductId]);
   // Switching view or brand changes which ads the grid holds: empty it in the same
   // render so the placeholders show at once, not the previous list for a moment.
   const emptyGrid = () => { setAds({ items: [], total: 0, nextOffset: null }); setAdsLoading(true); };
@@ -173,6 +219,12 @@ export default function InspirationView({ ctx }) {
   const selectBrand = (id) => {
     if ((id || null) !== brandFilter && !swipe) emptyGrid();
     setBrandFilter(id || null);
+  };
+  // A new sort reorders the whole grid: placeholders until the reordered first page arrives.
+  const changeSort = (next) => {
+    if (next === sort) return;
+    emptyGrid();
+    setSort(next);
   };
   useEffect(() => { setAllTime(null); }, [brandFilter, selectedBrandId]);
   // Typing in the search box: wait until it stops.
@@ -289,6 +341,10 @@ export default function InspirationView({ ctx }) {
     ...(search ? [{ key: "search", label: `Search: ${search}`, onRemove: () => { setQuery(""); setSearch(""); } }] : []),
   ];
   const hasBrands = tracked.brands.length > 0;
+  // A suggestion leaves the list as soon as its page is tracked.
+  const trackedPages = new Set(tracked.brands.map((b) => b.pageId));
+  // Four at a time, so the popup is an even two by two; tracking one brings the next in line forward.
+  const openSuggestions = suggestions ? { ...suggestions, items: (suggestions.items || []).filter((s) => !trackedPages.has(s.pageId)).slice(0, 4) } : null;
   const selectedBrandRow = swipe ? undefined : tracked.brands.find((b) => b.brandId === brandFilter);
 
   const toggleAllTime = async () => {
@@ -299,7 +355,7 @@ export default function InspirationView({ ctx }) {
       setAllTime({ items: r.items, fetchedAt: r.fetchedAt });
     } catch (e) { setAllTime(null); setErr(e.message); }
   };
-  // In the all-time view the grid is that one list: no paging and no filters.
+  // In the all-time view the grid is that one list: no paging, and the filters stay in place but switched off.
   const allTimeOn = Boolean(allTime) && Boolean(selectedBrandRow);
   const gridAds = allTimeOn ? (allTime.items || []) : ads.items;
   // The swipe file also holds your uploads, first. The search box narrows them;
@@ -315,15 +371,15 @@ export default function InspirationView({ ctx }) {
   // Pieces both looks share.
   const dropdowns = (
     <>
-      <FilterDropdown label="Media" options={options("media", MEDIA_LABEL)} selected={filters.media} onChange={setFilter("media")} icons={MEDIA_ICON} />
-      <FilterDropdown label="Format" options={options("format")} selected={filters.format} onChange={setFilter("format")} format={(v) => v} />
-      <FilterDropdown label="Hook" options={options("hook")} selected={filters.hook} onChange={setFilter("hook")} />
-      <FilterDropdown label="Awareness" options={options("awareness")} selected={filters.awareness} onChange={setFilter("awareness")} />
-      <FilterDropdown label="Tier" options={options("tier", TIER_LABEL)} selected={filters.tier} onChange={setFilter("tier")} />
+      <FilterDropdown label="Media" options={options("media", MEDIA_LABEL)} selected={filters.media} onChange={setFilter("media")} disabled={allTimeOn} icons={MEDIA_ICON} />
+      <FilterDropdown label="Format" options={options("format")} selected={filters.format} onChange={setFilter("format")} disabled={allTimeOn} format={(v) => v} />
+      <FilterDropdown label="Hook" options={options("hook")} selected={filters.hook} onChange={setFilter("hook")} disabled={allTimeOn} />
+      <FilterDropdown label="Awareness" options={options("awareness")} selected={filters.awareness} onChange={setFilter("awareness")} disabled={allTimeOn} />
+      <FilterDropdown label="Tier" options={options("tier", TIER_LABEL)} selected={filters.tier} onChange={setFilter("tier")} disabled={allTimeOn} />
     </>
   );
   const sortSelect = (
-    <Select value={sort} onValueChange={setSort}>
+    <Select value={sort} onValueChange={changeSort} disabled={allTimeOn}>
       <SelectTrigger className={paper ? "csp-pick" : "cs-weekly-filter-select cs-panel-select"} aria-label="Sort ads"><SelectValue /></SelectTrigger>
       <SelectContent className="cs-select-content bg-white">
         {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
@@ -332,7 +388,7 @@ export default function InspirationView({ ctx }) {
   );
   const allTimeHint = "This brand's best ads ever by impressions, including ones it has stopped running. Fetched from the Ad Library when you turn it on.";
   const summaryLine = allTimeOn
-    ? (allTime.loading ? "Fetching from the Ad Library…" : `${gridAds.length} all-time top ads by impressions, stopped ones included. Filters and search do not apply here.`)
+    ? (allTime.loading ? "Fetching from the Ad Library…" : `${gridAds.length} all-time top ads by impressions, stopped ones included. The other filters are off while this is on.`)
     : gridLoading ? "Loading ads…"
     : swipe
       ? <>{ads.total} starred {ads.total === 1 ? "ad" : "ads"}{!dropdownFilters && <> and {uploads.length} uploaded {uploads.length === 1 ? "reference" : "references"}</>}{analyzedOnly && " · analyzed ads only"}. Starred ads count 30% more when the app ranks competitor ads for research and weekly strategy.</>
@@ -344,9 +400,11 @@ export default function InspirationView({ ctx }) {
       ? <EmptyState icon={Star} title="Your swipe file is empty" hint="Star an ad from a tracked brand, on its card or in its expanded view, or add a reference of your own: an image or video ad whose concept, hook, angle and awareness stage get analyzed. Images analyze in the background; videos analyze as they upload and are not stored."
         action={swipe ? <div className="mt-3">{uploadButton}</div> : undefined} />
       : <EmptyState icon={Heart} title="No ads yet" hint={fetching ? "Fetching ads for the brands you track. This takes a minute or two." : "Nothing to show here yet."} />;
+  // The first few videos in the grid start buffering before anyone hovers; a new filter or sort picks a new set.
+  const warmIds = new Set(gridAds.filter((ad) => ad.mediaType === "video").slice(0, WARM_VIDEO_COUNT).map((ad) => ad.id));
   const cards = [
     ...uploads.map((it) => <UploadedReferenceCard key={it.id} item={it} />),
-    ...gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} clientId={selectedBrandId} productId={selectedProductId || null} />),
+    ...gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} clientId={selectedBrandId} productId={selectedProductId || null} warm={warmIds.has(ad.id)} />),
   ];
   const moreLabel = adsLoading ? "Loading…" : `Show more (${ads.total - ads.items.length} left)`;
   const noBrandsState = !hasBrands && !swipe && (
@@ -354,7 +412,7 @@ export default function InspirationView({ ctx }) {
   );
   const popups = (
     <>
-      <AddCompetitorDialog open={addOpen} onOpenChange={setAddOpen} clientId={selectedBrandId} productId={selectedProductId || undefined} initialQuery={addQuery}
+      <AddCompetitorDialog open={addOpen} onOpenChange={setAddOpen} clientId={selectedBrandId} productId={selectedProductId || undefined} initialQuery={addQuery} suggestions={openSuggestions}
         onAdded={() => { loadBrands(); loadAds(0); }} />
       <CompetitorAdDrawer adId={openAdId} clientId={selectedBrandId} productId={selectedProductId || null} onClose={() => setOpenAdId(null)} onChanged={() => loadAds(0)} />
     </>
@@ -385,39 +443,37 @@ export default function InspirationView({ ctx }) {
         <ErrorBanner message={err} />
 
         {!swipe && (
-          <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter}
+          <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter} suggested={openSuggestions?.items}
             onSelect={selectBrand} onAdd={() => openAdd()} onChanged={() => { loadBrands(); loadAds(0); }} />
         )}
 
         {selectedBrandRow && (
           <CompetitorBrandPanel key={selectedBrandRow.linkId} brand={selectedBrandRow} clientId={selectedBrandId} productId={selectedProductId || null}
-            onClose={() => selectBrand(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} />
+            onClose={() => selectBrand(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} onOpenAd={setOpenAdId} />
         )}
 
         {(swipe || (hasBrands && !noAdsOnPage)) && (
           <section className="csp-is-ads">
-            <div className="csp-toolbar csp-is-toolbar">
+            <div ref={toolbarRef} className={`csp-toolbar csp-is-toolbar ${toolbarWrapped ? "is-end-wrapped" : ""}`}>
               {swipe && uploadButton}
               {selectedBrandRow && (
-                <button type="button" className={`csp-pill ${allTimeOn ? "is-active" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)} title={allTimeHint}>
-                  <Flame />{allTime?.loading ? "Loading…" : "All-time top ads"}
+                <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-flame ${allTimeOn ? "is-active is-on" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
+                  title={allTimeOn && !allTime?.loading ? "Clear this and go back to the brand's current ads" : allTimeHint}>
+                  {allTime?.loading ? <Loader2 className="animate-spin" /> : <Flame fill={allTimeOn ? "currentColor" : "none"} />}<span>All-time top ads</span>
+                  {allTimeOn && !allTime?.loading && <X className="csp-is-toggle__clear" aria-hidden="true" />}
                 </button>
               )}
-              {!allTimeOn && (
-                <>
-                  {!swipe && (
-                    <button type="button" className={`csp-pill ${starredOnly ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
-                      title="Show only the ads in your swipe file">
-                      <Star fill={starredOnly ? "currentColor" : "none"} />Starred
-                    </button>
-                  )}
-                  {dropdowns}
-                  <div className="csp-is-search">
-                    <Search />
-                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" />
-                  </div>
-                </>
+              {!swipe && (
+                <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-star ${starredOnly && !allTimeOn ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
+                  disabled={allTimeOn} title="Show only the ads in your swipe file">
+                  <Star fill={starredOnly && !allTimeOn ? "currentColor" : "none"} /><span>Starred</span>
+                </button>
               )}
+              {dropdowns}
+              <div className={`csp-is-search ${allTimeOn ? "is-off" : ""}`}>
+                <Search />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" disabled={allTimeOn} />
+              </div>
               <div className="csp-is-toolbar__end">
                 {swipe && (
                   <button type="button" className={`csp-btn is-quiet ${showModels ? "is-on" : ""}`} aria-expanded={showModels} onClick={() => setShowModels((v) => !v)}
@@ -425,7 +481,7 @@ export default function InspirationView({ ctx }) {
                     <SlidersHorizontal />Models
                   </button>
                 )}
-                {!allTimeOn && <>{sortSelect}<SignalInfo /></>}
+                {sortSelect}<SignalInfo />
               </div>
             </div>
 
@@ -486,13 +542,13 @@ export default function InspirationView({ ctx }) {
       <ErrorBanner message={err} />
 
       {!swipe && (
-        <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter}
+        <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter} suggested={openSuggestions?.items}
           onSelect={selectBrand} onAdd={() => openAdd()} onChanged={() => { loadBrands(); loadAds(0); }} />
       )}
 
       {selectedBrandRow && (
         <CompetitorBrandPanel key={selectedBrandRow.linkId} brand={selectedBrandRow} clientId={selectedBrandId} productId={selectedProductId || null}
-          onClose={() => selectBrand(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} />
+          onClose={() => selectBrand(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} onOpenAd={setOpenAdId} />
       )}
 
       {swipe && <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next uploaded reference" disabled={busy} />}
@@ -503,30 +559,27 @@ export default function InspirationView({ ctx }) {
             <div className="cs-comp-toolbar">
               {swipe && uploadButton}
               {selectedBrandRow && (
-                <button type="button" className={`cs-comp-filter ${allTimeOn ? "is-active" : ""}`} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
-                  title={allTimeHint}>
+                <button type="button" className={`cs-comp-filter ${allTimeOn ? "is-active is-on" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
+                  title={allTimeOn && !allTime?.loading ? "Clear this and go back to the brand's current ads" : allTimeHint}>
                   <span aria-hidden="true">🔥</span>{allTime?.loading ? "Loading…" : "All-time top ads"}
+                  {allTimeOn && !allTime?.loading && <X className="h-3.5 w-3.5" aria-hidden="true" />}
                 </button>
               )}
-              {!allTimeOn && (
-                <>
-                  {!swipe && (
-                    <button type="button" className={`cs-comp-filter ${starredOnly ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
-                      title="Show only the ads in your swipe file">
-                      <Star className="h-3.5 w-3.5" fill={starredOnly ? "currentColor" : "none"} />Starred
-                    </button>
-                  )}
-                  {dropdowns}
-                  <div className="cs-comp-search">
-                    <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
-                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" />
-                  </div>
-                  <div className="cs-comp-toolbar__end flex items-center gap-1.5">
-                    {sortSelect}
-                    <SignalInfo />
-                  </div>
-                </>
+              {!swipe && (
+                <button type="button" className={`cs-comp-filter ${starredOnly && !allTimeOn ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
+                  disabled={allTimeOn} title="Show only the ads in your swipe file">
+                  <Star className="h-3.5 w-3.5" fill={starredOnly && !allTimeOn ? "currentColor" : "none"} />Starred
+                </button>
               )}
+              {dropdowns}
+              <div className={`cs-comp-search ${allTimeOn ? "is-off" : ""}`}>
+                <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" disabled={allTimeOn} />
+              </div>
+              <div className="cs-comp-toolbar__end flex items-center gap-1.5">
+                {sortSelect}
+                <SignalInfo />
+              </div>
             </div>
 
             <div className="cs-comp-summary">

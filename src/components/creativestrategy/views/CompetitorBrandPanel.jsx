@@ -1,13 +1,15 @@
 // The brand view on the Inspiration page: shown when one tracked brand is
 // selected. A two-line research summary that opens the full research in a
 // popup (the same card the Research page uses for a competitor), a button to
-// research the brand for this account (until it has been), and its stored ads at a glance.
+// research the brand for this account (until it has been), a brand report
+// (CompetitorBrandReport: format mix, top, longest-running and newest ads, and
+// what its analyzed ads lean on), and its stored ads at a glance.
 // The summary comes from this account's own research on the brand when that
 // exists, otherwise from the brand's entry in the product's research scan.
 // Data: GET /competitors/:linkId/overview. Styles: the "Inspiration" block.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, ExternalLink, Loader2, Maximize2, Sparkles, X } from "../icons";
+import { BadgeCheck, ExternalLink, FileText, Loader2, Maximize2, Sparkles, X } from "../icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
@@ -15,6 +17,7 @@ import { useJobs } from "../JobsContext";
 import { TIER_LABEL, adLibraryPageUrl } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
 import { CompetitorCard } from "./ResearchSections";
+import CompetitorBrandReport from "./CompetitorBrandReport";
 import { usePaperLook } from "../theme";
 import "../paper/inspiration.css";
 
@@ -24,12 +27,13 @@ const when = (value) => (value ? new Date(value).toLocaleDateString(undefined, {
 // Fields the popup shows itself, or that are bookkeeping, so the research card does not repeat them.
 const OWN_FIELDS = new Set(["summary", "how_to_differentiate", "generated_at", "product_id", "ads_used", "homepage_read", "complaints"]);
 
-export default function CompetitorBrandPanel({ brand, clientId, productId = null, onClose, onFindAnother = null }) {
+export default function CompetitorBrandPanel({ brand, clientId, productId = null, onClose, onFindAnother = null, onOpenAd = null }) {
   const { track } = useJobs();
   const paper = usePaperLook();
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [waitingSince, setWaitingSince] = useState(null);
   const current = useRef(brand.linkId);
   current.current = brand.linkId;
@@ -43,7 +47,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
     } catch (e) { if (current.current === linkId) setError(e.message); return null; }
   }, [brand.linkId, productId]);
 
-  useEffect(() => { setOverview(null); setError(null); setOpen(false); setWaitingSince(null); load(); }, [load]);
+  useEffect(() => { setOverview(null); setError(null); setOpen(false); setReportOpen(false); setWaitingSince(null); load(); }, [load]);
 
   // Research is a background job: look again until a newer summary lands (give up after 5 minutes).
   useEffect(() => {
@@ -147,6 +151,9 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
     </DialogPrimitive.Root>
   );
 
+  const reportDialog = onOpenAd && <CompetitorBrandReport brand={brand} open={reportOpen} onOpenChange={setReportOpen} onOpenAd={onOpenAd} />;
+  const reportTitle = "Format mix, top, longest-running and newest ads, and what its analyzed ads lean on";
+
   if (paper) {
     return (
       <section className="csp-card csp-is-panel">
@@ -160,6 +167,11 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           </div>
           <div className="csp-is-panel__actions">
             <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="csp-btn is-quiet">Ad Library <ExternalLink /></a>
+            {onOpenAd && !noAds && (
+              <button type="button" className="csp-btn is-outline" onClick={() => setReportOpen(true)} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+                <FileText />Brand report
+              </button>
+            )}
             {!noAds && !own && (
               <button type="button" className="csp-btn is-outline" onClick={research} disabled={Boolean(waitingSince) || fetching}>
                 {waitingSince ? <Loader2 className="animate-spin" /> : <Sparkles />}
@@ -205,6 +217,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
         )}
 
         {researchDialog}
+        {reportDialog}
       </section>
     );
   }
@@ -223,6 +236,11 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="cs-weekly-static-button">Ad Library <ExternalLink className="h-4 w-4" /></a>
+          {onOpenAd && !noAds && (
+            <button type="button" className="cs-weekly-static-button" onClick={() => setReportOpen(true)} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+              <FileText className="h-4 w-4" />Brand report
+            </button>
+          )}
           {!noAds && !own && (
             <button type="button" className="cs-weekly-static-button" onClick={research} disabled={Boolean(waitingSince) || fetching}>
               {waitingSince ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -274,10 +292,11 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
       </div>
 
       {researchDialog}
+      {reportDialog}
     </section>
   );
 }
 CompetitorBrandPanel.propTypes = {
   brand: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired, productId: PropTypes.string,
-  onClose: PropTypes.func.isRequired, onFindAnother: PropTypes.func,
+  onClose: PropTypes.func.isRequired, onFindAnother: PropTypes.func, onOpenAd: PropTypes.func,
 };

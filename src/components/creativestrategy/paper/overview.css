@@ -87,12 +87,13 @@
   --csp-ov-gap: 8px;
   position: relative;
   display: grid;
-  min-width: calc(var(--csp-ov-first) + var(--sm-cols) * 126px);
+  /* Wide enough that a column's "$142K · 18%" and its week-over-week tag share one line. */
+  min-width: calc(var(--csp-ov-first) + var(--sm-cols) * 164px);
 }
 
 .csp-ov-row {
   display: grid;
-  grid-template-columns: var(--csp-ov-first) repeat(var(--sm-cols), minmax(118px, 1fr));
+  grid-template-columns: var(--csp-ov-first) repeat(var(--sm-cols), minmax(156px, 1fr));
   gap: var(--csp-ov-gap);
   padding: 10px 0;
 }
@@ -147,6 +148,20 @@
 
 .csp-ov-colhead .csp-meter {
   margin-top: 0;
+}
+
+/* Spend, share and the shift tag stay on one line, so every header is the same height. */
+.csp-ov-colhead__stat {
+  white-space: nowrap;
+}
+
+/* Week-over-week move in the column's share, after the %. */
+.csp-ov-colhead .csp-item__shift {
+  margin: 0 0 0 6px;
+  padding: 0 6px 0 4px;
+  font-size: 11.5px;
+  line-height: 16px;
+  vertical-align: top;
 }
 
 .csp-ov-rowhead {
@@ -938,16 +953,19 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 }
 
 .csp-ov-summary {
-  margin-top: 12px;
   padding: 28px;
 }
 
+/* The month in one sentence: a full-width beige box under the heading. */
 .csp-ov-summary__lead {
-  max-width: 80ch;
-  color: var(--csp-ink);
-  font-size: 16px;
+  padding: 18px 22px;
+  border-radius: 14px;
+  color: #3d3627;
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+  font-size: 14.5px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.55;
   letter-spacing: -0.01em;
 }
 
@@ -955,9 +973,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 24px 40px;
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--csp-line);
+  margin-top: 28px;
 }
 
 .csp-ov-summary__cols:empty {
@@ -1240,4 +1256,409 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   .csp-ov-detail .csp-adp__body {
     padding: 20px 20px 28px;
   }
+}
+
+/* Overview metric charts on the paper look. */
+.csp-ov-chart.cs-mx-card {
+  padding: 22px 22px 16px;
+}
+
+.csp-ov-chart.cs-mx-card figcaption p {
+  color: var(--csp-ink-70);
+  font-size: 12.5px;
+}
+
+.csp-ov-chart .cs-mx-tooltip .cs-mx-tooltip__meta,
+.csp-ov-chart .cs-mx-tooltip .cs-mx-tooltip__head,
+.csp-ov-chart .cs-mx-empty {
+  color: var(--csp-ink-70);
+}
+
+/* ── 7. What's winning, month by month (grouped bars + trend line) ───────── */
+.csp-ov-trend .csp-subhead {
+  margin-bottom: 14px;
+}
+
+/* Legend entries switch their bars on and off. */
+.csp-ov-trend__legend {
+  gap: 4px 6px;
+  margin-bottom: 12px;
+}
+
+.csp-ov-trend__legend > button,
+.csp-ov-trend__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: transparent;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-ov-trend__legend > button {
+  cursor: pointer;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+.csp-ov-trend__legend > button:hover {
+  background: var(--csp-tint);
+}
+
+.csp-ov-trend__legend > button.is-off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.csp-ov-trend__legend > button.is-off i {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  background: transparent !important;
+}
+
+/* The line's key: a short stroke instead of a square. */
+.csp-ov-trend__linekey {
+  margin-left: 6px;
+  color: var(--csp-accent-ink) !important;
+  font-weight: 500;
+}
+
+.csp-ov-trend__linekey i {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--csp-accent);
+}
+
+.csp-ov-trend__plot .recharts-surface {
+  cursor: pointer;
+}
+
+.csp-ov-trend__tip {
+  min-width: 250px;
+  max-width: 340px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: var(--csp-ink);
+  background: var(--csp-pop);
+  box-shadow: 0 12px 32px rgba(var(--csp-shadow-rgb), 0.14), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.07);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csp-ov-trend__tiphead {
+  font-size: 14px;
+}
+
+.csp-ov-trend__tiphead span,
+.csp-ov-trend__tipmeta {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
+.csp-ov-trend__tip ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.csp-ov-trend__tip li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.csp-ov-trend__tip li i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.csp-ov-trend__tip li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-ov-trend__tip li strong,
+.csp-ov-trend__tip li em {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.csp-ov-trend__tip li em {
+  min-width: 48px;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.csp-ov-trend__tipfoot {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--csp-line);
+  color: var(--csp-ink-70);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ov-trend__tipfoot b {
+  color: var(--csp-accent-ink);
+  font-weight: 600;
+}
+
+.csp-ov-trend__tipclick {
+  margin-top: 6px;
+  color: var(--csp-accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Month by month: a month with no summary yet. */
+.csp-ov-nosummary {
+  margin-top: 4px;
+}
+
+/* ── 8. Concepts tested (one card per concept, led by its winner) ────────── */
+.csp-ov-ct-summary {
+  font-size: 14px;
+}
+
+/* On the canvas the card is white; the compact one in the ranked list keeps the beige box. */
+.csp-ov-tc:not(.is-compact) {
+  border-radius: var(--csp-radius-lg);
+  background: var(--csp-surface);
+  box-shadow: var(--csp-card-sh);
+}
+
+.csp-ov-tc:not(.is-compact) .csp-ov-ad__main {
+  gap: 16px;
+  padding: 16px;
+}
+
+.csp-ov-tc:not(.is-compact) .csp-ov-ad__name {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.csp-ov-tc:not(.is-compact) .csp-ov-ad__toggle {
+  padding: 12px 16px;
+}
+
+.csp-ov-tc:not(.is-compact) .csp-ov-variants {
+  padding: 2px 16px 10px;
+}
+
+.csp-ov-tc .csp-ov-ad__thumb > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.csp-ov-tc__win {
+  gap: 4px;
+  padding-left: 7px;
+}
+
+.csp-ov-tc__win svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The concept as a whole, when the winner isn't all of it. */
+.csp-ov-tc__concept {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The variants the winner beat: each row opens that ad. */
+.csp-ov-tc__variants li {
+  display: block;
+  padding: 2px 0;
+}
+
+.csp-ov-tc__variant {
+  display: grid;
+  width: calc(100% + 12px);
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -6px;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-ov-tc__variant:hover {
+  background: rgba(var(--csp-ink-rgb), 0.04);
+}
+
+.csp-ov-tc__vname {
+  display: block;
+  overflow: hidden;
+  color: var(--csp-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+.csp-ov-tc__variant:hover .csp-ov-tc__vname {
+  color: var(--csp-accent);
+}
+
+/* A ranked value opened: its winning concepts as compact cards. */
+.csp-ov-rank__winners {
+  display: grid;
+  gap: 10px;
+  padding: 0 28px 24px;
+  animation: csp-reveal 200ms var(--csp-ease);
+}
+
+.csp-ov-rank__winners > .csp-btn {
+  justify-self: start;
+}
+
+.csp-ov-tc.is-compact .csp-ov-ad__main {
+  gap: 12px;
+  padding: 10px;
+}
+
+.csp-ov-tc.is-compact .csp-ov-ad__thumb {
+  width: 52px;
+  height: 64px;
+  border-radius: 10px;
+}
+
+.csp-ov-tc.is-compact .csp-ov-ad__toggle {
+  padding: 9px 12px;
+  font-size: 12.5px;
+}
+
+.csp-ov-tc.is-compact .csp-ov-variants {
+  padding: 0 12px 6px;
+}
+
+@media (max-width: 960px) {
+  .csp-ov-rank__winners {
+    padding: 0 20px 20px;
+  }
+}
+
+/* Concepts tested: one card per row. */
+.csp-ov-tc-grid {
+  display: grid;
+  gap: 16px;
+}
+
+[data-cs-dark="true"] .csp-ov-summary__lead {
+  color: var(--csp-ink);
+}
+
+/* ── 9. Performance by …: what's resonating, in words ────────────────────── */
+.csp-ov-wins {
+  margin-bottom: 20px;
+}
+
+.csp-ov-wins__text {
+  max-width: 96ch;
+  color: var(--csp-ink);
+  font-size: 13.5px;
+  line-height: 1.95;
+}
+
+.csp-ov-wins__foot {
+  margin-top: 8px;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Each winning name: its own colour, a soft tint and a rounded border. */
+.csp-ov-hl {
+  --hl: 42, 120, 214;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: rgb(var(--hl));
+  background: rgba(var(--hl), 0.09);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--hl), 0.55);
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.csp-ov-hl.is-1 { --hl: 42, 120, 214; }
+.csp-ov-hl.is-2 { --hl: 196, 82, 32; }
+.csp-ov-hl.is-3 { --hl: 28, 128, 72; }
+.csp-ov-hl.is-4 { --hl: 104, 77, 149; }
+.csp-ov-hl.is-5 { --hl: 190, 48, 110; }
+
+[data-cs-dark="true"] .csp-ov-hl.is-1 { --hl: 110, 168, 240; }
+[data-cs-dark="true"] .csp-ov-hl.is-2 { --hl: 240, 140, 96; }
+[data-cs-dark="true"] .csp-ov-hl.is-3 { --hl: 96, 196, 136; }
+[data-cs-dark="true"] .csp-ov-hl.is-4 { --hl: 176, 150, 222; }
+[data-cs-dark="true"] .csp-ov-hl.is-5 { --hl: 236, 120, 172; }
+
+/* The trait word before each pick, dotted in the pick's colour. */
+.csp-ov-hw {
+  text-decoration: underline dotted rgb(var(--hl));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.csp-ov-hw.is-1 { --hl: 42, 120, 214; }
+.csp-ov-hw.is-2 { --hl: 196, 82, 32; }
+.csp-ov-hw.is-3 { --hl: 28, 128, 72; }
+.csp-ov-hw.is-4 { --hl: 104, 77, 149; }
+.csp-ov-hw.is-5 { --hl: 190, 48, 110; }
+
+/* The (i) that holds a section's how-to-read text. */
+.csp-ov-info {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  cursor: help;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-ov-info:hover,
+.csp-ov-info:focus-visible {
+  color: var(--csp-ink);
+  background: var(--csp-tint);
+}
+
+.csp-ov-info svg {
+  width: 18px;
+  height: 18px;
+}
+
+.csp-ov-tip--wide {
+  max-width: 380px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+/* A sleeper column: the tag sits above the column's name, so the names stay on one line. */
+.csp-ov-colhead .csp-ov-sleeper {
+  justify-self: start;
+  cursor: default;
 }

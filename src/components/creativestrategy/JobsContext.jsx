@@ -242,8 +242,16 @@ export function useJobs() {
 // remount and reloads its data).
 // `match` narrows further, e.g. to tell Monthly Review winner analysis apart
 // from a regular Insights run (both are analyze_ads).
-export function useJobRunner({ kind, brandId, productId, enabled = true, restoreFinished = true, match, onComplete, onFail }) {
+export function useJobRunner({ kind, brandId, productId, enabled = true, restoreFinished = true, skipOldResults = false, match, onComplete, onFail }) {
   const { jobs, track } = useJobs();
+  // When this view began showing this account/product. With `skipOldResults`,
+  // a job that had already finished by then does not call onComplete/onFail:
+  // the view has just loaded, so that job's result is already in what it read,
+  // and reloading would only fetch everything twice. A job seen running here
+  // always reports. (A minute's allowance for the browser's and the service's clocks.)
+  const scope = `${brandId ?? ""}|${productId ?? ""}`;
+  const openedAt = useRef({ scope, at: Date.now() });
+  if (openedAt.current.scope !== scope) openedAt.current = { scope, at: Date.now() };
   const firedRef = useRef(null);
   const observedJobs = useRef(new Set());
   const cbRef = useRef({ onComplete, onFail });
@@ -268,6 +276,7 @@ export function useJobRunner({ kind, brandId, productId, enabled = true, restore
     const key = `${job.id}:${job.status}`;
     if ((job.status === "completed" || job.status === "failed" || job.status === "cancelled") && firedRef.current !== key) {
       firedRef.current = key;
+      if (skipOldResults && !observedJobs.current.has(job.id) && job.finishedAt && job.finishedAt < openedAt.current.at - 60_000) return;
       if (job.status === "completed") cbRef.current.onComplete?.(job);
       else cbRef.current.onFail?.(job);
     }
@@ -277,7 +286,28 @@ export function useJobRunner({ kind, brandId, productId, enabled = true, restore
     observedJobs.current.add(jobId);
     track(jobId, { kind, brandId, productId });
   }, [track, kind, brandId, productId]);
-  return { job, start };
+
+  // `launch(request)` flips `starting` on the moment the button is pressed, then
+  // tracks the job id `request` resolves to. Starting a job is a round trip
+  // (and some kick-offs do real work first), so without this the button looks
+  // dead until the server answers. `starting` and the tracked job change in the
+  // same render, so the button goes straight from "starting" to "running".
+  const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
+  const launch = useCallback(async (request) => {
+    if (startingRef.current) return null;
+    startingRef.current = true;
+    setStarting(true);
+    try {
+      const jobId = await request();
+      if (jobId) start(jobId);
+      return jobId;
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  }, [start]);
+  return { job, start, starting, launch };
 }
 
 // ── Milestones ────────────────────────────────────────────────────────────────
@@ -311,7 +341,7 @@ const KIND_LABEL = {
   research: "Product research", analyze_ads: "Ad analysis",
   generate_ad: "Static ad generation", edit_ad: "Static ad edit", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
   ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", competitor_research: "Competitor research", trending_creative: "Trending creatives", ad_comments: "Ad comments",
-  monthly_review: "Overview refresh", cross_account_knowledge: "Cross-account learnings",
+  monthly_review: "Monthly Review refresh", cross_account_knowledge: "Cross-account learnings",
   generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Concept brief",
 };
 
@@ -319,7 +349,7 @@ const KIND_LABEL = {
 export function jobTitle(job) {
   const type = job?.type || job?.meta?.kind;
   if (type === "research" && job?.only === "cross_map") return "Persona mapping";
-  if (type === "analyze_ads" && job?.only === "winners") return "Analyzing Overview winners";
+  if (type === "analyze_ads" && job?.only === "winners") return "Analyzing Monthly Review winners";
   if (type === "generate_ad" && (job?.ideaId || job?.meta?.ideaId)) return "Concept static";
   if (type === "generate_brief" && job?.meta?.label) return job.meta.label;
   return KIND_LABEL[type] || job?.meta?.label || "Background task";
@@ -354,7 +384,10 @@ export function describeJob(job) {
         : `Completed · ${result.count ?? 1} saved to Briefs`)
       : type === "weekly_brief" ? "Completed · brief saved to the concept card and Generate"
       : "Completed";
-    const errors = [...(Array.isArray(result.errors) ? result.errors : []), ...partialErrors(job)].join("; ");
+    // Backend errors may be strings or { client_name, error } objects (weekly strategy).
+    const errorText = (item) => typeof item === "string" ? item
+      : [item?.client_name, item?.error ?? item?.message].filter(Boolean).join(": ") || "failed";
+    const errors = [...(Array.isArray(result.errors) ? result.errors : []).map(errorText), ...partialErrors(job)].join("; ");
     return { title, detail: errors ? `${detail} · ${errors}` : detail, pct: 100 };
   }
   if (job.status === "failed") return { title, detail: job.error || "failed", pct: null };

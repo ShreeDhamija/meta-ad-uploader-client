@@ -1,15 +1,18 @@
 // Monthly Review (= the source app's Product Intelligence "Monthly Review" tab).
 // Reads the product's stored snapshot (built by the monthly_review job: one
 // Meta pull + stored analysis; rebuilt weekly by the cron or the Refresh
-// button). The six-month "what the winners had in common" chart comes first:
-// one column per launch month, split by the winners' existing tags. Month
+// button). The six-month "what's winning" chart comes first: months along the
+// bottom, one bar per value of the chosen tag (persona, angle, hook style…)
+// in each month, and an optional trend line (CPA / ROAS or conversions). Month
 // pills below it switch the month: its scorecards, summary, and each concept
-// (a batch of ad variants) with its winning variant.
+// tested (a batch of ad variants) with its winning variant highlighted.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { CalendarRange, ChevronDown, Filter, Layers, Loader2, Play, Trophy, X, Zap } from "../icons";
-import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { creativeApi } from "@/lib/creativeApi";
+import { Bar, BarChart, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { cn } from "@/lib/utils";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
+import { toast } from "@/components/ui/toast";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,9 +21,11 @@ import { useJobRunner } from "../JobsContext";
 import RunBy from "../run-by";
 import { KPI_LABEL, formatKpi, kpiFromTotals, kpiTone, useKpi } from "../kpi";
 import StrategyMapView from "./StrategyMapView";
+import AdDetailDrawer from "./AdDetailDrawer";
+import { AdMediaProvider } from "../meta-media";
 import PromoPill from "../PromoPill";
 import { usePaperLook } from "../theme";
-import { PaperSection, SectionNav, StatTiles } from "../paper/parts";
+import { PaperFacts, PaperSection, SectionNav, StatTiles } from "../paper/parts";
 import "../paper/overview.css";
 
 // The map is the default; the original review (leaderboard + concepts per
@@ -65,15 +70,20 @@ function creativeName(name, token) {
 }
 
 export default function MonthlyReviewView({ ctx }) {
-  const { selectedProductId, renderHeaderActions } = ctx;
+  const { selectedProductId, selectedBrand, renderHeaderActions } = ctx;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
   const [month, setMonth] = useState(null);
   const [dimension, setDimension] = useState("persona");
   const [preview, setPreview] = useState(null);
+  // The Insights ad drawer, for any analyzed ad on this page; `openingAd` is the ad id loading into it.
+  const [drawerAd, setDrawerAd] = useState(null);
+  const [openingAd, setOpeningAd] = useState(null);
+  // Hidden for now: the Strategy map (copied to Insights to try it there). Its
+  // code is untouched; start this at "map" (or bring back the switch below) to show it here again.
   // eslint-disable-next-line no-unused-vars -- setTab is used by the hidden tab switch below
-  const [tab, setTab] = useState("map");
+  const [tab, setTab] = useState("months");
   // The paper look lays this tab out differently (see the paper branches); the data is the same.
   const paper = usePaperLook();
   const currentProduct = useRef(selectedProductId);
@@ -81,7 +91,9 @@ export default function MonthlyReviewView({ ctx }) {
 
   const load = useCallback(async (pid) => {
     if (!pid) return;
-    setLoading(true);
+    // Opened before this session: draw the last answer at once, then refresh it quietly.
+    const seen = peekCached(() => creativeApi.getMonthlyReview(pid));
+    if (seen) setData(seen); else setLoading(true);
     setErr(null);
     try {
       const response = await creativeApi.getMonthlyReview(pid);
@@ -94,12 +106,13 @@ export default function MonthlyReviewView({ ctx }) {
   }, []);
 
   useEffect(() => {
-    setData(null); setMonth(null); setErr(null);
+    setData(null); setMonth(null); setErr(null); setDrawerAd(null);
     if (selectedProductId) load(selectedProductId);
   }, [load, selectedProductId]);
 
-  const { job, start } = useJobRunner({ kind: "monthly_review", productId: selectedProductId, onComplete: () => load(selectedProductId), onFail: () => load(selectedProductId) });
-  const jobActive = Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));
+  const { job, starting, launch } = useJobRunner({ kind: "monthly_review", productId: selectedProductId, skipOldResults: true, onComplete: () => load(selectedProductId), onFail: () => load(selectedProductId) });
+  // On from the click (starting), so the button changes before the server answers.
+  const jobActive = starting || Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));
   // Refresh/setup also analyze winners Insights never read (it only covers
   // top spenders), then rebuild the review so they get tags.
   const { job: winnersJob } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only === "winners", restoreFinished: false });
@@ -108,7 +121,7 @@ export default function MonthlyReviewView({ ctx }) {
   const run = async () => {
     if (!selectedProductId) return;
     setErr(null);
-    try { const { jobId } = await creativeApi.runMonthlyReview(selectedProductId); start(jobId); }
+    try { await launch(async () => (await creativeApi.runMonthlyReview(selectedProductId)).jobId); }
     catch (e) { setErr(e.message); }
   };
 
@@ -118,6 +131,41 @@ export default function MonthlyReviewView({ ctx }) {
   const token = review?.name_token ?? null;
   const months = review?.months || [];
   const activeMonth = months.find((m) => m.month === month) || months.find((m) => m.concepts.length > 0) || months[0] || null;
+  // A month clicked in the chart opens below it.
+  const pickMonth = (key) => {
+    setMonth(key);
+    document.getElementById("cs-ov-monthly")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  // An ad opens the Insights drawer when it has been analyzed: its stored row is
+  // one of the variant's ad ids (relaunches share a creative), tried biggest
+  // spender first. One that never was shows its stored creative instead.
+  const openVariant = async (variant, concept) => {
+    const pid = selectedProductId;
+    if (!pid || openingAd) return;
+    if (variant.analyzed) {
+      setOpeningAd(variant.ad_ids[0]);
+      try {
+        for (const adId of variant.ad_ids.slice(0, 6)) {
+          const ad = await creativeApi.getInsightAd(pid, adId).then((r) => r.ad, () => null);
+          if (!ad) continue;
+          if (currentProduct.current === pid) setDrawerAd(ad);
+          return;
+        }
+      } finally {
+        setOpeningAd(null);
+      }
+    }
+    const url = variant.storage_path ? media[variant.storage_path] : null;
+    if (url) {
+      setPreview({
+        url, isVideo: isVideoVariant(variant, concept), name: creativeName(variant.ad_names[0], token),
+        caption: `${variant.is_winner ? "Winning variant" : "Variant"} · not analyzed yet, so there's no full breakdown`,
+      });
+    } else {
+      toast.info("This ad hasn't been analyzed yet", { description: "Refresh Review analyzes the winners Insights skipped, so they get a full breakdown." });
+    }
+  };
 
   const saveNameFilter = async (value) => {
     await creativeApi.saveMonthlyReviewNameFilter(selectedProductId, value);
@@ -149,7 +197,7 @@ export default function MonthlyReviewView({ ctx }) {
       {selectedProductId && (
         <div className="cs-monthly-tabs">
           <div className="cs-weekly-switchers-row">
-            <div className="cs-weekly-switcher" role="tablist" aria-label="Overview view">
+            <div className="cs-weekly-switcher" role="tablist" aria-label="Monthly Review view">
               {REVIEW_TABS.map((t) => (
                 <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`cs-weekly-switcher__item ${tab === t.key ? "is-active" : ""}`}>{t.label}</button>
               ))}
@@ -164,7 +212,7 @@ export default function MonthlyReviewView({ ctx }) {
       ) : !selectedProductId ? (
         <EmptyState icon={CalendarRange} title="No product selected" hint="Select a product above to see its monthly creative review." className="min-h-[420px]" />
       ) : loading && !data ? (
-        <ProgressiveSection title="Overview" description="Loading the stored review…" active cards={4} />
+        <ProgressiveSection title="Monthly Review" description="Loading the stored review…" active cards={4} />
       ) : !review ? (
         <EmptyState
           icon={CalendarRange}
@@ -173,7 +221,8 @@ export default function MonthlyReviewView({ ctx }) {
           action={<NameFilterControl current={data?.nameFilter ?? null} busy={jobActive} onSave={saveNameFilter} />}
           className="min-h-[420px]"
         />
-      ) : paper ? (
+      ) : (
+        // One layout for both looks (it is built for paper; classic gets the same pieces).
         <>
           <div className="csp-ov-meta">
             <ReviewMeta review={review} snapshot={snapshot} nameFilter={data?.nameFilter ?? null} />
@@ -189,17 +238,17 @@ export default function MonthlyReviewView({ ctx }) {
 
           <div className="csp-toolbar">
             <SectionNav label="Review sections" items={[
-              { id: "cs-ov-winners", label: "Winners" },
+              { id: "cs-ov-winners", label: "What's winning" },
               { id: "cs-ov-monthly", label: "Month by month" },
-              ...(activeMonth ? [{ id: "cs-ov-concepts", label: "Concepts" }] : []),
+              ...(activeMonth ? [{ id: "cs-ov-concepts", label: "Concepts tested" }] : []),
             ]} />
           </div>
 
           <div className="csp-sections">
             {/* Six-month view first: it doesn't depend on the month picked below. */}
-            <Leaderboard review={review} dimension={dimension} setDimension={setDimension} token={token} winnersActive={winnersActive} />
+            <WinnersByMonth review={review} dimension={dimension} setDimension={setDimension} token={token} winnersActive={winnersActive} onPickMonth={pickMonth} media={media} onOpen={openVariant} opening={openingAd} />
 
-            <PaperSection id="cs-ov-monthly" title="Month by month" description="Pick a launch month to see the concepts it shipped and which variant won each batch.">
+            <PaperSection id="cs-ov-monthly" title="Month by month" description="Pick a launch month to see what it shipped, how it did, and what to take into the next one.">
               <div className="csp-pills csp-ov-months" role="tablist" aria-label="Launch month">
                 {months.map((m) => (
                   <button key={m.month} type="button" role="tab" aria-selected={activeMonth?.month === m.month} onClick={() => setMonth(m.month)} className={`csp-pill ${activeMonth?.month === m.month ? "is-active" : ""}`}>
@@ -207,59 +256,17 @@ export default function MonthlyReviewView({ ctx }) {
                   </button>
                 ))}
               </div>
-              {activeMonth && <MonthKpis month={activeMonth} />}
-              {activeMonth?.summary && <MonthSummary summary={activeMonth.summary} label={activeMonth.label} />}
+              {activeMonth && (
+                <>
+                  {activeMonth.summary
+                    ? <MonthSummary summary={activeMonth.summary} label={activeMonth.label} />
+                    : activeMonth.concepts.length > 0 && <p className="csp-muted csp-ov-nosummary">No summary for {activeMonth.label} yet. It&apos;s written when the review rebuilds.</p>}
+                </>
+              )}
             </PaperSection>
 
-            {activeMonth && <ConceptsLaunched key={activeMonth.month} month={activeMonth} media={media} token={token} onPreview={setPreview} />}
+            {activeMonth && <ConceptsTested key={activeMonth.month} month={activeMonth} media={media} token={token} windowEnd={review.window_end} reviewKpi={review.kpi} onOpen={openVariant} opening={openingAd} />}
           </div>
-        </>
-      ) : (
-        <>
-          <div className="cs-monthly-toolbar">
-            <ReviewMeta review={review} snapshot={snapshot} nameFilter={data?.nameFilter ?? null} />
-            <NameFilterControl current={data?.nameFilter ?? null} busy={jobActive} onSave={saveNameFilter} />
-          </div>
-
-          {winnersActive && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900" role="status">
-              <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin" />
-              <p>Analyzing winning variants that haven&apos;t been analyzed yet, so they get persona, angle and style tags. The review rebuilds on its own when this finishes. Follow it in the job tracker.</p>
-            </div>
-          )}
-
-          {/* Six-month view first: it doesn't depend on the month picked below. */}
-          <Leaderboard review={review} dimension={dimension} setDimension={setDimension} token={token} winnersActive={winnersActive} />
-
-          <div className="cs-monthly-month-bar">
-            <div className="text-center">
-              <h2>Month by month</h2>
-              <p>Pick a launch month to see the concepts it shipped and which variant won each batch.</p>
-            </div>
-            <div className="cs-weekly-switcher cs-monthly-month-switcher" role="tablist" aria-label="Launch month">
-              {months.map((m) => (
-                <button
-                  key={m.month}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeMonth?.month === m.month}
-                  onClick={() => setMonth(m.month)}
-                  className={`cs-weekly-switcher__item ${activeMonth?.month === m.month ? "is-active" : ""}`}
-                >
-                  {m.label} <span>{m.concepts.length}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {activeMonth && (
-            <div className={`cs-monthly-overview ${activeMonth.summary ? "" : "is-single"}`}>
-              <MonthKpis month={activeMonth} />
-              {activeMonth.summary && <MonthSummary summary={activeMonth.summary} label={activeMonth.label} />}
-            </div>
-          )}
-
-          {activeMonth && <ConceptsLaunched key={activeMonth.month} month={activeMonth} media={media} token={token} onPreview={setPreview} />}
         </>
       )}
 
@@ -272,6 +279,9 @@ export default function MonthlyReviewView({ ctx }) {
           {preview && <img src={preview.url} alt="" className={paper ? undefined : "w-full rounded-xl object-contain"} />}
         </DialogContent>
       </Dialog>
+      <AdMediaProvider productId={selectedProductId} key={selectedProductId}>
+        <AdDetailDrawer ad={drawerAd} onClose={() => setDrawerAd(null)} productId={selectedProductId} adAccountId={selectedBrand?.metaAdAccountId || null} sourceAd={drawerAd} />
+      </AdMediaProvider>
     </div>
   );
 }
@@ -307,13 +317,20 @@ function ReviewMeta({ review, snapshot, nameFilter }) {
 }
 ReviewMeta.propTypes = { review: PropTypes.object.isRequired, snapshot: PropTypes.object.isRequired, nameFilter: PropTypes.string };
 
+/** Everything launched in one month, added up: spend, conversions and revenue (lifetime to date). */
+function monthTotals(month) {
+  const spend = month.concepts.reduce((s, c) => s + c.spend, 0);
+  const conversions = month.concepts.reduce((s, c) => s + c.variants.reduce((t, v) => t + (v.conversions || 0), 0), 0);
+  const value = month.concepts.reduce((s, c) => s + c.variants.reduce((t, v) => t + (v.value || 0), 0), 0);
+  return { spend, conversions, value };
+}
+
+// eslint-disable-next-line no-unused-vars -- hidden: the month scorecards were taken out of Month by month
 function MonthKpis({ month }) {
   const kpi = useKpi();
   const variants = month.concepts.reduce((s, c) => s + c.variants.length, 0);
-  const spend = month.concepts.reduce((s, c) => s + c.spend, 0);
-  const conversions = month.concepts.reduce((s, c) => s + c.variants.reduce((t, v) => t + (v.conversions || 0), 0), 0);
+  const { spend, conversions, value: revenue } = monthTotals(month);
   const winners = month.concepts.map((c) => c.variants.find((v) => v.is_winner)).filter(Boolean);
-  const revenue = month.concepts.reduce((s, c) => s + c.variants.reduce((t, v) => t + (v.value || 0), 0), 0);
   const blended = kpiFromTotals(kpi, { spend, conversions, value: revenue });
   const kpis = [
     ["Concepts launched", month.concepts.length],
@@ -417,6 +434,7 @@ const conceptStats = (concept, kpi) => {
 };
 const variantKpi = (variant, kpi) => (kpi === "roas" ? (variant.roas ?? null) : (variant.cpa ?? null));
 
+// eslint-disable-next-line no-unused-vars -- the previous concept cards, kept hidden (ConceptsTested replaced them)
 function ConceptsLaunched({ month, media, token, onPreview }) {
   const [sortKey, setSortKey] = useState("spend");
   const [showSmall, setShowSmall] = useState(false);
@@ -721,6 +739,469 @@ ConceptCard.propTypes = {
   media: PropTypes.object.isRequired, token: PropTypes.string, onPreview: PropTypes.func.isRequired,
 };
 
+// ── What's winning, month by month ───────────────────────────────────────────
+// Months run along the bottom; each month has one bar per value of the chosen
+// tag (how many of that month's winning concepts carried it), so no bar mixes
+// months. Winners without the tag (not analyzed yet) are left out. An optional
+// line overlays the month's blended CPA / ROAS or its conversions.
+
+/** Values of the chosen tag that get their own bars, one series colour each (ranked over six months). */
+const TREND_TOP = SERIES_COLORS.length;
+/** The trend line: the paper accent, apart from every bar colour. */
+const LINE_COLOR = "#684d95";
+/** Winning concepts listed under a ranked value before "Show more". */
+const WINNERS_SHOWN = 6;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "2026-11-20" → "Nov 20, 2026". */
+function fmtDay(iso) {
+  const d = new Date(`${String(iso || "").slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+/** Hover card for one month: its winners by value (count and the winners' spend), then the month's own numbers. */
+function TrendTooltip({ active, payload, series, line, kpi, dim }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  const items = series
+    .map((s) => ({ ...s, count: row[s.key] || 0, spend: row.spendBy[s.key] || 0 }))
+    .filter((s) => s.count > 0)
+    .sort((a, b) => b.count - a.count || b.spend - a.spend);
+  const leftOut = [row.others > 0 && `${row.others} with other ${dim.plural}`, row.untagged > 0 && `${row.untagged} without a tag`].filter(Boolean);
+  const kpiText = `${KPI_LABEL[kpi]} ${row.kpi != null ? formatKpi(kpi, row.kpi) : "—"}`;
+  const convText = `${(row.conversions || 0).toLocaleString()} conv.`;
+  return (
+    <div className="csp-ov-trend__tip">
+      <p className="csp-ov-trend__tiphead"><strong>{row.label}</strong>{row.isCurrent ? <span> · month so far</span> : null}</p>
+      <p className="csp-ov-trend__tipmeta">{plural(row.winners, "winning concept")}</p>
+      {items.length > 0 ? (
+        <ul>
+          {items.map((s) => (
+            <li key={s.key}><i style={{ background: s.color }} /><span>{s.label}</span><strong>{s.count}</strong><em>{money(s.spend)}</em></li>
+          ))}
+        </ul>
+      ) : <p className="csp-ov-trend__tipmeta">None of the charted {dim.plural} won this month.</p>}
+      {leftOut.length > 0 && <p className="csp-ov-trend__tipmeta">Not charted: {leftOut.join(", ")}</p>}
+      <p className="csp-ov-trend__tipfoot">
+        Everything launched: {money(row.spend)} · {line === "conversions" ? <b>{convText}</b> : convText} · {line === "kpi" ? <b>{kpiText}</b> : kpiText}
+      </p>
+      <p className="csp-ov-trend__tipclick">Click to open {row.label} below</p>
+    </div>
+  );
+}
+TrendTooltip.propTypes = { active: PropTypes.bool, payload: PropTypes.array, series: PropTypes.array.isRequired, line: PropTypes.string.isRequired, kpi: PropTypes.string.isRequired, dim: PropTypes.object.isRequired };
+
+function WinnersByMonth({ review, dimension, setDimension, token, winnersActive, onPickMonth, media, onOpen, opening }) {
+  const kpi = useKpi();
+  // The trend line over the bars: the account's main metric, conversions, or none.
+  const [line, setLine] = useState("kpi");
+  // Values switched off from the legend; each keeps its colour (colour follows rank).
+  const [hidden, setHidden] = useState(() => new Set());
+  const [open, setOpen] = useState(null);
+  // The ranked value whose winners all show (a long list starts at WINNERS_SHOWN).
+  const [showAllFor, setShowAllFor] = useState(null);
+  const dim = DIMENSIONS.find((d) => d.key === dimension) || DIMENSIONS[0];
+  const ranked = useMemo(() => review.leaderboard?.[dimension] || [], [review, dimension]);
+  const descriptions = review.descriptions?.[dimension] || {};
+  const monthsOldestFirst = useMemo(() => [...review.months].reverse(), [review]);
+  const currentMonth = String(review.window_end || "").slice(0, 7);
+
+  // Every winning variant (the winner of each concept), by launch month.
+  const winnersByMonth = useMemo(() => monthsOldestFirst.map((m) => ({
+    month: m,
+    winners: m.concepts.map((c) => ({ concept: c, winner: c.variants.find((v) => v.is_winner) })).filter((x) => x.winner),
+  })), [monthsOldestFirst]);
+
+  // One row per month: a count per charted value, the winners' spend behind each,
+  // what was left out, and the month's blended numbers for the line.
+  const { series, data, colorOf, leftOut } = useMemo(() => {
+    const top = ranked.slice(0, TREND_TOP);
+    const named = top.map((r, i) => ({ key: `v${i}`, label: r.value, color: SERIES_COLORS[i] }));
+    const keyOf = new Map(top.map((r, i) => [r.value, `v${i}`]));
+    const left = { notAnalyzed: 0, noTag: 0 };
+    const rows = winnersByMonth.map(({ month, winners }) => {
+      const totals = monthTotals(month);
+      const row = {
+        month: month.month, label: month.label, isCurrent: month.month === currentMonth,
+        winners: winners.length, others: 0, untagged: 0, spendBy: {},
+        spend: totals.spend, conversions: totals.conversions, kpi: kpiFromTotals(kpi, totals),
+      };
+      for (const s of named) { row[s.key] = 0; row.spendBy[s.key] = 0; }
+      for (const { winner } of winners) {
+        const value = winner.tags?.[dimension];
+        if (!value) {
+          row.untagged += 1;
+          if (winner.analyzed) left.noTag += 1; else left.notAnalyzed += 1;
+          continue;
+        }
+        const key = keyOf.get(value);
+        if (!key) { row.others += 1; continue; }
+        row[key] += 1;
+        row.spendBy[key] += winner.spend || 0;
+      }
+      return row;
+    });
+    return {
+      series: named, data: rows, leftOut: left,
+      colorOf: (value) => (keyOf.has(value) ? SERIES_COLORS[top.findIndex((r) => r.value === value)] : OTHER.color),
+    };
+  }, [ranked, winnersByMonth, dimension, kpi, currentMonth]);
+
+  // The winning concepts behind each ranked value, for the list under the chart:
+  // each with its launch month and that month's blended number to compare against.
+  const winnersByValue = useMemo(() => {
+    const map = new Map();
+    for (const { month, winners } of winnersByMonth) {
+      const avg = kpiFromTotals(kpi, monthTotals(month));
+      for (const { concept, winner } of winners) {
+        const value = winner.tags?.[dimension];
+        if (!value) continue;
+        const list = map.get(value) || [];
+        list.push({ month: month.label, concept: conceptStats(concept, kpi), avg, spend: winner.spend });
+        map.set(value, list);
+      }
+    }
+    for (const list of map.values()) list.sort((a, b) => b.spend - a.spend);
+    return map;
+  }, [winnersByMonth, dimension, kpi]);
+
+  const anyWinners = data.some((row) => row.winners > 0);
+  const anyTagged = data.some((row) => series.some((s) => row[s.key] > 0));
+  const visible = series.filter((s) => !hidden.has(s.key));
+  const lineKey = line === "none" ? null : line;
+  const lineLabel = line === "kpi" ? `Blended ${KPI_LABEL[kpi]}` : "Conversions";
+  const lineFormat = (v) => (line === "kpi" ? formatKpi(kpi, v) : Math.round(v).toLocaleString());
+  const hasLine = Boolean(lineKey) && data.some((row) => (lineKey === "kpi" ? row.kpi != null : row.conversions > 0));
+  const toggle = (key) => setHidden((current) => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
+  const openMonth = (state) => {
+    const row = data.find((r) => r.label === state?.activeLabel) ?? data[Number(state?.activeTooltipIndex)];
+    if (row) onPickMonth(row.month);
+  };
+  const tickLabel = (label) => (data.find((r) => r.label === label)?.isCurrent ? `${label} (so far)` : label);
+  const moreValues = Math.max(0, ranked.length - TREND_TOP);
+
+  const winnerRule = review.kpi === "roas" ? "the variant with the best ROAS among those that got real spend" : "the variant that spent the most";
+  const lineNote = !lineKey ? null : line === "kpi"
+    ? ` The line is the blended ${KPI_LABEL[kpi]} of everything launched that month (${kpi === "roas" ? "higher" : "lower"} is better, right axis).`
+    : " The line is the conversions from everything launched that month (right axis).";
+  const description = (
+    <>
+      Each concept is a batch of variants, and its winner is {winnerRule}. Every month gets one bar per {dim.label.toLowerCase()}: how many of the concepts launched that month it won.{lineNote} Click a month to open it below.
+      {kpi === "roas" && review.kpi !== "roas" ? " This account now optimizes for ROAS: refresh the review to pick winners by ROAS." : ""}
+    </>
+  );
+
+  const controls = (
+    <div className="csp-ov-controls">
+      <Select value={dimension} onValueChange={(value) => { setDimension(value); setOpen(null); setHidden(new Set()); }}>
+        <SelectTrigger className="csp-pick" aria-label="Bars by"><span><span className="csp-pick__prefix">Bars by</span><SelectValue /></span></SelectTrigger>
+        <SelectContent className="cs-select-content bg-white">
+          {DIMENSIONS.map((d) => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={line} onValueChange={setLine}>
+        <SelectTrigger className="csp-pick" aria-label="Trend line"><span><span className="csp-pick__prefix">Line</span><SelectValue /></span></SelectTrigger>
+        <SelectContent className="cs-select-content bg-white">
+          <SelectItem value="kpi">Blended {KPI_LABEL[kpi]}</SelectItem>
+          <SelectItem value="conversions">Conversions</SelectItem>
+          <SelectItem value="none">None</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  const chart = (
+    <ResponsiveContainer width="100%" height={300}>
+      <ComposedChart data={data} margin={{ top: 16, right: hasLine ? 8 : 12, bottom: 0, left: 8 }} barCategoryGap="18%" barGap={3} onClick={openMonth}>
+        {/* No grid line along the top value, only the ones below it. */}
+        <CartesianGrid
+          vertical={false} stroke="#e7e5e4"
+          horizontal={({ key, offset, x1, y1, x2, y2 }) => (y1 <= (offset?.top ?? 16) + 1 ? <g key={key} /> : <line key={key} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#e7e5e4" />)}
+        />
+        <XAxis dataKey="label" interval={0} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={{ fontSize: 12, fill: "#57534e" }} tickFormatter={tickLabel} />
+        <YAxis
+          yAxisId="wins" allowDecimals={false} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={{ fontSize: 11, fill: "#78716c" }}
+          label={{ value: "Winning concepts", angle: -90, position: "insideLeft", offset: 12, style: { fontSize: 11.5, fill: "#78716c", textAnchor: "middle" } }}
+        />
+        {hasLine && (
+          <YAxis
+            yAxisId="trend" orientation="right" width={72} allowDecimals={line === "kpi"} tickLine={false} axisLine={{ stroke: LINE_COLOR, strokeOpacity: 0.5 }}
+            tick={{ fontSize: 11, fill: LINE_COLOR }} tickFormatter={lineFormat}
+            label={{ value: lineLabel, angle: 90, position: "insideRight", offset: 4, style: { fontSize: 11.5, fill: LINE_COLOR, textAnchor: "middle" } }}
+          />
+        )}
+        <Tooltip content={<TrendTooltip series={series} line={line} kpi={kpi} dim={dim} />} cursor={{ fill: "rgba(120, 113, 108, 0.08)" }} wrapperStyle={{ zIndex: 5 }} />
+        {visible.map((s) => (
+          <Bar key={s.key} yAxisId="wins" dataKey={s.key} name={s.label} fill={s.color} maxBarSize={30} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        ))}
+        {hasLine && (
+          <Line
+            yAxisId="trend" type="monotone" dataKey={lineKey} name={lineLabel} stroke={LINE_COLOR} strokeWidth={2.5} connectNulls={false} isAnimationActive={false}
+            dot={{ r: 4, fill: "#fff", stroke: LINE_COLOR, strokeWidth: 2 }} activeDot={{ r: 5.5, fill: LINE_COLOR, stroke: "#fff", strokeWidth: 2 }}
+          />
+        )}
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+
+  return (
+    <PaperSection id="cs-ov-winners" title="What's winning, month by month" description={description} actions={controls}>
+      <div className="csp-card csp-ov-chart csp-ov-trend">
+        <h3 className="csp-subhead">Winning concepts per launch month, by {dim.label.toLowerCase()}</h3>
+        {!anyWinners ? (
+          <p className="csp-muted">No winning variants in the last six months yet.</p>
+        ) : !anyTagged ? (
+          <p className="csp-muted">No winners carry a {dim.label.toLowerCase()} tag yet. Tags come from Insights analysis, which covers each account&apos;s top spenders.</p>
+        ) : (
+          <>
+            <div className="csp-ov-legend is-chart csp-ov-trend__legend" aria-label="Chart legend">
+              {series.map((s) => {
+                const off = hidden.has(s.key);
+                return (
+                  <button key={s.key} type="button" aria-pressed={!off} onClick={() => toggle(s.key)} className={off ? "is-off" : undefined} title={off ? "Show these bars" : "Hide these bars"}>
+                    <i style={{ background: s.color }} />{s.label}
+                  </button>
+                );
+              })}
+              {hasLine && <span className="csp-ov-trend__linekey"><i aria-hidden="true" />{lineLabel}</span>}
+            </div>
+            <div className="csp-ov-trend__plot" role="img" aria-label={`Winning concepts per launch month by ${dim.plural}${hasLine ? `, with ${lineLabel.toLowerCase()} as a line` : ""}`}>
+              {chart}
+            </div>
+          </>
+        )}
+        {anyTagged && moreValues > 0 && (
+          <p className="csp-muted csp-ov-foot">
+            The {TREND_TOP} {dim.plural} with the most wins are charted; {plural(moreValues, `less common ${dim.label.toLowerCase()}`)} {moreValues === 1 ? "isn't" : "aren't"}. The ranked list below has more.
+          </p>
+        )}
+        {anyWinners && (leftOut.notAnalyzed > 0 || leftOut.noTag > 0) && (
+          <p className="csp-muted csp-ov-foot">
+            Left out: {[leftOut.notAnalyzed > 0 && `${plural(leftOut.notAnalyzed, "winning variant")} not analyzed yet`, leftOut.noTag > 0 && `${leftOut.noTag} analyzed without a ${dim.label.toLowerCase()} tag`].filter(Boolean).join(", and ")}.
+            {leftOut.notAnalyzed > 0 && !winnersActive ? " Insights only analyzes your top spenders, so Refresh Review analyzes the remaining winners (the Monday refresh does too)." : ""}
+          </p>
+        )}
+      </div>
+
+      {ranked.length > 0 && (
+        <div className="csp-card csp-ov-rank">
+          <h3 className="csp-subhead">Most winning {dim.plural}, six-month total</h3>
+          <ul className="csp-list">
+            {ranked.slice(0, LEADERBOARD_TOP).map((r, index) => {
+              const winners = winnersByValue.get(r.value) || [];
+              const isOpen = open === r.value;
+              return (
+                <li key={r.value} className={`csp-item ${isOpen ? "is-open" : ""}`}>
+                  <button type="button" className="csp-item__head" onClick={() => setOpen(isOpen ? null : r.value)} aria-expanded={isOpen}>
+                    <span className="csp-ov-rank__index">{index + 1}</span>
+                    <i className="csp-ov-swatch" style={{ background: colorOf(r.value) }} aria-hidden="true" />
+                    <span className="csp-item__main">
+                      <span className="csp-item__title" title={r.value}>{r.value}</span>
+                      {descriptions[r.value] && <span className="csp-item__desc">{descriptions[r.value]}</span>}
+                    </span>
+                    <span className="csp-factline"><span>{plural(r.wins, "winning concept")}</span><span>{money(r.winning_spend)} on the winners</span></span>
+                    <ChevronDown className="csp-item__chevron" />
+                  </button>
+                  {isOpen && winners.length > 0 && (
+                    <div className="csp-ov-rank__winners">
+                      {(showAllFor === r.value ? winners : winners.slice(0, WINNERS_SHOWN)).map((w) => (
+                        <TestedConcept
+                          key={`${w.month}|${w.concept.key}`} compact concept={w.concept} monthLabel={w.month} avgKpi={w.avg}
+                          media={media} token={token} onOpen={onOpen} opening={opening}
+                        />
+                      ))}
+                      {winners.length > WINNERS_SHOWN && (
+                        <button type="button" className="csp-btn is-quiet" aria-expanded={showAllFor === r.value} onClick={() => setShowAllFor(showAllFor === r.value ? null : r.value)}>
+                          {showAllFor === r.value ? "Show fewer" : `Show ${winners.length - WINNERS_SHOWN} more winning concepts`}
+                          <ChevronDown className={showAllFor === r.value ? "rotate-180" : ""} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </PaperSection>
+  );
+}
+WinnersByMonth.propTypes = {
+  review: PropTypes.object.isRequired, dimension: PropTypes.string.isRequired, setDimension: PropTypes.func.isRequired,
+  token: PropTypes.string, winnersActive: PropTypes.bool, onPickMonth: PropTypes.func.isRequired,
+  media: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, opening: PropTypes.string,
+};
+
+// ── Concepts tested ──────────────────────────────────────────────────────────
+// One card per concept, led by its winning variant (the map's ad card: creative,
+// name, numbers, tags), with the rest of the batch folded under "Winner · beat
+// N other variants". Every ad opens the Insights drawer.
+
+function ConceptsTested({ month, media, token, windowEnd, reviewKpi, onOpen, opening }) {
+  const [sortKey, setSortKey] = useState("spend");
+  const [showSmall, setShowSmall] = useState(false);
+  const kpi = useKpi();
+  const CONCEPT_SORTS = useMemo(() => conceptSorts(kpi), [kpi]);
+  const concepts = useMemo(() => month.concepts.map((c) => conceptStats(c, kpi)), [month, kpi]);
+  const totals = useMemo(() => {
+    const t = monthTotals(month);
+    return { spend: t.spend, avg: kpiFromTotals(kpi, t) };
+  }, [month, kpi]);
+  const sorted = useMemo(() => [...concepts].sort(CONCEPT_SORTS[sortKey].by), [concepts, sortKey, CONCEPT_SORTS]);
+  const main = sorted.filter((c) => c.spend >= SMALL_TEST_SPEND);
+  const small = sorted.filter((c) => c.spend < SMALL_TEST_SPEND);
+  // A month of nothing but small tests still shows them.
+  const visible = main.length === 0 || showSmall ? sorted : main;
+  const variantCount = concepts.reduce((s, c) => s + c.variants.length, 0);
+  const winnerRule = reviewKpi === "roas" ? "the best ROAS among the variants that got real spend" : "the one Meta put the most spend behind";
+
+  return (
+    <PaperSection
+      id="cs-ov-concepts" title={`Concepts tested in ${month.label}`}
+      description={<>Each concept is a batch of variants (different hooks, edits or cuts) testing one idea. A card leads with the winning variant, {winnerRule}; open the bar under it for the variants it beat. Click any ad for its full breakdown.{windowEnd ? ` Numbers are lifetime to date, through ${fmtDay(windowEnd)}.` : ""}</>}
+      actions={concepts.length > 1 ? (
+        <Select value={sortKey} onValueChange={setSortKey}>
+          <SelectTrigger className="csp-pick" aria-label="Sort concepts"><span><span className="csp-pick__prefix">Sort</span><SelectValue /></span></SelectTrigger>
+          <SelectContent className="cs-select-content bg-white">
+            {Object.entries(CONCEPT_SORTS).map(([key, s]) => <SelectItem key={key} value={key}>{s.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      ) : undefined}
+    >
+      {concepts.length === 0 ? (
+        <p className="csp-muted">No concepts launched in {month.label}{token ? ` with "${token}" in the name` : ""}.</p>
+      ) : (
+        <div className="csp-ov-concepts">
+          <PaperFacts className="csp-ov-ct-summary" items={[
+            plural(concepts.length, "concept"), plural(variantCount, "variant"), `${money(totals.spend)} spend`,
+            totals.avg != null && `${KPI_LABEL[kpi]} ${formatKpi(kpi, totals.avg)} across the month`,
+          ]} />
+          <div className="csp-ov-tc-grid">
+            {visible.map((c) => (
+              <TestedConcept key={c.key} concept={c} monthSpend={totals.spend} avgKpi={totals.avg} media={media} token={token} onOpen={onOpen} opening={opening} />
+            ))}
+          </div>
+          {main.length > 0 && small.length > 0 && (
+            <button type="button" className="csp-btn is-quiet" aria-expanded={showSmall} onClick={() => setShowSmall((s) => !s)}>
+              {showSmall ? "Hide small tests" : `Show ${small.length} small test${small.length === 1 ? "" : "s"} under ${money(SMALL_TEST_SPEND)}`}
+              <ChevronDown className={showSmall ? "rotate-180" : ""} />
+            </button>
+          )}
+        </div>
+      )}
+    </PaperSection>
+  );
+}
+ConceptsTested.propTypes = {
+  month: PropTypes.object.isRequired, media: PropTypes.object.isRequired, token: PropTypes.string,
+  windowEnd: PropTypes.string, reviewKpi: PropTypes.string, onOpen: PropTypes.func.isRequired, opening: PropTypes.string,
+};
+
+/**
+ * One concept, led by its winning variant: creative, name, numbers and tags,
+ * then the variants it beat folded under the toggle. `compact` is the smaller
+ * card in the ranked list, which names the launch month instead of the
+ * concept's totals. `concept` comes through conceptStats.
+ */
+function TestedConcept({ concept, monthSpend = null, avgKpi = null, media, token, onOpen, opening = null, monthLabel = null, compact = false }) {
+  const kpi = useKpi();
+  const [open, setOpen] = useState(false);
+  const bySpend = useMemo(() => [...concept.variants].sort((a, b) => b.spend - a.spend), [concept]);
+  const winner = bySpend.find((v) => v.is_winner) || null;
+  // No winner picked (nothing got real spend): the top spender leads.
+  const lead = winner || bySpend[0];
+  if (!lead) return null;
+  const others = bySpend.filter((v) => v !== lead);
+  const thumb = lead.storage_path ? media[lead.storage_path] : null;
+  const value = variantKpi(lead, kpi);
+  const title = [concept.concept, lead.label].filter(Boolean).join(" · ") || creativeName(lead.ad_names[0], token);
+  const leadOpening = opening != null && opening === lead.ad_ids[0];
+  const share = monthSpend > 0 ? Math.round((concept.spend / monthSpend) * 100) : null;
+  const openTitle = lead.analyzed ? "Open this ad's full breakdown" : "Not analyzed yet: view the creative";
+
+  return (
+    <article className={cn("csp-ov-ad csp-ov-tc", compact && "is-compact")}>
+      <div className="csp-ov-ad__main">
+        <button type="button" className={cn("csp-ov-ad__thumb", winner && "is-winner")} onClick={() => onOpen(lead, concept)} title={openTitle} aria-label={`Open ${title}`}>
+          {leadOpening ? <Loader2 className="h-4 w-4 animate-spin" /> : thumb ? <img src={thumb} alt="" loading="lazy" /> : <Zap />}
+          {!leadOpening && thumb && isVideoVariant(lead, concept) && <span className="csp-ov-play"><Play /></span>}
+        </button>
+        <div className="csp-ov-ad__body">
+          <button type="button" className="csp-ov-ad__name" title={lead.ad_names[0]} onClick={() => onOpen(lead, concept)}>{title}</button>
+          <span className="csp-factline">
+            <span>{money(lead.spend)}</span>
+            <span>{lead.conversions || "No"} conv.</span>
+            <span className={cn("csp-ov-tone", kpiTone(kpi, value, avgKpi))}>{KPI_LABEL[kpi]} {value != null ? formatKpi(kpi, value) : "—"}</span>
+          </span>
+          <div className="csp-tagrow">
+            {winner && <span className="csp-tag is-good csp-ov-tc__win"><Trophy />Winner</span>}
+            {monthLabel && <span className="csp-tag">Launched {monthLabel}</span>}
+            {lead.promo_offer && <PromoPill offer={lead.promo_offer} />}
+            {concept.format && <span className="csp-tag" title="Format">{concept.format}</span>}
+            {lead.tags?.persona && <span className="csp-tag" title="Persona">{lead.tags.persona}</span>}
+            {lead.tags?.primary_angle && <span className="csp-tag" title="Angle, as Insights tagged this ad">{lead.tags.primary_angle}</span>}
+            {!compact && lead.tags?.hook_style && <span className="csp-tag" title="Hook style">{lead.tags.hook_style}</span>}
+            {lead.ad_ids.length > 1 && <span className="csp-tag is-outline" title="The same creative relaunched under other ad names, counted once">{lead.ad_ids.length} ads merged</span>}
+            {!lead.analyzed && <span className="csp-tag is-outline" title="Refresh Review analyzes the winners Insights skipped">Not analyzed yet</span>}
+          </div>
+          {!compact && others.length > 0 && (
+            <p className="csp-ov-tc__concept">
+              Whole concept: {money(concept.spend)}{share != null ? ` (${share}% of the month)` : ""} · {concept.conversions || "no"} conv. · {KPI_LABEL[kpi]}{" "}
+              <span className={cn("csp-ov-tone", kpiTone(kpi, concept.cpa, avgKpi))}>{concept.cpa != null ? formatKpi(kpi, concept.cpa) : "—"}</span>
+            </p>
+          )}
+        </div>
+      </div>
+      {others.length > 0 && (
+        <button type="button" className="csp-ov-ad__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span>
+            {winner ? <Trophy /> : null}
+            {winner ? `Winner · beat ${plural(others.length, "other variant")}` : `Top spender · ${plural(others.length, "other variant")}, no winner picked`}
+          </span>
+          <ChevronDown />
+        </button>
+      )}
+      {open && (
+        <ol className="csp-ov-variants csp-ov-tc__variants">
+          {others.map((v) => {
+            const url = v.storage_path ? media[v.storage_path] : null;
+            const vk = variantKpi(v, kpi);
+            const loading = opening != null && opening === v.ad_ids[0];
+            return (
+              <li key={v.key}>
+                <button type="button" className="csp-ov-tc__variant" onClick={() => onOpen(v, concept)} title={v.analyzed ? "Open this ad's full breakdown" : "Not analyzed yet: view the creative"}>
+                  <span className="csp-ov-variants__thumb">
+                    {loading ? <Loader2 className="animate-spin" /> : url ? <img src={url} alt="" loading="lazy" /> : bySpend.indexOf(v) + 1}
+                  </span>
+                  <span className="csp-ov-variants__name">
+                    <span className="csp-ov-tc__vname" title={v.ad_names[0]}>{v.label || creativeName(v.ad_names[0], token)}</span>
+                    <small>
+                      {Math.round((v.spend_share || 0) * 100)}% of the batch&apos;s spend{v.ad_ids.length > 1 ? ` · ${v.ad_ids.length} ads merged` : ""}{v.analyzed ? "" : " · not analyzed"}
+                    </small>
+                  </span>
+                  <span className="csp-ov-variants__num">
+                    {money(v.spend)}
+                    <small className={cn("csp-ov-tone", kpiTone(kpi, vk, avgKpi))}>{vk != null ? `${KPI_LABEL[kpi]} ${formatKpi(kpi, vk)}` : `${v.conversions || 0} conv.`}</small>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </article>
+  );
+}
+TestedConcept.propTypes = {
+  concept: PropTypes.object.isRequired, monthSpend: PropTypes.number, avgKpi: PropTypes.number, media: PropTypes.object.isRequired,
+  token: PropTypes.string, onOpen: PropTypes.func.isRequired, opening: PropTypes.string, monthLabel: PropTypes.string, compact: PropTypes.bool,
+};
+
 /** Hover card for one month's column: its winners by value, largest first. */
 function MonthTooltip({ active, payload, label, series }) {
   if (!active || !payload?.length) return null;
@@ -739,6 +1220,7 @@ function MonthTooltip({ active, payload, label, series }) {
 }
 MonthTooltip.propTypes = { active: PropTypes.bool, payload: PropTypes.array, label: PropTypes.string, series: PropTypes.array.isRequired };
 
+// eslint-disable-next-line no-unused-vars -- the previous stacked chart, kept hidden (WinnersByMonth replaced it)
 function Leaderboard({ review, dimension, setDimension, token, winnersActive }) {
   const kpi = useKpi();
   const [open, setOpen] = useState(null);

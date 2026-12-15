@@ -3821,6 +3821,17 @@ html body #root .creative-strategy .cs-research-intel.is-open.is-stuck button.cs
   font-variant-numeric: tabular-nums;
 }
 
+.cs-top-card__figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+
+.cs-top-card__figure .cs-top-card__week {
+  margin: 0;
+}
+
 .cs-top-card__headline > div.is-good { background: #ecf7ee; }
 .cs-top-card__headline > div.is-good strong { color: #1f6b35; }
 .cs-top-card__headline > div.is-bad { background: #fdf0ec; }
@@ -6906,3 +6917,219 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 @media (prefers-reduced-motion: reduce) {
   .cs-job-trigger__label, .cs-compact-control.cs-job-trigger { transition: none; }
 }
+
+/* Overview metric charts (views/CreativeMetricCharts.jsx): a 2×2 grid of cards. */
+.cs-mx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1100px) { .cs-mx-grid { grid-template-columns: minmax(0, 1fr); } }
+.cs-mx-card { display: flex; min-width: 0; flex-direction: column; gap: 8px; margin: 0; }
+.cs-mx-card figcaption p { margin-top: 3px; color: #8a746c; font-size: 11.5px; line-height: 1.45; }
+/* A column opens its ads; no focus rectangle around a chart that was clicked. */
+.cs-mx-card .recharts-surface { cursor: pointer; }
+.cs-mx-card :is(.recharts-wrapper, .recharts-surface, .recharts-wrapper *):is(:focus, :focus-visible) { outline: none; }
+.cs-mx-tooltip .cs-mx-tooltip__click { margin-top: 8px; color: #8a8580; font-size: 10.5px; }
+/* The 30-day rates line on an ad card opened from a chart. */
+.cs-sm-ad__rates, .csp-ov-ad__rates { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; color: inherit; opacity: 0.75; font-size: 11px; }
+.cs-sm-ad__rates b, .csp-ov-ad__rates b { font-weight: 600; }
+.cs-mx-empty { display: flex; min-height: 160px; align-items: center; justify-content: center; color: #a8a29e; font-size: 12px; text-align: center; }
+.cs-mx-tooltip { min-width: 250px; max-width: 320px; }
+.cs-mx-tooltip .cs-mx-tooltip__meta { margin-top: -3px; color: #8a8580; font-size: 11px; white-space: normal; }
+.cs-mx-tooltip .cs-mx-tooltip__head { margin: 8px 0 4px; padding-top: 7px; border-top: 1px solid rgba(120, 113, 108, 0.18); color: #8a8580; font-size: 10.5px; letter-spacing: 0.02em; text-transform: uppercase; }
+.cs-mx-tooltip li { justify-content: space-between; gap: 14px; }
+.cs-mx-tooltip li span { flex: 0 0 auto; }
+.cs-mx-tooltip li strong { font-weight: 500; text-align: right; }
+.cs-mx-tooltip li.is-focus span, .cs-mx-tooltip li.is-focus strong { font-weight: 700; }
+
+/* Competitors (classic look): suggested logos on Track a brand, and the all-time filter when on. */
+.cs-comp-add__note { display: inline-flex; align-items: center; gap: 6px; }
+.cs-comp-add__logos .cs-comp-logo { box-shadow: 0 0 0 2px #fffaf4; }
+.cs-comp-filter.is-on { border-color: #f97316; box-shadow: 0 0 0 1px #f97316; }
+.cs-comp-search.is-off { opacity: 0.45; }
+.cs-comp-search.is-off input { cursor: not-allowed; }
+
+/* ── Review choices (Library thumbs, Weekly star and dismiss) ───────────── */
+
+/* A card leaving its view after a review choice; the list drops it when this ends (CARD_LEAVE_MS in ui.jsx). */
+@keyframes cs-card-leave {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.96) translateY(-4px); }
+}
+
+.cs-card-leaving {
+  animation: cs-card-leave 220ms ease forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-card-leaving { animation-duration: 1ms; }
+}
+
+/* Library: thumbs up and down. Outline until chosen, then filled. */
+.cs-thumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cs-thumb {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  color: rgba(52, 41, 35, 0.55);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cs-thumb svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cs-thumb.is-up:hover:not(:disabled) {
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.cs-thumb.is-down:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.08);
+}
+
+/* Always green and red; the outline fills on hover and once chosen. */
+.cs-thumb.is-up {
+  color: #16a34a;
+}
+
+.cs-thumb.is-down {
+  color: #dc2626;
+}
+
+.cs-thumb .cs-thumb__fill,
+.cs-thumb:hover:not(:disabled) .cs-thumb__line,
+.cs-thumb.is-on .cs-thumb__line {
+  display: none;
+}
+
+.cs-thumb:hover:not(:disabled) .cs-thumb__fill,
+.cs-thumb.is-on .cs-thumb__fill {
+  display: block;
+}
+
+.cs-thumb:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Weekly: an outlined star that fills, a red circle with a white cross. */
+.cs-decide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cs-decide__star,
+.cs-decide__cross {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+/* A yellow outline at rest; hovering fills it, as starring does. */
+.cs-decide__star {
+  color: #f59e0b;
+}
+
+.cs-decide__star svg {
+  width: 26px;
+  height: 26px;
+}
+
+.cs-decide__star:hover:not(:disabled) svg {
+  fill: currentColor;
+}
+
+.cs-decide__star:hover:not(:disabled),
+.cs-decide__star.is-on {
+  color: #f59e0b;
+}
+
+.cs-decide__star:hover:not(:disabled),
+.cs-decide__cross:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.cs-decide__cross > svg {
+  width: 20px;
+  height: 20px;
+  color: #dc2626;
+}
+
+.cs-decide__dot {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  color: #dc2626;
+  background: transparent;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.cs-decide__dot svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+
+/* Like the star: an outline at rest, filled on hover. */
+.cs-decide__cross:hover:not(:disabled) .cs-decide__dot {
+  border-color: #dc2626;
+  color: #fff;
+  background: #dc2626;
+}
+
+.cs-decide__star:disabled,
+.cs-decide__cross:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cs-decide__reset {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  color: rgba(52, 41, 35, 0.7);
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cs-decide__reset svg {
+  width: 15px;
+  height: 15px;
+}
+
+.cs-decide__reset:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* Guide icons for the two Weekly choices. */
+.csp-guide dt svg.cs-guide-star { color: #f59e0b; }
+.csp-guide dt svg.cs-guide-cross { color: #dc2626; }

@@ -2,30 +2,31 @@
 // The existing weekly APIs are retained behind the shared Creative Strategy UI.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { CircleCheck, CircleX, ClipboardList, ImagePlus, Loader2, MousePointerClick } from "../icons";
+import { ClipboardList, ImagePlus, Loader2, MousePointerClick } from "../icons";
 import { toast } from "@/components/ui/toast";
-import { creativeApi } from "@/lib/creativeApi";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
 import WeeklyBoard from "../paper/WeeklyBoard";
 import {
-  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptStatics, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
-  conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tierGroupOf, weekStartOf,
+  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptDecision, ConceptStatics, IDEA_TAGS, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
+  conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tagKey, tierGroupOf, weekStartOf,
 } from "./weekly-parts";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
+import { CARD_LEAVE_MS, EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
 import { useJobRunner, useJobs } from "../JobsContext";
 import RunBy from "../run-by";
 import { FactWarnings } from "../FactWarnings";
+import { runProblemText } from "../weekly-run-status";
 
 const isActive = (job) => job.status == null || job.status === "queued" || job.status === "running";
 
 // A filter is "all", one value (classic look) or a list of values (paper look).
 const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
-const ALL_FILTERS = { persona: "all", angle: "all", format: "all", awareness: "all", production: "all" };
+const ALL_FILTERS = { persona: "all", angle: "all", format: "all", awareness: "all", production: "all", ...Object.fromEntries(IDEA_TAGS.map((tag) => [tag.key, "all"])) };
 const IDEA_PAGE = 200;
 
 export default function WeeklyView({ ctx }) {
@@ -59,7 +60,9 @@ export default function WeeklyView({ ctx }) {
   const [startingBrief, setStartingBrief] = useState(null);
   const [startingStatic, setStartingStatic] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [updating, setUpdating] = useState(null);
+  // The brand whose concepts `ideas` holds. Until it matches the selected brand the
+  // paper board shows placeholders, not "No concepts yet", whatever else is loading.
+  const [loadedFor, setLoadedFor] = useState(null);
   // The ad a card builds on, opened in the same drawer Insights uses. The card
   // only carries a summary, so the full analyzed row is loaded on click.
   const [anchorDrawerAd, setAnchorDrawerAd] = useState(null);
@@ -80,20 +83,34 @@ export default function WeeklyView({ ctx }) {
     }
   };
 
+  // The newest read whose answer is on screen.
+  const shownRequest = useRef(0);
   const load = useCallback(async (brandId, { silent = false } = {}) => {
     const request = ++loadRequest.current;
     if (!brandId) { setIdeas([]); setRun(null); return; }
-    if (!silent) setLoading(true);
-    try {
-      const response = await creativeApi.getWeekly(brandId, ideaLimit.current);
-      if (currentBrand.current !== brandId || request !== loadRequest.current) return;
+    const apply = (response) => {
       setIdeas(response.ideas || []);
       setHasMore(Boolean(response.hasMore));
       setProducts(response.products || []);
       setRun(response.latestRun || null);
       setSchedule(response.schedule || null);
+      setLoadedFor(brandId);
+    };
+    if (!silent) {
+      // Opened before this session: draw the last answer at once, then refresh it quietly.
+      const seen = peekCached(() => creativeApi.getWeekly(brandId, ideaLimit.current));
+      if (seen) { apply(seen); silent = true; } else setLoading(true);
+    }
+    try {
+      const response = await creativeApi.getWeekly(brandId, ideaLimit.current);
+      // Used when it is newer than what is on screen, not only when it is the
+      // latest asked for: during a run the page asks again every few seconds,
+      // and a slow answer must not be dropped each time a newer question has gone out.
+      if (currentBrand.current !== brandId || request <= shownRequest.current) return;
+      shownRequest.current = request;
+      apply(response);
     } catch (error) {
-      if (currentBrand.current === brandId && request === loadRequest.current) setErr(error.message);
+      if (currentBrand.current === brandId && request === loadRequest.current) { setErr(error.message); setLoadedFor(brandId); }
     } finally {
       if (!silent && currentBrand.current === brandId) setLoading(false);
     }
@@ -113,17 +130,26 @@ export default function WeeklyView({ ctx }) {
     else { setIdeas([]); setRun(null); }
   }, [load, selectedBrandId]);
 
-  const { job: weeklyJob, start: startWeekly } = useJobRunner({
+  const { job: weeklyJob, starting: weeklyStarting, launch: launchWeekly } = useJobRunner({
     kind: "weekly_strategy",
     brandId: selectedBrandId,
     enabled: Boolean(selectedBrandId),
+    skipOldResults: true,
     onComplete: () => load(selectedBrandId),
   });
-  const jobActive = weeklyJob && (weeklyJob.status == null || weeklyJob.status === "queued" || weeklyJob.status === "running");
+  // On from the click (weeklyStarting), so the button changes before the server answers.
+  const jobActive = weeklyStarting || Boolean(weeklyJob && (weeklyJob.status == null || weeklyJob.status === "queued" || weeklyJob.status === "running"));
 
   useEffect(() => {
     if (!jobActive || !selectedBrandId) return undefined;
-    const interval = window.setInterval(() => load(selectedBrandId, { silent: true }), 2500);
+    // One question at a time: a tick is skipped while the last answer is still on its way.
+    let waiting = false;
+    const poll = async () => {
+      if (waiting) return;
+      waiting = true;
+      try { await load(selectedBrandId, { silent: true }); } finally { waiting = false; }
+    };
+    const interval = window.setInterval(poll, 2500);
     return () => window.clearInterval(interval);
   }, [jobActive, load, selectedBrandId]);
 
@@ -131,8 +157,8 @@ export default function WeeklyView({ ctx }) {
     if (!selectedBrandId) return;
     setErr(null);
     try {
-      const { jobId } = await creativeApi.runWeekly(selectedBrandId, models.forRun(RUN_OPERATIONS.weekly));
-      startWeekly(jobId); models.reset(RUN_OPERATIONS.weekly);
+      const jobId = await launchWeekly(async () => (await creativeApi.runWeekly(selectedBrandId, models.forRun(RUN_OPERATIONS.weekly))).jobId);
+      if (jobId) models.reset(RUN_OPERATIONS.weekly);
     } catch (error) {
       setErr(error.message);
     }
@@ -149,29 +175,37 @@ export default function WeeklyView({ ctx }) {
     }
   };
 
-  const approve = async (id) => {
-    setUpdating(`${id}:approved`);
+  // Starring and dismissing change the card at once: it animates out of the
+  // status view it no longer belongs to, the save runs behind it, and a failed
+  // save puts the card back.
+  const [leaving, setLeaving] = useState(() => new Set());
+  const markLeaving = (id, on) => setLeaving((current) => {
+    const next = new Set(current);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  });
+  const decide = async (id, nextStatus, save) => {
+    const idea = ideas.find((item) => item.id === id);
+    if (!idea) return;
+    const before = idea.status;
+    setErr(null);
+    const leavesView = !inStatus({ ...idea, status: nextStatus });
+    if (leavesView) {
+      markLeaving(id, true);
+      await new Promise((resolve) => { window.setTimeout(resolve, CARD_LEAVE_MS); });
+    }
+    setIdeas((current) => current.map((item) => (item.id === id ? { ...item, status: nextStatus } : item)));
+    if (leavesView) markLeaving(id, false);
     try {
-      await creativeApi.approveIdea(id);
-      await load(selectedBrandId);
+      await save();
+      load(selectedBrandId, { silent: true });
     } catch (error) {
+      setIdeas((current) => current.map((item) => (item.id === id ? { ...item, status: before } : item)));
       setErr(error.message);
-    } finally {
-      setUpdating(null);
     }
   };
-
-  const updateStatus = async (id, nextStatus) => {
-    setUpdating(`${id}:${nextStatus}`);
-    try {
-      await creativeApi.setIdeaStatus(id, nextStatus);
-      await load(selectedBrandId);
-    } catch (error) {
-      setErr(error.message);
-    } finally {
-      setUpdating(null);
-    }
-  };
+  const approve = (id) => decide(id, "approved", () => creativeApi.approveIdea(id));
+  const updateStatus = (id, nextStatus) => decide(id, nextStatus, () => creativeApi.setIdeaStatus(id, nextStatus));
 
   // Concept briefs run as weekly_brief jobs (progress and results show in the
   // job tracker). Several can run at once; each card shows its own spinner and
@@ -257,6 +291,8 @@ export default function WeeklyView({ ctx }) {
     format: (idea, value) => idea.format === value,
     awareness: (idea, value) => idea.awarenessStage === value,
     production: (idea, value) => (value === UGC_FILTER ? isUgcShoot(idea) : productionKey(idea.productionNote) === value),
+    // The tags concepts share with ads (paper filter popup), matched whatever the capitals.
+    ...Object.fromEntries(IDEA_TAGS.map((tag) => [tag.key, (idea, value) => tagKey(idea[tag.field]) === tagKey(value)])),
   };
   // `skip` leaves one filter out, to list the values that filter could still pick.
   const passesFilters = (idea, skip = null) => Object.keys(filterTests).every((key) => key === skip || pickedOf(filters[key]).length === 0 || pickedOf(filters[key]).some((value) => filterTests[key](idea, value)));
@@ -274,6 +310,15 @@ export default function WeeklyView({ ctx }) {
   }, {});
   const shown = inGroup.filter((idea) => activeTier === "all" || idea.tier === activeTier);
   const pickGroup = (key) => { setGroup(key); setTier("all"); };
+  // Paper: the status dropdown counts the open tab with the filters on, the same
+  // concepts "All types" counts, so the two agree. (Classic keeps whole-brand counts.)
+  const inTab = inProduct.filter((idea) => conceptGroupOf(idea) === activeGroup && passesFilters(idea));
+  const tabStatusCounts = {
+    pending: inTab.filter((idea) => (idea.status ?? "pending") === "pending").length,
+    approved: inTab.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
+    rejected: inTab.filter((idea) => idea.status === "rejected").length,
+    archived: inTab.filter((idea) => idea.status === "archived").length,
+  };
   // Paper filter popup: each dropdown lists only the values found in the
   // concepts on the page (this status, tab and type, and every other filter).
   const onPage = (idea, skip) => inStatus(idea) && conceptGroupOf(idea) === activeGroup && (activeTier === "all" || idea.tier === activeTier) && passesFilters(idea, skip);
@@ -283,6 +328,15 @@ export default function WeeklyView({ ctx }) {
     return [...found, ...pickedOf(filters[key]).filter((value) => !found.includes(value))];
   };
   const uniqueIn = (field) => (pool) => [...new Set(pool.map((idea) => idea[field]).filter(Boolean))];
+  // One entry per tag value however it is capitalised, most used first.
+  const uniqueTagsIn = (field) => (pool) => {
+    const seen = new Map();
+    for (const idea of pool) {
+      const key = tagKey(idea[field]);
+      if (key) seen.set(key, { value: seen.get(key)?.value ?? String(idea[field]).trim(), count: (seen.get(key)?.count ?? 0) + 1 });
+    }
+    return [...seen.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)).map((entry) => entry.value);
+  };
   const pageOptions = {
     persona: pageValues("persona", uniqueIn("targetPersona")),
     angle: pageValues("angle", uniqueIn("suggestedAngle")),
@@ -292,6 +346,7 @@ export default function WeeklyView({ ctx }) {
       ...Object.keys(PRODUCTION_NOTES).filter((key) => pool.some((idea) => productionKey(idea.productionNote) === key)),
       ...(pool.some(isUgcShoot) ? [UGC_FILTER] : []),
     ]),
+    ...Object.fromEntries(IDEA_TAGS.map((tag) => [tag.key, pageValues(tag.key, uniqueTagsIn(tag.field))])),
   };
   const pageIdeas = ideas.filter((idea) => onPage(idea, null));
   const pageProducts = products.filter((product) => product.id === activeProduct || pageIdeas.some((idea) => (idea.productIds || []).includes(product.id)));
@@ -307,6 +362,7 @@ export default function WeeklyView({ ctx }) {
     reviewed: latestWeekIdeas.filter((idea) => (idea.status ?? "pending") !== "pending").length,
   };
   const lastRunAt = run?.startedAt || run?.completedAt;
+  const runProblem = runProblemText(run);
   const lastRunDate = lastRunAt ? new Date(lastRunAt) : null;
   const lastRunLabel = lastRunDate && !Number.isNaN(lastRunDate.getTime()) ? lastRunDate.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not run yet";
   const nextRunAt = schedule?.nextRunAt;
@@ -324,14 +380,14 @@ export default function WeeklyView({ ctx }) {
       <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
         <WeeklyBoard board={{
           selectedBrandId, selectedProductId, adAccountId, renderHeaderActions, models,
-          ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive: Boolean(jobActive), weeklyPhase,
+          ideas, inProduct, shown, weeks, latestWeek, latestWeekIdeas, loading: loading || (Boolean(selectedBrandId) && loadedFor !== selectedBrandId), err, jobActive: Boolean(jobActive), weeklyPhase,
           conceptTabs, activeGroup, setGroup: pickGroup, groupTiers, hasMore, loadingMore, loadOlder,
-          status, setStatus: setStatusFilter, statusCounts, tier: activeTier, setTier, tierCounts,
+          status, setStatus: setStatusFilter, statusCounts: tabStatusCounts, tier: activeTier, setTier, tierCounts,
           filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,
           products, showProductFilter, activeProduct, setProductFilter, unassigned,
           run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
           runStrategy, approve, updateStatus, makeBrief, makeStatic,
-          briefing, generatingStatics, updating, startingBrief, startingStatic,
+          briefing, generatingStatics, leaving, startingBrief, startingStatic,
           openAnchor: selectedProductId ? openAnchor : null, openingAnchor,
         }} />
         <AdDetailDrawer
@@ -359,6 +415,7 @@ export default function WeeklyView({ ctx }) {
             <p>Last run: {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}{lastRunAt && run?.by && <>{" "}<RunBy uid={run.by.uid} auto={run.by.auto} /></>}</p>
             {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
             {run?.summary?.sizing?.reason && <p title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{run.summary.sizing.reason}</p>}
+            {runProblem && <p className="text-red-600">{runProblem}</p>}
             <p>Next run: {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time> (Sydney time)</> : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}</p>
           </div>}
           </div>
@@ -470,7 +527,7 @@ export default function WeeklyView({ ctx }) {
                             brief={idea.sourceEvidence?.brief_copy}
                             briefing={briefing}
                             generatingStatics={generatingStatics}
-                            updating={updating}
+                            leaving={leaving.has(idea.id)}
                             approve={approve}
                             updateStatus={updateStatus}
                             makeBrief={makeBrief}
@@ -521,7 +578,7 @@ function SegmentedFilter({ items, value, onChange, counts, compact = false }) {
   );
 }
 
-export function ConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null }) {
+export function ConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null, leaving = false }) {
   const writing = briefing.has(idea.id);
   const isStatic = idea.format === "static";
   const statics = idea.statics || [];
@@ -529,18 +586,15 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
   const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
   const rejected = idea.status === "rejected";
   const archived = idea.status === "archived";
-  const approving = updating === `${idea.id}:approved`;
-  const rejecting = updating === `${idea.id}:rejected`;
-  const resetting = updating === `${idea.id}:pending`;
 
   return (
-    <article className="cs-weekly-card">
+    <article className={`cs-weekly-card${leaving ? " cs-card-leaving" : ""}`}>
       <header className="cs-weekly-card__header">
         <h3>{idea.title}</h3>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className={`cs-weekly-pill is-tier tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
           {isAnalysisIdea(idea) && <span className="cs-weekly-pill" title={`Developed from the ad analysis idea "${String(idea.referenceSource).replace(/^seed:\s*/i, "")}"`}>From ad analysis gap</span>}
-          {approved && <span className="cs-weekly-pill is-status is-approved">Approved</span>}
+          {approved && <span className="cs-weekly-pill is-status is-approved">Starred</span>}
           {rejected && <span className="cs-weekly-pill is-status">Dismissed</span>}
           {archived && <span className="cs-weekly-pill is-status" title="Left pending for 4 weeks">Archived</span>}
         </div>
@@ -580,23 +634,7 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
           <span className="flex-1" />
           {/* Kept together: when they don't fit beside the generate buttons
               they wrap as a pair to the start of the next row. */}
-          <div className="flex items-center gap-3">
-            {!approved && (
-              <button type="button" onClick={() => approve(idea.id)} disabled={Boolean(updating)} className="cs-weekly-decision is-approve">
-                {approving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CircleCheck className="h-4 w-4" />} Approve
-              </button>
-            )}
-            {!rejected && (
-              <button type="button" onClick={() => updateStatus(idea.id, "rejected")} disabled={Boolean(updating)} className="cs-weekly-decision is-dismiss">
-                {rejecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CircleX className="h-4 w-4" />} Dismiss
-              </button>
-            )}
-            {(approved || rejected || archived) && (
-              <button type="button" onClick={() => updateStatus(idea.id, "pending")} disabled={Boolean(updating)} className="cs-weekly-reset">
-                {resetting ? (archived ? "Restoring…" : "Resetting…") : archived ? "Restore" : "Reset"}
-              </button>
-            )}
-          </div>
+          <ConceptDecision idea={idea} updating={updating} approve={approve} updateStatus={updateStatus} />
         </div>
 
         {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
@@ -617,6 +655,7 @@ ConceptCard.propTypes = {
   updating: PropTypes.string,
   approve: PropTypes.func.isRequired,
   updateStatus: PropTypes.func.isRequired,
+  leaving: PropTypes.bool,
   makeBrief: PropTypes.func.isRequired,
   makeStatic: PropTypes.func.isRequired,
   openAnchor: PropTypes.func,

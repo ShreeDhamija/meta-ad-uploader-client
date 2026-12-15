@@ -10,11 +10,12 @@ import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { ArrowLeft, ArrowRight, Box, Brain, Calendar, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Star, Trash2, Upload } from "../icons";
 import PropTypes from "prop-types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { useJobRunner, useJobs } from "../JobsContext";
-import AddProductForm from "../AddProductForm";
+import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "../AddProductForm";
 import { EmptyState, ErrorBanner, ModalScroll, ViewLoading } from "../ui";
-import BrandingEditor, { PaperTextarea, SnippetRows, snippetRows } from "./BrandingEditor";
+import BrandingEditor, { PaperTextarea, ProductAssetsContext, SnippetRows, snippetRows } from "./BrandingEditor";
 import RunBy from "../run-by";
 import { AccountSetupDialog, goalSummary } from "../AccountSetup";
 import { AdScopeControl } from "../AdScopeFields";
@@ -157,9 +158,7 @@ export default function ProductsView({ ctx }) {
   const [brandNotes, setBrandNotes] = useState(null);
   const sourceNote = brandNotes?.clientId === selectedBrandId ? String(brandNotes.sourceNotes || "").replace(/\s+/g, " ").trim() : "";
   const accountSetupTitle = goalSummary(ctx.selectedBrand) ? `Optimizing for ${goalSummary(ctx.selectedBrand)}` : "Optimization goal, HIPAA and brand notes for every product in this account";
-  const createdText = created?.started
-    ? "We're now reading the product page, analyzing your ads, running research, and writing your copy library and first weekly strategy. It all runs on its own and takes about 10–15 minutes, so you can leave this page."
-    : "The product was created, but its automatic setup couldn't start. Run each step from its tab when you're ready.";
+  const createdText = created?.started ? SETUP_STARTED_TEXT : SETUP_NOT_STARTED_TEXT;
   const trackerNote = (
     <p>
       <strong>Follow along in the job tracker at the top right.</strong> Every step shows up there as it runs. When a step finishes, click <strong>View results</strong> on it to jump straight to what it made.
@@ -188,7 +187,7 @@ export default function ProductsView({ ctx }) {
             <>
               <DialogHeader className="csp-pr-dialog__head">
                 <span className={`csp-pr-mark ${created.started ? "is-good" : ""}`} aria-hidden="true"><Check /></span>
-                <DialogTitle>{created.name} is set up</DialogTitle>
+                <DialogTitle>{setupDoneTitle(created)}</DialogTitle>
                 <DialogDescription>{createdText}</DialogDescription>
               </DialogHeader>
               {created.started && (
@@ -197,13 +196,13 @@ export default function ProductsView({ ctx }) {
                   {trackerNote}
                 </div>
               )}
-              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Got it</button>
+              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Finish</button>
             </>
           ) : (
           <>
             <DialogHeader className="items-center text-center">
               <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-6 w-6" /></span>
-              <DialogTitle className="text-2xl font-bold tracking-tight">{created.name} is set up</DialogTitle>
+              <DialogTitle className="text-2xl font-bold tracking-tight">{setupDoneTitle(created)}</DialogTitle>
               <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
                 {createdText}
               </DialogDescription>
@@ -215,7 +214,7 @@ export default function ProductsView({ ctx }) {
               </div>
             )}
             <DialogFooter>
-              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Got it</button>
+              <button type="button" onClick={() => setAdding(false)} className="cs-primary-button cs-modal-submit w-full">Finish</button>
             </DialogFooter>
           </>
           )
@@ -223,20 +222,14 @@ export default function ProductsView({ ctx }) {
         <AddProductForm
           ctx={ctx}
           lockedBrandId={selectedBrandId || null}
-          onCreated={(result) => {
-            // Explain where setup runs the first time; always say so if it couldn't start.
-            if ((result.firstProduct && result.started) || !result.started) setCreated(result);
-            else setAdding(false);
-          }}
-          renderHeader={({ onSetupStep, step, needsAccountSetup, brand }) => {
-            const title = onSetupStep ? "One-time account setup" : "Add a new product";
-            const description = onSetupStep
-              ? <>We ask this once. It applies to every product in {brand?.name || "this account"}, and you can change it any time with <strong>Edit account setup</strong> on the Products page.</>
-              : "Add the product details and we’ll use them to build its research, insights, and creative strategy.";
+          // Always end on the "it's running, we'll email you" screen.
+          onCreated={setCreated}
+          renderHeader={({ stepKey, step, stepCount, brand }) => {
+            const { title, description } = addProductStepText(stepKey, brand);
             if (paper) {
               return (
                 <DialogHeader className="csp-pr-dialog__head">
-                  {needsAccountSetup && <p className="csp-pr-step">Step {step} of 2</p>}
+                  {stepCount > 1 && <p className="csp-pr-step">Step {step} of {stepCount}</p>}
                   <DialogTitle>{title}</DialogTitle>
                   <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
@@ -244,7 +237,7 @@ export default function ProductsView({ ctx }) {
             }
             return (
               <DialogHeader className="items-center text-center">
-                {needsAccountSetup && <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Step {step} of 2</p>}
+                {stepCount > 1 && <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Step {step} of {stepCount}</p>}
                 <DialogTitle className="text-2xl font-bold tracking-tight">{title}</DialogTitle>
                 <DialogDescription className="max-w-sm text-center text-sm text-neutral-500">
                   {description}
@@ -575,6 +568,70 @@ function ProductEditorNav({ onBack }) {
 }
 ProductEditorNav.propTypes = { onBack: PropTypes.func.isRequired };
 
+// Packaging photos in the Packaging section: the same "Hero product" images as the
+// image library (and the Add product popup's pack photos). Uses the library's
+// images when rendered inside BrandingEditor, else loads its own.
+const PACK_PHOTO_TYPE = "hero_product";
+const MAX_PACK_PHOTO_BYTES = 10 * 1024 * 1024;
+const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = reject;
+  reader.readAsDataURL(file);
+});
+
+function PackPhotos({ productId }) {
+  const shared = useContext(ProductAssetsContext);
+  const paper = usePaperLook();
+  const [ownAssets, setOwnAssets] = useState([]);
+  const loadOwn = useCallback(async () => {
+    try { const r = await creativeApi.getAssets(productId); setOwnAssets(r.assets || []); } catch { /* non-fatal */ }
+  }, [productId]);
+  useEffect(() => { if (!shared) loadOwn(); }, [shared, loadOwn]);
+  const assets = shared ? shared.assets : ownAssets;
+  const reload = shared ? shared.loadAssets : loadOwn;
+  const photos = assets.filter((asset) => asset.assetType === PACK_PHOTO_TYPE);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const addFiles = async (e) => {
+    const chosen = Array.from(e.target.files || []);
+    e.target.value = "";
+    setError(null);
+    const images = chosen.filter((file) => file.type.startsWith("image/") && file.size <= MAX_PACK_PHOTO_BYTES);
+    if (images.length < chosen.length) setError("Only PNG, JPG or WebP images under 10 MB can be added.");
+    if (!images.length) return;
+    setBusy(true);
+    try {
+      for (const file of images) await creativeApi.uploadAsset(productId, { dataBase64: await readFileAsDataUrl(file), assetType: PACK_PHOTO_TYPE });
+    } catch (err) { setError(err.message); }
+    finally { await reload(); setBusy(false); }
+  };
+
+  return (
+    <div className={paper ? "csp-field" : "mt-3 space-y-2"}>
+      <span className={paper ? "csp-label" : "block text-sm font-medium text-neutral-700"}>Packaging photos</span>
+      <span className={paper ? "csp-hint" : "block text-xs leading-relaxed text-neutral-500"}>
+        A clear shot of the product or its pack, ideally on a plain background. Saved as Hero product in the image library; static ads reproduce it exactly.
+      </span>
+      <div className="csp-pv-grid">
+        {photos.map((asset) => (
+          <div key={asset.id} className="csp-pv-tile is-pack">
+            <img src={asset.imageUrl || asset.assetUrl} alt={asset.description || "Pack photo"} loading="lazy" />
+          </div>
+        ))}
+        <label className={cn("csp-pv-tile csp-pv-add", busy && "is-busy")} aria-label="Add packaging photos">
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+          <span>{busy ? "Adding…" : "Add photos"}</span>
+          <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="sr-only" disabled={busy} />
+        </label>
+      </div>
+      {error && <span className={paper ? "csp-hint csp-pr-error" : "block text-xs text-red-600"}>{error}</span>}
+    </div>
+  );
+}
+PackPhotos.propTypes = { productId: PropTypes.string.isRequired };
+
 // The pack in words. Static ads read it next to the product photo, so the pack
 // colour and the exact label wording are spelled out instead of guessed.
 function PackagingEditor({ product, onSaved }) {
@@ -605,6 +662,7 @@ function PackagingEditor({ product, onSaved }) {
         <div className="csp-pr-foot">
           <span className="csp-hint">{unchanged ? `${draft.length} of 2,000 characters` : "Unsaved changes"}</span>
         </div>
+        <PackPhotos productId={product.id} />
       </PaperSection>
     );
   }
@@ -628,6 +686,7 @@ function PackagingEditor({ product, onSaved }) {
         style={{ minHeight: 96, flex: "none" }}
       />
       <ErrorBanner message={error} />
+      <PackPhotos productId={product.id} />
     </section>
   );
 }
@@ -642,20 +701,24 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
   const [savingType, setSavingType] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
+  // The product on screen, so a slow answer for one switched away from is dropped.
+  const contextProduct = useRef(productId);
+  contextProduct.current = productId;
 
   const load = useCallback(async () => {
     if (!productId) return;
     setLoading(true);
     try {
       const r = await creativeApi.getContext(productId);
+      if (contextProduct.current !== productId) return;
       setIntel(r.intel || {});
       const d = {};
       for (const t of CONTEXT_ORDER) d[t] = r.intel?.[t]?.contentText || "";
       setDrafts(d);
     } catch (e) {
-      setErr(e.message);
+      if (contextProduct.current === productId) setErr(e.message);
     } finally {
-      setLoading(false);
+      if (contextProduct.current === productId) setLoading(false);
     }
   }, [productId]);
 
@@ -731,7 +794,24 @@ function ContextEditor({ productId, clientId, productName, productUrl, renderHea
           {!productId ? (
             <EmptyState icon={Box} title="No product selected" hint="Select a product above to edit its context." />
           ) : loading ? (
-            <ViewLoading label="Loading context…" />
+            // The context cards' own grid with placeholder text until this product's context arrives.
+            <div className="csp-pr-ctx" role="status" aria-busy="true" aria-label="Loading context">
+              {PAPER_CONTEXT_ORDER.map((type) => (
+                <section key={type} className={`csp-card csp-pr-ctx__card ${type === "customer_avatars" ? "is-large" : ""}`} aria-hidden="true">
+                  <header className="csp-pr-ctx__head">
+                    <div className="min-w-0">
+                      <h3>{CONTEXT_LABELS[type] || <span className="csp-skel" style={{ width: 140, height: 16 }} />}</h3>
+                      {CONTEXT_HINTS[type] && <p className="csp-hint">{CONTEXT_HINTS[type]}</p>}
+                    </div>
+                  </header>
+                  <div className="csp-pr-ctx__skel">
+                    <span className="csp-skel" style={{ width: "100%", height: 12 }} />
+                    <span className="csp-skel" style={{ width: "94%", height: 12 }} />
+                    <span className="csp-skel" style={{ width: "70%", height: 12 }} />
+                  </div>
+                </section>
+              ))}
+            </div>
           ) : (
             <>
               <div className="csp-pr-models">{modelControls}</div>

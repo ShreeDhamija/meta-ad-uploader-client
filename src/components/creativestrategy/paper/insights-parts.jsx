@@ -3,7 +3,7 @@
 // inside one white card, ad tiles, the hook list and loading placeholders.
 import { useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { ChevronDown, ChevronRight } from "../icons";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "../icons";
 import { cn } from "@/lib/utils";
 import PromoPill from "../PromoPill";
 import { kpiPill, useKpi } from "../kpi";
@@ -49,18 +49,34 @@ PaperPills.propTypes = { items: PropTypes.array.isRequired };
 /**
  * Expandable rows in one card. Each item: { title, description, tag, thumbAd,
  * pills, sharePct, shareLabel, details, ads, adsTitle }. Opening a row shows
- * its details and every ad behind it.
+  * its details and every ad behind it. With `limit`, only the first rows show
+ * until "Show all" (the same button as the hook list); `noun` names the rows in it.
  */
-export function PaperClusters({ items, onOpenAd }) {
+export function PaperClusters({ items, onOpenAd, limit = 0, noun = "rows", grid = false }) {
   const [expanded, setExpanded] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const listRef = useRef(null);
+  const capped = limit > 0 && items.length > limit;
+  const visible = capped && !showAll ? items.slice(0, limit) : items;
+  const toggle = () => {
+    if (showAll) {
+      // Collapsing: close a row that is about to be hidden, and bring the section back into view.
+      if (expanded != null && expanded >= limit) setExpanded(null);
+      requestAnimationFrame(() => listRef.current?.closest(".csp-section")?.scrollIntoView({ block: "start" }));
+    }
+    setShowAll((current) => !current);
+  };
   return (
-    <div className="csp-card csp-list">
-      {items.map((item, index) => {
-        const open = expanded === index;
+    <>
+    <div ref={listRef} className={cn("csp-card csp-list", grid && "is-grid")}>
+      {visible.map((item, index) => {
+        // A row with its own `onOpen` opens a popup instead of unfolding (null: nothing to open).
+        const link = "onOpen" in item;
+        const open = !link && expanded === index;
         const share = item.sharePct != null ? Math.max(Math.min(item.sharePct, 100), 0) : null;
         return (
-          <div key={`${item.title}-${index}`} className={cn("csp-item", open && "is-open")}>
-            <button type="button" className="csp-item__head" onClick={() => setExpanded(open ? null : index)} aria-expanded={open}>
+          <div key={`${item.title}-${index}`} className={cn("csp-item", open && "is-open", link && "is-link")}>
+            <button type="button" className="csp-item__head" disabled={link && !item.onOpen} onClick={() => (link ? item.onOpen() : setExpanded(open ? null : index))} aria-expanded={link ? undefined : open} aria-haspopup={link ? "dialog" : undefined}>
               {item.thumbAd !== undefined && <CreativeThumbnail ad={item.thumbAd} />}
               <span className="csp-item__main">
                 <span className="csp-item__title">
@@ -72,12 +88,16 @@ export function PaperClusters({ items, onOpenAd }) {
               </span>
               {share != null && (
                 <span className="csp-item__share">
-                  <strong>{Math.round(share)}%</strong>
+                  {/* The week-over-week move sits beside the figure it belongs to. */}
+                  <span className="csp-item__figure">
+                    <strong>{Math.round(share)}%</strong>
+                    {item.shift && <ShiftTag shift={item.shift} />}
+                  </span>
                   <small>{item.shareLabel || "of spend"}</small>
                   <span className="csp-meter" aria-hidden="true"><i style={{ width: `${Math.max(share, 2)}%` }} /></span>
                 </span>
               )}
-              <ChevronDown className="csp-item__chevron" />
+              {link ? item.onOpen && <ChevronRight className="csp-item__chevron" /> : <ChevronDown className="csp-item__chevron" />}
             </button>
             {open && (
               <div className="csp-item__detail">
@@ -94,12 +114,31 @@ export function PaperClusters({ items, onOpenAd }) {
         );
       })}
     </div>
+    {capped && (
+      <button type="button" className={cn("csp-btn csp-more", showAll ? "is-raised is-sticky" : "is-quiet")} aria-expanded={showAll} onClick={toggle}>
+        {showAll ? "Show fewer" : `Show all ${items.length} ${noun}`}
+        <ChevronDown className={cn(showAll && "rotate-180")} />
+      </button>
+    )}
+    </>
   );
 }
-PaperClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
+PaperClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string, grid: PropTypes.bool };
 
-/** How many hooks show before "Show all". */
-const HOOKS_SHOWN = 8;
+/** Week-over-week move in a row's share of spend: newest 7 days of data vs the 7 before. */
+export function ShiftTag({ shift }) {
+  const up = shift.points > 0;
+  const title = `Share of spend in the latest 7 days: ${Math.round(shift.now)}%, ${up ? "up" : "down"} from ${Math.round(shift.before)}% the week before`;
+  return (
+    <em className={cn("csp-item__shift", up ? "is-up" : "is-down")} title={title} aria-label={title}>
+      {up ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}{Math.abs(shift.points)}%
+    </em>
+  );
+}
+ShiftTag.propTypes = { shift: PropTypes.shape({ points: PropTypes.number, now: PropTypes.number, before: PropTypes.number }).isRequired };
+
+/** How many hooks show before "Show all" (also the "top hooks" a new hook has to enter to be marked new). */
+export const HOOKS_SHOWN = 8;
 
 /** Top hooks as numbered quotes; each opens the ad panel leading with its hook. */
 export function PaperHookList({ hooks, onOpenAd }) {
@@ -123,6 +162,7 @@ export function PaperHookList({ hooks, onOpenAd }) {
                 <span className="csp-hook__quote">&ldquo;{hook.hookText}&rdquo;</span>
                 <PaperFacts items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook), hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}% hook rate` : null]} />
               </span>
+              {hook.isNew && <span className="csp-tag csp-hook__new" title="Entered the top hooks this week">New this week</span>}
               <PaperMediaTag mediaType={hook.mediaType} />
               <ChevronRight className="csp-hook__arrow" />
             </button>

@@ -1,6 +1,7 @@
 // Strategy map — pure grouping and verdict logic for StrategyMapView.
 // Takes the map payload from GET /monthly-review/map and turns it into the
 // coverage grid and a persona's angle lane. No React here.
+import { shareShift } from "./insight-metrics";
 
 export const STAGE_LABELS = {
   problem_unaware: "Unaware",
@@ -152,9 +153,12 @@ function keptValues(creatives, axis) {
 
 function columnsFor(map, creatives, axis, kept = null) {
   const total = creatives.reduce((s, c) => s + c.spend, 0);
+  // Week-over-week move in each column's share of spend (newest 7 days of data vs the 7 before).
+  const shiftOf = shareShift(creatives);
   const column = (key, label) => {
-    const spend = creatives.filter((c) => columnValues(c, axis, kept).includes(key)).reduce((s, c) => s + c.spend, 0);
-    return { key, label, spend, share: total > 0 ? spend / total : 0 };
+    const inColumn = creatives.filter((c) => columnValues(c, axis, kept).includes(key));
+    const spend = inColumn.reduce((s, c) => s + c.spend, 0);
+    return { key, label, spend, share: total > 0 ? spend / total : 0, shift: shiftOf(inColumn) };
   };
   // Only video ads get a hook style, so the ads without one are the statics.
   const untagged = UNTAGGED[axis] || "No value";
@@ -201,11 +205,41 @@ function angleRows(creatives) {
   return rows.map((r) => ({ ...r, source: "angle", angles: [], isPersona: false }));
 }
 
+// ── Sleepers: efficient for their funnel stage, on a small share of spend ────
+// The service works these out (creative-service src/shared/sleepers.ts, the
+// same rule the weekly strategist is given) and sends them as `map.sleepers`,
+// from the last 30 days. Nothing about the rule lives here: this only looks
+// a column up and words the tooltip.
+
+/** The sleepers for this account's main metric: { columns: { axis: { value: stats } }, pairs: [] }. */
+const sleepersOf = (map, kpi) => map.sleepers?.[kpi === "roas" ? "roas" : "cpa"] || { columns: {}, pairs: [] };
+
+/** "Sleeper: 2 ads on 4% of the last 30 days' spend, earning 1.6× …" */
+export function sleeperHint(sleeper, kpi = "cpa") {
+  if (!sleeper) return "";
+  const share = sleeper.share < 0.01 ? "under 1%" : `${Math.round(sleeper.share * 100)}%`;
+  return `${sleeper.ads} ads on ${share} of the last 30 days' spend (${money(sleeper.spend)}), bringing in ${sleeper.index.toFixed(1)}× the ${kpi === "roas" ? "revenue" : "conversions"} that spend earns on average at the same funnel stage. Sale ads and ads under a week old are left out.`;
+}
+
+// The column a queued idea sits in, on the axes where ideas carry the ads' own
+// tag. Ideas are tagged by the weekly strategist; older ones have no tags.
+const IDEA_AXIS_FIELDS = { hook: "hookStyle", format: "formatBucket", theme: "theme", visual: "visualStyle", emotion: "emotion", benefit: "benefitType" };
+function ideaColumnKey(idea, axis, columns, kept) {
+  const value = String(idea[IDEA_AXIS_FIELDS[axis]] || "").trim().toLowerCase();
+  if (!value) return null;
+  const named = columns.find((col) => !col.isSuggested && col.key !== NO_VALUE && col.key !== OTHER_VALUE && String(col.key).toLowerCase() === value);
+  if (named) return named.key;
+  // A free-text value with no column of its own belongs with the rest, in "Other".
+  return FOLDED_AXES[axis] && kept && columns.some((col) => col.key === OTHER_VALUE) ? OTHER_VALUE : null;
+}
+
 /**
  * The coverage grid: one row per persona, one column per value of `axis`.
  * The audit's gaps carry a persona and an awareness stage, so they sit in
  * cells only on the stage axis. Queued ideas sit in cells on the stage axis
- * (by stage) and the angle axis (by angle name); elsewhere they stay on the row.
+ * (by stage), the angle axis (by angle name) and, when the idea carries the
+ * tag, the hook, format, theme, visual, emotion and benefit axes; the rest
+ * stay on the row. A column that is a sleeper (map.sleepers) says so.
  *
  * `rowBy: "angle"` lays the same ads out by angle (see angleRows). Queued ideas
  * and audit gaps belong to personas, so that layout shows neither.
@@ -216,8 +250,13 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
   const creatives = inMonth(map, month);
   const rules = verdictRules(map.totals, kpi);
   const kept = keptValues(creatives, axis);
-  const columns = columnsFor(map, creatives, axis, kept);
+  // Sleepers come from every ad's last 30 days, whichever launch month is shown.
+  const sleepers = sleepersOf(map, kpi);
+  const canSleep = (col) => !col.isSuggested && !col.isUnused && col.key !== NO_VALUE && col.key !== OTHER_VALUE;
+  const columns = columnsFor(map, creatives, axis, kept)
+    .map((col) => ({ ...col, sleeper: (canSleep(col) && sleepers.columns[axis]?.[col.key]) || null }));
   const onStage = axis === "stage";
+  const tagged = Boolean(IDEA_AXIS_FIELDS[axis]);
   const rowDefs = byAngle ? angleRows(creatives) : map.personas.map((p) => ({ ...p, isPersona: true }));
   if (!byAngle && creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads the latest audit didn't group.", angles: [], isPersona: false });
 
@@ -225,6 +264,10 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
     const mine = byAngle ? creatives.filter(persona.match) : creatives.filter((c) => (c.personaKey || NO_PERSONA) === persona.key);
     const ideas = persona.isPersona ? map.ideas.filter((i) => i.personaKey === persona.key) : [];
     const lane = axis === "angle" && persona.isPersona ? buildLane(map, persona.key, { month }) : null;
+    // On a tag axis each idea goes to the column its own tag names.
+    const ideaColumns = tagged ? new Map(ideas.map((i) => [i.id, ideaColumnKey(i, axis, columns, kept)])) : null;
+    // An angle row × a format column is the one pair also checked for sleepers.
+    const namedAngle = byAngle && persona.key !== "angle|__other" && persona.key !== "angle|" + NO_VALUE;
     const cells = columns.map((col) => {
       if (col.isSuggested) {
         const suggested = lane?.suggested || [];
@@ -232,14 +275,19 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
         return { id: `${persona.key}|${col.key}`, personaKey: persona.key, colKey: col.key, colLabel: col.label, isSuggested: true, suggested, creatives: [], ideas: waiting, gap: null, stats: summarize([]), verdict: waiting.length ? "idea" : "none" };
       }
       const list = mine.filter((c) => columnValues(c, axis, kept).includes(col.key));
-      const cellIdeas = onStage ? ideas.filter((i) => i.stage === col.key) : lane ? lane.running.find((r) => r.angle === col.key)?.ideas || [] : [];
+      const cellIdeas = onStage ? ideas.filter((i) => i.stage === col.key)
+        : lane ? lane.running.find((r) => r.angle === col.key)?.ideas || []
+          : ideaColumns ? ideas.filter((i) => ideaColumns.get(i.id) === col.key) : [];
+      const sleeper = (namedAngle && canSleep(col) && sleepers.pairs.find((pair) => pair.angle === persona.name && pair.format === col.key)) || null;
       const gap = onStage && persona.isPersona ? map.gaps.find((g) => g.personaKey === persona.key && g.stage === col.key) || null : null;
       const stats = summarize(list, kpi);
       const verdict = stats.count ? verdictOf(stats, rules) : cellIdeas.length ? "idea" : "none";
-      return { id: `${persona.key}|${col.key}`, personaKey: persona.key, colKey: col.key, colLabel: col.label, startsUnused: Boolean(col.startsUnused), creatives: list, ideas: cellIdeas, gap, stats, verdict };
+      return { id: `${persona.key}|${col.key}`, personaKey: persona.key, colKey: col.key, colLabel: col.label, startsUnused: Boolean(col.startsUnused), creatives: list, ideas: cellIdeas, gap, stats, verdict, sleeper };
     });
     const stats = summarize(mine, kpi);
-    return { persona, cells, stats, verdict: verdictOf(stats, rules), ideas };
+    // Ideas with no cell on this axis (no tag, or a value no column has) are counted on the row.
+    const unplacedIdeas = ideaColumns ? ideas.filter((i) => !ideaColumns.get(i.id)).length : ideas.length;
+    return { persona, cells, stats, verdict: verdictOf(stats, rules), ideas, unplacedIdeas };
   });
 
   const personaCells = rows.filter((r) => byAngle || r.persona.isPersona).flatMap((r) => r.cells).filter((c) => c.colKey !== NO_VALUE && !c.isSuggested);
@@ -253,6 +301,7 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
       ideaOnly: personaCells.filter((c) => c.verdict === "idea").length,
       topColumn: top && top.spend > 0 ? top : null,
       ideas: map.ideas.length,
+      sleepers: columns.filter((col) => col.sleeper).length,
     },
   };
 }
@@ -305,4 +354,112 @@ export function briefNotes({ stage, angle, format, hookStyle, theme, pattern, di
     direction && `Direction from the creative strategy audit: ${direction}`,
     why && `Why this matters: ${why}`,
   ].filter(Boolean).join("\n");
+}
+
+// ── Overview charts: each group of ads against the account's key metrics ────
+
+/** What the charts can group by: personas, then every map column axis. */
+export const CHART_AXES = [{ key: "persona", label: "Persona" }, ...COLUMN_AXES];
+export const DEFAULT_CHART_AXIS = "angle";
+/** Groups charted by name (biggest spend first); the rest fold into "Other". */
+export const CHART_GROUP_LIMIT = 7;
+/** A group needs this many impressions (last 30 days) before its rates are charted. */
+export const RATE_MIN_IMPRESSIONS = 1000;
+/** …and this many link clicks before its conversion rate is. */
+export const CVR_MIN_CLICKS = 30;
+
+const RECENT_KEYS = ["spend", "impressions", "linkClicks", "views3s", "thruPlays", "conversions", "value"];
+const isVideoCreative = (c) => String(c.mediaType || "").toLowerCase().includes("video");
+
+/**
+ * Rates from summed 30-day counts (never an average of per-ad rates):
+ * hook = 3-sec views ÷ video impressions, hold = ThruPlays ÷ 3-sec views
+ * (of the people the hook stopped, how many kept watching), CTR = link clicks
+ * ÷ impressions, conversion rate = conversions ÷ link clicks, CPM. Null when
+ * there is too little delivery to read.
+ */
+export function recentRates(creatives) {
+  const all = Object.fromEntries(RECENT_KEYS.map((k) => [k, 0]));
+  const video = { impressions: 0, views3s: 0, thruPlays: 0, count: 0 };
+  for (const c of creatives) {
+    const r = c.recent || {};
+    for (const k of RECENT_KEYS) all[k] += Number(r[k]) || 0;
+    if (isVideoCreative(c) && (Number(r.impressions) || 0) > 0) {
+      video.impressions += Number(r.impressions) || 0;
+      video.views3s += Number(r.views3s) || 0;
+      video.thruPlays += Number(r.thruPlays) || 0;
+      video.count += 1;
+    }
+  }
+  const enough = all.impressions >= RATE_MIN_IMPRESSIONS;
+  const videoEnough = video.impressions >= RATE_MIN_IMPRESSIONS && video.views3s > 0;
+  return {
+    ...all,
+    videoCount: video.count,
+    hookRate: videoEnough ? video.views3s / video.impressions : null,
+    holdRate: videoEnough ? video.thruPlays / video.views3s : null,
+    ctr: enough && all.linkClicks > 0 ? all.linkClicks / all.impressions : null,
+    cvr: enough && all.linkClicks >= CVR_MIN_CLICKS ? all.conversions / all.linkClicks : null,
+    cpm: enough ? (all.spend / all.impressions) * 1000 : null,
+  };
+}
+
+function chartLabel(map, axis, key) {
+  if (axis === "persona") return key === NO_PERSONA ? "No persona yet" : map.personas.find((p) => p.key === key)?.name || key;
+  if (key === NO_VALUE) return UNTAGGED[axis] || "No value";
+  if (key === OTHER_VALUE) return "Other";
+  if (axis === "stage") return STAGE_LABELS[key] || key;
+  return VALUE_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1);
+}
+
+/**
+ * The analyzed ads grouped by one tag, with each group's results and rates,
+ * for the Overview charts. Spend, conversions and the account's main metric
+ * are the map's own six-month numbers (so they agree with the grid above);
+ * hook, hold, CTR, conversion rate and CPM come from Insights' last 30 days,
+ * the only window those are stored for. On the pattern axis an ad can sit in
+ * several groups, so shares there can add up to more than 100%.
+ */
+export function buildMetricGroups(map, { axis = DEFAULT_CHART_AXIS, month = null, kpi = "cpa" } = {}) {
+  const creatives = inMonth(map, month);
+  const rules = verdictRules(map.totals, kpi);
+  const valuesOf = axis === "persona"
+    ? (c) => [c.personaKey || NO_PERSONA]
+    : (() => { const kept = keptValues(creatives, axis); return (c) => columnValues(c, axis, kept); })();
+
+  const byKey = new Map();
+  for (const c of creatives) for (const key of valuesOf(c)) byKey.set(key, [...(byKey.get(key) || []), c]);
+  const spendOf = (list) => list.reduce((s, c) => s + (c.spend || 0), 0);
+  const named = [...byKey].filter(([k]) => k !== NO_VALUE && k !== NO_PERSONA && k !== OTHER_VALUE)
+    .sort((a, b) => spendOf(b[1]) - spendOf(a[1]) || a[0].localeCompare(b[0]));
+  const shown = named.slice(0, CHART_GROUP_LIMIT);
+  const folded = [...named.slice(CHART_GROUP_LIMIT), ...(byKey.has(OTHER_VALUE) ? [[OTHER_VALUE, byKey.get(OTHER_VALUE)]] : [])];
+  const groupsIn = [...shown];
+  if (folded.length) groupsIn.push([OTHER_VALUE, [...new Set(folded.flatMap(([, list]) => list))]]);
+  // NO_VALUE and NO_PERSONA are the same key: the ads with nothing to group on close the list.
+  if (byKey.has(NO_VALUE)) groupsIn.push([NO_VALUE, byKey.get(NO_VALUE)]);
+
+  const total = summarize(creatives, kpi);
+  const result = (s) => (kpi === "roas" ? s.value : s.conversions);
+  const totalResult = result(total);
+  const groups = groupsIn.map(([key, list]) => {
+    const stats = summarize(list, kpi);
+    return {
+      key,
+      label: key === OTHER_VALUE && folded.length ? `Other (${folded.length})` : chartLabel(map, axis, key),
+      folded: key === OTHER_VALUE ? folded.map(([k]) => chartLabel(map, axis, k)) : [],
+      isRest: key === OTHER_VALUE || key === NO_VALUE || key === NO_PERSONA,
+      count: list.length,
+      ads: list.reduce((s, c) => s + (c.adIds?.length || 1), 0),
+      winners: list.filter((c) => c.batch?.isWinner).length,
+      stats,
+      verdict: verdictOf(stats, rules),
+      spendShare: total.spend > 0 ? stats.spend / total.spend : 0,
+      resultShare: totalResult > 0 ? result(stats) / totalResult : 0,
+      recent: recentRates(list),
+      // Biggest spenders first, for the panel a click on the column opens.
+      creatives: [...list].sort((a, b) => (b.spend || 0) - (a.spend || 0)),
+    };
+  });
+  return { groups, total, rules, average: recentRates(creatives), creatives: creatives.length };
 }

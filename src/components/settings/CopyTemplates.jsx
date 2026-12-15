@@ -41,6 +41,7 @@ import {
 
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.withblip.com';
+const CSV_IMPORT_ALLOWED_USER_IDS = ["10236978990363167", "10163129844021949", "10163436604187305"];
 const settingsFieldChrome = "rounded-2xl border border-gray-300 py-4.5 bg-white shadow";
 const settingsTextareaChrome = "rounded-2xl border border-gray-300 bg-white px-3 pt-2.5 pb-2.5 leading-5 shadow";
 const COPY_IMPORT_TYPES = {
@@ -168,8 +169,8 @@ export default function CopyTemplates({ selectedAdAccount, adSettings, setAdSett
   const [showSortMenu, setShowSortMenu] = useState(false)
   const [bulkDeleteMode, setBulkDeleteMode] = useState(false)
   const [selectedForDelete, setSelectedForDelete] = useState(new Set())
-  const { userEmail } = useAuth()
-  const allowedEmail = "jb@anglercofishing.com"
+  const { userId } = useAuth()
+  const canImportCsv = CSV_IMPORT_ALLOWED_USER_IDS.includes(String(userId))
   const isEditingDefault = useMemo(() =>
     defaultName === editingTemplate, [defaultName, editingTemplate]
   )
@@ -878,13 +879,13 @@ export default function CopyTemplates({ selectedAdAccount, adSettings, setAdSett
 
           // Loop through every row found
           for (const row of results.data) {
-            // Trim keys to avoid issues with "Ad Name " vs "Ad Name"
+            // Trim keys to avoid issues with "Template Name " vs "Template Name"
             const cleanRow = {};
             Object.keys(row).forEach(key => {
               cleanRow[key.trim()] = row[key];
             });
 
-            const name = cleanRow['Ad Name']?.trim()
+            const name = cleanRow['Template Name']?.trim()
             if (!name) continue
 
             // Helper to extract 1-5 columns safely
@@ -970,7 +971,7 @@ export default function CopyTemplates({ selectedAdAccount, adSettings, setAdSett
         <div className="flex items-center gap-2">
 
           {/* RESTRICTED SECTION START */}
-          {userEmail === allowedEmail && (
+          {canImportCsv && (
             <>
               <input
                 type="file"

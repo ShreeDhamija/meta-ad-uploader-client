@@ -11,6 +11,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { usePaperLook } from "./theme";
 import { PaperEmpty } from "./paper/parts";
 
+// How long a card takes to animate out after a review choice (Library thumbs,
+// Weekly star and dismiss). Matches the cs-card-leave animation in creative-strategy.css.
+export const CARD_LEAVE_MS = 220;
+
 // ── Loading ──────────────────────────────────────────────────────────────────
 // Centered spinner + label for tab initiation / async actions.
 export function ViewLoading({ label = "Loading…", className }) {

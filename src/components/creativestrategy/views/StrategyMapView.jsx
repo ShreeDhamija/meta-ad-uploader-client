@@ -5,11 +5,17 @@
 // the variants it beat, and any ad opens the Insights drawer.
 // Data: GET /monthly-review/map. Grouping and verdict rules: ../strategy-map.js.
 // Styles: the "Monthly Review: Strategy map" block in creative-strategy.css.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+//
+// The map is in three parts that share one load and one set of pickers:
+// StrategyMapProvider (data, pickers, the cell panel and the ad drawer),
+// StrategyMapBoard (toolbar + grid) and StrategyMapCharts (the metric charts).
+// StrategyMapView puts them together; Insights places the board at the top of
+// the page and the charts further down.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { AlertCircle, ChevronDown, Info, Loader2, Play, Plus, Trophy, X, Zap } from "../icons";
 import { toast } from "@/components/ui/toast";
-import { creativeApi } from "@/lib/creativeApi";
+import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CsScrollArea, EmptyState, ErrorBanner, ProgressiveSection } from "../ui";
@@ -18,12 +24,15 @@ import { AdMediaProvider, AdThumbImg } from "../meta-media";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import AdDetailDrawer from "./AdDetailDrawer";
 import CompetitorMatrix from "./CompetitorMatrix";
+import CreativeMetricCharts from "./CreativeMetricCharts";
 import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
-import { verdictHint } from "../strategy-map";
+import { recentRates, sleeperHint, verdictHint } from "../strategy-map";
 import PromoPill from "../PromoPill";
 import { usePaperLook } from "../theme";
 import { PaperFacts, PaperSection } from "../paper/parts";
+import { ShiftTag } from "../paper/insights-parts";
 import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, columnAxisFor, VERDICTS, briefNotes, buildGrid, cpaDelta, money, monthOptions } from "../strategy-map";
+import "../paper/overview.css";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
 const SOURCE_LABEL = { research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
@@ -45,7 +54,16 @@ const SOURCE_TONE = { research: "is-video", ad_derived: "is-warn", custom: "is-a
 /** The dropdown's value for the angle × format layout (not a column axis). */
 const ANGLE_VIEW = "__angle_format";
 
-export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = null }) {
+const StrategyMapContext = createContext(null);
+const useStrategyMap = () => useContext(StrategyMapContext);
+
+/**
+ * Loads the map once and holds what its parts share: whose ads, the layout and
+ * launch-month pickers, the cell panel and the ad drawer. `withMedia` wraps
+ * the parts in their own thumbnail provider; leave it off on a page that
+ * already has one (Insights).
+ */
+export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null, withMedia = true, children }) {
   const { selectedProductId, selectedBrandId, selectedBrand, goTo } = ctx;
   const { track } = useJobs();
   const [data, setData] = useState(null);
@@ -57,6 +75,8 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   const axis = columnAxisFor(chosenAxis, rowBy);
   const [month, setMonth] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  // A column clicked in the metric charts below the grid: its ads, in the same panel as a cell's.
+  const [chartDetail, setChartDetail] = useState(null);
   const [busy, setBusy] = useState(null);
   const [drawerAd, setDrawerAd] = useState(null);
   const [openingAd, setOpeningAd] = useState(null);
@@ -70,7 +90,9 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 
   const load = useCallback(async (pid) => {
     if (!pid) return;
-    setLoading(true);
+    // Opened before this session: draw the last answer at once, then refresh it quietly.
+    const seen = peekCached(() => creativeApi.getStrategyMap(pid));
+    if (seen) setData(seen); else setLoading(true);
     setErr(null);
     try {
       const response = await creativeApi.getStrategyMap(pid);
@@ -83,7 +105,7 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   }, []);
 
   useEffect(() => {
-    setData(null); setMonth(null); setSelectedId(null); setErr(null); setDrawerAd(null);
+    setData(null); setMonth(null); setSelectedId(null); setChartDetail(null); setErr(null); setDrawerAd(null);
     if (selectedProductId) load(selectedProductId);
   }, [load, selectedProductId]);
   // The review was rebuilt (or its winners analyzed): read the map again.
@@ -128,8 +150,18 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
 
   // Nothing is open until something is picked, and a pick that a filter removed closes.
   const activeId = selectedId && details.has(selectedId) ? selectedId : null;
-  const detail = activeId ? details.get(activeId) : null;
-  const select = (id) => setSelectedId((current) => (current === id ? null : id));
+  const detail = activeId ? details.get(activeId) : chartDetail;
+  const detailKey = activeId || chartDetail?.key;
+  const select = (id) => { setChartDetail(null); setSelectedId((current) => (current === id ? null : id)); };
+  const closeDetail = () => { setSelectedId(null); setChartDetail(null); };
+  const openChartGroup = (group, dim) => {
+    setSelectedId(null);
+    setChartDetail({
+      key: `chart|${dim.key}|${group.key}`, eyebrow: `By ${dim.label.toLowerCase()} · ${plural(group.count, "creative")}`, title: group.label,
+      verdict: group.verdict, stats: group.stats, creatives: group.creatives, ideas: [], rates: true,
+      note: group.folded.length ? `Together here: ${group.folded.join(", ")}.` : null,
+    });
+  };
 
   const openAd = async (adId) => {
     if (!selectedProductId || !adId || openingAd) return;
@@ -163,15 +195,57 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
     track(jobId, { kind: "generate_ad", brandId: selectedBrandId, productId, ideaId: idea.id });
     toast.success("Static started", { description: "It will be on this concept in Weekly Ideas when it finishes.", action: { label: "Open Weekly", onClick: () => goTo("weekly") } });
   });
-  const buildPersona = (signal) => run(`persona|${signal.label}`, async () => {
-    await creativeApi.expandPersona({
-      productId: selectedProductId, name: signal.label,
-      description: [`Audience signal found in research${signal.source ? ` (${signal.source} evidence)` : ""}.`, signal.direction && `Suggested creative direction: ${signal.direction}`].filter(Boolean).join(" "),
-    });
-    toast.success(`${signal.label} added as a persona`, { description: "It now has its own row on the map and appears in Research." });
-    await load(selectedProductId);
-  });
-  const actions = { busy, newBrief, ideaBrief, ideaStatic, buildPersona };
+  const actions = { busy, newBrief, ideaBrief, ideaStatic };
+
+  // The cell's detail opens over the page, like the ad drawer, instead of squeezing the grid.
+  const detailDialog = (
+        <DialogPrimitive.Root open={Boolean(detail)} onOpenChange={(open) => { if (!open) closeDetail(); }}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className={paper ? "csp-adp-overlay" : "cs-ad-drawer-overlay"} />
+            <DialogPrimitive.Content className={paper ? "csp-scope csp-adp csp-ov-panel" : "cs-ad-drawer is-narrow"} aria-describedby={undefined}>
+              <DialogPrimitive.Title className="sr-only">{detail?.title || "Details"}</DialogPrimitive.Title>
+              {/* cs-sm scopes the verdict colours; the media provider serves the thumbnails. */}
+              {detail && (
+                <AdMediaProvider productId={selectedProductId}>
+                  <div className={paper ? "csp-ov-detail" : "cs-sm min-h-0 flex-1 overflow-hidden"}>
+                    <DetailPanel detail={detail} baseline={baseline} media={media} actions={actions} onOpenAd={openAd} openingAd={openingAd} onClose={closeDetail} key={detailKey} />
+                  </div>
+                </AdMediaProvider>
+              )}
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+  );
+  const adDrawer = <AdDetailDrawer ad={drawerAd} onClose={() => setDrawerAd(null)} productId={selectedProductId} adAccountId={selectedBrand?.metaAdAccountId || null} sourceAd={drawerAd} />;
+
+  const value = {
+    ctx, data, map, media, loading, err, kpi, grid, baseline, axis, rowBy, month, months, activeId, scope, showNotes, onOpenMonth,
+    setAxis, setRowBy, setMonth, setSelectedId, setScope, setShowNotes, select, openChartGroup,
+  };
+  const body = <>{children}{detailDialog}{adDrawer}</>;
+  return (
+    <StrategyMapContext.Provider value={value}>
+      {withMedia ? <AdMediaProvider productId={selectedProductId} key={selectedProductId}>{body}</AdMediaProvider> : body}
+    </StrategyMapContext.Provider>
+  );
+}
+StrategyMapProvider.propTypes = { ctx: PropTypes.object.isRequired, refreshKey: PropTypes.string, onOpenMonth: PropTypes.func, withMedia: PropTypes.bool, children: PropTypes.node };
+
+/**
+ * The grid and its toolbar (whose ads, layout, launch month, notes), plus the
+ * picked month's facts. `after` goes under the grid, inside the same column.
+ * `embedded` (Insights): the toolbar doesn't stick, and with nothing to map
+ * the board shows nothing instead of its own empty state.
+ */
+export function StrategyMapBoard({ embedded = false, id, after = null }) {
+  const {
+    ctx, data, map, media, loading, err, kpi, grid, axis, rowBy, month, months, activeId, scope, showNotes, onOpenMonth,
+    setAxis, setRowBy, setMonth, setSelectedId, setScope, setShowNotes, select,
+  } = useStrategyMap();
+  const { selectedProductId, goTo } = ctx;
+  const paper = usePaperLook();
+  const baseline = grid?.rules.baseline ?? null;
+  const wrapClass = paper ? `csp-ov-map${embedded ? " is-embedded" : ""}` : `cs-sm${embedded ? " is-embedded" : ""}`;
 
   const scopeSwitch = paper ? (
     <div className="csp-pills" role="tablist" aria-label="Whose ads">
@@ -190,27 +264,28 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   if (scope === "competitors") {
     if (paper) {
       return (
-        <div className="csp-ov-map">
+        <div id={id} className={wrapClass}>
           <div className="csp-toolbar">{scopeSwitch}</div>
           <CompetitorMatrix ctx={ctx} />
         </div>
       );
     }
     return (
-      <div className="cs-sm">
+      <div id={id} className={wrapClass}>
         <div className="cs-sm-toolbar">{scopeSwitch}</div>
         <CompetitorMatrix ctx={ctx} />
       </div>
     );
   }
 
-  if (!selectedProductId) return <EmptyState icon={Zap} title="No product selected" hint="Select a product above to see its strategy map." className="min-h-[420px]" />;
+  if (!selectedProductId) return embedded ? null : <EmptyState icon={Zap} title="No product selected" hint="Select a product above to see its strategy map." className="min-h-[420px]" />;
   if (loading && !data) return <ProgressiveSection title="Strategy map" description="Reading saved analysis, research and concepts…" active cards={4} />;
   if (err && !map) return <ErrorBanner message={err} />;
   if (!map) return null;
   if (map.creatives.length === 0) {
+    if (embedded) return null;
     return (
-      <div className={paper ? "csp-ov-map" : "cs-sm"}>
+      <div className={wrapClass}>
       <div className={paper ? "csp-toolbar" : "cs-sm-toolbar"}>{scopeSwitch}</div>
       <EmptyState
         icon={Zap}
@@ -230,6 +305,7 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
   const notes = [
     `${plural(map.totals.creatives, "creative")} from ${plural(map.totals.ads, "analyzed ad")}${data.adNameFilter ? ` matching this product's ad filter (${data.adNameFilter})` : ""}. Spend and ${KPI_LABEL[kpi]} are for the last six months${recentOnly > 0 ? `; ${plural(recentOnly, "ad")} the review doesn't hold ${recentOnly === 1 ? "uses its" : "use their"} last 30 days instead` : ""}.`,
     baseline ? `Verdicts compare ${KPI_LABEL[kpi]} with the map's ${formatKpi(kpi, baseline)} average and need at least ${money(grid.rules.floor)} of spend.` : kpi === "roas" ? "No revenue is tracked here, so nothing gets a verdict." : "No conversions are tracked here, so nothing gets a verdict.",
+    grid.kpis.sleepers > 0 && map.sleepers?.rules && `"Sleeper" marks a column that takes ${Math.round(map.sleepers.rules.maxSpendShare * 100)}% or less of the last 30 days' spend while its ads bring in at least ${map.sleepers.rules.minIndex}× what that spend earns on average at their own funnel stage. Weekly Ideas writes scale tests from the same list.`,
     map.untaggedWinners > 0 && `${plural(map.untaggedWinners, "winning variant")} from the last six months ${map.untaggedWinners === 1 ? "hasn't" : "haven't"} been analyzed, so ${map.untaggedWinners === 1 ? "it isn't" : "they aren't"} on the map. Refresh Review analyzes them.`,
     map.stalePersonas.length > 0 && `Left out: ${map.stalePersonas.join(", ")}. ${map.stalePersonas.length === 1 ? "This persona was" : "These personas were"} found in ads that are no longer in this product's scope${map.ideasOutsideProduct > 0 ? `, and ${plural(map.ideasOutsideProduct, "queued idea")} written for them ${map.ideasOutsideProduct === 1 ? "is" : "are"} hidden too` : ""}.`,
   ].filter(Boolean);
@@ -266,33 +342,12 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
     </>
   );
 
-  // The cell's detail opens over the page, like the ad drawer, instead of squeezing the grid.
-  const detailDialog = (
-        <DialogPrimitive.Root open={Boolean(detail)} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
-          <DialogPrimitive.Portal>
-            <DialogPrimitive.Overlay className={paper ? "csp-adp-overlay" : "cs-ad-drawer-overlay"} />
-            <DialogPrimitive.Content className={paper ? "csp-scope csp-adp csp-ov-panel" : "cs-ad-drawer is-narrow"} aria-describedby={undefined}>
-              <DialogPrimitive.Title className="sr-only">{detail?.title || "Details"}</DialogPrimitive.Title>
-              {/* cs-sm scopes the verdict colours; the media provider serves the thumbnails. */}
-              {detail && (
-                <AdMediaProvider productId={selectedProductId}>
-                  <div className={paper ? "csp-ov-detail" : "cs-sm min-h-0 flex-1 overflow-hidden"}>
-                    <DetailPanel detail={detail} baseline={baseline} media={media} actions={actions} onOpenAd={openAd} openingAd={openingAd} onClose={() => setSelectedId(null)} key={activeId} />
-                  </div>
-                </AdMediaProvider>
-              )}
-            </DialogPrimitive.Content>
-          </DialogPrimitive.Portal>
-        </DialogPrimitive.Root>
-  );
-  const adDrawer = <AdDetailDrawer ad={drawerAd} onClose={() => setDrawerAd(null)} productId={selectedProductId} adAccountId={selectedBrand?.metaAdAccountId || null} sourceAd={drawerAd} />;
   const rowLabel = rowBy === "angle" ? "Angle" : "Persona";
 
   if (paper) {
     const axisLabel = COLUMN_AXES.find((a) => a.key === axis)?.label.toLowerCase() || "tag";
     return (
-      <AdMediaProvider productId={selectedProductId} key={selectedProductId}>
-        <div className="csp-ov-map">
+        <div id={id} className={wrapClass}>
           <ErrorBanner message={err} />
           <div className="csp-toolbar">
             {scopeSwitch}
@@ -342,24 +397,15 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
               </div>
             </PaperSection>
 
-            {map.potentialPersonas.length > 0 && (
-              <PaperSection id="cs-ov-potential" title="Potential personas" description="Audiences Research saw signs of but didn't have enough evidence to call a persona. No ad speaks to them yet.">
-                <div className="csp-ov-potential">
-                  {map.potentialPersonas.map((p) => <PotentialPersona key={p.label} signal={p} actions={actions} />)}
-                </div>
-              </PaperSection>
-            )}
+            {after}
+
           </div>
-          {detailDialog}
         </div>
-        {adDrawer}
-      </AdMediaProvider>
     );
   }
 
   return (
-    <AdMediaProvider productId={selectedProductId} key={selectedProductId}>
-      <div className="cs-sm">
+      <div id={id} className={wrapClass}>
         <ErrorBanner message={err} />
 
         <div className="cs-sm-toolbar">
@@ -407,31 +453,32 @@ export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = 
             <Grid key={`${rowBy}|${axis}`} grid={grid} axis={axis} rowLabel={rowLabel} media={media} activeId={activeId} onSelect={select} />
           </div>
         </div>
-        {detailDialog}
 
-        {map.potentialPersonas.length > 0 && (
-          <section className="cs-intel-panel">
-            <header className="cs-intel-panel__header">
-              <div className="min-w-0">
-                <h2>Potential personas</h2>
-                <p className="cs-intel-panel__subheader">Audiences Research saw signs of but didn&apos;t have enough evidence to call a persona. No ad speaks to them yet.</p>
-              </div>
-            </header>
-            <div className="cs-intel-panel__body">
-              <div className="cs-sm-potential">
-                {map.potentialPersonas.map((p) => <PotentialPersona key={p.label} signal={p} actions={actions} />)}
-              </div>
-            </div>
-          </section>
-        )}
+        {after}
+
       </div>
-      {adDrawer}
-    </AdMediaProvider>
+  );
+}
+StrategyMapBoard.propTypes = { embedded: PropTypes.bool, id: PropTypes.string, after: PropTypes.node };
+
+/** The metric charts (performance by angle, hook, …), filtered to the board's launch month; a column opens its ads in the board's panel. */
+export function StrategyMapCharts() {
+  const { map, month, openChartGroup } = useStrategyMap();
+  if (!map || map.creatives.length === 0) return null;
+  return <CreativeMetricCharts map={map} month={month} onSelectGroup={openChartGroup} />;
+}
+
+/** The whole map on one page: the board with its charts under the grid. */
+export default function StrategyMapView({ ctx, refreshKey = null, onOpenMonth = null }) {
+  return (
+    <StrategyMapProvider ctx={ctx} refreshKey={refreshKey} onOpenMonth={onOpenMonth}>
+      <StrategyMapBoard after={<StrategyMapCharts />} />
+    </StrategyMapProvider>
   );
 }
 StrategyMapView.propTypes = { ctx: PropTypes.object.isRequired, refreshKey: PropTypes.string, onOpenMonth: PropTypes.func };
 
-const actionsShape = PropTypes.shape({ busy: PropTypes.string, newBrief: PropTypes.func, ideaBrief: PropTypes.func, ideaStatic: PropTypes.func, buildPersona: PropTypes.func });
+const actionsShape = PropTypes.shape({ busy: PropTypes.string, newBrief: PropTypes.func, ideaBrief: PropTypes.func, ideaStatic: PropTypes.func });
 
 function Thumb({ creative, media, className }) {
   return (
@@ -479,6 +526,13 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
               <div className="csp-ov-colhead csp-ov-pin"><span>{rowLabel}</span></div>
               {grid.columns.map((col) => (
                 <div key={col.key} className="csp-ov-colhead">
+                  {/* Efficient for its funnel stage on a small share of spend: worth more budget. */}
+                  {col.sleeper && (
+                    <Tooltip>
+                      <TooltipTrigger asChild><span className="csp-tag is-good csp-ov-sleeper">Sleeper</span></TooltipTrigger>
+                      <TooltipContent side="top" className="csp-scope csp-ov-tip">{sleeperHint(col.sleeper, kpi)}</TooltipContent>
+                    </Tooltip>
+                  )}
                   <Tooltip>
                     <TooltipTrigger asChild><strong>{col.label}</strong></TooltipTrigger>
                     <TooltipContent side="top" className="csp-scope csp-ov-tip">{col.label}</TooltipContent>
@@ -486,14 +540,15 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                   {col.isSuggested ? <span>Not matched to the ad angles</span> : col.isUnused ? <span>Not used yet</span> : (
                     <>
                       <span className="csp-meter"><i style={{ width: `${Math.round(col.share * 100)}%` }} /></span>
-                      <span>{money(col.spend)} · {Math.round(col.share * 100)}%</span>
+                      <span className="csp-ov-colhead__stat">{money(col.spend)} · {Math.round(col.share * 100)}%{col.shift && <ShiftTag shift={col.shift} />}</span>
                     </>
                   )}
                 </div>
               ))}
             </div>
             {grid.rows.map((row) => {
-              const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.ideas.length;
+              // Ideas the cells already show are not counted again on the row.
+              const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.unplacedIdeas ?? row.ideas.length;
               return (
                 <div key={row.persona.key} className="csp-ov-row">
                   <div className="csp-ov-rowhead csp-ov-pin" title={row.persona.description || undefined}>
@@ -520,6 +575,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                           <span className="csp-ov-cell__top">
                             <span className={`csp-tag ${VERDICT_TONE[cell.verdict] || ""}`}>{VERDICTS[cell.verdict].label}</span>
                             {cell.gap && <span className="csp-tag is-hot">Suggested</span>}
+                            {cell.sleeper && <span className="csp-tag is-good" title={sleeperHint(cell.sleeper, kpi)}>Sleeper</span>}
                           </span>
                           {cell.stats.count > 0 ? (
                             <>
@@ -569,8 +625,8 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
           ))}
         </div>
         {grid.rows.map((row) => {
-          // Ideas sit in cells on the stage and angle columns; elsewhere the row carries the count.
-          const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.ideas.length;
+          // Ideas sit in cells where they can be placed; the row carries the count of the rest.
+          const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.unplacedIdeas ?? row.ideas.length;
           return (
             <div key={row.persona.key} className="cs-sm-row">
               {/* The pinned column: a plain white backing, so nothing shows around the card's corners. */}
@@ -726,7 +782,7 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
             {detail.creatives.length > 0 && (
               <section className="csp-adp__section">
                 <h3>Ads here</h3>
-                {creatives.map((c) => <CreativeCard key={c.id} creative={c} baseline={baseline} media={media} onOpenAd={onOpenAd} opening={openingAd === c.adId} />)}
+                {creatives.map((c) => <CreativeCard key={c.id} creative={c} baseline={baseline} media={media} onOpenAd={onOpenAd} opening={openingAd === c.adId} rates={Boolean(detail.rates)} />)}
               </section>
             )}
 
@@ -790,7 +846,7 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
           {detail.creatives.length > 0 && (
             <section className="cs-sm-section">
               <h3 className="cs-intel-subsection-title">Ads here</h3>
-              {creatives.map((c) => <CreativeCard key={c.id} creative={c} baseline={baseline} media={media} onOpenAd={onOpenAd} opening={openingAd === c.adId} />)}
+              {creatives.map((c) => <CreativeCard key={c.id} creative={c} baseline={baseline} media={media} onOpenAd={onOpenAd} opening={openingAd === c.adId} rates={Boolean(detail.rates)} />)}
             </section>
           )}
 
@@ -816,7 +872,7 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
 DetailPanel.propTypes = { detail: PropTypes.object.isRequired, baseline: PropTypes.number, media: PropTypes.object.isRequired, actions: actionsShape.isRequired, onOpenAd: PropTypes.func.isRequired, openingAd: PropTypes.string, onClose: PropTypes.func.isRequired };
 
 /** One creative: thumbnail and name open the Insights drawer; a winner opens into the batch it beat. */
-function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
+function CreativeCard({ creative, baseline, media, onOpenAd, opening, rates = false }) {
   const kpi = useKpi();
   const [open, setOpen] = useState(false);
   const batch = creative.batch;
@@ -826,6 +882,7 @@ function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
   const metric = kpiOfItem(kpi, creative);
   const tone = kpiTone(kpi, metric, baseline);
   const paper = usePaperLook();
+  const rateLine = rates ? <RateLine creative={creative} className={paper ? "csp-ov-ad__rates" : "cs-sm-ad__rates"} /> : null;
   if (paper) {
     return (
       <article className="csp-ov-ad">
@@ -843,6 +900,7 @@ function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
               <span className={`csp-ov-tone ${tone}`}>{metric != null ? `${KPI_LABEL[kpi]} ${formatKpi(kpi, metric)}` : `${KPI_LABEL[kpi]} —`}</span>
               {creative.window === "30d" && <span title="This ad isn't in the six-month review, so these are its last 30 days">last 30 days</span>}
             </span>
+            {rateLine}
             <div className="csp-tagrow">
               {creative.isPromo && <PromoPill offer={creative.offer} />}
               {batch && <span className="csp-tag">Launched {batch.monthLabel}</span>}
@@ -898,6 +956,7 @@ function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
             <span className={tone}>{metric != null ? `${KPI_LABEL[kpi]} ${formatKpi(kpi, metric)}` : `${KPI_LABEL[kpi]} —`}</span>
             {creative.window === "30d" && <span title="This ad isn't in the six-month review, so these are its last 30 days">last 30 days</span>}
           </div>
+          {rateLine}
           <div className="cs-sm-ad__tags">
             {creative.isPromo && <PromoPill offer={creative.offer} />}
             {batch && <span>Launched {batch.monthLabel}</span>}
@@ -937,27 +996,24 @@ function CreativeCard({ creative, baseline, media, onOpenAd, opening }) {
     </article>
   );
 }
-CreativeCard.propTypes = { creative: PropTypes.object.isRequired, baseline: PropTypes.number, media: PropTypes.object.isRequired, onOpenAd: PropTypes.func.isRequired, opening: PropTypes.bool };
+CreativeCard.propTypes = { rates: PropTypes.bool, creative: PropTypes.object.isRequired, baseline: PropTypes.number, media: PropTypes.object.isRequired, onOpenAd: PropTypes.func.isRequired, opening: PropTypes.bool };
 
-function PotentialPersona({ signal, actions }) {
-  const paper = usePaperLook();
-  if (paper) {
-    return (
-      <article className="csp-card csp-ov-persona">
-        <h3>{signal.label}</h3>
-        {signal.source && <span className="csp-tag">Signal from the {signal.source}</span>}
-        {signal.direction && <p>{signal.direction}</p>}
-        <BusyButton className="csp-btn is-outline is-small" busy={actions.busy === `persona|${signal.label}`} disabled={Boolean(actions.busy)} onClick={() => actions.buildPersona(signal)}>Build persona</BusyButton>
-      </article>
-    );
-  }
+/** The rates the Overview charts plot, for one creative's last 30 days; only those with enough delivery to read. */
+function RateLine({ creative, className }) {
+  const r = recentRates([creative]);
+  const pct = (v, digits = 1) => `${(v * 100).toFixed(digits)}%`;
+  const parts = [
+    r.hookRate != null && ["Hook", pct(r.hookRate)],
+    r.holdRate != null && ["Hold", pct(r.holdRate)],
+    r.ctr != null && ["CTR", pct(r.ctr, 2)],
+    r.cvr != null && ["Conv. rate", pct(r.cvr)],
+  ].filter(Boolean);
+  if (!parts.length) return null;
   return (
-    <article>
-      <h4>{signal.label}</h4>
-      {signal.source && <small>Signal from the {signal.source}</small>}
-      {signal.direction && <p>{signal.direction}</p>}
-      <BusyButton className="cs-weekly-static-button" busy={actions.busy === `persona|${signal.label}`} disabled={Boolean(actions.busy)} onClick={() => actions.buildPersona(signal)}>Build persona</BusyButton>
-    </article>
+    <span className={className} title="Last 30 days">
+      {parts.map(([label, value]) => <span key={label}>{label} <b>{value}</b></span>)}
+    </span>
   );
 }
-PotentialPersona.propTypes = { signal: PropTypes.object.isRequired, actions: actionsShape.isRequired };
+RateLine.propTypes = { creative: PropTypes.object.isRequired, className: PropTypes.string };
+

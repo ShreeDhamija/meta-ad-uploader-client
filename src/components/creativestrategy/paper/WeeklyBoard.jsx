@@ -5,19 +5,22 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal,
+  Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, Star,
 } from "../icons";
+import { XCircleSolid } from "@mynaui/icons-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import RunBy from "../run-by";
 import RunModelControls from "../RunModelControls";
+import { runProblemText } from "../weekly-run-status";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { FilterChips, PaperEmpty } from "./parts";
 import { FilterDropdown } from "../views/CompetitorAds";
 import "./inspiration.css";
 import PaperConceptCard from "./ConceptCard";
-import { PRODUCTION_NOTES, STATUSES, UGC_FILTER } from "../views/weekly-parts";
+import PaperGuide from "./Guide";
+import { IDEA_TAGS, PRODUCTION_NOTES, STATUSES, UGC_FILTER, tagLabel, weekDigest } from "../views/weekly-parts";
 import "./weekly.css";
 
 const STATUS_LABELS = { pending: "To review" };
@@ -27,12 +30,17 @@ const FILTERS = [
   ["format", "Format"],
   ["awareness", "Awareness"],
   ["production", "Production"],
+  // The tags concepts share with ads. Each shows only once a concept on the page has it.
+  ...IDEA_TAGS.map((tag) => [tag.key, tag.label]),
 ];
+const TAG_FILTERS = new Set(IDEA_TAGS.map((tag) => tag.key));
+/** Values named on each line of the week's summary; the rest are a count. */
+const DIGEST_VALUES = 4;
 const readable = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 // Not shown: the run's sizing note when it only says the account's currency is unknown.
 const CURRENCY_NOTE = /currency is not known/i;
 const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
-const filterLabel = (key, value) => (key === "production" ? productionLabel(value) : key === "format" || key === "awareness" ? readable(value) : value);
+const filterLabel = (key, value) => (key === "production" ? productionLabel(value) : key === "format" || key === "awareness" ? readable(value) : TAG_FILTERS.has(key) ? tagLabel(value) : value);
 const productionLabel = (value) => (value === UGC_FILTER ? "UGC (creator shoot)" : PRODUCTION_NOTES[value]?.label ?? value);
 
 /** Two columns of cards, one when the board is narrow. Follows the board's own width. */
@@ -60,7 +68,7 @@ function intoColumns(items, count) {
 export default function WeeklyBoard({ board }) {
   const {
     selectedBrandId, renderHeaderActions, models,
-    ideas, inProduct, shown, weeks, latestWeek, loading, err, jobActive,
+    ideas, inProduct, shown, weeks, latestWeek, latestWeekIdeas, loading, err, jobActive,
     conceptTabs, activeGroup, setGroup, groupTiers,
     status, setStatus, statusCounts, tier, setTier, tierCounts,
     filters, setFilters, pageOptions, pageProducts, filtersActive, clearFilters,
@@ -92,6 +100,11 @@ export default function WeeklyBoard({ board }) {
   // Types with no concepts on the page are left out of the dropdown.
   const typeOptions = groupTiers.filter((item) => item.key === "all" || item.key === tier || tierCounts[item.key] > 0);
   const sizingNote = run?.summary?.sizing?.reason;
+  // What the newest week's concepts hold (for the product picked, when one is).
+  const digest = weekDigest(latestWeekIdeas || []);
+  // The concept(s) the strategist would ship first, in its own words (runs from before this was kept have none).
+  const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
+  const runProblem = runProblemText(run);
   const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
 
   const runButton = (
@@ -125,7 +138,7 @@ export default function WeeklyBoard({ board }) {
                     brief={idea.sourceEvidence?.brief_copy}
                     briefing={board.briefing}
                     generatingStatics={board.generatingStatics}
-                    updating={board.updating}
+                    leaving={Boolean(board.leaving?.has(idea.id))}
                     approve={board.approve}
                     updateStatus={board.updateStatus}
                     makeBrief={board.makeBrief}
@@ -148,7 +161,7 @@ export default function WeeklyBoard({ board }) {
       return <PaperEmpty icon={Inbox} title="Nothing in this tab" hint={`No ${statusLabel(status).toLowerCase()} concepts under ${currentTab?.title.toLowerCase()}.`} action={<button type="button" className="csp-btn is-outline" onClick={() => setGroup(otherTab.key)}>See {otherTab.title.toLowerCase()}</button>} />;
     }
     if (status === "pending" && total > 0) {
-      return <PaperEmpty icon={PartyPopper} title="All caught up" hint="Every concept has been reviewed. Approved ones are ready for briefs and statics." action={statusCounts.approved > 0 ? <button type="button" className="csp-btn is-outline" onClick={() => setStatus("approved")}>See approved</button> : null} />;
+      return <PaperEmpty icon={PartyPopper} title="All caught up" hint="Every concept has been reviewed. Starred ones are ready for briefs and statics." action={statusCounts.approved > 0 ? <button type="button" className="csp-btn is-outline" onClick={() => setStatus("approved")}>See approved</button> : null} />;
     }
     return <PaperEmpty icon={Inbox} title="Nothing here" hint={`No ${statusLabel(status).toLowerCase()} concepts yet.`} />;
   };
@@ -172,7 +185,7 @@ export default function WeeklyBoard({ board }) {
           <section className="csp-card csp-week" aria-label="This week">
             <div className="csp-week__progress">
               <p className="csp-eyebrow csp-head-font">{latestWeek.total ? latestWeek.label : "This week"}</p>
-              <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : "No concepts yet"}</p>
+              <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : loading ? "Loading…" : "No concepts yet"}</p>
               <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={latestWeek.total} aria-valuenow={latestWeek.reviewed}>
                 <span style={{ width: `${percent}%` }} />
               </div>
@@ -200,6 +213,35 @@ export default function WeeklyBoard({ board }) {
             {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
             {sizingNote && !CURRENCY_NOTE.test(sizingNote) && (
               <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{sizingNote}</p>
+            )}
+            {runProblem && <p className="csp-week__note" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
+            {/* What this week's concepts hold, counted from the concepts themselves. */}
+            {digest && (
+              <div className="csp-wk-digest">
+                <h3 className="csp-head-font">What this week holds</h3>
+                <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>
+                {digest.rows.length > 0 && (
+                  <dl className="csp-wk-digest__rows">
+                    {digest.rows.map((row) => (
+                      <div key={row.key}>
+                        <dt>{row.label}</dt>
+                        <dd>
+                          {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label}>{value.label} <i>{value.count}</i></span>)}
+                          {row.values.length > DIGEST_VALUES && (
+                            <span className="is-more" title={row.values.slice(DIGEST_VALUES).map((value) => `${value.label} ${value.count}`).join(", ")}>+{row.values.length - DIGEST_VALUES} more</span>
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {firstToShip.length > 0 && (
+                  <div className="csp-wk-digest__bet">
+                    <strong>Start with</strong>
+                    {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
+                  </div>
+                )}
+              </div>
             )}
           </section>
 
@@ -235,7 +277,8 @@ export default function WeeklyBoard({ board }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="end" className="cs-select-content bg-white">
-                    {STATUSES.map((item) => (
+                    {/* Archived is filled by the server (concepts nobody reviewed for 4 weeks), so it shows only when it holds some. */}
+                    {STATUSES.filter((item) => item.key !== "archived" || status === "archived" || statusCounts.archived > 0).map((item) => (
                       <SelectItem key={item.key} value={item.key} title={item.hint}>
                         {statusLabel(item.key)}<span className="csp-wk-num">{statusCounts[item.key] || 0}</span>
                       </SelectItem>
@@ -288,6 +331,7 @@ export default function WeeklyBoard({ board }) {
                     <p className="csp-wk-pop__foot">{shown.length} concept{shown.length === 1 ? "" : "s"} shown</p>
                   </PopoverContent>
                 </Popover>
+                <ReviewGuide />
               </div>
             </div>
           )}
@@ -315,6 +359,34 @@ export default function WeeklyBoard({ board }) {
  * Opening it shows the reasoning, the ad it builds on, and the brief or
  * statics it has produced.
  */
+/**
+ * What approving, dismissing and leaving a concept do. The strategist reads the
+ * last 4 weeks of concepts with their status before each run (the server's
+ * recent-concepts block), so a review is feedback, not just sorting.
+ */
+function ReviewGuide() {
+  return (
+    <PaperGuide label="How reviewing concepts works" title="How reviewing works" className="csp-wk-pick">
+      <p>Before each Monday run, the strategist reads every concept from the last 4 weeks and what you did with it.</p>
+      <dl>
+        <div><dt><Star className="cs-guide-star" aria-hidden="true" />Star</dt><dd>Approves it: marks it as going into production, so it won't be suggested again. Click the filled star to take it back.</dd></div>
+        <div><dt><XCircleSolid className="cs-guide-cross" aria-hidden="true" />Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
+        <div><dt>Leave it</dt><dd>It stays in To review. After 4 weeks it moves to Archived on its own, which the strategist reads as passed on, not rejected.</dd></div>
+      </dl>
+      <p className="csp-guide__foot">Starring doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a dismissed or archived concept back in To review.</p>
+
+      <p className="csp-guide__section">Concepts built on your ads</p>
+      <p>Each of these starts from one of your ads that is already running, and names it.</p>
+      <dl>
+        <div><dt>Iteration</dt><dd>Changes one thing on a strong ad, such as the hook, the opening shot or the offer, and keeps the rest. The safest bet, and usually an edit of footage you already have.</dd></div>
+        <div><dt>Format flip</dt><dd>Remakes a winning ad in another format with the same angle and audience: a video becomes a static, or a static becomes a video.</dd></div>
+        <div><dt>Big swing</dt><dd>Rewrites most of a winning ad that has stopped improving, keeping only the one thing that made it work, such as its story arc or hook shape. Riskier, with more upside.</dd></div>
+      </dl>
+      <p className="csp-guide__foot">Inspired and net-new concepts sit under Fresh concepts to test: they have no ad of yours behind them.</p>
+    </PaperGuide>
+  );
+}
+
 /** Placeholder cards while concepts load or the strategist is writing them. */
 function BoardSkeleton({ label, columnCount }) {
   return (
