@@ -234,15 +234,16 @@ export default function IntelligenceView({ ctx }) {
     {ads.length > 0 ? <FunnelBalanceSection ads={ads} onOpenAd={openAd} /> : <Pending title="Funnel balance" active={adWorkActive} />}
     {ads.length > 0 && <StrategyMapCharts />}
     {ads.length > 0 && <SpendCpaChart ads={ads} kpi={kpi} />}
-    {hasPersonas
-      ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
-      : <Pending title="Customer persona performance" active={auditWorkActive} cards={2} />}
 
     {/* The audit's untapped angles and gaps are listed under Ad angles → Untapped. */}
 
     {angles.length > 0 && <AngleSection groups={angleGroups} ads={ads} onOpenAd={openAd} />}
     {/* The other tags each ad's analysis carries, laid out like Ad angles. */}
     {AD_TAG_SECTIONS.map((section) => <AdTagSection key={section.id} section={section} ads={ads} onOpenAd={openAd} />)}
+    {/* Personas close the page. */}
+    {hasPersonas
+      ? <PersonaPerformanceSection mappings={a.persona_ad_mapping} ads={ads} onOpenAd={openAd} />
+      : <Pending title="Customer persona performance" active={auditWorkActive} cards={2} />}
   </>;
   const drawer = (
     <AdDetailDrawer
@@ -266,10 +267,10 @@ export default function IntelligenceView({ ctx }) {
       hasThemes && { id: "cs-in-themes", label: "Themes" },
       (ads.length > 0 || trendingAds.length > 0) && { id: "cs-in-top", label: "Top performers" },
       totalSpend > 0 && { id: "cs-in-funnel", label: "Funnel" },
-      ads.length > 0 && { id: "cs-ov-metrics", label: "Performance" },
-      hasPersonas && { id: "cs-in-personas", label: "Personas" },
+      ads.length > 0 && { id: "cs-ov-metrics", label: "Trends" },
       angles.length > 0 && { id: "cs-in-angles", label: "Angles" },
       ...AD_TAG_SECTIONS.filter((section) => ads.some((ad) => [].concat(section.valuesOf(ad) ?? []).some(Boolean))).map((section) => ({ id: section.id, label: section.nav })),
+      hasPersonas && { id: "cs-in-personas", label: "Personas" },
     ].filter(Boolean);
     const nothingYet = !ads.length && !loading && !analyzeActive;
     return (
@@ -1082,7 +1083,9 @@ function AngleSection({ groups, ads, onOpenAd }) {
   );
 
   return (
-    <InsightSection id="cs-in-angles" title="Ad angles" description={ANGLE_STATUS_HELP[status]} actions={switcher}>
+    <InsightSection id="cs-in-angles" title="Ad angles" description={ANGLE_STATUS_HELP[status]}>
+      {/* The status switcher sits on the left, above the rows. */}
+      {switcher && <div className="mb-3 flex justify-start">{switcher}</div>}
       <PopupClusters key={status} items={items} ads={ads} onOpenAd={onOpenAd} noun="angles" />
       <AngleDetailDialog angle={detailAngle} onClose={() => setDetailAngle(null)} />
     </InsightSection>

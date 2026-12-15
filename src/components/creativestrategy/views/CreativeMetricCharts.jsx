@@ -319,8 +319,8 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
     <TooltipProvider delayDuration={150}>
     <div className="cs-mx-grid">
       <ChartCard
-        title={`Share of spend vs. share of ${resultLabel}`}
-        hint={`Six months. Where the orange bar is taller than the blue one, that ${dim.label.toLowerCase()} brings in more than its share of ${resultLabel}.`}
+        title={`Share of spend vs. share of ${resultLabel} (6mo)`}
+        hint={`Where the orange bar is taller than the blue one, that ${dim.label.toLowerCase()} brings in more than its share of ${resultLabel}.`}
         series={[{ label: "Share of spend", color: BLUE }, { label: `Share of ${resultLabel}`, color: ORANGE }]}
       >
         <ResponsiveContainer width="100%" height={height}>
@@ -334,8 +334,8 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
       </ChartCard>
 
       <ChartCard
-        title={`${KPI_LABEL[kpi]} by ${dim.label.toLowerCase()}`}
-        hint={<>Six months. {kpi === "roas" ? "Higher is better" : "Lower is better"}; the dashed line is the account average{rules.baseline ? ` (${formatKpi(kpi, rules.baseline)})` : ""}. Faded bars had under {money(rules.floor)} of spend, too little to call.</>}
+        title={`${KPI_LABEL[kpi]} by ${dim.label.toLowerCase()} (6mo)`}
+        hint={<>{kpi === "roas" ? "Higher is better" : "Lower is better"}; the dashed line is the account average{rules.baseline ? ` (${formatKpi(kpi, rules.baseline)})` : ""}. Faded bars had under {money(rules.floor)} of spend, too little to call.</>}
         series={[{ label: KPI_LABEL[kpi], color: BLUE }]}
         empty={anyMetric ? null : kpi === "roas" ? "No revenue tracked on these ads yet." : "No conversions tracked on these ads yet."}
       >
@@ -352,8 +352,8 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
       </ChartCard>
 
       <ChartCard
-        title="Hook rate and hold rate"
-        hint="Last 30 days, video ads only. Hook: 3-second views ÷ impressions. Hold: ThruPlays ÷ 3-second views, so of the people the hook stopped, how many kept watching."
+        title="Hook rate and hold rate (30d)"
+        hint="Video ads only. Hook: 3-second views ÷ impressions. Hold: ThruPlays ÷ 3-second views, so of the people the hook stopped, how many kept watching."
         series={[{ label: "Hook rate", color: BLUE }, { label: "Hold rate", color: ORANGE }]}
         empty={anyVideo ? null : "No video ads with enough impressions in the last 30 days."}
       >
@@ -368,8 +368,8 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
       </ChartCard>
 
       <ChartCard
-        title="Click-through and conversion rate"
-        hint="Last 30 days. Link CTR: link clicks ÷ impressions. Conversion rate: conversions ÷ link clicks. A high CTR with a low conversion rate points at the offer or landing page, not the ad."
+        title="Click-through and conversion rate (30d)"
+        hint="Link CTR: link clicks ÷ impressions. Conversion rate: conversions ÷ link clicks. A high CTR with a low conversion rate points at the offer or landing page, not the ad."
         series={[{ label: "Link CTR", color: BLUE }, { label: "Conversion rate", color: ORANGE }]}
         empty={anyClicks ? null : "No ads with enough impressions in the last 30 days."}
       >
@@ -414,7 +414,7 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
 
   if (paper) {
     return (
-      <PaperSection id="cs-ov-metrics" title={`Performance by ${dim.label.toLowerCase()}`} actions={actions}>
+      <PaperSection id="cs-ov-metrics" title={`Trends by ${dim.label.toLowerCase()}`} actions={actions}>
         {summary}
         {grid}
       </PaperSection>
@@ -424,7 +424,7 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
     <section className="cs-intel-panel">
       <header className="cs-intel-panel__header">
         <div className="min-w-0">
-          <h2>Performance by {dim.label.toLowerCase()}</h2>
+          <h2>Trends by {dim.label.toLowerCase()}</h2>
         </div>
         {actions}
       </header>
