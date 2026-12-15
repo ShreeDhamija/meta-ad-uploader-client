@@ -1568,28 +1568,27 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 /* ── 9. Performance by …: what's resonating, in words ────────────────────── */
 .csp-ov-wins {
-  margin-bottom: 16px;
-  padding: 24px 28px;
+  margin-bottom: 20px;
 }
 
 .csp-ov-wins__text {
   max-width: 96ch;
   color: var(--csp-ink);
-  font-size: 15px;
-  line-height: 2;
+  font-size: 13.5px;
+  line-height: 1.95;
 }
 
 .csp-ov-wins__foot {
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--csp-ink-60);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
 /* Each winning name: its own colour, a soft tint and a rounded border. */
 .csp-ov-hl {
   --hl: 42, 120, 214;
-  padding: 1px 9px;
+  padding: 1px 8px;
   border-radius: 999px;
   color: rgb(var(--hl));
   background: rgba(var(--hl), 0.09);
@@ -1611,6 +1610,19 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 [data-cs-dark="true"] .csp-ov-hl.is-3 { --hl: 96, 196, 136; }
 [data-cs-dark="true"] .csp-ov-hl.is-4 { --hl: 176, 150, 222; }
 [data-cs-dark="true"] .csp-ov-hl.is-5 { --hl: 236, 120, 172; }
+
+/* The trait word before each pick, dotted in the pick's colour. */
+.csp-ov-hw {
+  text-decoration: underline dotted rgb(var(--hl));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.csp-ov-hw.is-1 { --hl: 42, 120, 214; }
+.csp-ov-hw.is-2 { --hl: 196, 82, 32; }
+.csp-ov-hw.is-3 { --hl: 28, 128, 72; }
+.csp-ov-hw.is-4 { --hl: 104, 77, 149; }
+.csp-ov-hw.is-5 { --hl: 190, 48, 110; }
 
 /* The (i) that holds a section's how-to-read text. */
 .csp-ov-info {

@@ -246,20 +246,22 @@ function WinningSummary({ map, month, kpi }) {
   const share = (p) => `${Math.round(p.spendShare * 100)}% of spend brought ${Math.round(p.resultShare * 100)}% of ${result}`;
   const leads = (p) => (p.eff >= 1 ? "" : " (nothing beats the average yet, so this is the closest)");
   const el = (key) => <Pick pick={picks[key].pick} tone={picks[key].tone} />;
+  // The trait word ("angle", "format"…), dotted in its pick's colour.
+  const word = (key, text) => <span className={`csp-ov-hw is-${picks[key].tone}`}>{text}</span>;
 
   return (
-    <div className="csp-card csp-ov-wins" aria-label="What's working best">
+    <div className="csp-ov-wins" aria-label="What's working best">
       <h3 className="csp-subhead">What&apos;s resonating{month ? " this launch month" : ""}</h3>
       <p className="csp-ov-wins__text">
-        {angle.pick && <>The angle landing best is {el("angle")}: {share(angle.pick)} ({numbers(angle.pick)}){leads(angle.pick)}. </>}
-        {format.pick && <>As a format, {el("format")} leads ({numbers(format.pick)}). </>}
-        {hook.pick && <>Among video hooks, {el("hook")} openers convert best ({numbers(hook.pick)}). </>}
+        {angle.pick && <>The {word("angle", "angle")} landing best is {el("angle")}: {share(angle.pick)} ({numbers(angle.pick)}){leads(angle.pick)}. </>}
+        {format.pick && <>As a {word("format", "format")}, {el("format")} leads ({numbers(format.pick)}). </>}
+        {hook.pick && <>Among video {word("hook", "hooks")}, {el("hook")} openers convert best ({numbers(hook.pick)}). </>}
         {visual.pick && emotion.pick ? (
-          <>Visually, {el("visual")} is working ({numbers(visual.pick)}), and the emotion that pulls hardest is {el("emotion")} ({numbers(emotion.pick)}).</>
+          <>{word("visual", "Visually")}, {el("visual")} is working ({numbers(visual.pick)}), and the {word("emotion", "emotion")} that pulls hardest is {el("emotion")} ({numbers(emotion.pick)}).</>
         ) : visual.pick ? (
-          <>Visually, {el("visual")} is working ({numbers(visual.pick)}).</>
+          <>{word("visual", "Visually")}, {el("visual")} is working ({numbers(visual.pick)}).</>
         ) : emotion.pick ? (
-          <>The emotion that pulls hardest is {el("emotion")} ({numbers(emotion.pick)}).</>
+          <>The {word("emotion", "emotion")} that pulls hardest is {el("emotion")} ({numbers(emotion.pick)}).</>
         ) : null}
       </p>
       <p className="csp-ov-wins__foot">Each pick needs enough spend to call, then is ranked on {KPI_LABEL[kpi]} against the account average weighted by its share of spend, so a small lucky test doesn&apos;t outrank what carries the budget.</p>
