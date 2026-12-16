@@ -149,6 +149,8 @@ export const creativeApi = {
   saveAdScope: (productId, scope) => request(`/products/${encodeURIComponent(productId)}/ad-scope`, { method: "PATCH", body: scope }),
   // Ads Meta itself flags for creative fatigue: { available, ads: [{ adId, message, url }] }.
   getFatigue: (productId) => request(`/insights/fatigue?productId=${encodeURIComponent(productId)}`),
+  // Ads that are not running now and clearly beat the account while they ran: { kpi, cpaOnly, items: [...] }.
+  getPausedWinners: (productId) => request(`/insights/paused-winners?productId=${encodeURIComponent(productId)}`),
   getLearnings: (clientId) => request(`/learnings?clientId=${encodeURIComponent(clientId)}`),
   createLearning: (body) => request("/learnings", { method: "POST", body }),
   updateLearning: (id, body) => request(`/learnings/${encodeURIComponent(id)}`, { method: "PATCH", body }),

@@ -59,6 +59,8 @@ export default function IntelligenceView({ ctx }) {
   const [goal, setGoal] = useState(null);
   // Ads Meta itself flags for creative fatigue, by ad id (the Analytics signal).
   const [fatigue, setFatigue] = useState({ available: true, byAd: new Map() });
+  // Ads that are not running now and clearly beat the account while they ran (history).
+  const [pausedWinners, setPausedWinners] = useState({ items: [], cpaOnly: false });
   // The ad whose full analysis is open in the right-hand drawer.
   const [drawerAd, setDrawerAd] = useState(null);
 
@@ -121,6 +123,18 @@ export default function IntelligenceView({ ctx }) {
       .catch(() => { if (!cancelled) setFatigue({ available: false, byAd: new Map() }); });
     return () => { cancelled = true; };
   }, [selectedProductId]);
+
+  // Paused winners are worked out when an analysis finishes, so they are read
+  // again whenever the analysis on screen changes. A failed read hides the card.
+  useEffect(() => {
+    setPausedWinners({ items: [], cpaOnly: false });
+    if (!selectedProductId) return undefined;
+    let cancelled = false;
+    creativeApi.getPausedWinners(selectedProductId)
+      .then((r) => { if (!cancelled) setPausedWinners({ items: r.items || [], cpaOnly: Boolean(r.cpaOnly) }); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [selectedProductId, updatedAt]);
 
   // Tracked jobs (persist across tab switches + reload on completion).
   const { job: analyzeJob, starting: analyzeStarting, launch: launchAnalyze } = useJobRunner({ kind: "analyze_ads", productId: selectedProductId, match: (j) => j.only !== "winners", skipOldResults: true, onComplete: () => load(selectedProductId) });
@@ -262,7 +276,7 @@ export default function IntelligenceView({ ctx }) {
     {/* The Overview's strategy map (being tried here): the grid first, its metric charts under Funnel balance. */}
     {ads.length > 0 && <StrategyMapBoard embedded id="cs-in-map" />}
     {patterns.length > 0 ? <StrategicPatterns patterns={patterns} ads={ads} onOpenAd={openAd} /> : <Pending title="Most common patterns by spend" active={auditWorkActive} />}
-    {topHooks.length > 0 ? <TopHooksSection key={selectedProductId} hooks={shownHooks} onOpenAd={openAd} /> : <Pending title="Top hooks" active={adWorkActive} cards={2} />}
+    {topHooks.length > 0 ? <TopHooksSection key={`hooks-${selectedProductId}`} hooks={shownHooks} onOpenAd={openAd} /> : <Pending title="Top hooks" active={adWorkActive} cards={2} />}
     {hasOpeners
       ? <VisualOpenersSection openers={a.visual_openers} ads={ads} onOpenAd={openAd} />
       : <Pending title="Visual openers" active={auditWorkActive} cards={2} />}
@@ -270,7 +284,8 @@ export default function IntelligenceView({ ctx }) {
       ? <MessagingThemesSection themes={a.messaging_themes} ads={ads} onOpenAd={openAd} />
       : <Pending title="Messaging themes" active={auditWorkActive} cards={2} />}
     {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
-    {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={selectedProductId} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
+    {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={`top-${selectedProductId}`} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
+    {pausedWinners.items.length > 0 && <PausedWinnersSection winners={pausedWinners.items} cpaOnly={pausedWinners.cpaOnly} ads={ads} onOpenAd={openAd} />}
     {ads.length > 0 ? <FunnelBalanceSection ads={ads} onOpenAd={openAd} /> : <Pending title="Funnel balance" active={adWorkActive} />}
     {ads.length > 0 && <StrategyMapCharts />}
     {ads.length > 0 && <SpendCpaChart ads={ads} kpi={kpi} />}
@@ -306,6 +321,7 @@ export default function IntelligenceView({ ctx }) {
       hasOpeners && { id: "cs-in-openers", label: "Openers" },
       hasThemes && { id: "cs-in-themes", label: "Themes" },
       (ads.length > 0 || trendingAds.length > 0) && { id: "cs-in-top", label: "Top performers" },
+      pausedWinners.items.length > 0 && { id: "cs-in-paused", label: "Paused winners" },
       totalSpend > 0 && { id: "cs-in-funnel", label: "Funnel" },
       ads.length > 0 && { id: "cs-ov-metrics", label: "Trends" },
       showAngles && { id: "cs-in-angles", label: "Angles" },
@@ -950,6 +966,56 @@ function VisualOpenersSection({ openers, ads, onOpenAd }) {
   </InsightSection>;
 }
 VisualOpenersSection.propTypes = { openers: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
+
+/**
+ * Paused winners: ads that are not running now and clearly beat the account
+ * while they ran, with nothing live using the same angle and hook style. The
+ * server decides which ads qualify; this only lays them out. A row opens the
+ * ad's saved analysis.
+ */
+function PausedWinnersSection({ winners, cpaOnly, ads, onOpenAd }) {
+  const kpi = useKpi();
+  if (!winners.length) return null;
+  const day = (value) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" }) : null);
+  const items = winners.map((winner) => {
+    const saved = ads.find((ad) => ad.adId === winner.adId) || null;
+    const fatigued = winner.ended === "fatigued";
+    const endedLabel = fatigued ? "Fatigued" : "Paused while performing";
+    const endedHint = fatigued
+      ? "Its last two weeks were clearly worse than its lifetime average. Worth relaunching as a new version, not as a copy."
+      : "It was still performing when it stopped. A close iteration is reasonable.";
+    const showRoas = !cpaOnly && (kpi === "roas" || winner.cpaBetter == null);
+    const versusAccount = showRoas
+      ? winner.roasMultiple != null && `ROAS ${winner.roasMultiple.toFixed(1)}× the account's over the same dates`
+      : winner.cpaBetter != null && `CPA ${Math.round(Math.abs(winner.cpaBetter) * 100)}% ${winner.cpaBetter >= 0 ? "better" : "worse"} than the account over the same dates`;
+    return {
+      title: winner.adName || "Unnamed",
+      description: winner.hook ? `“${String(winner.hook).replace(/\s+/g, " ").trim().slice(0, 160)}”` : winner.whyItWorks || "",
+      badge: <span className="cs-intel-attribute-pill is-tone-1" title={endedHint}>{endedLabel}</span>,
+      tag: { label: endedLabel, tone: fatigued ? "warn" : "good", title: endedHint },
+      thumbAd: saved ?? { adId: winner.adId, adName: winner.adName, imageUrl: winner.imageUrl, mediaType: winner.mediaType },
+      pills: [
+        `${money(winner.lifetime?.spend)} lifetime spend`,
+        showRoas
+          ? winner.lifetime?.roas != null && `${winner.lifetime.roas.toFixed(2)}x lifetime ROAS`
+          : winner.lifetime?.cpa != null && `${money(winner.lifetime.cpa)} lifetime CPA`,
+        versusAccount,
+        winner.weeks > 0 && `Beat the account in ${winner.weeksWon} of ${winner.weeks} weeks`,
+        winner.daysLive > 0 && `Ran ${winner.daysLive} days`,
+        day(winner.endedOn) && `Last spent ${day(winner.endedOn)}`,
+        winner.primaryAngle && `Angle: ${winner.primaryAngle}`,
+        winner.hookStyle && `Hook: ${humanize(winner.hookStyle)}`,
+      ],
+      // Opens the saved analysis; a row whose ad is outside this product's list has nothing to open.
+      onOpen: saved && onOpenAd ? () => onOpenAd(saved) : null,
+      ads: [],
+    };
+  });
+  return <InsightSection id="cs-in-paused" title="Paused winners" description="Ads that are not running now and clearly beat the account while they ran, with nothing live using the same angle and hook style. This is history, not current proof: conditions may have changed since.">
+    <ExpandableClusters items={items} onOpenAd={onOpenAd} noun="paused winners" />
+  </InsightSection>;
+}
+PausedWinnersSection.propTypes = { winners: PropTypes.array.isRequired, cpaOnly: PropTypes.bool, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
 function AdEvidenceCard({ ad, onOpen }) {
   const kpi = useKpi();

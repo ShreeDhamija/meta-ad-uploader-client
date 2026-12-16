@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { creativeApi } from "@/lib/creativeApi";
 import { ArrowLeft, Check, ChevronDown, Filter } from "./icons";
 import PropTypes from "prop-types";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { useJobs } from "./JobsContext";
 import ProductUrlField, { isValidProductUrl, normalizeProductUrl } from "./ProductUrlField";
@@ -35,6 +35,10 @@ const TYPES = [
   { value: "service", label: "Info/Service" },
 ];
 const EMPTY_FORM = { name: "", url: "", productType: "physical" };
+// A product type that already says what kind of brand this is fills the brand
+// type in, so it needn't be chosen. It stays editable: an app can be "Apps and
+// games", and a service can be "Regulated health and finance".
+const IMPLIED_BRAND_TYPE = { saas: "saas_b2b", service: "local_services", info: "local_services" };
 
 // Shared by the two places that show this form (Products and the onboarding).
 /** Title and description for each screen. */
@@ -164,7 +168,16 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   const submitLabel = !isLastStep ? "Next" : creating ? "Creating & starting setup…" : "Create product and start setup";
   const scopeNote = <>Use this when the ad account runs more than one product, or to ignore small tests. It is applied to every run, so other products&apos; ads are never mixed in. Leave it empty to use every ad.</>;
   const typeOptions = TYPES.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>);
-  const setType = (productType) => setForm((f) => ({ ...f, productType }));
+  // The brand type the product type last filled in: only that one (or an empty field) is replaced, never the user's own pick.
+  const impliedBrandType = useRef("");
+  const setType = (productType) => {
+    setForm((f) => ({ ...f, productType }));
+    if (!needsAccountSetup) return;
+    const implied = IMPLIED_BRAND_TYPE[productType] || "";
+    const previous = impliedBrandType.current;
+    impliedBrandType.current = implied;
+    setupForm.setValue((current) => (!current.brandType || current.brandType === previous ? { ...current, brandType: implied } : current));
+  };
   const headerArgs = { stepKey, step, stepCount: steps.length, onSetupStep, needsAccountSetup, brand: createBrand };
   const visualsFields = <ProductVisualsFields brandId={createBrandId} value={visuals} onChange={setVisuals} disabled={creating} />;
 

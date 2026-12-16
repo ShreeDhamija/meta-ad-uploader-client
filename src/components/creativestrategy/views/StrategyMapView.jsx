@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/toast";
 import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CsScrollArea, EmptyState, ErrorBanner, ProgressiveSection } from "../ui";
 import { useJobs } from "../JobsContext";
 import { AdMediaProvider, AdThumbImg } from "../meta-media";
@@ -239,8 +240,8 @@ StrategyMapProvider.propTypes = { ctx: PropTypes.object.isRequired, refreshKey: 
  */
 export function StrategyMapBoard({ embedded = false, id, after = null }) {
   const {
-    ctx, data, map, media, loading, err, kpi, grid, axis, rowBy, month, months, activeId, scope, showNotes, onOpenMonth,
-    setAxis, setRowBy, setMonth, setSelectedId, setScope, setShowNotes, select,
+    ctx, data, map, media, loading, err, kpi, grid, axis, rowBy, month, months, activeId, scope, onOpenMonth,
+    setAxis, setRowBy, setMonth, setSelectedId, setScope, select,
   } = useStrategyMap();
   const { selectedProductId, goTo } = ctx;
   const paper = usePaperLook();
@@ -263,10 +264,10 @@ export function StrategyMapBoard({ embedded = false, id, after = null }) {
   // The competitor matrix has brands for rows and no spend, so none of the map's own controls apply.
   if (scope === "competitors") {
     if (paper) {
+      // The switch sits in the matrix's own header, beside its picker.
       return (
         <div id={id} className={wrapClass}>
-          <div className="csp-toolbar">{scopeSwitch}</div>
-          <CompetitorMatrix ctx={ctx} />
+          <CompetitorMatrix ctx={ctx} title="Strategy map" scopeSwitch={scopeSwitch} />
         </div>
       );
     }
@@ -311,7 +312,7 @@ export function StrategyMapBoard({ embedded = false, id, after = null }) {
   ].filter(Boolean);
 
   // The layout and launch-month pickers, shared by both looks.
-  // Paper: the fixed part of each label ("Persona ×", "Launched") sits in the trigger, so the items stay short.
+  // Paper: the trigger names only the columns ("Hook style") and the month; the full "Persona × hook style" heads the grid.
   const triggerClass = paper ? "csp-pick" : "cs-weekly-filter-select cs-panel-select";
   const pickers = (
     <>
@@ -321,7 +322,7 @@ export function StrategyMapBoard({ embedded = false, id, after = null }) {
             if (value === ANGLE_VIEW) setRowBy("angle"); else { setAxis(value); setRowBy("persona"); }
           }}>
             <SelectTrigger className={triggerClass} aria-label="Compare by">
-              {paper ? <span>{rowBy !== "angle" && <span className="csp-pick__prefix">Persona ×</span>}<SelectValue /></span> : <SelectValue />}
+              <SelectValue />
             </SelectTrigger>
             <SelectContent className="cs-select-content bg-white">
               {COLUMN_AXES.map((a) => <SelectItem key={a.key} value={a.key}>{paper ? a.label : `Persona × ${a.label.toLowerCase()}`}</SelectItem>)}
@@ -331,11 +332,11 @@ export function StrategyMapBoard({ embedded = false, id, after = null }) {
           {months.length > 0 && (
             <Select value={month || "all"} onValueChange={(value) => setMonth(value === "all" ? null : value)}>
               <SelectTrigger className={triggerClass} aria-label="Launch month">
-                {paper ? <span><span className="csp-pick__prefix">Launched</span><SelectValue /></span> : <SelectValue />}
+                <SelectValue />
               </SelectTrigger>
               <SelectContent className="cs-select-content bg-white">
-                <SelectItem value="all">{paper ? "All months" : "Launched: all months"} ({map.creatives.length})</SelectItem>
-                {months.map((m) => <SelectItem key={m.month} value={m.month}>{paper ? "" : "Launched: "}{m.label} ({m.mapped})</SelectItem>)}
+                <SelectItem value="all">{paper ? "All months" : `Launched: all months (${map.creatives.length})`}</SelectItem>
+                {months.map((m) => <SelectItem key={m.month} value={m.month}>{paper ? m.label : `Launched: ${m.label} (${m.mapped})`}</SelectItem>)}
               </SelectContent>
             </Select>
           )}
@@ -349,24 +350,44 @@ export function StrategyMapBoard({ embedded = false, id, after = null }) {
     return (
         <div id={id} className={wrapClass}>
           <ErrorBanner message={err} />
-          <div className="csp-toolbar">
-            {scopeSwitch}
-            <div className="csp-ov-controls">
-              {pickers}
-              {/* What the map covers and leaves out: one click away, not on the page. */}
-              <button type="button" className={`csp-btn is-quiet ${showNotes ? "is-on" : ""}`} aria-expanded={showNotes} onClick={() => setShowNotes((value) => !value)}>
-                <Info />
-                About this map
-              </button>
-            </div>
-          </div>
-          {showNotes && (
-            <div className="csp-card csp-ov-notes">
-              {notes.map((note) => <p key={note} className="csp-muted">{note}</p>)}
-            </div>
-          )}
-
           <div className="csp-sections">
+            {/* Everything about the map sits under one heading: whose ads, the layout and month pickers, and the guide. */}
+            <PaperSection
+              id="cs-ov-grid" title="Strategy map"
+              description="An overview of the angles, hooks and formats your top ads cover, and where the empty gaps are. Open a card to see its ads."
+              actions={(
+                <div className="csp-ov-controls">
+                  {scopeSwitch}
+                  {pickers}
+                  {/* What the colours mean and what the map covers: a small popup in place. */}
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button type="button" className="csp-icon-btn csp-ov-about__trigger" aria-label="About this map" title="About this map"><Info /></button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" className="csp-scope csp-ov-pop csp-ov-about w-[440px]">
+                      <div>
+                        <p className="csp-label">What the colours mean</p>
+                        <ul className="csp-ov-about__legend">
+                          {LEGEND.map((v) => (
+                            <li key={v}><span className={`csp-tag ${VERDICT_TONE[v]}`}>{VERDICTS[v].label}</span><span>{verdictHint(v, kpi)}</span></li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="csp-label">What this map covers</p>
+                        {notes.map((note) => <p key={note} className="csp-muted">{note}</p>)}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              )}
+            >
+              <div className="csp-card csp-ov-board">
+                <h3 className="csp-subhead csp-ov-board__title">{rowLabel} × {axisLabel}</h3>
+                <Grid key={`${rowBy}|${axis}`} grid={grid} axis={axis} rowLabel={rowLabel} media={media} activeId={activeId} onSelect={select} />
+              </div>
+            </PaperSection>
+
             {activeMonth && (
               <PaperSection
                 id="cs-ov-month" title={`Launched in ${activeMonth.label}`} description={activeMonth.headline || undefined}
@@ -383,19 +404,6 @@ export function StrategyMapBoard({ embedded = false, id, after = null }) {
                 </div>
               </PaperSection>
             )}
-
-            <PaperSection
-              id="cs-ov-grid" title={`${rowLabel} × ${axisLabel}`}
-              description="An overview of the angles, hooks and formats your top ads cover, and where the empty gaps are. Open a card to see its ads."
-              actions={topColumn ? <span className="csp-muted">Most spend: <strong>{Math.round(topColumn.share * 100)}% {topColumn.label}</strong></span> : undefined}
-            >
-              <div className="csp-card csp-ov-board">
-                <div className="csp-ov-legend" aria-label="Legend">
-                  {LEGEND.map((v) => <span key={v} className={`csp-tag ${VERDICT_TONE[v]}`} title={verdictHint(v, kpi)}>{VERDICTS[v].label}</span>)}
-                </div>
-                <Grid key={`${rowBy}|${axis}`} grid={grid} axis={axis} rowLabel={rowLabel} media={media} activeId={activeId} onSelect={select} />
-              </div>
-            </PaperSection>
 
             {after}
 
@@ -519,7 +527,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
   if (paper) {
     return (
       <TooltipProvider delayDuration={100}>
-        <CsScrollArea axis="x" className="csp-ov-scroll" viewportProps={{ onScroll: (event) => setScrolled(event.currentTarget.scrollLeft > 0) }}>
+        <CsScrollArea axis="x" type="always" className="csp-ov-scroll" viewportProps={{ onScroll: (event) => setScrolled(event.currentTarget.scrollLeft > 0) }}>
           <div className={`csp-ov-grid ${scrolled ? "is-scrolled" : ""}`} style={style}>
             {split > 0 && <i className="csp-ov-split" aria-hidden="true" />}
             <div className="csp-ov-row is-head" aria-hidden="true">

@@ -3,12 +3,13 @@
 // Meta pull + stored analysis; rebuilt weekly by the cron or the Refresh
 // button). The six-month "what's winning" chart comes first: months along the
 // bottom, one bar per value of the chosen tag (persona, angle, hook style…)
-// in each month, and an optional trend line (CPA / ROAS or conversions). Month
+// in each month (or one line per value: the chart has a bar / line switch). Month
 // pills below it switch the month: its scorecards, summary, and each concept
 // tested (a batch of ad variants) with its winning variant highlighted.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { CalendarRange, ChevronDown, Filter, Layers, Loader2, Play, Trophy, X, Zap } from "../icons";
+import { ChartColumn, ChartLine } from "@mynaui/icons-react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
 import { creativeApi, peekCached } from "@/lib/creativeApi";
@@ -742,13 +743,15 @@ ConceptCard.propTypes = {
 // ── What's winning, month by month ───────────────────────────────────────────
 // Months run along the bottom; each month has one bar per value of the chosen
 // tag (how many of that month's winning concepts carried it), so no bar mixes
-// months. Winners without the tag (not analyzed yet) are left out. An optional
-// line overlays the month's blended CPA / ROAS or its conversions.
+// months. Winners without the tag (not analyzed yet) are left out. The same
+// counts can be drawn as one line per value instead. Hovering a bar (or a
+// line's point) lists that value's winning concepts for the month; hovering a
+// month name under the chart shows the month's overview.
 
 /** Values of the chosen tag that get their own bars, one series colour each (ranked over six months). */
 const TREND_TOP = SERIES_COLORS.length;
-/** The trend line: the paper accent, apart from every bar colour. */
-const LINE_COLOR = "#684d95";
+/** Winning concepts named in a bar's hover card before "+N more". */
+const TIP_CONCEPTS = 6;
 /** Winning concepts listed under a ranked value before "Show more". */
 const WINNERS_SHOWN = 6;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -759,17 +762,13 @@ function fmtDay(iso) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-/** Hover card for one month: its winners by value (count and the winners' spend), then the month's own numbers. */
-function TrendTooltip({ active, payload, series, line, kpi, dim }) {
-  if (!active || !payload?.length) return null;
-  const row = payload[0].payload;
+/** Hover card for a month name: its winners by value (count and the winners' spend), then the month's own numbers. */
+function MonthTip({ row, series, kpi, dim }) {
   const items = series
     .map((s) => ({ ...s, count: row[s.key] || 0, spend: row.spendBy[s.key] || 0 }))
     .filter((s) => s.count > 0)
     .sort((a, b) => b.count - a.count || b.spend - a.spend);
   const leftOut = [row.others > 0 && `${row.others} with other ${dim.plural}`, row.untagged > 0 && `${row.untagged} without a tag`].filter(Boolean);
-  const kpiText = `${KPI_LABEL[kpi]} ${row.kpi != null ? formatKpi(kpi, row.kpi) : "—"}`;
-  const convText = `${(row.conversions || 0).toLocaleString()} conv.`;
   return (
     <div className="csp-ov-trend__tip">
       <p className="csp-ov-trend__tiphead"><strong>{row.label}</strong>{row.isCurrent ? <span> · month so far</span> : null}</p>
@@ -783,18 +782,38 @@ function TrendTooltip({ active, payload, series, line, kpi, dim }) {
       ) : <p className="csp-ov-trend__tipmeta">None of the charted {dim.plural} won this month.</p>}
       {leftOut.length > 0 && <p className="csp-ov-trend__tipmeta">Not charted: {leftOut.join(", ")}</p>}
       <p className="csp-ov-trend__tipfoot">
-        Everything launched: {money(row.spend)} · {line === "conversions" ? <b>{convText}</b> : convText} · {line === "kpi" ? <b>{kpiText}</b> : kpiText}
+        Everything launched: {money(row.spend)} · {(row.conversions || 0).toLocaleString()} conv. · {KPI_LABEL[kpi]} {row.kpi != null ? formatKpi(kpi, row.kpi) : "—"}
       </p>
       <p className="csp-ov-trend__tipclick">Click to open {row.label} below</p>
     </div>
   );
 }
-TrendTooltip.propTypes = { active: PropTypes.bool, payload: PropTypes.array, series: PropTypes.array.isRequired, line: PropTypes.string.isRequired, kpi: PropTypes.string.isRequired, dim: PropTypes.object.isRequired };
+MonthTip.propTypes = { row: PropTypes.object.isRequired, series: PropTypes.array.isRequired, kpi: PropTypes.string.isRequired, dim: PropTypes.object.isRequired };
+
+/** Hover card for one bar (or one point of a line): that value's winning concepts in that month. */
+function ValueTip({ row, series }) {
+  const concepts = row.conceptsBy[series.key] || [];
+  const more = concepts.length - TIP_CONCEPTS;
+  return (
+    <div className="csp-ov-trend__tip is-compact">
+      <p className="csp-ov-trend__tiphead"><i style={{ background: series.color }} /><strong>{series.label}</strong></p>
+      <p className="csp-ov-trend__tipmeta">{row.label} · {plural(concepts.length, "winning concept")} · {money(row.spendBy[series.key] || 0)}</p>
+      <ul>
+        {concepts.slice(0, TIP_CONCEPTS).map((c) => <li key={c.key}><span>{c.name}</span><em>{money(c.spend)}</em></li>)}
+      </ul>
+      {more > 0 && <p className="csp-ov-trend__tipmeta">+{more} more</p>}
+    </div>
+  );
+}
+ValueTip.propTypes = { row: PropTypes.object.isRequired, series: PropTypes.object.isRequired };
 
 function WinnersByMonth({ review, dimension, setDimension, token, winnersActive, onPickMonth, media, onOpen, opening }) {
   const kpi = useKpi();
-  // The trend line over the bars: the account's main metric, conversions, or none.
-  const [line, setLine] = useState("kpi");
+  // Bars (one per value in each month) or lines (one per value across the months).
+  const [chartType, setChartType] = useState("bar");
+  // The hover card: { kind: "month" | "value", row, series, x, y }, placed inside the plot.
+  const [tip, setTip] = useState(null);
+  const plotRef = useRef(null);
   // Values switched off from the legend; each keeps its colour (colour follows rank).
   const [hidden, setHidden] = useState(() => new Set());
   const [open, setOpen] = useState(null);
@@ -813,7 +832,7 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
   })), [monthsOldestFirst]);
 
   // One row per month: a count per charted value, the winners' spend behind each,
-  // what was left out, and the month's blended numbers for the line.
+  // the winning concepts behind each, what was left out, and the month's blended numbers.
   const { series, data, colorOf, leftOut } = useMemo(() => {
     const top = ranked.slice(0, TREND_TOP);
     const named = top.map((r, i) => ({ key: `v${i}`, label: r.value, color: SERIES_COLORS[i] }));
@@ -823,11 +842,11 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
       const totals = monthTotals(month);
       const row = {
         month: month.month, label: month.label, isCurrent: month.month === currentMonth,
-        winners: winners.length, others: 0, untagged: 0, spendBy: {},
+        winners: winners.length, others: 0, untagged: 0, spendBy: {}, conceptsBy: {},
         spend: totals.spend, conversions: totals.conversions, kpi: kpiFromTotals(kpi, totals),
       };
-      for (const s of named) { row[s.key] = 0; row.spendBy[s.key] = 0; }
-      for (const { winner } of winners) {
+      for (const s of named) { row[s.key] = 0; row.spendBy[s.key] = 0; row.conceptsBy[s.key] = []; }
+      for (const { concept, winner } of winners) {
         const value = winner.tags?.[dimension];
         if (!value) {
           row.untagged += 1;
@@ -838,14 +857,16 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
         if (!key) { row.others += 1; continue; }
         row[key] += 1;
         row.spendBy[key] += winner.spend || 0;
+        row.conceptsBy[key].push({ key: concept.key, name: concept.concept || creativeName(winner.ad_names?.[0], token) || "Unnamed concept", spend: winner.spend || 0 });
       }
+      for (const s of named) row.conceptsBy[s.key].sort((a, b) => b.spend - a.spend);
       return row;
     });
     return {
       series: named, data: rows, leftOut: left,
       colorOf: (value) => (keyOf.has(value) ? SERIES_COLORS[top.findIndex((r) => r.value === value)] : OTHER.color),
     };
-  }, [ranked, winnersByMonth, dimension, kpi, currentMonth]);
+  }, [ranked, winnersByMonth, dimension, kpi, currentMonth, token]);
 
   // The winning concepts behind each ranked value, for the list under the chart:
   // each with its launch month and that month's blended number to compare against.
@@ -868,90 +889,103 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
   const anyWinners = data.some((row) => row.winners > 0);
   const anyTagged = data.some((row) => series.some((s) => row[s.key] > 0));
   const visible = series.filter((s) => !hidden.has(s.key));
-  const lineKey = line === "none" ? null : line;
-  const lineLabel = line === "kpi" ? `Blended ${KPI_LABEL[kpi]}` : "Conversions";
-  const lineFormat = (v) => (line === "kpi" ? formatKpi(kpi, v) : Math.round(v).toLocaleString());
-  const hasLine = Boolean(lineKey) && data.some((row) => (lineKey === "kpi" ? row.kpi != null : row.conversions > 0));
   const toggle = (key) => setHidden((current) => {
     const next = new Set(current);
     if (next.has(key)) next.delete(key); else next.add(key);
     return next;
   });
-  const openMonth = (state) => {
-    const row = data.find((r) => r.label === state?.activeLabel) ?? data[Number(state?.activeTooltipIndex)];
-    if (row) onPickMonth(row.month);
+  // Cards sit above the thing hovered, kept inside the plot's width.
+  const showTip = (next) => {
+    const width = plotRef.current?.clientWidth || 0;
+    const half = next.kind === "month" ? 180 : 140;
+    setTip({ ...next, x: width ? Math.max(Math.min(half, width / 2), Math.min(width - half, next.x)) : next.x });
   };
+  const hideTip = () => setTip(null);
   const tickLabel = (label) => (data.find((r) => r.label === label)?.isCurrent ? `${label} (so far)` : label);
   const moreValues = Math.max(0, ranked.length - TREND_TOP);
 
   const winnerRule = review.kpi === "roas" ? "the variant with the best ROAS among those that got real spend" : "the variant that spent the most";
-  const lineNote = !lineKey ? null : line === "kpi"
-    ? ` The line is the blended ${KPI_LABEL[kpi]} of everything launched that month (${kpi === "roas" ? "higher" : "lower"} is better, right axis).`
-    : " The line is the conversions from everything launched that month (right axis).";
   const description = (
     <>
-      Each concept is a batch of variants, and its winner is {winnerRule}. Every month gets one bar per {dim.label.toLowerCase()}: how many of the concepts launched that month it won.{lineNote} Click a month to open it below.
+      Each concept is a batch of variants, and its winner is {winnerRule}. Every month gets one bar per {dim.label.toLowerCase()}: how many of the concepts launched that month it won. Hover a bar for its winning concepts, or a month name for the month&apos;s overview; click either to open the month below.
       {kpi === "roas" && review.kpi !== "roas" ? " This account now optimizes for ROAS: refresh the review to pick winners by ROAS." : ""}
     </>
   );
 
-  const controls = (
-    <div className="csp-ov-controls">
-      <Select value={dimension} onValueChange={(value) => { setDimension(value); setOpen(null); setHidden(new Set()); }}>
-        <SelectTrigger className="csp-pick" aria-label="Bars by"><span><span className="csp-pick__prefix">Bars by</span><SelectValue /></span></SelectTrigger>
-        <SelectContent className="cs-select-content bg-white">
-          {DIMENSIONS.map((d) => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      <Select value={line} onValueChange={setLine}>
-        <SelectTrigger className="csp-pick" aria-label="Trend line"><span><span className="csp-pick__prefix">Line</span><SelectValue /></span></SelectTrigger>
-        <SelectContent className="cs-select-content bg-white">
-          <SelectItem value="kpi">Blended {KPI_LABEL[kpi]}</SelectItem>
-          <SelectItem value="conversions">Conversions</SelectItem>
-          <SelectItem value="none">None</SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
-  );
+  const monthTick = ({ x, y, payload }) => {
+    const row = data.find((r) => r.label === payload.value);
+    return (
+      <g
+        className="csp-ov-trend__month"
+        onMouseEnter={row ? () => showTip({ kind: "month", row, x, y: y - 4 }) : undefined} onMouseLeave={hideTip}
+        onClick={row ? () => onPickMonth(row.month) : undefined}
+      >
+        <rect x={x - 48} y={y - 2} width={96} height={24} fill="transparent" />
+        <text x={x} y={y} dy={13} textAnchor="middle" fontSize={12} fill="#57534e">{tickLabel(payload.value)}</text>
+      </g>
+    );
+  };
+  // A line's point: hovering one with wins lists them, like a bar.
+  const renderPoint = (s, point) => {
+    const cx = point.cx, cy = point.cy, payload = point.payload, index = point.index;
+    if (cx == null || cy == null) return null;
+    const count = payload[s.key] || 0;
+    return (
+      <g
+        key={`${s.key}-${index}`} className="csp-ov-trend__point"
+        onMouseEnter={count ? () => showTip({ kind: "value", row: payload, series: s, x: cx, y: cy - 6 }) : undefined} onMouseLeave={count ? hideTip : undefined}
+        onClick={() => onPickMonth(payload.month)}
+      >
+        <circle cx={cx} cy={cy} r={10} fill="transparent" />
+        <circle cx={cx} cy={cy} r={count ? 4 : 3} fill="#fff" stroke={s.color} strokeWidth={2} />
+      </g>
+    );
+  };
 
   const chart = (
     <ResponsiveContainer width="100%" height={300}>
-      <ComposedChart data={data} margin={{ top: 16, right: hasLine ? 8 : 12, bottom: 0, left: 8 }} barCategoryGap="18%" barGap={3} onClick={openMonth}>
+      <ComposedChart data={data} margin={{ top: 16, right: 12, bottom: 0, left: 8 }} barCategoryGap="18%" barGap={3} accessibilityLayer={false}>
         {/* No grid line along the top value, only the ones below it. */}
         <CartesianGrid
           vertical={false} stroke="#e7e5e4"
           horizontal={({ key, offset, x1, y1, x2, y2 }) => (y1 <= (offset?.top ?? 16) + 1 ? <g key={key} /> : <line key={key} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#e7e5e4" />)}
         />
-        <XAxis dataKey="label" interval={0} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={{ fontSize: 12, fill: "#57534e" }} tickFormatter={tickLabel} />
+        <XAxis dataKey="label" interval={0} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={monthTick} />
         <YAxis
           yAxisId="wins" allowDecimals={false} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={{ fontSize: 11, fill: "#78716c" }}
           label={{ value: "Winning concepts", angle: -90, position: "insideLeft", offset: 12, style: { fontSize: 11.5, fill: "#78716c", textAnchor: "middle" } }}
         />
-        {hasLine && (
-          <YAxis
-            yAxisId="trend" orientation="right" width={72} allowDecimals={line === "kpi"} tickLine={false} axisLine={{ stroke: LINE_COLOR, strokeOpacity: 0.5 }}
-            tick={{ fontSize: 11, fill: LINE_COLOR }} tickFormatter={lineFormat}
-            label={{ value: lineLabel, angle: 90, position: "insideRight", offset: 4, style: { fontSize: 11.5, fill: LINE_COLOR, textAnchor: "middle" } }}
+        {chartType === "bar" ? visible.map((s) => (
+          <Bar
+            key={s.key} yAxisId="wins" dataKey={s.key} name={s.label} fill={s.color} maxBarSize={30} radius={[4, 4, 0, 0]} isAnimationActive={false}
+            onMouseEnter={(bar) => bar?.payload && showTip({ kind: "value", row: bar.payload, series: s, x: bar.x + bar.width / 2, y: bar.y })}
+            onMouseLeave={hideTip}
+            onClick={(bar) => bar?.payload && onPickMonth(bar.payload.month)}
           />
-        )}
-        <Tooltip content={<TrendTooltip series={series} line={line} kpi={kpi} dim={dim} />} cursor={{ fill: "rgba(120, 113, 108, 0.08)" }} wrapperStyle={{ zIndex: 5 }} />
-        {visible.map((s) => (
-          <Bar key={s.key} yAxisId="wins" dataKey={s.key} name={s.label} fill={s.color} maxBarSize={30} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        )) : visible.map((s) => (
+          <Line key={s.key} yAxisId="wins" type="linear" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2.5} isAnimationActive={false} dot={(point) => renderPoint(s, point)} activeDot={false} />
         ))}
-        {hasLine && (
-          <Line
-            yAxisId="trend" type="monotone" dataKey={lineKey} name={lineLabel} stroke={LINE_COLOR} strokeWidth={2.5} connectNulls={false} isAnimationActive={false}
-            dot={{ r: 4, fill: "#fff", stroke: LINE_COLOR, strokeWidth: 2 }} activeDot={{ r: 5.5, fill: LINE_COLOR, stroke: "#fff", strokeWidth: 2 }}
-          />
-        )}
       </ComposedChart>
     </ResponsiveContainer>
   );
 
   return (
-    <PaperSection id="cs-ov-winners" title="What's winning, month by month" description={description} actions={controls}>
+    <PaperSection id="cs-ov-winners" title="What's winning, month by month" description={description}>
       <div className="csp-card csp-ov-chart csp-ov-trend">
-        <h3 className="csp-subhead">Winning concepts per launch month, by {dim.label.toLowerCase()}</h3>
+        <div className="csp-ov-trend__head">
+          <h3 className="csp-subhead">Winning concepts per launch month by</h3>
+          <Select value={dimension} onValueChange={(value) => { setDimension(value); setOpen(null); setHidden(new Set()); setTip(null); }}>
+            <SelectTrigger className="csp-pick" aria-label="Group winning concepts by"><SelectValue /></SelectTrigger>
+            <SelectContent className="cs-select-content bg-white">
+              {DIMENSIONS.map((d) => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <div className="csp-ov-trend__type" role="group" aria-label="Chart type">
+            {[["bar", "Bar chart", ChartColumn], ["line", "Line chart", ChartLine]].map(([key, label, Icon]) => (
+              <button key={key} type="button" aria-pressed={chartType === key} aria-label={label} title={label} onClick={() => { setChartType(key); setTip(null); }}><Icon /></button>
+            ))}
+          </div>
+        </div>
         {!anyWinners ? (
           <p className="csp-muted">No winning variants in the last six months yet.</p>
         ) : !anyTagged ? (
@@ -962,15 +996,19 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
               {series.map((s) => {
                 const off = hidden.has(s.key);
                 return (
-                  <button key={s.key} type="button" aria-pressed={!off} onClick={() => toggle(s.key)} className={off ? "is-off" : undefined} title={off ? "Show these bars" : "Hide these bars"}>
+                  <button key={s.key} type="button" aria-pressed={!off} onClick={() => toggle(s.key)} className={off ? "is-off" : undefined} title={off ? "Show on the chart" : "Hide from the chart"}>
                     <i style={{ background: s.color }} />{s.label}
                   </button>
                 );
               })}
-              {hasLine && <span className="csp-ov-trend__linekey"><i aria-hidden="true" />{lineLabel}</span>}
             </div>
-            <div className="csp-ov-trend__plot" role="img" aria-label={`Winning concepts per launch month by ${dim.plural}${hasLine ? `, with ${lineLabel.toLowerCase()} as a line` : ""}`}>
+            <div ref={plotRef} className="csp-ov-trend__plot" role="img" aria-label={`Winning concepts per launch month by ${dim.plural}`} onMouseLeave={hideTip}>
               {chart}
+              {tip && (
+                <div className="csp-ov-trend__float" style={{ left: tip.x, top: tip.y }}>
+                  {tip.kind === "month" ? <MonthTip row={tip.row} series={series} kpi={kpi} dim={dim} /> : <ValueTip row={tip.row} series={tip.series} />}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -990,6 +1028,7 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
       {ranked.length > 0 && (
         <div className="csp-card csp-ov-rank">
           <h3 className="csp-subhead">Most winning {dim.plural}, six-month total</h3>
+          <p className="csp-muted csp-ov-rank__note">Ranked by number of winning concepts, with ties broken by spend on the winners. Inside each {dim.label.toLowerCase()}, its winning concepts are sorted by spend, highest first.</p>
           <ul className="csp-list">
             {ranked.slice(0, LEADERBOARD_TOP).map((r, index) => {
               const winners = winnersByValue.get(r.value) || [];

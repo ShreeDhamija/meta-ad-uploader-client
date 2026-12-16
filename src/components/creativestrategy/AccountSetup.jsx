@@ -11,10 +11,11 @@
 // AccountSetupDialog is the "Edit account setup" popup on the Products page.
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, Settings2, Target } from "./icons";
+import { Check, ChevronDown, Loader2, Settings2, Target } from "./icons";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { creativeApi } from "@/lib/creativeApi";
 import { EMPTY_GOAL, conversionEventName, fetchConversionEvents, loadOptimizationGoal, saveOptimizationGoal } from "@/lib/optimizationGoal";
@@ -28,14 +29,16 @@ const EMPTY_SETUP = { ...EMPTY_GOAL, brandType: "", hipaaMode: false, brandNotes
 
 // Same keys as the creative service's BRAND_TYPES (shared/creative-vocab.ts).
 const BRAND_TYPES = [
-  { key: "supplements", label: "Supplements and problem-solving consumables" },
+  { key: "supplements", label: "Supplements/consumables" },
   { key: "beauty", label: "Beauty and personal care" },
-  { key: "apparel_home", label: "Apparel, jewellery and home" },
+  { key: "apparel_home", label: "Fashion, apparel, jewellery and home" },
   { key: "food_beverage", label: "Food and beverage" },
+  { key: "tech", label: "Tech and electronics" },
+  { key: "pets", label: "Pets" },
   { key: "regulated", label: "Regulated health and finance" },
   { key: "saas_b2b", label: "SaaS and B2B" },
   { key: "apps_games", label: "Apps and games" },
-  { key: "local_services", label: "Local services and lead generation" },
+  { key: "local_services", label: "Services, education and lead generation" },
   { key: "luxury", label: "High-ticket and luxury" },
   { key: "other", label: "Other" },
 ];
@@ -118,21 +121,60 @@ export function useAccountSetupForm(brand, active) {
 const BRAND_TYPE_HINT = "Decides which ad formats and hook styles we suggest as untried. It never changes how your ads are tagged.";
 
 /**
- * The brand type, as the app's own dropdown. On the first screen of Add
- * Product (an account's first product), and in "Edit account setup".
+ * The brand type, as a dropdown with a search box (the same one as the
+ * account picker in Add Product). On the first screen of Add Product (an
+ * account's first product), and in "Edit account setup".
  */
 export function BrandTypeField({ form, disabled = false }) {
   const paper = usePaperLook();
   const { value, setValue } = form;
-  const picker = (
-    <Select value={value.brandType || ""} onValueChange={(brandType) => setValue((current) => ({ ...current, brandType }))} disabled={disabled}>
-      <SelectTrigger className={paper ? "csp-select" : "cs-modal-input w-full"} aria-labelledby="cs-brand-type-label">
-        <SelectValue placeholder="Choose a brand type" />
-      </SelectTrigger>
-      <SelectContent className="cs-select-content bg-white">
-        {BRAND_TYPES.map((t) => <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>)}
-      </SelectContent>
-    </Select>
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const wanted = query.trim().toLowerCase();
+  const visible = BRAND_TYPES.filter((t) => t.label.toLowerCase().includes(wanted));
+  const label = BRAND_TYPES.find((t) => t.key === value.brandType)?.label || "";
+  const pick = (key) => { setValue((current) => ({ ...current, brandType: key })); setOpen(false); setQuery(""); };
+  const onOpenChange = (next) => { setOpen(next); if (!next) setQuery(""); };
+  const picker = paper ? (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <button type="button" role="combobox" aria-expanded={open} aria-labelledby="cs-brand-type-label" disabled={disabled} className="csp-input csp-pr-combo">
+          <span className={label ? "" : "is-placeholder"}>{label || "Choose a brand type"}</span><ChevronDown aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="csp-scope csp-pr-pop is-menu z-[60] w-[var(--radix-popover-trigger-width)]">
+        <Command shouldFilter={false} className="csp-pr-command">
+          <CommandInput wrapperClassName="csp-pr-command__search" placeholder="Search brand types…" value={query} onValueChange={setQuery} />
+          <CommandList className="csp-pr-command__list"><CommandEmpty>No brand type matches. Try &ldquo;Other&rdquo;.</CommandEmpty>
+            {visible.map((t) => (
+              <CommandItem key={t.key} value={t.key} onSelect={() => pick(t.key)} className="csp-pr-command__item">
+                <span className="min-w-0 flex-1 truncate">{t.label}</span>{value.brandType === t.key && <Check aria-hidden="true" />}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  ) : (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <button type="button" role="combobox" aria-expanded={open} aria-labelledby="cs-brand-type-label" disabled={disabled} className="cs-modal-input flex w-full items-center justify-between gap-2 text-left">
+          <span className={`truncate ${label ? "" : "text-gray-400"}`}>{label || "Choose a brand type"}</span><ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="z-[60] w-[var(--radix-popover-trigger-width)] rounded-2xl bg-white p-0 shadow-lg">
+        <Command shouldFilter={false} className="rounded-2xl bg-white">
+          <CommandInput wrapperClassName="border-gray-200 bg-gray-50" placeholder="Search brand types…" value={query} onValueChange={setQuery} />
+          <CommandList className="p-1"><CommandEmpty>No brand type matches. Try &ldquo;Other&rdquo;.</CommandEmpty>
+            {visible.map((t) => (
+              <CommandItem key={t.key} value={t.key} onSelect={() => pick(t.key)} className="m-1 cursor-pointer rounded-xl px-3 py-2 data-[selected=true]:bg-gray-100">
+                <span className="min-w-0 flex-1 truncate">{t.label}</span>{value.brandType === t.key && <Check className="h-4 w-4 text-blue-500" />}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
   if (paper) {
     return (

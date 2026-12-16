@@ -28,7 +28,13 @@ const columnLabel = (column) => column.label || COLUMN_LABELS[column.key] || hum
 const DEFAULT_BY = "format";
 const UNPLACED_NOTE = { awareness: "had no clear stage", hook: "had no hook style (statics have none)" };
 
-export default function CompetitorMatrix({ ctx }) {
+/**
+ * `scopeSwitch` (the strategy map's Your ads / Competitors switch) is drawn in
+ * the paper header beside the picker, and above the loading and empty states,
+ * so there is always a way back. `title` replaces the "Brand × …" heading,
+ * which then heads the grid instead.
+ */
+export default function CompetitorMatrix({ ctx, title = null, scopeSwitch = null }) {
   const { selectedBrandId, selectedProductId, goTo } = ctx;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -54,14 +60,16 @@ export default function CompetitorMatrix({ ctx }) {
   // The grid stays up while the next layout loads.
   const compareBy = (dimension) => { if (dimension === by) return; setBy(dimension); setSelected(null); load(selectedBrandId, dimension); };
 
-  if (!selectedBrandId) return <EmptyState icon={Heart} title="No account selected" hint="Select an account to see the brands it tracks." className="min-h-[420px]" />;
-  if (loading && !data) return <ProgressiveSection title="Competitor matrix" description="Reading the brands you track…" active cards={4} />;
-  if (err && !data) return <ErrorBanner message={err} />;
-  if (!data) return null;
+  // States with no header of their own still carry the switch.
+  const withSwitch = (node) => (scopeSwitch ? <><div className="csp-ov-switchrow">{scopeSwitch}</div>{node}</> : node);
+  if (!selectedBrandId) return withSwitch(<EmptyState icon={Heart} title="No account selected" hint="Select an account to see the brands it tracks." className="min-h-[420px]" />);
+  if (loading && !data) return withSwitch(<ProgressiveSection title="Competitor matrix" description="Reading the brands you track…" active cards={4} />);
+  if (err && !data) return withSwitch(<ErrorBanner message={err} />);
+  if (!data) return withSwitch(null);
   if (data.brands.length === 0) {
-    return (
+    return withSwitch(
       <EmptyState icon={Heart} title="No brands tracked yet" hint="Track a competitor in Competitors. Its top ads are analyzed and laid out here by format." className="min-h-[420px]"
-        action={<button type="button" className="cs-primary-button mt-2" onClick={() => goTo("inspiration")}>Go to Competitors</button>} />
+        action={<button type="button" className="cs-primary-button mt-2" onClick={() => goTo("inspiration")}>Go to Competitors</button>} />,
     );
   }
 
@@ -84,28 +92,32 @@ export default function CompetitorMatrix({ ctx }) {
         <ErrorBanner message={err} />
         <div className="csp-sections">
           <PaperSection
-            id="cs-ov-brands" title={`Brand × ${dimensionLabel.toLowerCase()}`}
+            id="cs-ov-brands" title={title || `Brand × ${dimensionLabel.toLowerCase()}`}
             description={<>
               {plural(data.totals.analyzed, "analyzed ad")} from {plural(data.brands.length, "tracked brand")}, {shownBy === "awareness" ? "by the awareness stage each ad speaks to" : `by ${dimensionLabel.toLowerCase()}`}.
               {" "}Only a brand&apos;s top ads are analyzed, so an empty tile means none of its top ads sit there, not that the brand runs nothing there.
               {" "}Tiers are signals from Meta&apos;s Ad Library; there is no spend or CPA for other brands&apos; ads.
               {data.totals.unplaced > 0 && ` ${plural(data.totals.unplaced, "ad")} ${UNPLACED_NOTE[shownBy] || "had no value for this"} and ${data.totals.unplaced === 1 ? "is" : "are"} left out.`}
             </>}
-            actions={dimensions.length > 1 ? (
-              <>
+            actions={dimensions.length > 1 || scopeSwitch ? (
+              <div className="csp-ov-controls">
+                {scopeSwitch}
                 {loading && <Loader2 className="csp-ov-spin animate-spin" />}
-                <Select value={by} onValueChange={compareBy}>
-                  <SelectTrigger className="csp-pick" aria-label="Compare brands by"><span><span className="csp-pick__prefix">Brand ×</span><SelectValue /></span></SelectTrigger>
-                  <SelectContent className="cs-select-content bg-white">
-                    {dimensions.map((d) => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </>
+                {dimensions.length > 1 && (
+                  <Select value={by} onValueChange={compareBy}>
+                    <SelectTrigger className="csp-pick" aria-label="Compare brands by">{title ? <SelectValue /> : <span><span className="csp-pick__prefix">Brand ×</span><SelectValue /></span>}</SelectTrigger>
+                    <SelectContent className="cs-select-content bg-white">
+                      {dimensions.map((d) => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
             ) : undefined}
           >
             <div className="csp-card csp-ov-board">
+              {title && <h3 className="csp-subhead csp-ov-board__title">Brand × {dimensionLabel.toLowerCase()}</h3>}
               {columns.length === 0 && <p className="csp-muted">None of the analyzed ads has a {dimensionLabel.toLowerCase()} recorded.</p>}
-              <CsScrollArea axis="x" className="csp-ov-scroll" viewportProps={{ onScroll: (event) => setScrolled(event.currentTarget.scrollLeft > 0) }}>
+              <CsScrollArea axis="x" type="always" className="csp-ov-scroll" viewportProps={{ onScroll: (event) => setScrolled(event.currentTarget.scrollLeft > 0) }}>
                 <div className={`csp-ov-grid ${scrolled ? "is-scrolled" : ""}`} style={{ "--sm-cols": stages.length, "--sm-split": -1 }}>
                   <div className="csp-ov-row is-head" aria-hidden="true">
                     <div className="csp-ov-colhead csp-ov-pin"><span>Brand</span></div>
@@ -319,4 +331,4 @@ export default function CompetitorMatrix({ ctx }) {
     </>
   );
 }
-CompetitorMatrix.propTypes = { ctx: PropTypes.object.isRequired };
+CompetitorMatrix.propTypes = { ctx: PropTypes.object.isRequired, title: PropTypes.string, scopeSwitch: PropTypes.node };

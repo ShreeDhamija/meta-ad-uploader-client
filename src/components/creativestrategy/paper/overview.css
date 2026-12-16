@@ -1662,3 +1662,254 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   justify-self: start;
   cursor: default;
 }
+
+/* ── 8. What's winning: heading row, bar / line switch, hover cards ───────── */
+/* "Winning concepts per launch month by [Persona]", with the chart type at the end of the row. */
+.csp-ov-trend__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+}
+
+.csp-ov-trend .csp-ov-trend__head .csp-subhead {
+  margin: 0;
+}
+
+.csp-ov-trend__type {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-ov-trend__type button {
+  display: inline-flex;
+  width: 34px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-ov-trend__type button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.csp-ov-trend__type button:hover {
+  color: var(--csp-ink);
+}
+
+.csp-ov-trend__type button[aria-pressed="true"] {
+  color: var(--csp-ink);
+  background: var(--csp-surface);
+  box-shadow: 0 1px 3px rgba(var(--csp-shadow-rgb), 0.14);
+}
+
+/* The plot holds its own hover card; clicking the chart leaves no focus rectangle. */
+.csp-ov-trend__plot {
+  position: relative;
+}
+
+.csp-ov-trend__plot .recharts-surface {
+  cursor: default;
+}
+
+.csp-ov-trend__plot :is(.recharts-wrapper, .recharts-surface, .recharts-wrapper *):is(:focus, :focus-visible) {
+  outline: none;
+}
+
+.csp-ov-trend__plot :is(.recharts-bar-rectangle, .csp-ov-trend__month, .csp-ov-trend__point) {
+  cursor: pointer;
+}
+
+.csp-ov-trend__month:hover text {
+  fill: var(--csp-ink);
+  font-weight: 600;
+}
+
+.csp-ov-trend__float {
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+  transform: translate(-50%, calc(-100% - 10px));
+  pointer-events: none;
+}
+
+/* One bar's card: the value, then its winning concepts with their spend. */
+.csp-ov-trend__tip.is-compact {
+  min-width: 200px;
+  max-width: 280px;
+  padding: 11px 13px;
+  font-size: 12.5px;
+}
+
+.csp-ov-trend__tip.is-compact .csp-ov-trend__tiphead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.csp-ov-trend__tip.is-compact .csp-ov-trend__tiphead i {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+
+.csp-ov-trend__tip.is-compact .csp-ov-trend__tiphead strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-ov-trend__tip.is-compact .csp-ov-trend__tipmeta {
+  font-size: 12px;
+}
+
+.csp-ov-trend__tip.is-compact ul {
+  gap: 4px;
+  margin: 8px 0 2px;
+}
+
+.csp-ov-trend__tip.is-compact li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* How the ranked list is ordered. */
+.csp-ov-rank__note {
+  margin: 0;
+  padding: 0 28px 10px;
+  font-size: 12.5px;
+}
+
+/* ── 9. Strategy map: one header, the guide popup, the pinned first column ── */
+/* The map's description uses the width beside the controls (Insights caps other sections at 70%). */
+.csp-insights .csp-ov-map .csp-section__head p {
+  max-width: none;
+}
+
+/* The map's section is the first thing in its block now: no toolbar above it. */
+.csp-insights .csp-ov-map.is-embedded > .csp-sections:first-child {
+  margin-top: 0;
+}
+
+/* Whose ads, layout, month and the guide, on the heading's row. */
+.csp-ov-map .csp-section__actions {
+  flex-shrink: 1;
+  flex-wrap: wrap;
+}
+
+.csp-ov-map .csp-ov-controls .csp-pills {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.csp-ov-map .csp-ov-controls .csp-pill {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.csp-ov-about__trigger svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* The switch above a loading or empty competitor view. */
+.csp-ov-switchrow {
+  display: flex;
+  margin-bottom: 14px;
+}
+
+/* "Persona × hook style": what the grid crosses, where the legend pills were. */
+.csp-ov-board .csp-ov-board__title {
+  margin: 0 0 16px;
+}
+
+/* The guide: each verdict in its own colour with what it means, then what the map covers. */
+.csp-ov-about {
+  max-height: min(72vh, 600px);
+  gap: 18px;
+  overflow-y: auto;
+}
+
+.csp-ov-about > div {
+  display: grid;
+  gap: 8px;
+}
+
+.csp-ov-about__legend {
+  display: grid;
+  gap: 7px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.csp-ov-about__legend li {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  color: var(--csp-ink-70);
+  font-size: 13px;
+  line-height: 22px;
+}
+
+.csp-ov-about__legend .csp-tag {
+  justify-self: start;
+}
+
+.csp-ov-about .csp-muted {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* A line down the right of the pinned column, unbroken across the rows' padding. */
+.csp-ov-pin::after {
+  position: absolute;
+  top: -11px;
+  right: 0;
+  bottom: -10px;
+  width: 1px;
+  background: rgba(var(--csp-ink-rgb), 0.16);
+  content: "";
+  pointer-events: none;
+}
+
+.csp-ov-row.is-head .csp-ov-pin::after {
+  top: 0;
+  bottom: -12px;
+}
+
+.csp-ov-row:last-child .csp-ov-pin::after {
+  bottom: 0;
+}
+
+/* The pinned column's own heading (Persona, Angle, Brand) reads as a heading. */
+.csp-ov-colhead.csp-ov-pin span {
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+}
+
+/* The sideways scrollbar stays visible, in the space under the last row. */
+.csp-ov-scroll [data-orientation="horizontal"] {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(var(--csp-ink-rgb), 0.05);
+}
