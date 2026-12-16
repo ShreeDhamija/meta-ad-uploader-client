@@ -378,6 +378,7 @@ export function jobTitle(job) {
   if (type === "monthly_review" && job?.only === "winner_tags") return "Adding winners to Monthly Review";
   if (type === "competitor_sync" && job?.brandName) return `Competitor ads · ${job.brandName}`;
   if (type === "generate_ad" && (job?.ideaId || job?.meta?.ideaId)) return "Concept static";
+  if (type === "generate_brief" && job?.only === "script") return "Video script";
   if (type === "generate_brief" && job?.meta?.label) return job.meta.label;
   return KIND_LABEL[type] || job?.meta?.label || "Background task";
 }
