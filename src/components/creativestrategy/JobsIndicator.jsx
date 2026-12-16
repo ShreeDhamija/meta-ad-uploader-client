@@ -20,6 +20,7 @@ const ACTIVE = (status) => status === "queued" || status === "running" || status
 const dateLabel = (value) => value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Time unavailable";
 const dayLabel = (value) => value ? new Date(value).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : "";
 const isPlaceholder = (job) => String(job.id).startsWith("waiting:");
+const MIN_SHOWN = 10;
 const listSteps = (steps) => steps.length <= 2 ? steps.join(" and ") : `${steps.slice(0, -1).join(", ")} and ${steps[steps.length - 1]}`;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -339,6 +340,13 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
   const allGroups = groupTrackerJobs(list);
   const groups = filtering ? { active: allGroups.active.filter(entryMatches), earlier: allGroups.earlier.filter(entryMatches) } : allGroups;
   const shown = groups.active.length + groups.earlier.length;
+  // At least MIN_SHOWN recent jobs before "Load more": a product setup is one
+  // card but 15 jobs, so one page of history can come out as two or three cards.
+  // Older pages are fetched until there are enough, or the history reaches the
+  // 7-day cutoff (older jobs are not listed anyway).
+  const oldestLoaded = list.reduce((oldest, job) => (job.status === "waiting" ? oldest : Math.min(oldest, startedTime(job) || oldest)), Infinity);
+  const wantsMore = open && shown < MIN_SHOWN && nextOffset != null && !historyLoading && oldestLoaded >= cutoff;
+  useEffect(() => { if (wantsMore) loadMore(); }, [wantsMore, loadMore]);
 
   const active = Object.values(jobs).filter((job) => ACTIVE(job.status));
   const waiting = Object.values(jobs).filter((job) => job.status === "waiting");
@@ -381,7 +389,8 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
           <X className="h-3 w-3" aria-hidden="true" />Clear
         </button>
       </div>
-      {(accounts.length > 1 || products.length > 1 || filtering) && (
+      {/* The panel's own filters (not the page's account and product pickers), always there. */}
+      {list.length > 0 && (
         <div className="cs-job-filters">
           <Select value={account} onValueChange={(value) => { setAccountFilter(value); setProductFilter("all"); }}>
             <SelectTrigger className="cs-job-filter" aria-label="Filter by account"><SelectValue /></SelectTrigger>
