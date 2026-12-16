@@ -217,7 +217,7 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
     : events;
   const paper = usePaperLook();
   const focusHint = `${isCpa ? "Scores every ad on cost per conversion." : "Scores every ad on return on ad spend."}${hasSavedGoal ? " Loaded from this account's saved settings." : " Shared with Analytics."}`;
-  const notesPlaceholder = "e.g. what a winning ad means for you, claims or offers to avoid, key dates, whether you can shoot new video or only edit";
+  const notesPlaceholder = "e.g. A daily greens powder for busy professionals who want steady energy without coffee.";
   const targetInput = (className) => (
     <input type="number" min="0" step={isCpa ? "1" : "0.1"} disabled={disabled}
       value={isCpa ? value.targetCPA : value.targetROAS}
@@ -292,7 +292,7 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
         {!hideHipaa && <HipaaField form={form} disabled={disabled} />}
 
         <label className="csp-pr-group csp-field">
-          <span className="csp-label">Anything else we should know about the brand? <span className="csp-pr-soft">(optional)</span></span>
+          <span className="csp-label">Provide 1 or 2 short sentences describing the product/brand <span className="csp-pr-soft">(optional)</span></span>
           <textarea rows={3} maxLength={NOTES_MAX} disabled={disabled} value={value.brandNotes}
             onChange={(e) => set({ brandNotes: e.target.value })}
             placeholder={notesPlaceholder}
@@ -381,10 +381,10 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
       {!hideHipaa && <HipaaField form={form} disabled={disabled} />}
 
       <div className="space-y-2 rounded-2xl border border-gray-200 px-5 py-4">
-        <p className={LABEL}>Anything else we should know about the brand? <span className="font-normal text-gray-400">(optional)</span></p>
+        <p className={LABEL}>Provide 1 or 2 short sentences describing the product/brand <span className="font-normal text-gray-400">(optional)</span></p>
         <textarea rows={3} maxLength={NOTES_MAX} disabled={disabled} value={value.brandNotes}
           onChange={(e) => set({ brandNotes: e.target.value })}
-          placeholder="e.g. what a winning ad means for you, claims or offers to avoid, key dates, whether you can shoot new video or only edit"
+          placeholder={notesPlaceholder}
           className={`block w-full resize-y px-3 py-2.5 leading-relaxed placeholder:text-gray-400 ${FIELD}`} />
       </div>
     </div>

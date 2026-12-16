@@ -37,6 +37,30 @@ import "../paper/overview.css";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
 const SOURCE_LABEL = { research: "Research", ad_derived: "From ads", custom: "Added by you", client: "From the client", none: "Needs grouping" };
+// A research, custom or client persona the latest audit found live ads for: the
+// same "Validated by ads" the Research tab shows. ("From ads" personas say it already.)
+const isAdValidated = (persona) => Boolean(persona?.adValidated) && ["research", "custom", "client"].includes(persona.source);
+const VALIDATED_HINT = "The latest Insights audit found live ads reaching this persona";
+
+/**
+ * Hovering a persona's row head: its description and, when the latest audit
+ * found live ads for it, the "Validated by ads" tag. Rows with neither (an
+ * angle row with no description) get no tooltip. Needs a TooltipProvider above.
+ */
+function PersonaTip({ persona, className, children }) {
+  const validated = isAdValidated(persona);
+  if (!persona?.description && !validated) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right" align="start" sideOffset={8} className={`${className} cs-persona-tip`}>
+        {persona.description && <p>{persona.description}</p>}
+        {validated && <span className="cs-persona-tip__tag" title={VALIDATED_HINT}>Validated by ads</span>}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+PersonaTip.propTypes = { persona: PropTypes.object, className: PropTypes.string, children: PropTypes.element.isRequired };
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const tierLabel = (idea) => [idea.tier?.replace(/_/g, " "), idea.format].filter(Boolean).join(" · ");
 const isVideo = (mediaType) => String(mediaType || "").toLowerCase().includes("video");
@@ -559,7 +583,8 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
               const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.unplacedIdeas ?? row.ideas.length;
               return (
                 <div key={row.persona.key} className="csp-ov-row">
-                  <div className="csp-ov-rowhead csp-ov-pin" title={row.persona.description || undefined}>
+                  <PersonaTip persona={row.persona} className="csp-scope csp-ov-tip">
+                  <div className="csp-ov-rowhead csp-ov-pin">
                     <h3>{row.persona.name}</h3>
                     {row.persona.source !== "angle" && <span className={`csp-tag ${SOURCE_TONE[row.persona.source] || "is-video"}`}>{SOURCE_LABEL[row.persona.source] || "Research"}</span>}
                     <p>
@@ -567,6 +592,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                       {rowIdeas > 0 && <><br />{plural(rowIdeas, "idea")} queued</>}
                     </p>
                   </div>
+                  </PersonaTip>
                   {row.cells.map((cell) => (
                     <button
                       key={cell.id} type="button" data-verdict={cell.verdict} onClick={() => onSelect(cell.id)}
@@ -639,7 +665,8 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
             <div key={row.persona.key} className="cs-sm-row">
               {/* The pinned column: a plain white backing, so nothing shows around the card's corners. */}
               <div className="cs-sm-pin">
-              <div className="cs-sm-rowhead" title={row.persona.description || undefined}>
+              <PersonaTip persona={row.persona} className="cs-sm-colhead__tip">
+              <div className="cs-sm-rowhead">
                 {row.persona.source !== "angle" && <span className={`cs-sm-source is-${row.persona.source}`}>{SOURCE_LABEL[row.persona.source] || "Research"}</span>}
                 <h3>{row.persona.name}</h3>
                 <div className="cs-sm-rowhead__stats">
@@ -647,6 +674,7 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                   {rowIdeas > 0 && <><br />{plural(rowIdeas, "idea")} queued</>}
                 </div>
               </div>
+              </PersonaTip>
               </div>
               {row.cells.map((cell) => (
                 <button

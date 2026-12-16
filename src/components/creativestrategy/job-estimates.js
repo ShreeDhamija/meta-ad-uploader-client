@@ -16,6 +16,11 @@ export const JOB_ESTIMATE_MINUTES = {
   generate_library: { first: 10, repeat: 5 },
   weekly_strategy: { first: 10, repeat: 6 },
   monthly_review: { first: 10, repeat: 5 },
+  // Steps of the same kind that do different work (job.only). Measured on a
+  // 2026-12-16 setup: persona matching 1.3 min, 115 winners 10 min, rebuild 0.6 min.
+  "analyze_ads:audit": { first: 2, repeat: 2 },
+  "analyze_ads:winners": { first: 10, repeat: 10 },
+  "monthly_review:winner_tags": { first: 1, repeat: 1 },
   generate_ad: { first: 4, repeat: 4 },
   edit_ad: { first: 2, repeat: 2 },
   inspo_analyze: { first: 2, repeat: 2 },
@@ -33,7 +38,8 @@ export const JOB_ESTIMATE_MINUTES = {
 
 /** Expected total minutes for a job, or null when the kind has no estimate. */
 export function estimateMinutes(job) {
-  const entry = JOB_ESTIMATE_MINUTES[job.type || job.meta?.kind];
+  const kind = job.type || job.meta?.kind;
+  const entry = (job.only && JOB_ESTIMATE_MINUTES[`${kind}:${job.only}`]) || JOB_ESTIMATE_MINUTES[kind];
   if (!entry) return null;
   const base = job.firstRun ? entry.first : entry.repeat;
   if (!entry.perPair) return base;

@@ -168,9 +168,15 @@ export default function ProductsView({ ctx }) {
   const deleteLabel = <>{deleting && <Loader2 className="h-4 w-4 animate-spin" />}{deleting ? "Deleting…" : "Delete product"}</>;
   const backToList = () => { if (!ctx.confirmLeave || ctx.confirmLeave()) setTab("products"); };
 
+  // Every way of opening the popup starts on the form. "Finish" closes it
+  // without clearing `created` (so the done screen doesn't flash back to the
+  // form while it fades out); without this reset the next "Add New Product"
+  // opened on the previous product's "is being set up" screen.
+  const openAdd = () => { setCreated(null); setErr(null); setAdding(true); };
+
   // Shared by both looks: the "Add New Product" button and its popup.
   const addDialog = (
-    <Dialog open={adding} onOpenChange={(open) => { setAdding(open); setErr(null); if (!open) setCreated(null); }}>
+    <Dialog open={adding} onOpenChange={(open) => { if (open) openAdd(); else { setAdding(false); setErr(null); setCreated(null); } }}>
       <DialogTrigger asChild>
         <button className="cs-primary-button">
           <Plus className="h-5 w-5" /> Add New Product
@@ -325,7 +331,7 @@ export default function ProductsView({ ctx }) {
               icon={Box}
               title="No products yet"
               hint="Add your first product and we'll build its research, insights and creative strategy."
-              action={<button type="button" onClick={() => setAdding(true)} className="cs-primary-button"><Plus className="h-5 w-5" /> Create Your First Product</button>}
+              action={<button type="button" onClick={openAdd} className="cs-primary-button"><Plus className="h-5 w-5" /> Create Your First Product</button>}
             />
           ) : (
             <>
@@ -474,7 +480,7 @@ export default function ProductsView({ ctx }) {
           <EmptyState
             icon={Box}
             title={
-              <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 font-semibold text-neutral-900">
+              <button onClick={openAdd} className="inline-flex items-center gap-2 font-semibold text-neutral-900">
                 <Plus className="h-5 w-5 text-orange-500" /> Create Your First Product
               </button>
             }

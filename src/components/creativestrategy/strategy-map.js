@@ -258,7 +258,7 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
   const onStage = axis === "stage";
   const tagged = Boolean(IDEA_AXIS_FIELDS[axis]);
   const rowDefs = byAngle ? angleRows(creatives) : map.personas.map((p) => ({ ...p, isPersona: true }));
-  if (!byAngle && creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads the latest audit didn't group.", angles: [], isPersona: false });
+  if (!byAngle && creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads that don't clearly speak to any persona on the list.", angles: [], isPersona: false });
 
   const rows = rowDefs.map((persona) => {
     const mine = byAngle ? creatives.filter(persona.match) : creatives.filter((c) => (c.personaKey || NO_PERSONA) === persona.key);
