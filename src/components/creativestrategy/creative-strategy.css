@@ -7165,3 +7165,6 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 
 /* A scroll area whose rows must keep to its width (long labels cut off instead of widening the list). */
 .cs-scroll-block [data-radix-scroll-area-viewport] > div { display: block !important; }
+
+/* Research: the suggested personas card is never shorter than 500px (both looks). */
+.cs-rs-suggested, .csp-rs-persona.cs-rs-suggested { min-height: 500px; }
