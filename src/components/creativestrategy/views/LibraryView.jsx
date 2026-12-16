@@ -89,6 +89,9 @@ function useColumnCount(ref) {
   return count;
 }
 
+// Hidden for now: the "AI models" button in the header. Its panel is untouched; true brings it back.
+const SHOW_MODELS_BUTTON = false;
+
 export default function LibraryView({ ctx }) {
   const { selectedProductId, selectedBrand, renderHeaderActions } = ctx;
   const paper = usePaperLook();
@@ -295,7 +298,7 @@ export default function LibraryView({ ctx }) {
   // The same header actions in both looks; only the classes differ.
   const header = renderHeaderActions(
         <div className={paper ? "csp-lb-actions" : "flex flex-wrap items-center gap-3"}>
-          {paper && selectedProductId && (
+          {SHOW_MODELS_BUTTON && paper && selectedProductId && (
             <button type="button" className={cn("csp-btn is-quiet csp-lb-tall", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
               <Cpu />
               AI models

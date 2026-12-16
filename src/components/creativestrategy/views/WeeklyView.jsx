@@ -85,11 +85,14 @@ export default function WeeklyView({ ctx }) {
 
   // The newest read whose answer is on screen.
   const shownRequest = useRef(0);
+  // Stars and dismissals being saved right now: idea id → the status it was given.
+  const deciding = useRef(new Map());
   const load = useCallback(async (brandId, { silent = false } = {}) => {
     const request = ++loadRequest.current;
     if (!brandId) { setIdeas([]); setRun(null); return; }
     const apply = (response) => {
-      setIdeas(response.ideas || []);
+      // A star or dismiss still being saved wins over what the server last had.
+      setIdeas((response.ideas || []).map((item) => (deciding.current.has(item.id) ? { ...item, status: deciding.current.get(item.id) } : item)));
       setHasMore(Boolean(response.hasMore));
       setProducts(response.products || []);
       setRun(response.latestRun || null);
@@ -194,12 +197,21 @@ export default function WeeklyView({ ctx }) {
       markLeaving(id, true);
       await new Promise((resolve) => { window.setTimeout(resolve, CARD_LEAVE_MS); });
     }
+    // One source for the count and the cards: from here until the save has
+    // landed, no answer from the server may put the old status back. Without
+    // this a read that was already on its way (the one after the previous
+    // card's save, say) flipped the "reviewed" count back and forth.
+    deciding.current.set(id, nextStatus);
     setIdeas((current) => current.map((item) => (item.id === id ? { ...item, status: nextStatus } : item)));
     if (leavesView) markLeaving(id, false);
     try {
       await save();
+      // Reads asked before the save finished are out of date: drop their answers.
+      shownRequest.current = loadRequest.current;
+      if (deciding.current.get(id) === nextStatus) deciding.current.delete(id);
       load(selectedBrandId, { silent: true });
     } catch (error) {
+      if (deciding.current.get(id) === nextStatus) deciding.current.delete(id);
       setIdeas((current) => current.map((item) => (item.id === id ? { ...item, status: before } : item)));
       setErr(error.message);
     }

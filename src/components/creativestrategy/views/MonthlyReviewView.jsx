@@ -225,10 +225,12 @@ export default function MonthlyReviewView({ ctx }) {
       ) : (
         // One layout for both looks (it is built for paper; classic gets the same pieces).
         <>
+          {/* Hidden for now: the row with the review's facts (window, ad counts) and the ad name filter.
           <div className="csp-ov-meta">
             <ReviewMeta review={review} snapshot={snapshot} nameFilter={data?.nameFilter ?? null} />
             <NameFilterControl current={data?.nameFilter ?? null} busy={jobActive} onSave={saveNameFilter} />
           </div>
+          */}
 
           {winnersActive && (
             <div className="csp-banner is-info" role="status">
@@ -288,6 +290,7 @@ export default function MonthlyReviewView({ ctx }) {
 }
 MonthlyReviewView.propTypes = { ctx: PropTypes.object.isRequired };
 
+// eslint-disable-next-line no-unused-vars -- its row is hidden for now (see above)
 function ReviewMeta({ review, snapshot, nameFilter }) {
   const totalConcepts = review.months.reduce((s, m) => s + m.concepts.length, 0);
   const builtWith = review.name_token ?? null;
@@ -799,7 +802,7 @@ function ValueTip({ row, series }) {
       <p className="csp-ov-trend__tiphead"><i style={{ background: series.color }} /><strong>{series.label}</strong></p>
       <p className="csp-ov-trend__tipmeta">{row.label} · {plural(concepts.length, "winning concept")} · {money(row.spendBy[series.key] || 0)}</p>
       <ul>
-        {concepts.slice(0, TIP_CONCEPTS).map((c) => <li key={c.key}><span>{c.name}</span><em>{money(c.spend)}</em></li>)}
+        {concepts.slice(0, TIP_CONCEPTS).map((c) => <li key={c.key}><span>{c.name}{c.ad && c.ad !== c.name && <small title={c.ad}>{c.ad}</small>}</span><em>{money(c.spend)}</em></li>)}
       </ul>
       {more > 0 && <p className="csp-ov-trend__tipmeta">+{more} more</p>}
     </div>
@@ -857,7 +860,7 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
         if (!key) { row.others += 1; continue; }
         row[key] += 1;
         row.spendBy[key] += winner.spend || 0;
-        row.conceptsBy[key].push({ key: concept.key, name: concept.concept || creativeName(winner.ad_names?.[0], token) || "Unnamed concept", spend: winner.spend || 0 });
+        row.conceptsBy[key].push({ key: concept.key, name: concept.concept || creativeName(winner.ad_names?.[0], token) || "Unnamed concept", ad: creativeName(winner.ad_names?.[0], token) || "", spend: winner.spend || 0 });
       }
       for (const s of named) row.conceptsBy[s.key].sort((a, b) => b.spend - a.spend);
       return row;
@@ -963,7 +966,7 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
             onClick={(bar) => bar?.payload && onPickMonth(bar.payload.month)}
           />
         )) : visible.map((s) => (
-          <Line key={s.key} yAxisId="wins" type="linear" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2.5} isAnimationActive={false} dot={(point) => renderPoint(s, point)} activeDot={false} />
+          <Line key={s.key} yAxisId="wins" type="monotone" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2.5} isAnimationActive={false} dot={(point) => renderPoint(s, point)} activeDot={false} />
         ))}
       </ComposedChart>
     </ResponsiveContainer>
@@ -973,9 +976,9 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
     <PaperSection id="cs-ov-winners" title="What's winning, month by month" description={description}>
       <div className="csp-card csp-ov-chart csp-ov-trend">
         <div className="csp-ov-trend__head">
-          <h3 className="csp-subhead">Winning concepts per launch month by</h3>
+          <h3 className="csp-subhead">Winning concepts per launch month by {dim.label.toLowerCase()}</h3>
           <Select value={dimension} onValueChange={(value) => { setDimension(value); setOpen(null); setHidden(new Set()); setTip(null); }}>
-            <SelectTrigger className="csp-pick" aria-label="Group winning concepts by"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="csp-pick csp-ov-trend__by" aria-label="Group winning concepts by"><SelectValue /></SelectTrigger>
             <SelectContent className="cs-select-content bg-white">
               {DIMENSIONS.map((d) => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
             </SelectContent>

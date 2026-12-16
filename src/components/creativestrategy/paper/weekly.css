@@ -339,3 +339,22 @@
     gap: 0;
   }
 }
+
+/* The week's card: "Show more" opens the full summary. */
+.csp-weekly .csp-week > .csp-week__toggle svg {
+  transition: transform 150ms ease;
+}
+
+.csp-weekly .csp-week > .csp-week__toggle.is-open svg {
+  transform: rotate(180deg);
+}
+
+/* Filters popup: the fields scroll past 300px, the heading and the count stay put. */
+.csp-wk-pop__scroll {
+  margin-right: -10px;
+  padding-right: 10px;
+}
+
+.csp-wk-pop__scroll .csp-wk-field + .csp-wk-field {
+  margin-top: 12px;
+}

@@ -5,16 +5,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, Star,
+  ChevronDown, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, Star,
 } from "../icons";
 import { XCircleSolid } from "@mynaui/icons-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import RunBy from "../run-by";
-import RunModelControls from "../RunModelControls";
 import { runProblemText } from "../weekly-run-status";
-import { RUN_OPERATIONS } from "../run-model-operations";
 import { FilterChips, PaperEmpty } from "./parts";
 import { FilterDropdown } from "../views/CompetitorAds";
 import "./inspiration.css";
@@ -67,18 +66,19 @@ function intoColumns(items, count) {
 
 export default function WeeklyBoard({ board }) {
   const {
-    selectedBrandId, renderHeaderActions, models,
+    selectedBrandId, renderHeaderActions,
     ideas, inProduct, shown, weeks, latestWeek, latestWeekIdeas, loading, err, jobActive,
     conceptTabs, activeGroup, setGroup, groupTiers,
     status, setStatus, statusCounts, tier, setTier, tierCounts,
     filters, setFilters, pageOptions, pageProducts, filtersActive, clearFilters,
     showProductFilter, activeProduct, setProductFilter, unassigned,
     run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
-    runStrategy, startingBrief, startingStatic,
+    runStrategy,
   } = board;
   const rootRef = useRef(null);
   const columnCount = useColumnCount(rootRef);
-  const [showModels, setShowModels] = useState(false);
+  // The week's card opens small (progress, runs and a one-line summary); the button opens the rest.
+  const [showDetails, setShowDetails] = useState(false);
 
   const hasIdeas = ideas.length > 0;
   const total = inProduct.length;
@@ -105,6 +105,9 @@ export default function WeeklyBoard({ board }) {
   // The concept(s) the strategist would ship first, in its own words (runs from before this was kept have none).
   const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
   const runProblem = runProblemText(run);
+  const shownSizingNote = sizingNote && !CURRENCY_NOTE.test(sizingNote) ? sizingNote : "";
+  // Whether "Show more" has anything to open.
+  const hasDetails = Boolean(shownSizingNote || (digest && (digest.rows.length > 0 || firstToShip.length > 0)));
   const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
 
   const runButton = (
@@ -206,13 +209,15 @@ export default function WeeklyBoard({ board }) {
                 </dd>
               </div>
             </dl>
-            <button type="button" className={cn("csp-btn is-quiet", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
-              <Cpu />
-              AI models
-            </button>
+            {hasDetails && (
+              <button type="button" className={cn("csp-btn is-quiet csp-week__toggle", showDetails && "is-open")} aria-expanded={showDetails} onClick={() => setShowDetails((value) => !value)}>
+                {showDetails ? "Show less" : "Show more"}
+                <ChevronDown />
+              </button>
+            )}
             {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
-            {sizingNote && !CURRENCY_NOTE.test(sizingNote) && (
-              <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{sizingNote}</p>
+            {showDetails && shownSizingNote && (
+              <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>
             )}
             {runProblem && <p className="csp-week__note" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
             {/* What this week's concepts hold, counted from the concepts themselves. */}
@@ -220,7 +225,7 @@ export default function WeeklyBoard({ board }) {
               <div className="csp-wk-digest">
                 <h3 className="csp-head-font">What this week holds</h3>
                 <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>
-                {digest.rows.length > 0 && (
+                {showDetails && digest.rows.length > 0 && (
                   <dl className="csp-wk-digest__rows">
                     {digest.rows.map((row) => (
                       <div key={row.key}>
@@ -235,7 +240,7 @@ export default function WeeklyBoard({ board }) {
                     ))}
                   </dl>
                 )}
-                {firstToShip.length > 0 && (
+                {showDetails && firstToShip.length > 0 && (
                   <div className="csp-wk-digest__bet">
                     <strong>Start with</strong>
                     {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
@@ -244,14 +249,6 @@ export default function WeeklyBoard({ board }) {
               </div>
             )}
           </section>
-
-          {showModels && (
-            <div className="csp-card csp-models">
-              <RunModelControls models={models} operations={RUN_OPERATIONS.weekly} title="This strategy run" disabled={jobActive} />
-              {hasIdeas && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyBrief} title="Next brief or script" disabled={Boolean(startingBrief)} />}
-              {ideas.some((idea) => idea.format === "static") && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyStatic} title="Next static" disabled={Boolean(startingStatic)} />}
-            </div>
-          )}
 
           {/* One pinned row: the two concept tabs, then status, type and the filter popup. */}
           {hasIdeas && (
@@ -309,6 +306,7 @@ export default function WeeklyBoard({ board }) {
                       <p className="csp-subhead">Filters</p>
                       <button type="button" className="csp-wk-pop__clear" onClick={clearFilters} disabled={!filtersActive}>Clear</button>
                     </div>
+                    <ScrollArea className="csp-wk-pop__scroll cs-scroll-block" viewportClassName="max-h-[300px]">
                     {showProductFilter && pageProducts.length > 0 && (
                       <div className="csp-wk-field" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
                         <span>Product</span>
@@ -328,6 +326,7 @@ export default function WeeklyBoard({ board }) {
                           selected={pickedOf(filters[key])} onChange={(list) => setFilters((current) => ({ ...current, [key]: list.length ? list : "all" }))} />
                       </div>
                     ))}
+                    </ScrollArea>
                     <p className="csp-wk-pop__foot">{shown.length} concept{shown.length === 1 ? "" : "s"} shown</p>
                   </PopoverContent>
                 </Popover>

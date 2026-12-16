@@ -1,14 +1,13 @@
 // The "Add a new product" form, in up to three screens:
 //   1. account, name, product URL, type, optional ad filter and, for an
-//      account's first product, its brand type (plus the HIPAA switch when the
-//      type is one it can apply to);
+//      account's first product, its brand type;
 //   2. for an account's first product, the rest of the one-time account setup;
 //   3. for a physical product, optional packaging photos (or images reused from the
 //      account's other products), packaging description and headline font.
 // Creating the product starts its setup cascade in the job tracker.
 // Used by Products → Add New Product and by the onboarding's last screen.
 import { Button } from "@/components/ui/button";
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandInput, CommandItem } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -21,7 +20,7 @@ import { toast } from "@/components/ui/toast";
 import { useJobs } from "./JobsContext";
 import ProductUrlField, { isValidProductUrl, normalizeProductUrl } from "./ProductUrlField";
 import { ErrorBanner } from "./ui";
-import { AccountSetupFields, BrandTypeField, HIPAA_BRAND_TYPES, HipaaField, useAccountSetupForm } from "./AccountSetup";
+import { AccountSetupFields, BrandTypeField, ComboList, comboScrollProps, useAccountSetupForm } from "./AccountSetup";
 import { AdScopeFields, EMPTY_AD_SCOPE, adScopePayload } from "./AdScopeFields";
 import ProductVisualsFields, { EMPTY_VISUALS, hasVisuals, saveProductVisuals } from "./ProductVisualsFields";
 import { usePaperLook } from "./theme";
@@ -65,8 +64,8 @@ export const SETUP_NOT_STARTED_TEXT = "The product was created, but its automati
 /**
  * `ctx` needs: brands, brandsLoading, selectedBrandId, setSelectedBrandId,
  * setSelectedProductId, reloadBrands, reloadProducts, showSetupPopup, markSetupPopupSeen.
- * `lockedBrandId` creates in that account (no picker); otherwise the user picks one,
- * starting from `initialBrandId`. `renderHeader({ stepKey, step, stepCount, onSetupStep, needsAccountSetup, brand })`
+ * `lockedBrandId` creates in that account (no picker); otherwise the account is the
+ * first dropdown, starting on `initialBrandId`. `renderHeader({ stepKey, step, stepCount, onSetupStep, needsAccountSetup, brand })`
  * draws the title above the form; `stepKey` is "product", "account" or "visuals".
  * `onCreated({ name, started, firstProduct })` runs once it exists.
  */
@@ -92,8 +91,6 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   // it is then changed from "Edit account setup".
   const needsAccountSetup = Boolean(createBrand) && !createBrand.setupCompletedAt && !(Number(createBrand.productCount) > 0);
   const setupForm = useAccountSetupForm(createBrand, needsAccountSetup);
-  // A health-type brand gets the HIPAA switch on the first screen, under its brand type; the setup screen then leaves it out.
-  const hipaaUpFront = needsAccountSetup && HIPAA_BRAND_TYPES.includes(setupForm.value.brandType);
   const isPhysical = form.productType === "physical";
   const steps = ["product", needsAccountSetup && "account", isPhysical && "visuals"].filter(Boolean);
   const stepKey = steps[Math.min(stepIndex, steps.length - 1)];
@@ -196,16 +193,16 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
                     <span className={createBrand ? "" : "is-placeholder"}>{accountLabel}</span><ChevronDown aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="csp-scope csp-pr-pop is-menu z-[60] w-[var(--radix-popover-trigger-width)]">
+                <PopoverContent align="start" {...comboScrollProps} className="csp-scope csp-pr-pop is-menu z-[60] w-[var(--radix-popover-trigger-width)]">
                   <Command shouldFilter={false} className="csp-pr-command">
                     <CommandInput wrapperClassName="csp-pr-command__search" placeholder="Search accounts…" value={accountQuery} onValueChange={setAccountQuery} />
-                    <CommandList className="csp-pr-command__list"><CommandEmpty>No accounts found.</CommandEmpty>
+                    <ComboList className="csp-pr-command__list" empty="No accounts found.">
                       {visibleBrands.map((brand) => (
                         <CommandItem key={brand.id} value={brand.id} onSelect={() => pickBrand(brand)} className="csp-pr-command__item">
                           <span className="min-w-0 flex-1 truncate">{brand.name}</span>{createBrandId === brand.id && <Check aria-hidden="true" />}
                         </CommandItem>
                       ))}
-                    </CommandList>
+                    </ComboList>
                   </Command>
                 </PopoverContent>
               </Popover>
@@ -237,7 +234,6 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
                 </Select>
               </div>
               {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
-              {hipaaUpFront && <HipaaField form={setupForm} disabled={creating} />}
               <details className="csp-pr-more">
                 <summary>
                   <Filter aria-hidden="true" />
@@ -250,7 +246,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
                 </div>
               </details>
             </>}
-            {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType hideHipaa={hipaaUpFront} />}
+            {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType />}
             {stepKey === "visuals" && visualsFields}
             <ErrorBanner message={err} />
             <div className="csp-pr-form__actions">
@@ -274,19 +270,19 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
       {renderHeader?.(headerArgs)}
       <form onSubmit={add} className="mt-3 space-y-4">
         {stepKey === "product" && !lockedBrandId && <div className="space-y-2">
-          <p className="text-sm font-medium text-neutral-700">Select an account first</p>
+          <p className="text-sm font-medium text-neutral-700">Account</p>
           <Popover open={accountOpen} onOpenChange={setAccountOpen}>
             <PopoverTrigger asChild><Button type="button" variant="outline" role="combobox" aria-expanded={accountOpen} disabled={creating || brandsLoading} className="w-full justify-between rounded-2xl border-gray-300 bg-white shadow hover:bg-white">
               <span className="truncate font-normal">{accountLabel}</span><ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </Button></PopoverTrigger>
-            <PopoverContent align="start" className="z-[60] w-[var(--radix-popover-trigger-width)] rounded-2xl bg-white p-0 shadow-lg">
+            <PopoverContent align="start" {...comboScrollProps} className="z-[60] w-[var(--radix-popover-trigger-width)] rounded-2xl bg-white p-0 shadow-lg">
               <Command shouldFilter={false} className="rounded-2xl">
                 <CommandInput wrapperClassName="border-gray-200 bg-gray-50" placeholder="Search accounts…" value={accountQuery} onValueChange={setAccountQuery} />
-                <CommandList className="p-1"><CommandEmpty>No accounts found.</CommandEmpty>
+                <ComboList className="p-1" empty="No accounts found.">
                   {visibleBrands.map((brand) => <CommandItem key={brand.id} value={brand.id} onSelect={() => pickBrand(brand)} className="m-1 cursor-pointer rounded-xl px-3 py-2 data-[selected=true]:bg-gray-100">
                     <span className="min-w-0 flex-1 truncate">{brand.name}</span>{createBrandId === brand.id && <Check className="h-4 w-4 text-blue-500" />}
                   </CommandItem>)}
-                </CommandList>
+                </ComboList>
               </Command>
             </PopoverContent>
           </Popover>
@@ -314,7 +310,6 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
           <SelectContent className="cs-select-content bg-white">{typeOptions}</SelectContent>
         </Select>
         {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
-              {hipaaUpFront && <HipaaField form={setupForm} disabled={creating} />}
         <details className="group rounded-2xl border border-gray-200 px-5 py-4">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-gray-700 [&::-webkit-details-marker]:hidden">
             <Filter className="h-4 w-4 text-blue-500" />
@@ -324,7 +319,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
           <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
         </details>
         </>}
-        {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType hideHipaa={hipaaUpFront} />}
+        {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType />}
         {stepKey === "visuals" && visualsFields}
         <ErrorBanner message={err} />
         <DialogFooter className="gap-2 sm:space-x-0">

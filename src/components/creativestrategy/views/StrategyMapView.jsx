@@ -579,8 +579,6 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
               ))}
             </div>
             {grid.rows.map((row) => {
-              // Ideas the cells already show are not counted again on the row.
-              const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.unplacedIdeas ?? row.ideas.length;
               return (
                 <div key={row.persona.key} className="csp-ov-row">
                   <PersonaTip persona={row.persona} className="csp-scope csp-ov-tip">
@@ -589,7 +587,6 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                     {row.persona.source !== "angle" && <span className={`csp-tag ${SOURCE_TONE[row.persona.source] || "is-video"}`}>{SOURCE_LABEL[row.persona.source] || "Research"}</span>}
                     <p>
                       {row.stats.count ? <>{money(row.stats.spend)} · {statLine(row.stats, null)}</> : "No ads yet"}
-                      {rowIdeas > 0 && <><br />{plural(rowIdeas, "idea")} queued</>}
                     </p>
                   </div>
                   </PersonaTip>
@@ -659,8 +656,6 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
           ))}
         </div>
         {grid.rows.map((row) => {
-          // Ideas sit in cells where they can be placed; the row carries the count of the rest.
-          const rowIdeas = axis === "stage" || axis === "angle" ? 0 : row.unplacedIdeas ?? row.ideas.length;
           return (
             <div key={row.persona.key} className="cs-sm-row">
               {/* The pinned column: a plain white backing, so nothing shows around the card's corners. */}
@@ -671,7 +666,6 @@ function Grid({ grid, axis, rowLabel = "Persona", media, activeId, onSelect }) {
                 <h3>{row.persona.name}</h3>
                 <div className="cs-sm-rowhead__stats">
                   {row.stats.count ? <>{money(row.stats.spend)} · {statLine(row.stats, null)}</> : "No ads yet"}
-                  {rowIdeas > 0 && <><br />{plural(rowIdeas, "idea")} queued</>}
                 </div>
               </div>
               </PersonaTip>

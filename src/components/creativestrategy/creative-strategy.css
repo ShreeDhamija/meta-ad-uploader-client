@@ -7160,3 +7160,6 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 /* Guide icons for the two Weekly choices. */
 .csp-guide dt svg.cs-guide-star { color: #f59e0b; }
 .csp-guide dt svg.cs-guide-cross { color: #dc2626; }
+
+/* A scroll area whose rows must keep to its width (long labels cut off instead of widening the list). */
+.cs-scroll-block [data-radix-scroll-area-viewport] > div { display: block !important; }

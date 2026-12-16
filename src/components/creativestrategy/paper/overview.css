@@ -1913,3 +1913,81 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   border-radius: 999px;
   background: rgba(var(--csp-ink-rgb), 0.05);
 }
+
+/* ── Strategy map header: title with every filter at the end of its row; the description runs full width below. ── */
+#cs-ov-grid > .csp-section__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+#cs-ov-grid > .csp-section__head > div:first-child {
+  display: contents;
+}
+
+#cs-ov-grid > .csp-section__head h2 {
+  grid-area: 1 / 1;
+}
+
+#cs-ov-grid > .csp-section__head .csp-section__actions {
+  grid-area: 1 / 2;
+  justify-content: flex-end;
+}
+
+#cs-ov-grid > .csp-section__head .csp-ov-controls {
+  justify-content: flex-end;
+}
+
+#cs-ov-grid > .csp-section__head p {
+  grid-area: 2 / 1 / 3 / -1;
+  max-width: none;
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  #cs-ov-grid > .csp-section__head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #cs-ov-grid > .csp-section__head .csp-section__actions {
+    grid-area: 2 / 1;
+    justify-content: flex-start;
+  }
+
+  #cs-ov-grid > .csp-section__head .csp-ov-controls {
+    justify-content: flex-start;
+  }
+
+  #cs-ov-grid > .csp-section__head p {
+    grid-area: 3 / 1;
+  }
+}
+
+/* Monthly Review chart: the "group by" dropdown sits at the end of the row, before the bar/line switch. */
+.csp-ov-trend__head .csp-ov-trend__by {
+  margin-left: auto;
+}
+
+.csp-ov-trend__head .csp-ov-trend__by + .csp-ov-trend__type {
+  margin-left: 0;
+}
+
+/* Chart hover card: the winning ad's name under its concept. */
+.csp-ov-trend__tip li span small {
+  display: block;
+  overflow: hidden;
+  color: var(--csp-ink-60);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Monthly Review: the chart's explanation uses up to 80% of the row. */
+#cs-ov-winners > .csp-section__head > div:first-child {
+  flex: 1 1 320px;
+}
+
+#cs-ov-winners > .csp-section__head p {
+  max-width: 80%;
+}

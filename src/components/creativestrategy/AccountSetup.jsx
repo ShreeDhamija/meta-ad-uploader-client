@@ -125,6 +125,23 @@ const BRAND_TYPE_HINT = "Decides which ad formats and hook styles we suggest as 
  * account picker in Add Product). On the first screen of Add Product (an
  * account's first product), and in "Edit account setup".
  */
+/**
+ * The option list of a searchable dropdown (brand type, account): a ScrollArea
+ * in place of the list's own scrolling. Spread `comboScrollProps` on the
+ * PopoverContent: these menus open from inside a popup, which otherwise
+ * swallows the wheel (the menu is drawn outside the popup's own box).
+ */
+export const comboScrollProps = { onWheel: (event) => event.stopPropagation(), onTouchMove: (event) => event.stopPropagation() };
+export function ComboList({ className = "", empty, children }) {
+  return (
+    <CommandList className={`${className} !max-h-none !overflow-visible`}>
+      <CommandEmpty>{empty}</CommandEmpty>
+      <ScrollArea className="cs-scroll-block" viewportClassName="max-h-[264px]">{children}</ScrollArea>
+    </CommandList>
+  );
+}
+ComboList.propTypes = { className: PropTypes.string, empty: PropTypes.node, children: PropTypes.node };
+
 export function BrandTypeField({ form, disabled = false }) {
   const paper = usePaperLook();
   const { value, setValue } = form;
@@ -142,16 +159,16 @@ export function BrandTypeField({ form, disabled = false }) {
           <span className={label ? "" : "is-placeholder"}>{label || "Choose a brand type"}</span><ChevronDown aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="csp-scope csp-pr-pop is-menu z-[60] w-[var(--radix-popover-trigger-width)]">
+      <PopoverContent align="start" {...comboScrollProps} className="csp-scope csp-pr-pop is-menu z-[60] w-[var(--radix-popover-trigger-width)]">
         <Command shouldFilter={false} className="csp-pr-command">
           <CommandInput wrapperClassName="csp-pr-command__search" placeholder="Search brand types…" value={query} onValueChange={setQuery} />
-          <CommandList className="csp-pr-command__list"><CommandEmpty>No brand type matches. Try &ldquo;Other&rdquo;.</CommandEmpty>
+          <ComboList className="csp-pr-command__list" empty={<>No brand type matches. Try &ldquo;Other&rdquo;.</>}>
             {visible.map((t) => (
               <CommandItem key={t.key} value={t.key} onSelect={() => pick(t.key)} className="csp-pr-command__item">
                 <span className="min-w-0 flex-1 truncate">{t.label}</span>{value.brandType === t.key && <Check aria-hidden="true" />}
               </CommandItem>
             ))}
-          </CommandList>
+          </ComboList>
         </Command>
       </PopoverContent>
     </Popover>
@@ -162,16 +179,16 @@ export function BrandTypeField({ form, disabled = false }) {
           <span className={`truncate ${label ? "" : "text-gray-400"}`}>{label || "Choose a brand type"}</span><ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="z-[60] w-[var(--radix-popover-trigger-width)] rounded-2xl bg-white p-0 shadow-lg">
+      <PopoverContent align="start" {...comboScrollProps} className="z-[60] w-[var(--radix-popover-trigger-width)] rounded-2xl bg-white p-0 shadow-lg">
         <Command shouldFilter={false} className="rounded-2xl bg-white">
           <CommandInput wrapperClassName="border-gray-200 bg-gray-50" placeholder="Search brand types…" value={query} onValueChange={setQuery} />
-          <CommandList className="p-1"><CommandEmpty>No brand type matches. Try &ldquo;Other&rdquo;.</CommandEmpty>
+          <ComboList className="p-1" empty={<>No brand type matches. Try &ldquo;Other&rdquo;.</>}>
             {visible.map((t) => (
               <CommandItem key={t.key} value={t.key} onSelect={() => pick(t.key)} className="m-1 cursor-pointer rounded-xl px-3 py-2 data-[selected=true]:bg-gray-100">
                 <span className="min-w-0 flex-1 truncate">{t.label}</span>{value.brandType === t.key && <Check className="h-4 w-4 text-blue-500" />}
               </CommandItem>
             ))}
-          </CommandList>
+          </ComboList>
         </Command>
       </PopoverContent>
     </Popover>
@@ -195,18 +212,14 @@ export function BrandTypeField({ form, disabled = false }) {
 }
 BrandTypeField.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool };
 
-// Brand types where HIPAA mode can apply. For these the toggle is offered right
-// under the brand type on the first screen of Add Product.
-export const HIPAA_BRAND_TYPES = ["supplements", "regulated"];
-
 const LABEL = "text-sm font-medium text-gray-700";
 const HINT = "mt-0.5 text-xs leading-relaxed text-gray-400";
 const FIELD = "border border-gray-300 rounded-2xl bg-white text-sm shadow focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60";
 
 // Laid out like the Analytics onboarding card, which edits the same goal.
 // `hideBrandType`: Add Product asks the brand type on its first screen instead.
-// `hideHipaa`: Add Product already showed the HIPAA toggle under the brand type.
-export function AccountSetupFields({ form, disabled = false, hideBrandType = false, hideHipaa = false }) {
+// HIPAA mode is asked here and nowhere else, whatever the brand type.
+export function AccountSetupFields({ form, disabled = false, hideBrandType = false }) {
   const { value, setValue, events, eventsLoading, loading, hasSavedGoal, hasAdAccount } = form;
   const set = (patch) => setValue((current) => ({ ...current, ...patch }));
   const isCpa = value.mode === "cpa";
@@ -289,7 +302,7 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
 
         {!hideBrandType && <section className="csp-pr-group"><BrandTypeField form={form} disabled={disabled} /></section>}
 
-        {!hideHipaa && <HipaaField form={form} disabled={disabled} />}
+        <HipaaField form={form} disabled={disabled} />
 
         <label className="csp-pr-group csp-field">
           <span className="csp-label">Provide 1 or 2 short sentences describing the product/brand <span className="csp-pr-soft">(optional)</span></span>
@@ -378,7 +391,7 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
 
       {!hideBrandType && <div className="rounded-2xl border border-gray-200 px-5 py-4"><BrandTypeField form={form} disabled={disabled} /></div>}
 
-      {!hideHipaa && <HipaaField form={form} disabled={disabled} />}
+      <HipaaField form={form} disabled={disabled} />
 
       <div className="space-y-2 rounded-2xl border border-gray-200 px-5 py-4">
         <p className={LABEL}>Provide 1 or 2 short sentences describing the product/brand <span className="font-normal text-gray-400">(optional)</span></p>
@@ -390,11 +403,10 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
     </div>
   );
 }
-AccountSetupFields.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool, hideBrandType: PropTypes.bool, hideHipaa: PropTypes.bool };
+AccountSetupFields.propTypes = { form: PropTypes.object.isRequired, disabled: PropTypes.bool, hideBrandType: PropTypes.bool };
 
 /**
- * The HIPAA mode switch. In the account setup, and on the first screen of Add
- * Product once a brand type it can apply to is chosen (HIPAA_BRAND_TYPES).
+ * The HIPAA mode switch, in the account setup (Add Product's setup screen and "Edit account setup").
  */
 export function HipaaField({ form, disabled = false }) {
   const paper = usePaperLook();

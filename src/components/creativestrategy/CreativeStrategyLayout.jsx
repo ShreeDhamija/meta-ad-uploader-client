@@ -80,7 +80,7 @@ const DESCRIPTIONS = {
   models: "Choose your preferred models and compare results on the same input.",
   summary: "The most useful findings from every tab for the selected product, in one place.",
   products: "Create and manage products for the selected account.",
-  intelligence: "What's working in your Meta ads: each top-spending ad is broken down (hook, angle, persona), then reviewed together for patterns. Refreshes every Monday, or click Run Analysis.",
+  intelligence: "Your top spending Meta ads broken down (hook, angle, persona, formats etc.) and reviewed for patterns. Refreshes Monday.",
   monthly: "An overview of the angles, hooks and formats your top ads cover, so the empty gaps are easy to spot.",
   research: "Who buys this product and why: personas, a brand deep dive, what competitors run, and what people are saying about your brand.",
   library: "Generate draft hooks, headlines, and primary text from personas and analyzed ads.",
@@ -708,7 +708,7 @@ export default function CreativeStrategyLayout() {
             </div>
 
             <div className="cs-main-surface flex min-h-0 flex-1 flex-col overflow-hidden">
-            <header className="cs-page-header flex items-center justify-between gap-6 px-12 pb-3 pt-6 max-lg:px-7 max-md:flex-wrap max-md:px-5 max-md:pb-3 max-md:pt-5">
+            <header className="cs-page-header flex items-start justify-between gap-6 px-12 pb-3 pt-6 max-lg:px-7 max-md:flex-wrap max-md:px-5 max-md:pb-3 max-md:pt-5">
               <div className="min-w-0">
                 <h1 className="text-[28px] font-bold leading-none tracking-[-0.035em] max-md:text-2xl">{active?.label}</h1>
                 {DESCRIPTIONS[activeTab] && (

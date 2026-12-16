@@ -4540,3 +4540,39 @@ button.csp-pick .csp-btn__count {
   position: relative;
   z-index: 8;
 }
+
+/* ── Page header: the title and the page's main button share the top row; the description wraps underneath. ──
+   Generate keeps its own header layout. */
+.creative-strategy:not([data-cs-tab="generate"]) .csp-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 28px;
+}
+
+.creative-strategy:not([data-cs-tab="generate"]) .csp-header > div:first-child {
+  display: contents;
+}
+
+.creative-strategy:not([data-cs-tab="generate"]) .csp-header .csp-title {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+
+.creative-strategy:not([data-cs-tab="generate"]) .csp-header > .csp-header__actions {
+  grid-area: 1 / 2;
+  margin-left: 0;
+}
+
+.creative-strategy:not([data-cs-tab="generate"]) .csp-header .csp-lede {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.creative-strategy:not([data-cs-tab="generate"]) .csp-header > div:first-child > div {
+  grid-column: 1 / -1;
+}
+
+.creative-strategy:not([data-cs-tab="generate"]) .csp-header > div:first-child > div:empty {
+  display: none;
+}

@@ -2069,3 +2069,9 @@ div.csp-pv-tile {
 .csp-pr-drop.is-dashed:hover:not(.is-busy) {
   border-color: rgba(var(--csp-ink-rgb, 38, 33, 28), 0.5);
 }
+
+/* ── Popup fields (Add product, account setup): a little rounder, with the soft shadow of the account selector at the top of the page. ── */
+.csp-pr-dialog :is(.csp-input, .csp-textarea, .csp-select) {
+  border-radius: 16px;
+  box-shadow: 0 2px 5px rgba(var(--csp-shadow-rgb), 0.1) !important;
+}

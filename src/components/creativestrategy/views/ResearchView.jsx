@@ -78,6 +78,9 @@ const PERSONA_SUMMARY_FIELDS = [
 
 const daysSince = (at) => Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000));
 
+// Hidden for now: the "Models" button beside Run Research. Its panel is untouched; true brings it back.
+const SHOW_MODELS_BUTTON = false;
+
 export default function ResearchView({ ctx }) {
   const {
     selectedProduct, selectedProductId, renderHeaderActions,
@@ -258,7 +261,7 @@ export default function ResearchView({ ctx }) {
     <div className="cs-rs-run">
     <div className="flex items-center gap-3">
     {/* Paper: the model choices open from here, so the pinned section row holds only the pills. */}
-    {paper && selectedProductId && (
+    {SHOW_MODELS_BUTTON && paper && selectedProductId && (
       <button type="button" className={cn("csp-btn is-quiet csp-rs-btn", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
         <Settings2 />
         Models

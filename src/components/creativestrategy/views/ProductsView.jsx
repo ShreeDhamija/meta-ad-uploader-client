@@ -174,12 +174,16 @@ export default function ProductsView({ ctx }) {
   // opened on the previous product's "is being set up" screen.
   const openAdd = () => { setCreated(null); setErr(null); setAdding(true); };
 
+  // The one button reads "Create Your First Product" while the selected account has none.
+  const noProductsYet = Boolean(selectedBrandId) && !productsLoading && (products || []).length === 0;
+  // Account setup is asked with an account's first product, so there is nothing to edit before one exists.
+  const canEditSetup = Boolean(ctx.selectedBrand) && !productsLoading && (products || []).length > 0;
   // Shared by both looks: the "Add New Product" button and its popup.
   const addDialog = (
     <Dialog open={adding} onOpenChange={(open) => { if (open) openAdd(); else { setAdding(false); setErr(null); setCreated(null); } }}>
       <DialogTrigger asChild>
         <button className="cs-primary-button">
-          <Plus className="h-5 w-5" /> Add New Product
+          <Plus className="h-5 w-5" /> {noProductsYet ? "Create Your First Product" : "Add New Product"}
         </button>
       </DialogTrigger>
       <DialogContent
@@ -227,7 +231,8 @@ export default function ProductsView({ ctx }) {
         ) : <>
         <AddProductForm
           ctx={ctx}
-          lockedBrandId={selectedBrandId || null}
+          // The account is the form's first dropdown, starting on the one selected at the top of the page.
+          initialBrandId={selectedBrandId || null}
           // Always end on the "it's running, we'll email you" screen.
           onCreated={setCreated}
           renderHeader={({ stepKey, step, stepCount, brand }) => {
@@ -306,7 +311,7 @@ export default function ProductsView({ ctx }) {
         {tab === "products" && (
           renderHeaderActions(
             <>
-              {ctx.selectedBrand && (
+              {canEditSetup && (
                 <button type="button" onClick={() => setSetupOpen(true)} className="csp-btn is-raised csp-pr-headbtn" title={accountSetupTitle}>
                   <Settings2 aria-hidden="true" /> Edit account setup
                 </button>
@@ -330,8 +335,7 @@ export default function ProductsView({ ctx }) {
             <PaperEmpty
               icon={Box}
               title="No products yet"
-              hint="Add your first product and we'll build its research, insights and creative strategy."
-              action={<button type="button" onClick={openAdd} className="cs-primary-button"><Plus className="h-5 w-5" /> Create Your First Product</button>}
+              hint="Create your first product with the button at the top right, and we'll build its research, insights and creative strategy."
             />
           ) : (
             <>
@@ -450,7 +454,7 @@ export default function ProductsView({ ctx }) {
       {tab === "products" && (
         renderHeaderActions(
           <div className="flex items-center gap-3">
-          {ctx.selectedBrand && (
+          {canEditSetup && (
             <button type="button" onClick={() => setSetupOpen(true)} className="cs-onboarding__back gap-2"
               title={accountSetupTitle}>
               <Settings2 className="h-4 w-4" /> Edit account setup
@@ -479,11 +483,8 @@ export default function ProductsView({ ctx }) {
         ) : products.length === 0 ? (
           <EmptyState
             icon={Box}
-            title={
-              <button onClick={openAdd} className="inline-flex items-center gap-2 font-semibold text-neutral-900">
-                <Plus className="h-5 w-5 text-orange-500" /> Create Your First Product
-              </button>
-            }
+            title="No products yet"
+            hint="Create your first product with the button at the top right."
             className="min-h-[390px] rounded-[28px]"
           />
         ) : (

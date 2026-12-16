@@ -31,6 +31,11 @@ import "../paper/insights.css";
 const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 const mean = (arr) => (arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null);
 
+// Hidden for now: the "Analysis settings" button beside Run Analysis (ads to
+// analyze, AI models, coverage). Its panel and state are untouched: set this to
+// true to bring it back.
+const SHOW_ANALYSIS_SETTINGS = false;
+
 export default function IntelligenceView({ ctx }) {
   const {
     selectedProductId, selectedBrand, renderHeaderActions,
@@ -238,7 +243,7 @@ export default function IntelligenceView({ ctx }) {
     <div className="flex flex-col items-end gap-2">
     <div className="flex items-center gap-2">
       {/* Paper: the settings toggle sits beside Run Analysis; its panel still opens under the stat tiles. */}
-      {paper && selectedProductId && (
+      {SHOW_ANALYSIS_SETTINGS && paper && selectedProductId && (
         <button type="button" className={cn("csp-btn is-quiet", showSettings && "is-on")} aria-expanded={showSettings} onClick={() => setShowSettings((value) => !value)}>
           <Settings2 />
           Analysis settings
