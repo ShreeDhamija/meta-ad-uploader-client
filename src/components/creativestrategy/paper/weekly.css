@@ -508,3 +508,199 @@
   border-top: 0;
   color: var(--csp-ink-60);
 }
+
+/* ── The week strip, v3: the week in words on the left, a colour-coded tag grid on the right ── */
+.csp-weekly .csp-week.is-compact {
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px 28px;
+}
+
+.csp-week.is-compact .csp-week__progress .csp-wk-digest__lead {
+  margin: 12px 0 0;
+  color: var(--csp-ink-70);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.csp-week.is-compact .csp-week__progress .csp-week__note {
+  grid-column: auto;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  color: var(--csp-ink-60);
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.csp-weekly .csp-week.is-compact .csp-wk-digest {
+  flex-direction: column;
+  align-self: stretch;
+  gap: 10px;
+}
+
+/* One cell per tag: its name in its colour, then its values straight after it. */
+.csp-wk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.csp-wk-grid__cell {
+  --csp-read: 104, 77, 149;
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(var(--csp-read), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-read), 0.14);
+}
+
+.csp-wk-grid__cell.is-angle, .csp-wk-all.is-angle { --csp-read: 104, 77, 149; }
+.csp-wk-grid__cell.is-persona, .csp-wk-all.is-persona { --csp-read: 22, 128, 70; }
+.csp-wk-grid__cell.is-awareness, .csp-wk-all.is-awareness { --csp-read: 37, 99, 205; }
+.csp-wk-grid__cell.is-creativeFormat, .csp-wk-all.is-creativeFormat { --csp-read: 138, 98, 18; }
+.csp-wk-grid__cell.is-hook, .csp-wk-all.is-hook { --csp-read: 201, 94, 12; }
+
+.csp-wk-grid__cell dt {
+  flex-shrink: 0;
+  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.csp-wk-grid__cell dd {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+}
+
+/* Values wrap onto more lines in full: nothing is cut short. */
+.csp-wk-grid__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: var(--csp-surface);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-read), 0.2);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.csp-wk-grid__value i {
+  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
+  font-size: 11px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.csp-wk-grid__all {
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 6px;
+  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.csp-wk-grid__all:hover {
+  background: rgba(var(--csp-read), 0.12);
+}
+
+[data-cs-dark="true"] .csp-wk-grid__cell dt,
+[data-cs-dark="true"] .csp-wk-grid__value i,
+[data-cs-dark="true"] .csp-wk-grid__all {
+  color: color-mix(in srgb, rgb(var(--csp-read)) 45%, #fff);
+}
+
+/* "Start with": in full, under the grid. */
+.csp-week.is-compact .csp-wk-digest__bet {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 8px 12px;
+}
+
+.csp-week.is-compact .csp-wk-digest__bet p,
+.csp-week.is-compact .csp-wk-digest__bet p:nth-of-type(n + 3) {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+/* "View all": every value of one tag, with its count. */
+.csp-wk-all {
+  --csp-read: 104, 77, 149;
+  width: 280px;
+  padding: 12px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(var(--csp-ink-rgb), 0.08), 0 12px 32px rgba(var(--csp-shadow-rgb, 59, 23, 11), 0.14);
+}
+
+.csp-wk-all__title {
+  margin: 0 0 8px;
+  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.csp-wk-all__scroll [data-radix-scroll-area-viewport] {
+  max-height: min(300px, calc(100vh - 240px));
+  overflow-y: scroll !important;
+}
+
+.csp-wk-all ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 8px 0 0;
+  list-style: none;
+}
+
+.csp-wk-all li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--csp-ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.csp-wk-all li:nth-child(odd) {
+  background: rgba(var(--csp-read), 0.06);
+}
+
+.csp-wk-all li i {
+  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+@media (max-width: 1180px) {
+  .csp-wk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

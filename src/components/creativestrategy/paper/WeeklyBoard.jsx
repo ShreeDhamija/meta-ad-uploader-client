@@ -202,30 +202,43 @@ export default function WeeklyBoard({ board }) {
               <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={latestWeek.total} aria-valuenow={latestWeek.reviewed}>
                 <span style={{ width: `${percent}%` }} />
               </div>
+              {/* The week in a sentence, under the progress. */}
+              {digest && <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>}
+              {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
+              {shownSizingNote && <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>}
             </div>
-            {/* What this week's concepts hold, counted from the concepts themselves. */}
-            {(digest || shownSizingNote) && (
+            {/* What this week's concepts hold, counted from the concepts themselves: one colour per tag. */}
+            {(digest?.rows.length > 0 || firstToShip.length > 0) && (
               <div className="csp-wk-digest" aria-label="What this week holds">
-                <div className="csp-wk-digest__main">
-                  {digest && <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>}
-                  {digest?.rows.length > 0 && (
-                    <dl className="csp-wk-digest__rows">
-                      {digest.rows.map((row) => (
-                        <div key={row.key}>
-                          <dt>{row.label}</dt>
-                          <dd title={row.values.map((value) => `${value.label} ${value.count}`).join(", ")}>
-                            {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label}>{value.label} <i>{value.count}</i></span>)}
-                            {row.values.length > DIGEST_VALUES && <span className="is-more">+{row.values.length - DIGEST_VALUES} more</span>}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
-                  {shownSizingNote && <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>}
-                </div>
+                {digest?.rows.length > 0 && (
+                  <dl className="csp-wk-grid">
+                    {digest.rows.map((row) => (
+                      <div key={row.key} className={`csp-wk-grid__cell is-${row.key}`}>
+                        <dt>{row.label}</dt>
+                        <dd>
+                          {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label} className="csp-wk-grid__value">{value.label}<i>{value.count}</i></span>)}
+                          {row.values.length > DIGEST_VALUES && (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <button type="button" className="csp-wk-grid__all" aria-label={`View all ${row.values.length} ${row.label.toLowerCase()}`}>View all {row.values.length}</button>
+                              </PopoverTrigger>
+                              <PopoverContent align="start" sideOffset={6} className={`csp-scope csp-wk-all is-${row.key}`} onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
+                                <p className="csp-wk-all__title">{row.label}</p>
+                                <ScrollArea className="csp-wk-all__scroll">
+                                  <ul>
+                                    {row.values.map((value) => <li key={value.label}><span>{value.label}</span><i>{value.count}</i></li>)}
+                                  </ul>
+                                </ScrollArea>
+                              </PopoverContent>
+                            </Popover>
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
                 {firstToShip.length > 0 && (
-                  <div className="csp-wk-digest__bet" title={firstToShip.join("\n")}>
+                  <div className="csp-wk-digest__bet">
                     <strong>Start with</strong>
                     {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
                   </div>
