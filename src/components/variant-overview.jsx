@@ -10,6 +10,7 @@ import LinkIcon from "@/assets/icons/link.svg?react";
 import { SavedLinkSelector } from "@/components/settings/LinkParameters";
 import { sortTemplates } from "@/components/settings/TemplateLinkSync";
 import ReorderAdNameParts from "@/components/ui/ReorderAdNameParts";
+import PageBackedInstagramDialog, { pageHasNoInstagram } from "@/components/PageBackedInstagramDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -57,6 +58,7 @@ function OverviewCombobox({
   selectAll = false,
   onSelectAll,
   action,
+  notice,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -183,9 +185,25 @@ function OverviewCombobox({
                 {action.disabled && action.hint && <span className="ml-2 text-xs font-normal text-zinc-400">{action.hint}</span>}
               </CommandItem>
             )}
+            {notice && (
+              <div className="px-4 py-4 text-center border-b border-gray-100">
+                <p className="mb-2 text-sm text-gray-500">{notice.text}</p>
+                <Button
+                  type="button"
+                  variant="link"
+                  onClick={() => {
+                    setOpen(false);
+                    notice.onSelect();
+                  }}
+                  className="h-auto p-0 text-xs font-medium text-black underline underline-offset-2 hover:text-gray-700"
+                >
+                  {notice.linkLabel}
+                </Button>
+              </div>
+            )}
             <ScrollArea viewportClassName="max-h-[300px] [&>div]:!block">
               {filtered.length === 0 ? (
-                <p className="px-4 py-5 text-center text-sm text-gray-500">{emptyText}</p>
+                notice ? null : <p className="px-4 py-5 text-center text-sm text-gray-500">{emptyText}</p>
               ) : (
                 <>
                   {selectAll && filtered.length > 1 && (
@@ -604,6 +622,7 @@ export default function VariantOverview({
   onStartNewAdSet,
   onNewAdSetChange,
   onPageSelect,
+  onPageInstagramCreated,
   onTemplateSelect,
   onLinkSelect,
   onLinkInputChange,
@@ -615,6 +634,8 @@ export default function VariantOverview({
   // Once shown, keep the partnership column even if every variant turns partnership off.
   const hasPartnershipVariants = rows.some((row) => row.isPartnershipAd);
   const [showPartnershipColumn, setShowPartnershipColumn] = useState(hasPartnershipVariants);
+  // Variant whose Page has no Instagram and is being offered a Page-backed IG account.
+  const [pageBackedIgTarget, setPageBackedIgTarget] = useState(null);
   useEffect(() => {
     if (hasPartnershipVariants) setShowPartnershipColumn(true);
   }, [hasPartnershipVariants]);
@@ -819,6 +840,7 @@ export default function VariantOverview({
       case "identity": {
         const selectedPage = pages.find((page) => String(page.id) === String(row.pageId));
         const selectedInstagram = instagramAccounts.find((account) => String(account.id) === String(row.instagramAccountId));
+        const pageNeedsInstagram = pageHasNoInstagram(selectedPage);
         return (
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -847,10 +869,24 @@ export default function VariantOverview({
                 onSelect={(option) => onFieldsChange(row.id, { instagramAccountId: option.value })}
                 searchPlaceholder="Search Instagram usernames..."
                 emptyText="No IG accounts found."
-                disabled={instagramOptions.length === 0}
+                disabled={instagramOptions.length === 0 && !pageNeedsInstagram}
+                notice={
+                  pageNeedsInstagram && onPageInstagramCreated
+                    ? {
+                      text: `${selectedPage.name} has no Instagram account.`,
+                      linkLabel: "Create a page-backed Instagram account",
+                      onSelect: () => setPageBackedIgTarget({ rowId: row.id, page: selectedPage }),
+                    }
+                    : null
+                }
                 triggerLabel={
                   row.instagramAccountId ? (
                     <SelectedAccount imageUrl={selectedInstagram?.profilePictureUrl} name={selectedInstagram?.username || row.instagramAccountId} />
+                  ) : pageNeedsInstagram && onPageInstagramCreated ? (
+                    <span className="block flex-1 truncate text-left text-gray-500">
+                      No IG account for this page.{" "}
+                      <span className="text-xs font-medium text-black underline underline-offset-2">Click to create one</span>
+                    </span>
                   ) : (
                     <span className="block flex-1 truncate text-left">
                       {instagramOptions.length === 0 ? "No IG accounts found" : "Select Instagram Account"}
@@ -1002,6 +1038,14 @@ export default function VariantOverview({
   return (
     <Card className="h-full min-h-0 !bg-white border border-gray-300 max-w-[calc(100vw-1rem)] shadow-[0_2px_4px_rgba(0,0,0,0.08)] rounded-3xl">
       <CardContent className="h-full min-h-0 p-0">
+        <PageBackedInstagramDialog
+          open={Boolean(pageBackedIgTarget)}
+          onOpenChange={(next) => !next && setPageBackedIgTarget(null)}
+          page={pageBackedIgTarget?.page}
+          onCreated={(instagramAccount) =>
+            onPageInstagramCreated?.(pageBackedIgTarget.rowId, pageBackedIgTarget.page.id, instagramAccount)
+          }
+        />
         <ScrollArea type="always" className="h-full w-full rounded-3xl" viewportClassName="overscroll-contain pb-3">
           <table className="w-max min-w-full border-separate border-spacing-0 text-left">
             <thead>

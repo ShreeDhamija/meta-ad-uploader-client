@@ -18,6 +18,7 @@ import { useAppData } from "@/lib/AppContext"
 import { toast } from "sonner";
 import { cn } from "@/lib/utils"
 import MetaIcon from '@/assets/icons/meta.svg?react';
+import PageBackedInstagramDialog, { attachInstagramToPage, pageHasNoInstagram } from "@/components/PageBackedInstagramDialog"
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.withblip.com';
 
 function PageSelectors({
@@ -34,6 +35,7 @@ function PageSelectors({
   const [pageSearch, setPageSearch] = useState("")
   const [instagramSearch, setInstagramSearch] = useState("")
   const [isPagesLoading, setIsPagesLoading] = useState(false);
+  const [isPageBackedIgOpen, setIsPageBackedIgOpen] = useState(false);
 
   // Memoized filtered pages
   const filteredPages = useMemo(() =>
@@ -64,6 +66,9 @@ function PageSelectors({
   }, [pages, instagramSearch]);
   const hasPages = pages.length > 0;
   const hasInstagramAccounts = pages.some((p) => p.instagramAccount || p.additionalInstagramAccounts?.length);
+  // Read the Page from the live list (the saved default may be a stale copy).
+  const currentPage = pages.find((p) => p.id === selectedPage?.id);
+  const selectedPageNeedsInstagram = pageHasNoInstagram(currentPage);
 
   // Memoized refresh function
   const refreshPages = useCallback(async () => {
@@ -120,6 +125,18 @@ function PageSelectors({
     setOpenInstagramDropdown(false);
   }, [setSelectedInstagram]);
 
+  const handleOpenPageBackedIg = useCallback(() => {
+    setOpenInstagramDropdown(false);
+    setIsPageBackedIgOpen(true);
+  }, []);
+
+  const handlePageBackedIgCreated = useCallback((instagramAccount) => {
+    if (!currentPage) return;
+    setPages((prev) => attachInstagramToPage(prev, currentPage.id, instagramAccount));
+    setSelectedPage({ ...currentPage, instagramAccount });
+    setSelectedInstagram(instagramAccount);
+  }, [currentPage, setPages, setSelectedPage, setSelectedInstagram]);
+
   const handleLinkMorePages = useCallback(() => {
     setOpenPageDropdown(false);
     setOpenInstagramDropdown(false);
@@ -128,6 +145,12 @@ function PageSelectors({
 
   return (
     <div className="bg-[#f5f5f5] rounded-2xl p-4 space-y-4">
+      <PageBackedInstagramDialog
+        open={isPageBackedIgOpen}
+        onOpenChange={setIsPageBackedIgOpen}
+        page={currentPage}
+        onCreated={handlePageBackedIgCreated}
+      />
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-2">
           <MetaIcon
@@ -271,6 +294,13 @@ function PageSelectors({
                   )}
                   {selectedInstagram?.username ? (
                     <span>{selectedInstagram.username}</span>
+                  ) : selectedPageNeedsInstagram ? (
+                    <span className="truncate text-gray-500">
+                      No IG account for this page.{" "}
+                      <span className="text-xs font-medium text-black underline underline-offset-2">
+                        Click to create one
+                      </span>
+                    </span>
                   ) : !hasInstagramAccounts ? (
                     <span className="truncate text-gray-500">
                       No IG accounts found.{" "}
@@ -302,6 +332,19 @@ function PageSelectors({
                 />
                 <CommandList className="max-h-none overflow-hidden rounded-xl">
                   <ScrollArea viewportClassName="max-h-[300px]">
+                    {selectedPageNeedsInstagram && (
+                      <div className="px-4 py-4 text-center border-b border-gray-100">
+                        <p className="mb-2 text-sm text-gray-500">{currentPage?.name} has no Instagram account.</p>
+                        <Button
+                          type="button"
+                          variant="link"
+                          onClick={handleOpenPageBackedIg}
+                          className="h-auto p-0 text-xs font-medium text-black underline underline-offset-2 hover:text-gray-700"
+                        >
+                          Create a page-backed Instagram account
+                        </Button>
+                      </div>
+                    )}
                     {filteredInstagramAccounts.length > 0 ? (
                       <CommandGroup>
                         {filteredInstagramAccounts.map((page) => (
@@ -325,7 +368,7 @@ function PageSelectors({
                           </CommandItem>
                         ))}
                       </CommandGroup>
-                    ) : (
+                    ) : selectedPageNeedsInstagram ? null : (
                       <div className="px-4 py-5 text-center">
                         <p className="mb-2 text-sm text-gray-500">No IG accounts found.</p>
                         <Button
