@@ -301,12 +301,12 @@ export default function WeeklyBoard({ board }) {
                       {activeFilterCount > 0 && <span className="csp-btn__count">{activeFilterCount}</span>}
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-pop">
+                  <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-pop" onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
                     <div className="csp-wk-pop__head">
                       <p className="csp-subhead">Filters</p>
                       <button type="button" className="csp-wk-pop__clear" onClick={clearFilters} disabled={!filtersActive}>Clear</button>
                     </div>
-                    <ScrollArea className="csp-wk-pop__scroll cs-scroll-block" viewportClassName="max-h-[300px]">
+                    <ScrollArea className="csp-wk-pop__scroll cs-scroll-block">
                     {showProductFilter && pageProducts.length > 0 && (
                       <div className="csp-wk-field" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
                         <span>Product</span>

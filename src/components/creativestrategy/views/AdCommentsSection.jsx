@@ -12,6 +12,7 @@ import { useJobRunner } from "../JobsContext";
 import { AdMediaProvider, AdThumbImg } from "../meta-media";
 import { ResearchSectionBody } from "./ResearchSections";
 import { usePaperLook } from "../theme";
+import { formatMoney, useCurrency } from "../currency";
 import { ResearchRow } from "../paper/research-parts";
 
 const PLATFORMS = ["instagram", "facebook"];
@@ -166,13 +167,14 @@ function PlatformLine({ platform, thread }) {
 
 function AdCard({ ad, onOpen }) {
   const paper = usePaperLook();
+  const currency = useCurrency();
   return (
     <article className="cs-adc-ad">
       <AdThumb ad={ad} />
       <div className="cs-adc-ad__body">
         <h5 title={ad.adName || ad.adId}>{ad.adName || `Ad ${ad.adId}`}</h5>
         <div className="cs-research-tags">
-          {ad.spend != null && <span className="cs-research-tag is-neutral">${Math.round(ad.spend).toLocaleString()} spend</span>}
+          {ad.spend != null && <span className="cs-research-tag is-neutral">{formatMoney(ad.spend, currency)} spend</span>}
           {ad.dynamicCreative && <span className="cs-research-tag is-warn" title="Meta spreads this ad's comments across generated variants that cannot all be read">Dynamic creative, partial</span>}
         </div>
         <ul className="cs-adc-platforms">

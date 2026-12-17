@@ -9,7 +9,7 @@ import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
 import WeeklyBoard from "../paper/WeeklyBoard";
 import {
-  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptDecision, ConceptStatics, IDEA_TAGS, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
+  AnchorAdLead, Brief, CONCEPT_GROUPS, ConceptDecision, ConceptStatics, IDEA_TAGS, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
   conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tagKey, tierGroupOf, weekStartOf,
 } from "./weekly-parts";
 import RunModelControls from "../RunModelControls";
@@ -613,9 +613,14 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
       </header>
 
       <div className="cs-weekly-card__body">
-        <p className="text-sm font-normal leading-6 text-[#5f524c]">{idea.conceptDescription}</p>
+        {idea.anchorAdId
+          ? <AnchorAdLead idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId}>
+            <p className="text-sm font-normal leading-6 text-[#5f524c]">{idea.conceptDescription}</p>
+            {idea.hypothesis && <p className="mt-3 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Why this ad:</strong> {idea.hypothesis}</p>}
+          </AnchorAdLead>
+          : <p className="text-sm font-normal leading-6 text-[#5f524c]">{idea.conceptDescription}</p>}
         {idea.suggestedAngle && <p className="mt-4 text-sm text-[#3b2c26]"><strong>Angle:</strong> <span className="underline decoration-[#6c3403]/35 underline-offset-4">{idea.suggestedAngle}</span></p>}
-        {idea.hypothesis && <p className="mt-3 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Hypothesis:</strong> {idea.hypothesis}</p>}
+        {!idea.anchorAdId && idea.hypothesis && <p className="mt-3 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Hypothesis:</strong> {idea.hypothesis}</p>}
         {idea.whyNow && <p className="mt-2 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Why now:</strong> {idea.whyNow}</p>}
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -629,10 +634,7 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
           )}
         </div>
 
-        {/* The ad this concept builds on sits just above the actions. */}
-        <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId} />
-
-        <div className={`${idea.anchorAdId ? "mt-3" : "mt-5"} flex flex-wrap items-center gap-3`}>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           {isStatic && (
             <button type="button" onClick={() => makeStatic(idea.id)} disabled={generatingStatic} className="cs-weekly-static-button">
               {generatingStatic ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}

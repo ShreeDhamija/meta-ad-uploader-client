@@ -7168,3 +7168,43 @@ button.cs-cm-item:hover { border-color: rgba(108, 52, 3, 0.55); }
 
 /* Research: the suggested personas card is never shorter than 500px (both looks). */
 .cs-rs-suggested, .csp-rs-persona.cs-rs-suggested { min-height: 500px; }
+
+/* Weekly card: the ad a concept builds on, shown large with the concept's text beside it. */
+.cs-anchor-lead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.cs-anchor-lead__media {
+  position: relative; display: block; flex: 0 0 150px; width: 150px; aspect-ratio: 4 / 5; overflow: hidden; padding: 0;
+  border: 0; border-radius: 14px; background: var(--csp-wash, #f5f0eb);
+  box-shadow: 0 0 0 1px rgba(var(--csp-ink-rgb, 59, 23, 11), 0.1), 0 1px 2px rgba(var(--csp-shadow-rgb, 59, 23, 11), 0.08);
+}
+.cs-anchor-lead__media.is-link { cursor: pointer; transition: box-shadow 0.15s ease, transform 0.15s ease; }
+.cs-anchor-lead__media.is-link:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(var(--csp-ink-rgb, 59, 23, 11), 0.16), 0 6px 16px rgba(var(--csp-shadow-rgb, 59, 23, 11), 0.16); }
+.cs-anchor-lead__media.is-link:disabled { cursor: default; opacity: 0.85; transform: none; }
+.cs-anchor-lead__media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cs-anchor-lead__empty { display: grid; width: 100%; height: 100%; place-items: center; color: #c8a58c; }
+.cs-anchor-lead__play {
+  position: absolute; top: 8px; right: 8px; display: grid; width: 26px; height: 26px; place-items: center;
+  border-radius: 999px; color: #fff; background: rgba(20, 12, 8, 0.62);
+}
+.cs-anchor-lead__play svg { margin-left: 1px; width: 12px; height: 12px; }
+.cs-anchor-lead__open {
+  position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 18px 8px 8px;
+  color: #fff; background: linear-gradient(to top, rgba(20, 12, 8, 0.78), rgba(20, 12, 8, 0)); font-size: 11.5px; font-weight: 600;
+  opacity: 0; transition: opacity 0.15s ease;
+}
+.cs-anchor-lead__media.is-link:hover .cs-anchor-lead__open,
+.cs-anchor-lead__media.is-link:focus-visible .cs-anchor-lead__open,
+.cs-anchor-lead__media.is-link:disabled .cs-anchor-lead__open { opacity: 1; }
+.cs-anchor-lead__text { flex: 1 1 200px; min-width: 0; }
+.cs-anchor-lead__ad { display: grid; gap: 3px; margin-bottom: 12px; }
+.cs-anchor-lead__label { color: var(--csp-ink-70, #8a7469); font-size: 12px; font-weight: 500; line-height: 16px; }
+.cs-anchor-lead__name {
+  display: -webkit-box; overflow: hidden; color: var(--csp-ink, #3b2c26); font-size: 13.5px; font-weight: 700; line-height: 1.35;
+  overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.cs-anchor-lead__name a { display: inline-block; margin-left: 5px; color: var(--csp-ink-70, #6c3403); vertical-align: -2px; }
+.cs-anchor-lead__name a:hover { color: var(--csp-ink, #3b170b); }
+.cs-anchor-lead__stats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+.cs-anchor-lead__stats > span {
+  padding: 2px 8px; border-radius: 999px; color: var(--csp-ink, #3b2c26); background: var(--csp-wash, #f5f0eb);
+  font-size: 11.5px; font-weight: 600; line-height: 16px; white-space: nowrap;
+}

@@ -26,6 +26,8 @@ import { Section, TopPerformers } from "./InsightsPerformance";
 import { StrategicPatterns, TopHooksSection, deriveHooksFromAds } from "./IntelligenceView";
 import { CompetitorAdCard, CompetitorAdDrawer } from "./CompetitorAds";
 import { usePaperLook } from "../theme";
+import { WinningOverview } from "./CreativeMetricCharts";
+import "../paper/overview.css";
 import { PaperSection, SectionNav, StatTiles } from "../paper/parts";
 import "../paper/summary.css";
 
@@ -424,6 +426,14 @@ function SummaryBody({ ctx }) {
       <AdMediaProvider productId={productId}>
       <KpiContext.Provider value={kpi}>
       <div className="csp-sm">
+        {/* What the ads say is working, with the ads themselves beside it. */}
+        {map.data?.map && (
+          <WinningOverview
+            map={map.data.map} media={map.data.media || {}}
+            onOpenAd={(adId) => openAnchor(adId, adId)} openingAd={openingAnchor}
+            actions={open("Open Insights", () => goTo("intelligence"))}
+          />
+        )}
         <StatTiles items={[
           ["Validated personas", figure(research.loading, validated.length)],
           ["Concepts to review", figure(weekly.loading, pendingCount)],

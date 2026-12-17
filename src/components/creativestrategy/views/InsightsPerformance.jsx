@@ -1,5 +1,5 @@
 // Insights performance views ported from the source app's Insights tab:
-//   SpendCpaChart  — "Spend vs CPA" bubble chart (PerformanceCharts.tsx)
+//   SpendCpaChart  — "Spend vs CPA" bubble chart ("Spend vs ROAS" on a ROAS account) (PerformanceCharts.tsx)
 //   TopPerformers  — every matching ad as one horizontally scrolling row of
 //                    vertical cards, rendered 50 at a time (WinnersSpotlight.tsx)
 // Both read the same per-ad rows the rest of Insights uses (camelCase fields).
@@ -13,6 +13,7 @@ import { CsScrollArea } from "../ui";
 import { AdThumbImg } from "../meta-media";
 import PromoPill from "../PromoPill";
 import { usePaperLook } from "../theme";
+import { formatMoney, minInCurrency, useCurrency } from "../currency";
 import { PaperSection } from "../paper/parts";
 
 const VIDEO_COLOR = "#2563eb";
@@ -22,16 +23,16 @@ const isVideoAd = (ad) => String(ad.mediaType || "").toLowerCase() === "video";
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const thumbOf = (ad) => ad.imageUrl || ad.thumbnailUrl || null;
 
-function fmt$(v) {
-  if (v >= 1000) return `$${(v / 1000).toFixed(1)}K`;
-  return `$${Math.round(v)}`;
+// Amounts are in the account's currency (`currency`, from useCurrency()); "$" when it isn't given.
+function fmt$(v, currency) {
+  return formatMoney(v, currency, { compact: "decimal" });
 }
-function fmtCents(v) {
-  return v >= 100 ? fmt$(v) : `$${v.toFixed(2)}`;
+function fmtCents(v, currency) {
+  return v >= 100 ? fmt$(v, currency) : formatMoney(v, currency, { decimals: 2 });
 }
 /** Spend under $1 keeps its cents, so a $0.40 ad doesn't read as "$0". */
-function fmtSpend(v) {
-  return v > 0 && v < 1 ? `$${v.toFixed(2)}` : fmt$(v);
+function fmtSpend(v, currency) {
+  return v > 0 && v < 1 ? formatMoney(v, currency, { decimals: 2 }) : fmt$(v, currency);
 }
 const cpaOf = (ad) => num(ad.costPerPurchase) || (num(ad.purchases) > 0 ? num(ad.spend) / num(ad.purchases) : null);
 const roasOf = (ad) => num(ad.roas) || (num(ad.purchaseValue) > 0 && num(ad.spend) > 0 ? num(ad.purchaseValue) / num(ad.spend) : null);
@@ -60,7 +61,7 @@ function blendedRoas(ads) {
  * the chart's vertical axis) reads this, so CPA and ROAS accounts share one view.
  */
 const KPIS = {
-  cpa: { key: "cpa", label: "CPA", of: cpaOf, blended: blendedCpa, format: (v) => fmt$(v), lowerIsBetter: true, bestSort: "Lowest CPA" },
+  cpa: { key: "cpa", label: "CPA", of: cpaOf, blended: blendedCpa, format: (v, currency) => fmt$(v, currency), lowerIsBetter: true, bestSort: "Lowest CPA" },
   roas: { key: "roas", label: "ROAS", of: roasOf, blended: blendedRoas, format: (v) => `${v.toFixed(2)}x`, lowerIsBetter: false, bestSort: "Highest ROAS" },
 };
 const kpiFor = (kpi) => KPIS[kpi] || KPIS.cpa;
@@ -81,6 +82,7 @@ Section.propTypes = { id: PropTypes.string, card: PropTypes.bool, title: PropTyp
 // ── Spend vs CPA ─────────────────────────────────────────────────────────────
 
 function ScatterTooltip({ active, payload }) {
+  const currency = useCurrency();
   if (!active || !payload?.[0]) return null;
   const d = payload[0].payload;
   return (
@@ -90,7 +92,7 @@ function ScatterTooltip({ active, payload }) {
       <div className="min-w-0">
         {/* Full name, wrapped — ad names are long and often differ only at the end. */}
         <p className="break-words font-medium text-neutral-800">{d.name}</p>
-        <p className="mt-1 text-neutral-500">Spend: {fmt$(d.spend)}</p>
+        <p className="mt-1 text-neutral-500">Spend: {fmt$(d.spend, currency)}</p>
         <p className="text-neutral-500">{d.kpiLabel}: {d.kpiText}</p>
         <p className="text-neutral-500">Conversions: {d.conversions}</p>
       </div>
@@ -103,15 +105,16 @@ const AXIS_LABEL = { fontSize: 11, fill: "#57534e", fontWeight: 600 };
 
 export function SpendCpaChart({ ads, kpi = "cpa" }) {
   const metric = kpiFor(kpi);
+  const currency = useCurrency();
   const data = useMemo(() => ads
     .filter((ad) => num(ad.spend) > 0)
     .map((ad) => {
       const value = metric.of(ad);
       if (value == null) return null;
-      return { adId: ad.adId, name: ad.adName || "Unnamed", spend: num(ad.spend), cpa: value, kpiLabel: metric.label, kpiText: metric.format(value),
+      return { adId: ad.adId, name: ad.adName || "Unnamed", spend: num(ad.spend), cpa: value, kpiLabel: metric.label, kpiText: metric.format(value, currency),
         conversions: num(ad.purchases), thumb: thumbOf(ad), fill: isVideoAd(ad) ? VIDEO_COLOR : STATIC_COLOR };
     })
-    .filter(Boolean), [ads, metric]);
+    .filter(Boolean), [ads, metric, currency]);
 
   if (data.length < 2) return null;
 
@@ -120,14 +123,14 @@ export function SpendCpaChart({ ads, kpi = "cpa" }) {
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-neutral-500">
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: VIDEO_COLOR }} /> Video</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: STATIC_COLOR }} /> Static</span>
-        <span className="ml-auto">{data.length} ads with spend and conversions</span>
+        <span className="ml-auto">{data.length} ads with spend and {kpi === "roas" ? "revenue" : "conversions"}</span>
       </div>
       <ResponsiveContainer width="100%" height={300}>
         <ScatterChart margin={{ top: 10, right: 10, bottom: 22, left: 14 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
-          <XAxis type="number" dataKey="spend" name="Spend" tickFormatter={fmt$} tick={{ fontSize: 11, fill: "#78716c" }}
+          <XAxis type="number" dataKey="spend" name="Spend" tickFormatter={(v) => fmt$(v, currency)} tick={{ fontSize: 11, fill: "#78716c" }}
             label={{ ...AXIS_LABEL, value: "Spend (30d)", position: "insideBottom", offset: -14 }} />
-          <YAxis type="number" dataKey="cpa" name={metric.label} tickFormatter={metric.format} tick={{ fontSize: 11, fill: "#78716c" }}
+          <YAxis type="number" dataKey="cpa" name={metric.label} tickFormatter={(v) => metric.format(v, currency)} tick={{ fontSize: 11, fill: "#78716c" }}
             label={{ ...AXIS_LABEL, value: metric.label, angle: -90, position: "insideLeft", offset: -4, style: { textAnchor: "middle" } }} />
           <ZAxis type="number" dataKey="conversions" range={[40, 400]} name="Conversions" />
           <Tooltip content={<ScatterTooltip />} cursor={{ strokeDasharray: "3 3" }} />
@@ -170,7 +173,10 @@ function sortsFor(metric) {
   return { ...SORTS, cpa: { ...SORTS.cpa, label: metric.bestSort, value: (ad) => metric.of(ad), asc: metric.lowerIsBetter } };
 }
 
-/** Minimum spend and conversions for an ad to be ranked by the CTR, hook rate and best-CPA / best-ROAS sorts. */
+/**
+ * Minimum spend and conversions for an ad to be ranked by the CTR, hook rate and best-CPA / best-ROAS sorts.
+ * The spend is a US dollar figure; it is compared in the account's currency (minInCurrency).
+ */
 const MIN_SORT_SPEND = 100;
 const MIN_CONVERSIONS = 5;
 
@@ -305,8 +311,11 @@ const READS = {
   funnel: (ad) => ad.funnelPosition && plainValue(ad.funnelPosition),
 };
 const READ_LABEL = Object.fromEntries(CARD_FIELD_GROUPS[2].fields);
-const DEFAULT_CARD_FIELDS = [...CARD_FIELD_GROUPS[0].fields.map(([key]) => key), "retention", "age", "angle", "hookStyle", "emotion", "desires"];
-const CARD_FIELDS_KEY = "cs-top-card-fields";
+// By default a card is mostly its creative read: spend and the main metric
+// always show, then two delivery metrics and no charts.
+const DEFAULT_CARD_FIELDS = ["ctr", "hook", "angle", "hookStyle", "emotion", "desires", "awareness", "benefit"];
+// v2: the default changed, so choices saved under the old key are left behind.
+const CARD_FIELDS_KEY = "cs-top-card-fields-v2";
 
 function useCardFields() {
   const [fields, setFields] = useState(() => {
@@ -333,7 +342,8 @@ function CardFieldsMenu({ fields, onChange }) {
           <SlidersHorizontal /><span>Card details</span>{fields.size < total && <span className="csp-btn__count">{fields.size}</span>}<ChevronDown />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="cs-select-content cs-comp-options csp-is-menu csp-top-fields__menu max-h-96 overflow-y-auto bg-white">
+      <DropdownMenuContent align="end" className="cs-select-content cs-comp-options csp-is-menu csp-top-fields__menu bg-white" onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
+        <CsScrollArea className="csp-top-fields__scroll" viewportClassName="max-h-80">
         {CARD_FIELD_GROUPS.map((group) => (
           <div key={group.title} role="group" aria-label={group.title}>
             <DropdownMenuLabel className="csp-top-fields__group">{group.title}</DropdownMenuLabel>
@@ -343,11 +353,13 @@ function CardFieldsMenu({ fields, onChange }) {
                 <DropdownMenuItem key={key} className="cs-comp-option" role="menuitemcheckbox" aria-checked={on} onSelect={(e) => { e.preventDefault(); toggle(key); }}>
                   <span className="csp-checkbox" aria-hidden="true">{on && <Check />}</span>
                   <span className="flex-1">{label}</span>
+                  {READS[key] && <span className={`csp-top-fields__dot is-read-${key}`} aria-hidden="true" />}
                 </DropdownMenuItem>
               );
             })}
           </div>
         ))}
+        </CsScrollArea>
         <DropdownMenuItem className="cs-comp-option is-clear" onSelect={(e) => { e.preventDefault(); onChange(new Set(DEFAULT_CARD_FIELDS)); }}>Reset to default</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -359,12 +371,12 @@ CardFieldsMenu.propTypes = { fields: PropTypes.instanceOf(Set).isRequired, onCha
 function CardReads({ ad, fields }) {
   const pills = CARD_FIELD_GROUPS[2].fields.filter(([key]) => fields.has(key)).flatMap(([key]) => {
     const value = READS[key](ad);
-    return (Array.isArray(value) ? value : [value]).filter(Boolean).map((text, index) => ({ key: `${key}-${index}`, label: READ_LABEL[key], text }));
+    return (Array.isArray(value) ? value : [value]).filter(Boolean).map((text, index) => ({ key: `${key}-${index}`, kind: key, label: READ_LABEL[key], text }));
   });
   if (!pills.length) return null;
   return (
     <div className="cs-top-card__reads">
-      {pills.map((pill) => <span key={pill.key} className="csp-tag is-plain" title={`${pill.label}: ${pill.text}`}><b>{pill.label}</b>{pill.text}</span>)}
+      {pills.map((pill) => <span key={pill.key} className={`csp-tag is-read is-read-${pill.kind}`} title={`${pill.label}: ${pill.text}`}><b>{pill.label}</b>{pill.text}</span>)}
     </div>
   );
 }
@@ -379,6 +391,7 @@ CardReads.propTypes = { ad: PropTypes.object.isRequired, fields: PropTypes.insta
 export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, root, onOpen, openDetails = false, compact = false, children = null, fields = null, highlight = false }) {
   // `avgCpa` is the account average of the main metric (CPA or ROAS).
   const metric = kpiFor(kpi);
+  const currency = useCurrency();
   const video = isVideoAd(ad);
   const thumb = thumbOf(ad);
   const spend = num(ad.spend); const cpa = metric.of(ad); const conv = num(ad.purchases);
@@ -397,8 +410,8 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
   const weekMove = fields && weekBefore > 0 ? Math.round(((weekNow - weekBefore) / weekBefore) * 100) : 0;
   const stats = [
     ["ctr", "CTR", ctr > 0 ? pct(ctr, 2) : "—"],
-    ["cpm", "CPM", cpm > 0 ? fmtCents(cpm) : "—"],
-    ["cpc", "CPC", cpc != null ? fmtCents(cpc) : "—"],
+    ["cpm", "CPM", cpm > 0 ? fmtCents(cpm, currency) : "—"],
+    ["cpc", "CPC", cpc != null ? fmtCents(cpc, currency) : "—"],
     ["freq", "Freq.", freq > 0 ? `${freq.toFixed(1)}×` : "—"],
     ["hook", "Hook", video ? (hook > 0 ? pct(hook * 100) : "—") : "n/a", !video],
     ["watch", "Watch", video ? (watch > 0 ? `${Math.round(watch)}s` : "—") : "n/a", !video],
@@ -429,10 +442,10 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
             <span>Spend</span>
             {/* The week-over-week move sits beside the spend figure. */}
             <div className="cs-top-card__figure">
-              <strong>{fmtSpend(spend)}</strong>
+              <strong>{fmtSpend(spend, currency)}</strong>
               {weekMove !== 0 && (
                 <em className={`csp-item__shift cs-top-card__week ${weekMove > 0 ? "is-up" : "is-down"}`}
-                  title={`${fmtSpend(weekNow)} spent in the latest 7 days, ${weekMove > 0 ? "up" : "down"} from ${fmtSpend(weekBefore)} the week before`}>
+                  title={`${fmtSpend(weekNow, currency)} spent in the latest 7 days, ${weekMove > 0 ? "up" : "down"} from ${fmtSpend(weekBefore, currency)} the week before`}>
                   {weekMove > 0 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}{Math.abs(weekMove)}%
                 </em>
               )}
@@ -440,7 +453,7 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
           </div>
           <div className={tone}>
             <span>{metric.label}</span>
-            <strong>{cpa ? metric.format(cpa) : "—"}</strong>
+            <strong>{cpa ? metric.format(cpa, currency) : "—"}</strong>
           </div>
         </div>
         {compact ? children : <>
@@ -468,7 +481,7 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
         {(ad.trend || fatigued) && (
           <div className="flex flex-wrap gap-1">
             {ad.trend && (
-              <span className="cs-top-card__trend" title={`$${Math.round(num(ad.trend.currentSpend)).toLocaleString()} spent in the last 7 days${ad.trend.previousSpend ? `, up from $${Math.round(num(ad.trend.previousSpend)).toLocaleString()} the week before` : ""}`}>
+              <span className="cs-top-card__trend" title={`${formatMoney(num(ad.trend.currentSpend), currency)} spent in the last 7 days${ad.trend.previousSpend ? `, up from ${formatMoney(num(ad.trend.previousSpend), currency)} the week before` : ""}`}>
                 <Flame className="h-3 w-3" />{trendLabel(ad.trend)}
               </span>
             )}
@@ -489,6 +502,8 @@ PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.num
 export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd, kpi = "cpa", fatigue = null, fatigueAvailable = true }) {
   const paper = usePaperLook();
   const metric = kpiFor(kpi);
+  const currency = useCurrency();
+  const minSortSpend = minInCurrency(MIN_SORT_SPEND, currency);
   const sorts = useMemo(() => sortsFor(metric), [metric]);
   // Ads Meta flags for creative fatigue, by ad id (Map; empty when none or unavailable).
   const fatigueOf = useCallback((ad) => fatigue?.get?.(ad.adId) || null, [fatigue]);
@@ -559,7 +574,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
     const q = query.trim().toLowerCase();
     const { value: rawValue, asc, minSpend, minConversions } = sorts[sortKey];
     const value = (ad) => {
-      if (minSpend && num(ad.spend) < MIN_SORT_SPEND) return null;
+      if (minSpend && num(ad.spend) < minSortSpend) return null;
       if (minConversions && num(ad.purchases) < MIN_CONVERSIONS) return null;
       return rawValue(ad);
     };
@@ -581,7 +596,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       if (vb == null) return -1;
       return asc ? va - vb : vb - va;
     });
-  }, [basePool, query, format, fatiguedOnly, trendingOnly, recentOnly, sortKey, sorts, fatigueOf]);
+  }, [basePool, query, format, fatiguedOnly, trendingOnly, recentOnly, sortKey, sorts, fatigueOf, minSortSpend]);
   const matchCount = sortedAds.length;
   matchCountRef.current = matchCount;
   const displayAds = useMemo(() => sortedAds.slice(0, shown), [sortedAds, shown]);
@@ -620,7 +635,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
     const step = Math.max(el.clientWidth - 220, 220);
     el.scrollBy({ left: dir === "left" ? -step : step, behavior: "smooth" });
   };
-  const floorNote = [sorts[sortKey].minSpend && `${fmt$(MIN_SORT_SPEND)}+ spend`, sorts[sortKey].minConversions && `${MIN_CONVERSIONS}+ conversions`].filter(Boolean).join(", ");
+  const floorNote = [sorts[sortKey].minSpend && `${formatMoney(minSortSpend, currency)}+ spend`, sorts[sortKey].minConversions && `${MIN_CONVERSIONS}+ conversions`].filter(Boolean).join(", ");
   const summary = filtersActive
     ? `${matchCount} match${matchCount === 1 ? "" : "es"} · by ${sorts[sortKey].label.toLowerCase()}`
     : `${matchCount} ad${matchCount === 1 ? "" : "s"} · by ${sorts[sortKey].label.toLowerCase()}`;
@@ -633,7 +648,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
       actions={(
         <div className="flex items-center gap-2">
           <span className="cs-top-summary" title={floorNote ? `Ads under ${floorNote} are listed last for this sort` : undefined}>
-            {summary}{floorNote ? ` (${floorNote})` : ""}{avgCpa ? ` · avg ${metric.label} ${metric.format(avgCpa)}` : ""}
+            {summary}{floorNote ? ` (${floorNote})` : ""}{avgCpa ? ` · avg ${metric.label} ${metric.format(avgCpa, currency)}` : ""}
           </span>
           <button type="button" onClick={() => scroll("left")} disabled={!canScrollLeft} aria-label="Scroll left" className={paper ? "cs-top-arrow csp-in-arrow" : "cs-top-arrow"}><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" onClick={() => scroll("right")} disabled={!canScrollRight} aria-label="Scroll right" className={paper ? "cs-top-arrow csp-in-arrow" : "cs-top-arrow"}><ChevronRight className="h-4 w-4" /></button>

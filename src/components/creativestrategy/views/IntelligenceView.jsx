@@ -24,11 +24,12 @@ import { KpiContext, KPI_LABEL, formatKpi, kpiFromTotals, kpiPill, useKpi } from
 import AdDetailDrawer, { CreativeThumbnail, HookDetails, MediaTag, computeAccountAverages } from "./AdDetailDrawer";
 import { cn } from "@/lib/utils";
 import { usePaperLook } from "../theme";
+import { formatMoney, useCurrency } from "../currency";
 import { PaperEmpty, PaperSection, SectionNav, StatTiles } from "../paper/parts";
 import { HOOKS_SHOWN, PaperAdTile, PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
 import "../paper/insights.css";
 
-const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
+const money = (n, currency) => formatMoney(n, currency);
 const mean = (arr) => (arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null);
 
 // Hidden for now: the "Analysis settings" button beside Run Analysis (ads to
@@ -174,6 +175,7 @@ export default function IntelligenceView({ ctx }) {
   // From the analysis itself once loaded (it carries the goal it was read
   // with); the selected account's setting until then.
   const accountKpi = useKpi();
+  const currency = useCurrency();
   const kpi = goal ? (goal.mode === "roas" ? "roas" : "cpa") : accountKpi;
   // ── Executive KPIs (computed from ads) ──
   const totalSpend = ads.reduce((s, x) => s + (x.spend || 0), 0);
@@ -184,10 +186,10 @@ export default function IntelligenceView({ ctx }) {
   const spendCoverage = totalSpend > 0 ? analyzedSpending.reduce((s, x) => s + x.spend, 0) / totalSpend : 0;
   const kpis = [
     ["Ads analyzed", analyzedAds.length],
-    ["Total spend", money(totalSpend)],
+    ["Total spend", money(totalSpend, currency)],
     // An account set to CPA sees its blended CPA here; everyone else sees ROAS.
     kpi === "cpa" && goal?.mode === "cpa"
-      ? ["Blended CPA", (() => { const conversions = ads.reduce((s, x) => s + (x.purchases || 0), 0); return conversions > 0 ? money(totalSpend / conversions) : "—"; })()]
+      ? ["Blended CPA", (() => { const conversions = ads.reduce((s, x) => s + (x.purchases || 0), 0); return conversions > 0 ? money(totalSpend / conversions, currency) : "—"; })()]
       : ["Avg ROAS", (() => { const v = mean(ads.map((x) => x.roas).filter((x) => x > 0)); return v ? `${v.toFixed(2)}x` : "—"; })()],
     ["Avg hook rate", (() => { const v = mean(ads.map((x) => x.hookRate).filter((x) => x > 0)); return v ? `${(v * 100).toFixed(0)}%` : "—"; })()],
     ["A/B winners", ads.filter((x) => x.grade === "A" || x.grade === "B").length],
@@ -563,6 +565,7 @@ function Pending(props) {
 }
 
 function FailedDownloadsBanner({ ads, total }) {
+  const currency = useCurrency();
   const [open, setOpen] = useState(false);
   if (!ads.length) return null;
   return (
@@ -574,7 +577,7 @@ function FailedDownloadsBanner({ ads, total }) {
       </button>
       {open && <div className="mt-3 space-y-2 border-t border-amber-200 pt-3">
         {ads.map((ad) => <div key={ad.adId} className="rounded-lg bg-white/70 p-2 text-xs text-amber-900">
-          <strong>{ad.adName || "Unnamed ad"}</strong><span className="text-amber-700"> · {money(ad.spend)}</span>
+          <strong>{ad.adName || "Unnamed ad"}</strong><span className="text-amber-700"> · {money(ad.spend, currency)}</span>
           {Array.isArray(ad.analysisWarnings) && ad.analysisWarnings.length > 0
             ? <ul className="mt-1 list-disc pl-4">{ad.analysisWarnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
             : <p className="mt-1 text-amber-700">No specific warning was recorded.</p>}
@@ -703,6 +706,7 @@ function readHookView() {
 export function TopHooksSection({ hooks, onOpenAd }) {
   const paper = usePaperLook();
   const kpi = useKpi();
+  const currency = useCurrency();
   const [expanded, setExpanded] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [view, setView] = useState(readHookView);
@@ -736,7 +740,7 @@ export function TopHooksSection({ hooks, onOpenAd }) {
           <span className="cs-intel-list-index">{index + 1}</span>
           <p className="cs-intel-hook-title">“{hook.hookText}”</p>
           <MediaTag mediaType={hook.mediaType} />
-          <MetricPills compact items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook)]} />
+          <MetricPills compact items={[`${money(hook.spend, currency)} spend`, kpiPill(kpi, hook, currency)]} />
           {open ? <ChevronDown className="h-3.5 w-3.5 text-neutral-400" /> : <ChevronRight className="h-3.5 w-3.5 text-neutral-400" />}
         </button>
         {open && <HookDetails hook={hook} />}
@@ -758,6 +762,7 @@ TopHooksSection.propTypes = { hooks: PropTypes.array.isRequired, onOpenAd: PropT
 function MessagingThemesSection({ themes, ads, onOpenAd }) {
   const paper = usePaperLook();
   const kpi = useKpi();
+  const currency = useCurrency();
   if (!Array.isArray(themes) || !themes.length) return null;
   const enriched = themes.map((theme) => {
     const matchedAds = matchInsightAds(theme, ads);
@@ -776,7 +781,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
     thumbAd: theme.repAd ?? null,
     badge: theme.proven && <Badge variant="secondary" className="text-[9px] text-emerald-700">Proven</Badge>,
     tag: theme.proven ? { label: "Proven", tone: "good" } : null,
-    pills: [`${money(theme.spend)} spend`, `${theme.matchedAds.length} ads`, theme.cpa ? `${formatKpi(kpi, theme.cpa)} ${KPI_LABEL[kpi]}` : null, theme.awareness_level && humanize(theme.awareness_level)],
+    pills: [`${money(theme.spend, currency)} spend`, `${theme.matchedAds.length} ads`, theme.cpa ? `${formatKpi(kpi, theme.cpa, currency)} ${KPI_LABEL[kpi]}` : null, theme.awareness_level && humanize(theme.awareness_level)],
     sharePct: totalSpend > 0 ? (theme.spend / totalSpend) * 100 : null,
     shift: shiftOf(theme.matchedAds),
     ads: [...theme.matchedAds].sort((x, y) => (y.spend || 0) - (x.spend || 0)),
@@ -799,6 +804,7 @@ const FUNNEL_STAGE_NAME = { TOF: "Top of funnel", MOF: "Middle of funnel", BOF: 
 function FunnelBalanceSection({ ads, onOpenAd }) {
   const paper = usePaperLook();
   const kpi = useKpi();
+  const currency = useCurrency();
   // Paper: the stage whose ads are listed under the bar.
   const [openStage, setOpenStage] = useState(null);
   const buckets = funnelBuckets(ads);
@@ -820,7 +826,7 @@ function FunnelBalanceSection({ ads, onOpenAd }) {
         const open = stage === name;
         return <button key={name} type="button" className={cn("cs-intel-funnel-segment csp-in-funnel-seg", colors[name], open && "is-open")} style={{ width: `${(bucket.spend / total) * 100}%` }}
           aria-expanded={open} title={`${open ? "Hide" : "Show"} ${FUNNEL_STAGE_NAME[name] || name} ads`} onClick={() => setOpenStage(open ? null : name)}>
-          <div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{name}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa)} ${KPI_LABEL[kpi]}` : ""}</small></div>
+          <div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{name}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa, currency)} ${KPI_LABEL[kpi]}` : ""}</small></div>
         </button>;
       })}</div>
       {stage && <div className="csp-in-funnel-ads">
@@ -836,7 +842,7 @@ function FunnelBalanceSection({ ads, onOpenAd }) {
     <div className="cs-intel-funnel-bar">{activeStages.map((stage) => <div key={stage} className={colors[stage]} style={{ width: `${(buckets[stage].spend / total) * 100}%` }} />)}</div>
     <div className="cs-intel-funnel-breakdown">{activeStages.map((stage) => {
       const bucket = buckets[stage]; const cpa = kpiFromTotals(kpi, { spend: bucket.spend, conversions: bucket.purchases, value: bucket.value });
-      return <div key={stage} className={`cs-intel-funnel-segment ${colors[stage]}`} style={{ width: `${(bucket.spend / total) * 100}%` }}><div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{stage}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa)} ${KPI_LABEL[kpi]}` : ""}</small></div></div>;
+      return <div key={stage} className={`cs-intel-funnel-segment ${colors[stage]}`} style={{ width: `${(bucket.spend / total) * 100}%` }}><div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{stage}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa, currency)} ${KPI_LABEL[kpi]}` : ""}</small></div></div>;
     })}</div>
   </InsightSection>;
 }
@@ -868,6 +874,7 @@ function mergePersonaCohorts(mappings) {
 function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
   const paper = usePaperLook();
   const kpi = useKpi();
+  const currency = useCurrency();
   const [expanded, setExpanded] = useState(null);
   if (!Array.isArray(mappings) || !mappings.length) return null;
   const enriched = mergePersonaCohorts(mappings).map((mapping) => {
@@ -895,7 +902,7 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
         title: persona.title,
         tag: persona.fromResearch ? { label: "Research persona", tone: "good" } : null,
         description: persona.cohorts.map((cohort) => cohort.persona).filter((text) => text && text !== persona.title)[0],
-        pills: [`${persona.matchedAds.length} ads`, `${money(persona.spend)} spend`, persona.cpa ? `${formatKpi(kpi, persona.cpa)} ${KPI_LABEL[kpi]}` : null],
+        pills: [`${persona.matchedAds.length} ads`, `${money(persona.spend, currency)} spend`, persona.cpa ? `${formatKpi(kpi, persona.cpa, currency)} ${KPI_LABEL[kpi]}` : null],
         sharePct: total > 0 ? (persona.spend / total) * 100 : 0,
         shareLabel: "of mapped spend",
         shift: personaShift(persona.matchedAds),
@@ -927,7 +934,7 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
       .filter((angle) => !inUseKeys.has(String(angle).trim().toLowerCase()));
     return <div key={`${persona.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white"><button type="button" onClick={() => setExpanded(open ? null : index)} className="flex w-full gap-3 p-3 text-left">
       <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-[15px] text-neutral-800">{persona.title}</strong>{persona.fromResearch && <Badge variant="secondary" className="text-[9px] text-emerald-700">Research persona</Badge>}</div>{description && <p className="mt-1 text-[13px] leading-relaxed text-neutral-600">{description}</p>}
-        <MetricPills className="mt-2" items={[`${persona.matchedAds.length} ads`, `${money(persona.spend)} spend`, `${Math.round(share)}% share`, persona.cpa ? `${formatKpi(kpi, persona.cpa)} ${KPI_LABEL[kpi]}` : null]} /><div className="cs-intel-spend-bar mt-3"><div style={{ width: `${Math.max(share, 2)}%` }} /></div>
+        <MetricPills className="mt-2" items={[`${persona.matchedAds.length} ads`, `${money(persona.spend, currency)} spend`, `${Math.round(share)}% share`, persona.cpa ? `${formatKpi(kpi, persona.cpa, currency)} ${KPI_LABEL[kpi]}` : null]} /><div className="cs-intel-spend-bar mt-3"><div style={{ width: `${Math.max(share, 2)}%` }} /></div>
       </div>{open ? <ChevronDown className="h-4 w-4 text-neutral-400" /> : <ChevronRight className="h-4 w-4 text-neutral-400" />}</button>
       {open && <div className="cs-intel-expanded-stack">
         {(anglesInUse.length > 0 || anglesNotTested.length > 0) && <section>
@@ -980,6 +987,7 @@ VisualOpenersSection.propTypes = { openers: PropTypes.any, ads: PropTypes.array.
  */
 function PausedWinnersSection({ winners, cpaOnly, ads, onOpenAd }) {
   const kpi = useKpi();
+  const currency = useCurrency();
   if (!winners.length) return null;
   const day = (value) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" }) : null);
   const items = winners.map((winner) => {
@@ -1000,10 +1008,10 @@ function PausedWinnersSection({ winners, cpaOnly, ads, onOpenAd }) {
       tag: { label: endedLabel, tone: fatigued ? "warn" : "good", title: endedHint },
       thumbAd: saved ?? { adId: winner.adId, adName: winner.adName, imageUrl: winner.imageUrl, mediaType: winner.mediaType },
       pills: [
-        `${money(winner.lifetime?.spend)} lifetime spend`,
+        `${money(winner.lifetime?.spend, currency)} lifetime spend`,
         showRoas
           ? winner.lifetime?.roas != null && `${winner.lifetime.roas.toFixed(2)}x lifetime ROAS`
-          : winner.lifetime?.cpa != null && `${money(winner.lifetime.cpa)} lifetime CPA`,
+          : winner.lifetime?.cpa != null && `${money(winner.lifetime.cpa, currency)} lifetime CPA`,
         versusAccount,
         winner.weeks > 0 && `Beat the account in ${winner.weeksWon} of ${winner.weeks} weeks`,
         winner.daysLive > 0 && `Ran ${winner.daysLive} days`,
@@ -1024,7 +1032,8 @@ PausedWinnersSection.propTypes = { winners: PropTypes.array.isRequired, cpaOnly:
 
 function AdEvidenceCard({ ad, onOpen }) {
   const kpi = useKpi();
-  const content = <><CreativeThumbnail ad={ad} /><div className="min-w-0 flex-1"><strong className="block truncate text-[13px] text-neutral-800">{ad.adName || "Unnamed"}</strong>{ad.isPromo && <PromoPill offer={ad.offer} />}<MetricPills className="mt-1.5" compact items={[`${money(ad.spend)} spend`, kpiPill(kpi, ad), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% HR` : null]} /></div><MediaTag mediaType={ad.mediaType} />{onOpen && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />}</>;
+  const currency = useCurrency();
+  const content = <><CreativeThumbnail ad={ad} /><div className="min-w-0 flex-1"><strong className="block truncate text-[13px] text-neutral-800">{ad.adName || "Unnamed"}</strong>{ad.isPromo && <PromoPill offer={ad.offer} />}<MetricPills className="mt-1.5" compact items={[`${money(ad.spend, currency)} spend`, kpiPill(kpi, ad, currency), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% HR` : null]} /></div><MediaTag mediaType={ad.mediaType} />{onOpen && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />}</>;
   if (!onOpen) return <div className="cs-intel-evidence-card">{content}</div>;
   return <button type="button" onClick={() => onOpen(ad)} className="cs-intel-evidence-card is-button" aria-label={`Open details for ${ad.adName || "ad"}`}>{content}</button>;
 }
@@ -1089,10 +1098,10 @@ function adTotals(groupAds, kpi) {
   };
 }
 
-const adGroupPills = (kpi, totals, count) => [
-  `${money(totals.spend)} spend`,
+const adGroupPills = (kpi, totals, count, currency) => [
+  `${money(totals.spend, currency)} spend`,
   `${count} ad${count === 1 ? "" : "s"}`,
-  totals.metric ? `${formatKpi(kpi, totals.metric)} ${KPI_LABEL[kpi]}` : null,
+  totals.metric ? `${formatKpi(kpi, totals.metric, currency)} ${KPI_LABEL[kpi]}` : null,
   totals.hookRate ? `${(totals.hookRate * 100).toFixed(1)}% avg hook rate` : null,
 ];
 
@@ -1138,6 +1147,7 @@ PopupClusters.propTypes = { items: PropTypes.array.isRequired, ads: PropTypes.ar
 /** Ad angles: the top ones by spend, with a switcher between Proven, In research and Untapped. */
 function AngleSection({ groups, ads, onOpenAd, productId, brandId }) {
   const kpi = useKpi();
+  const currency = useCurrency();
   const [tab, setTab] = useState(null);
   const [detailAngle, setDetailAngle] = useState(null);
   const tabs = ANGLE_TABS.filter((key) => groups[key]?.length);
@@ -1156,7 +1166,7 @@ function AngleSection({ groups, ads, onOpenAd, productId, brandId }) {
     items = enriched.map(({ angle, matched, totals }) => ({
       title: angle.name,
       thumbAd: matched[0] ?? null,
-      pills: adGroupPills(kpi, totals, matched.length || angle.ad_count || 0),
+      pills: adGroupPills(kpi, totals, matched.length || angle.ad_count || 0, currency),
       sharePct: totalSpend > 0 ? (totals.spend / totalSpend) * 100 : null,
       shift: shiftOf(matched),
       ads: matched,
@@ -1235,6 +1245,7 @@ function groupAdsByTag(ads, valuesOf) {
 
 function AdTagSection({ section, ads, onOpenAd }) {
   const kpi = useKpi();
+  const currency = useCurrency();
   const { groups, tagged } = groupAdsByTag(ads, section.valuesOf);
   if (!groups.length) return null;
   const totalSpend = tagged.reduce((sum, ad) => sum + (ad.spend || 0), 0);
@@ -1245,7 +1256,7 @@ function AdTagSection({ section, ads, onOpenAd }) {
   }).sort((x, y) => y.totals.spend - x.totals.spend).map(({ title, groupAds, totals }) => ({
     title,
     thumbAd: groupAds[0] ?? null,
-    pills: adGroupPills(kpi, totals, groupAds.length),
+    pills: adGroupPills(kpi, totals, groupAds.length, currency),
     sharePct: totalSpend > 0 ? (totals.spend / totalSpend) * 100 : null,
     shareLabel: section.multi ? "of tagged spend" : undefined,
     shift: shiftOf(groupAds),

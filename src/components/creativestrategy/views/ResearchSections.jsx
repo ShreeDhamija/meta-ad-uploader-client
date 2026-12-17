@@ -15,6 +15,7 @@ import {
 } from "../icons";
 import { humanize } from "../JsonView";
 import { usePaperLook } from "../theme";
+import { formatMoney, useCurrency } from "../currency";
 import InstagramIcon from "@/assets/icons/signup/instagram.svg";
 import FacebookIcon from "@/assets/icons/signup/facebook.svg";
 import RedditIcon from "@/assets/icons/signup/reddit.svg";
@@ -35,7 +36,12 @@ const words = (value) => {
   const raw = String(value ?? "").replace(/[_-]+/g, " ").trim();
   return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "";
 };
-const money = (value) => (typeof value === "number" && Number.isFinite(value) ? `$${Math.round(value).toLocaleString()}` : text(value));
+const money = (value, currency) => (typeof value === "number" && Number.isFinite(value) ? formatMoney(value, currency) : text(value));
+/** An amount of the account's own ad spend, in the account's currency. */
+function Money({ value }) {
+  return money(value, useCurrency());
+}
+Money.propTypes = { value: PropTypes.any };
 const percent = (value) => (typeof value === "number" && Number.isFinite(value) ? `${Math.round(value)}%` : text(value));
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -1272,7 +1278,7 @@ function crossMapBlocks(data) {
               tags={<>
                 {match.confidence && <Tag tone={match.confidence === "high" ? "good" : match.confidence === "low" ? "warn" : "neutral"}>{words(match.confidence)} confidence</Tag>}
                 {match.ad_count != null && <Tag>{plural(match.ad_count, "ad")}</Tag>}
-                {match.total_spend != null && <Tag tone="brand">{money(match.total_spend)}</Tag>}
+                {match.total_spend != null && <Tag tone="brand"><Money value={match.total_spend} /></Tag>}
               </>}
             >
               <Para value={match.overlap_summary} />

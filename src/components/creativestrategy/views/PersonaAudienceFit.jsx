@@ -3,6 +3,7 @@
 // age and gender the persona describes. Data: GET /research/audience-fit.
 import PropTypes from "prop-types";
 import { usePaperLook } from "../theme";
+import { formatMoney, useCurrency } from "../currency";
 
 const STATUS = {
   never_tested: { label: "Never tested", tag: "is-hot", tone: "bg-[#fde8df] text-[#8a2c0a]", title: "No ad on record is mapped to this persona" },
@@ -12,7 +13,7 @@ const STATUS = {
 };
 
 const personaKey = (name) => String(name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
+const money = (n, currency) => formatMoney(n, currency);
 const pct = (n) => `${Math.round((n || 0) * 100)}%`;
 const GENDER = { female: "Women", male: "Men", unknown: "Unknown" };
 
@@ -86,6 +87,7 @@ Bars.propTypes = { rows: PropTypes.array.isRequired, labelOf: PropTypes.func.isR
 
 export function AudienceFitBlock({ fit, persona }) {
   const paper = usePaperLook();
+  const currency = useCurrency();
   if (!fit) return null;
   if (!fit.mapped) {
     if (paper) {
@@ -116,9 +118,9 @@ export function AudienceFitBlock({ fit, persona }) {
           <div>
             <h5 className="csp-rs-fit__label">Share of ad spend</h5>
             <p className="csp-rs-fit__value">{pct(row.spendShare)}</p>
-            <p className="csp-muted">{row.ads} ad{row.ads === 1 ? "" : "s"} · {money(row.spend)} of {money(fit.totalSpend)}</p>
+            <p className="csp-muted">{row.ads} ad{row.ads === 1 ? "" : "s"} · {money(row.spend, currency)} of {money(fit.totalSpend, currency)}</p>
             <p className="csp-rs-fit__status"><span title={status.title} className={`csp-tag ${status.tag}`}>{status.label}</span></p>
-            <p className="csp-hint">A real test is at least {money(fit.floor)} of spend. History starts from when the Insights audit began saving the persona on each ad.</p>
+            <p className="csp-hint">A real test is at least {money(fit.floor, currency)} of spend. History starts from when the Insights audit began saving the persona on each ad.</p>
           </div>
           <div>
             <h5 className="csp-rs-fit__label">Who Meta shows these ads to</h5>
@@ -149,12 +151,12 @@ export function AudienceFitBlock({ fit, persona }) {
           <h5 className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Share of ad spend</h5>
           <p className="text-2xl font-semibold text-neutral-900">{pct(row.spendShare)}</p>
           <p className="text-xs text-neutral-600">
-            {row.ads} ad{row.ads === 1 ? "" : "s"} · {money(row.spend)} of {money(fit.totalSpend)}
+            {row.ads} ad{row.ads === 1 ? "" : "s"} · {money(row.spend, currency)} of {money(fit.totalSpend, currency)}
           </p>
           <p className="mt-2">
             <span title={status.title} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.tone}`}>{status.label}</span>
           </p>
-          <p className="mt-2 text-[11px] text-neutral-500">A real test is at least {money(fit.floor)} of spend. History starts from when the Insights audit began saving the persona on each ad.</p>
+          <p className="mt-2 text-[11px] text-neutral-500">A real test is at least {money(fit.floor, currency)} of spend. History starts from when the Insights audit began saving the persona on each ad.</p>
         </div>
         <div>
           <h5 className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Who Meta shows these ads to</h5>

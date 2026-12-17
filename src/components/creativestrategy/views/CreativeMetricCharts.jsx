@@ -5,17 +5,19 @@
 // it hands the group to onSelectGroup (the map opens its ads in a side panel).
 // Grouping and the rate maths: buildMetricGroups in ../strategy-map.js.
 // Styles: "Overview metric charts" in creative-strategy.css and paper/overview.css.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 // Renamed: recharts has its own Tooltip (the hover card over the bars).
 import { Tooltip as UiTooltip, TooltipContent as UiTooltipContent, TooltipProvider, TooltipTrigger as UiTooltipTrigger } from "@/components/ui/tooltip";
-import { KPI_LABEL, formatKpi, useKpi } from "../kpi";
+import { KPI_LABEL, formatKpi, kpiOfItem, useKpi } from "../kpi";
 import { usePaperLook } from "../theme";
-import { Info } from "../icons";
+import { formatMoney, useCurrency } from "../currency";
+import { ChevronLeft, ChevronRight, Info, Loader2, Play, Zap } from "../icons";
+import { AdThumbImg } from "../meta-media";
 import { PaperSection } from "../paper/parts";
-import { CHART_AXES, DEFAULT_CHART_AXIS, buildMetricGroups, cpaDelta, money } from "../strategy-map";
+import { CHART_AXES, DEFAULT_CHART_AXIS, buildMetricGroups, cpaDelta, mapCurrency, money } from "../strategy-map";
 
 // Two validated series colors (the Overview winners chart's first two slots:
 // light-surface CVD ΔE 24.7, normal-vision ΔE 33.6).
@@ -122,24 +124,25 @@ GroupTick.propTypes = {
 };
 
 /** The hover card: everything known about one group, this chart's own rows first. */
-function GroupTooltip({ active, payload, focus, kpi, average, rules, clickable }) {
+function GroupTooltip({ active, payload, focus, kpi, average, rules, clickable, currency }) {
   if (!active || !payload?.length) return null;
   const g = payload[0].payload.group;
   const r = g.recent;
   const metric = g.stats.metric;
   const delta = cpaDelta(metric, rules.baseline);
-  const thin = g.verdict === "thin";
+  // Too little spend for the metric to mean much (the map's spend floor), whatever the verdict.
+  const thin = g.stats.spend < rules.floor;
   const rows = {
-    spend: ["Spend (6 mo)", `${money(g.stats.spend)} · ${pct(g.spendShare, 0)} of total`],
+    spend: ["Spend (6 mo)", `${money(g.stats.spend, currency)} · ${pct(g.spendShare, 0)} of total`],
     result: kpi === "roas"
-      ? ["Revenue (6 mo)", `${money(g.stats.value)} · ${pct(g.resultShare, 0)} of total`]
+      ? ["Revenue (6 mo)", `${money(g.stats.value, currency)} · ${pct(g.resultShare, 0)} of total`]
       : ["Conversions (6 mo)", `${g.stats.conversions} · ${pct(g.resultShare, 0)} of total`],
-    kpi: [KPI_LABEL[kpi], metric != null ? `${formatKpi(kpi, metric)}${delta ? ` · ${delta}` : ""}${thin ? " · barely tested" : ""}` : kpi === "roas" ? "no revenue" : "no conversions"],
+    kpi: [KPI_LABEL[kpi], metric != null ? `${formatKpi(kpi, metric, currency)}${delta ? ` · ${delta}` : ""}${thin ? " · too little spend to call" : ""}` : kpi === "roas" ? "no revenue" : "no conversions"],
     hook: ["Hook rate", r.hookRate != null ? `${pct(r.hookRate)} (avg ${pct(average.hookRate)})` : r.videoCount ? "too few impressions" : "no video ads"],
     hold: ["Hold rate", r.holdRate != null ? `${pct(r.holdRate)} (avg ${pct(average.holdRate)})` : "—"],
     ctr: ["Link CTR", r.ctr != null ? `${pct(r.ctr, 2)} (avg ${pct(average.ctr, 2)})` : "too few impressions"],
     cvr: ["Conv. rate", r.cvr != null ? `${pct(r.cvr)} (avg ${pct(average.cvr)})` : "too few clicks"],
-    cpm: ["CPM", r.cpm != null ? `$${r.cpm.toFixed(2)} (avg ${average.cpm != null ? `$${average.cpm.toFixed(2)}` : "—"})` : "—"],
+    cpm: ["CPM", r.cpm != null ? `${formatMoney(r.cpm, currency, { decimals: 2 })} (avg ${average.cpm != null ? formatMoney(average.cpm, currency, { decimals: 2 }) : "—"})` : "—"],
   };
   const six = ["spend", "result", "kpi"];
   const thirty = ["hook", "hold", "ctr", "cvr", "cpm"];
@@ -163,7 +166,7 @@ function GroupTooltip({ active, payload, focus, kpi, average, rules, clickable }
     </div>
   );
 }
-GroupTooltip.propTypes = { clickable: PropTypes.bool, active: PropTypes.bool, payload: PropTypes.array, focus: PropTypes.array.isRequired, kpi: PropTypes.string.isRequired, average: PropTypes.object.isRequired, rules: PropTypes.object.isRequired };
+GroupTooltip.propTypes = { currency: PropTypes.string, clickable: PropTypes.bool, active: PropTypes.bool, payload: PropTypes.array, focus: PropTypes.array.isRequired, kpi: PropTypes.string.isRequired, average: PropTypes.object.isRequired, rules: PropTypes.object.isRequired };
 
 /** One chart card: a title, what it shows, a legend for two series, and the plot. */
 function ChartCard({ title, hint, series, empty, children }) {
@@ -214,7 +217,7 @@ function bestOf(map, { axis, videoOnly, skip }, month, kpi) {
   const { groups, rules } = buildMetricGroups(source, { axis, month, kpi });
   let best = null;
   for (const g of groups) {
-    if (g.isRest || g.verdict === "thin" || (skip && skip.test(g.label))) continue;
+    if (g.isRest || g.stats.spend < rules.floor || (skip && skip.test(g.label))) continue;
     const eff = efficiency(g.stats, rules);
     if (eff == null) continue;
     const score = eff * Math.sqrt(Math.max(g.spendShare, 0.01));
@@ -237,12 +240,19 @@ function Pick({ pick, tone }) {
 }
 Pick.propTypes = { pick: PropTypes.object.isRequired, tone: PropTypes.number.isRequired };
 
-function WinningSummary({ map, month, kpi }) {
-  const picks = useMemo(() => Object.fromEntries(SUMMARY_TRAITS.map((t) => [t.axis, { pick: bestOf(map, t, month, kpi), tone: t.tone }])), [map, month, kpi]);
+/** The best group for each trait the summary names: { angle: { pick, tone }, … }. */
+function useWinningPicks(map, month, kpi) {
+  return useMemo(() => Object.fromEntries(SUMMARY_TRAITS.map((t) => [t.axis, { pick: bestOf(map, t, month, kpi), tone: t.tone }])), [map, month, kpi]);
+}
+
+function WinningSummary({ map, month, kpi, picks: given = null }) {
+  const currency = mapCurrency(map, useCurrency());
+  const own = useWinningPicks(map, month, kpi);
+  const picks = given || own;
   const { angle, format, hook, visual, emotion } = picks;
   if (![angle, format, hook, visual, emotion].some((p) => p.pick)) return null;
   const result = kpi === "roas" ? "revenue" : "conversions";
-  const numbers = (p) => `${money(p.stats.spend)} spent, ${KPI_LABEL[kpi]} ${formatKpi(kpi, p.stats.metric)}, ${versusAverage(p, kpi)}`;
+  const numbers = (p) => `${money(p.stats.spend, currency)} spent, ${KPI_LABEL[kpi]} ${formatKpi(kpi, p.stats.metric, currency)}, ${versusAverage(p, kpi)}`;
   const share = (p) => `${Math.round(p.spendShare * 100)}% of spend brought ${Math.round(p.resultShare * 100)}% of ${result}`;
   const leads = (p) => (p.eff >= 1 ? "" : " (nothing beats the average yet, so this is the closest)");
   const el = (key) => <Pick pick={picks[key].pick} tone={picks[key].tone} />;
@@ -267,10 +277,103 @@ function WinningSummary({ map, month, kpi }) {
     </div>
   );
 }
-WinningSummary.propTypes = { map: PropTypes.object.isRequired, month: PropTypes.string, kpi: PropTypes.string.isRequired };
+WinningSummary.propTypes = { map: PropTypes.object.isRequired, month: PropTypes.string, kpi: PropTypes.string.isRequired, picks: PropTypes.object };
+
+const SOURCE_ADS = 10;
+/**
+ * The ads the summary was drawn from: every ad inside a winning group, the
+ * ones carrying the most winning traits first, then the biggest spenders.
+ * → [{ creative, traits: [{ axis, tone, label }] }]
+ */
+function sourceAds(picks) {
+  const byAd = new Map();
+  for (const { axis, tone } of SUMMARY_TRAITS) {
+    const pick = picks[axis]?.pick;
+    for (const creative of pick?.creatives || []) {
+      if (!creative.adId) continue;
+      const entry = byAd.get(creative.adId) || { creative, traits: [] };
+      entry.traits.push({ axis, tone, label: pick.label });
+      byAd.set(creative.adId, entry);
+    }
+  }
+  return [...byAd.values()]
+    .sort((a, b) => b.traits.length - a.traits.length || (b.creative.spend || 0) - (a.creative.spend || 0))
+    .slice(0, SOURCE_ADS);
+}
+
+/**
+ * Summary tab: the same "what is working" text as Trends, larger and on a
+ * white card, with the ads it was drawn from in a row beside it. An ad opens
+ * its full analysis (`onOpenAd`); `media` is the map's signed thumbnails.
+ */
+export function WinningOverview({ map, media = {}, onOpenAd = null, openingAd = null, actions = null }) {
+  const kpi = useKpi();
+  const currency = mapCurrency(map, useCurrency());
+  const picks = useWinningPicks(map, null, kpi);
+  const ads = useMemo(() => sourceAds(picks), [picks]);
+  const track = useRef(null);
+  if (!Object.values(picks).some((p) => p.pick)) return null;
+  // One tile and its gap at a time.
+  const step = (dir) => { const el = track.current; if (el) el.scrollBy({ left: dir * ((el.firstElementChild?.offsetWidth || 180) + 12), behavior: "smooth" }); };
+
+  return (
+    <section className="csp-card csp-sm-wins" aria-label="What is working best">
+      <div className="csp-sm-wins__copy">
+        <header className="csp-sm-wins__head">
+          <h2>What&apos;s working right now</h2>
+          {actions}
+        </header>
+        <WinningSummary map={map} month={null} kpi={kpi} picks={picks} />
+      </div>
+      {ads.length > 0 && (
+        <div className="csp-sm-wins__ads">
+          <header className="csp-sm-wins__head">
+            <p>The ads behind this <span>{ads.length}</span></p>
+            {ads.length > 2 && (
+              <div className="csp-sm-wins__nav">
+                <button type="button" onClick={() => step(-1)} aria-label="Previous ads"><ChevronLeft /></button>
+                <button type="button" onClick={() => step(1)} aria-label="Next ads"><ChevronRight /></button>
+              </div>
+            )}
+          </header>
+          <div className="csp-sm-wins__track" ref={track}>
+            {ads.map(({ creative, traits }) => {
+              const name = creative.batch ? [creative.batch.concept, creative.batch.variants?.find((v) => v.isSelf)?.label].filter(Boolean).join(" · ") : creative.adName;
+              const metric = kpiOfItem(kpi, creative);
+              const opening = openingAd === creative.adId;
+              return (
+                <button key={creative.adId} type="button" className="csp-sm-win-ad" onClick={() => onOpenAd?.(creative.adId)} disabled={!onOpenAd || Boolean(openingAd)} title={`${creative.adName || name || "Ad"} · open its analysis`}>
+                  <span className="csp-sm-win-ad__media">
+                    <AdThumbImg
+                      ad={{ adId: creative.adId, imageUrl: (creative.storagePath && media[creative.storagePath]) || creative.thumbnailUrl || null }}
+                      loading="lazy" fallback={<Zap className="h-5 w-5" />}
+                    />
+                    {opening
+                      ? <span className="csp-sm-win-ad__play"><Loader2 className="animate-spin" /></span>
+                      : isVideoAd(creative) && <span className="csp-sm-win-ad__play"><Play /></span>}
+                  </span>
+                  <span className="csp-sm-win-ad__name">{name || "Unnamed ad"}</span>
+                  <span className="csp-sm-win-ad__facts">
+                    {money(creative.spend, currency)} spent{metric != null && ` · ${KPI_LABEL[kpi]} ${formatKpi(kpi, metric, currency)}`}
+                  </span>
+                  <span className="csp-sm-win-ad__traits">
+                    {traits.map((trait) => <span key={trait.axis} className={`csp-ov-hl is-${trait.tone}`}>{trait.label}</span>)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+WinningOverview.propTypes = { map: PropTypes.object.isRequired, media: PropTypes.object, onOpenAd: PropTypes.func, openingAd: PropTypes.string, actions: PropTypes.node };
 
 export default function CreativeMetricCharts({ map, month = null, onSelectGroup = null }) {
   const kpi = useKpi();
+  // Amounts are in the map's currency when the service sends one, else the selected account's.
+  const currency = mapCurrency(map, useCurrency());
   const paper = usePaperLook();
   const [axis, setAxis] = useState(DEFAULT_CHART_AXIS);
   // The panel a click opens covers the chart without a mouseleave reaching it,
@@ -290,7 +393,7 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
     cvr: g.recent.cvr != null ? g.recent.cvr * 100 : null,
   })), [groups]);
 
-  const tooltip = (focus) => <Tooltip active={tipHidden ? false : undefined} content={<GroupTooltip focus={focus} kpi={kpi} average={average} rules={rules} clickable={Boolean(onSelectGroup)} />} cursor={{ fill: "rgba(120, 113, 108, 0.08)" }} wrapperStyle={{ zIndex: 5 }} />;
+  const tooltip = (focus) => <Tooltip active={tipHidden ? false : undefined} content={<GroupTooltip focus={focus} kpi={kpi} average={average} rules={rules} clickable={Boolean(onSelectGroup)} currency={currency} />} cursor={{ fill: "rgba(120, 113, 108, 0.08)" }} wrapperStyle={{ zIndex: 5 }} />;
   const axes = (unit) => (
     <>
       <CartesianGrid vertical={false} stroke={GRID} />
@@ -335,17 +438,17 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
 
       <ChartCard
         title={`${KPI_LABEL[kpi]} by ${dim.label.toLowerCase()} (6mo)`}
-        hint={<>{kpi === "roas" ? "Higher is better" : "Lower is better"}; the dashed line is the account average{rules.baseline ? ` (${formatKpi(kpi, rules.baseline)})` : ""}. Faded bars had under {money(rules.floor)} of spend, too little to call.</>}
+        hint={<>{kpi === "roas" ? "Higher is better" : "Lower is better"}; the dashed line is the account average{rules.baseline ? ` (${formatKpi(kpi, rules.baseline, currency)})` : ""}. Faded bars had under {money(rules.floor, currency)} of spend, too little to call.</>}
         series={[{ label: KPI_LABEL[kpi], color: BLUE }]}
         empty={anyMetric ? null : kpi === "roas" ? "No revenue tracked on these ads yet." : "No conversions tracked on these ads yet."}
       >
         <ResponsiveContainer width="100%" height={height}>
           <BarChart {...chartProps}>
-            {axes((v) => formatKpi(kpi, v))}
+            {axes((v) => formatKpi(kpi, v, currency))}
             {tooltip(["kpi"])}
             {rules.baseline && <ReferenceLine y={rules.baseline} stroke="#78716c" strokeDasharray="4 4" ifOverflow="extendDomain" />}
             <Bar dataKey="metric" name={KPI_LABEL[kpi]} fill={BLUE} {...barProps}>
-              {data.map((d) => <Cell key={d.key} fillOpacity={d.group.verdict === "thin" ? 0.35 : 1} />)}
+              {data.map((d) => <Cell key={d.key} fillOpacity={d.group.stats.spend < rules.floor ? 0.35 : 1} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>

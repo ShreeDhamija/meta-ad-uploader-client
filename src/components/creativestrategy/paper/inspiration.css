@@ -45,10 +45,27 @@
   letter-spacing: -0.02em;
 }
 
+/* One row, scrolled sideways. The scroll area is widened to the window's edge
+   by CompetitorRow; the room under the cards is for its scrollbar. */
+.csp-is-brands-scroll {
+  margin-left: -3px;
+}
+
 .csp-is-brands {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  display: flex;
+  width: max-content;
   gap: 10px;
+  padding: 3px 0 14px 3px;
+}
+
+.csp-is-brands > * {
+  width: 264px;
+  flex: 0 0 264px;
+}
+
+.csp-is-brands > .csp-is-add {
+  width: 200px;
+  flex-basis: 200px;
 }
 
 .csp-is-brand {
@@ -1751,4 +1768,22 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
 
 .csp-is-add:hover:not(:disabled) {
   border-color: rgba(var(--csp-ink-rgb, 38, 33, 28), 0.5);
+}
+
+/* Brand insights: the orange band of the Library's column headings, on a button. */
+.csp-btn.csp-is-insights {
+  --csp-bc: transparent;
+  color: var(--csp-band-ink);
+  background: var(--csp-band-bg);
+  box-shadow: var(--csp-band-sh);
+  font-weight: 700;
+}
+
+.csp-btn.csp-is-insights:hover:not(:disabled) {
+  background: var(--csp-band-bg);
+  filter: brightness(1.04);
+}
+
+.csp-btn.csp-is-insights:active:not(:disabled) {
+  transform: translateY(1px);
 }

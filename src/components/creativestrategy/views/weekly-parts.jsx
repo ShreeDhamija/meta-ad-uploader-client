@@ -2,9 +2,10 @@
 // paper board (paper/WeeklyBoard): labels, filters, the ad a concept builds on,
 // its generated statics and its brief.
 import PropTypes from "prop-types";
-import { ChevronRight, ExternalLink, Loader2, RotateCcw, Star, X, Zap } from "../icons";
+import { ChevronRight, ExternalLink, Loader2, Play, RotateCcw, Star, X, Zap } from "../icons";
 import { StarSolid } from "@mynaui/icons-react";
 import { kpiPill, useKpi } from "../kpi";
+import { formatMoney, useCurrency } from "../currency";
 import { AdThumbImg } from "../meta-media";
 import { adsManagerAdUrl } from "./AdDetailDrawer";
 
@@ -126,7 +127,7 @@ export function groupByWeek(items, timeZone = WEEK_TIME_ZONE, now = new Date()) 
     .sort(([a], [b]) => (a === b ? 0 : !a ? 1 : !b ? -1 : b.localeCompare(a)))
     .map(([key, list]) => ({ key: key || "earlier", items: list, ...weekLabel(key, thisWeek) }));
 }
-const anchorMoney = (n) => `$${Math.round(Number(n) || 0).toLocaleString()}`;
+const anchorMoney = (n, currency) => formatMoney(n, currency);
 
 /**
  * The ad an anchored concept builds on, by its real Meta ad name. Opens that
@@ -136,14 +137,15 @@ const anchorMoney = (n) => `$${Math.round(Number(n) || 0).toLocaleString()}`;
 export function AnchorAdRow({ idea, onOpen = null, opening = false, disabled = false, adAccountId = null }) {
   // The account's main metric: ROAS for a ROAS account, else CPA.
   const kpi = useKpi();
+  const currency = useCurrency();
   if (!idea.anchorAdId) return null;
   const ad = idea.anchorAd;
   const name = ad?.adName || idea.anchorAdName || "Unnamed ad";
   const label = ANCHOR_LABELS[idea.tier] || "Built on";
   const managerUrl = adsManagerAdUrl(adAccountId, idea.anchorAdId);
   const stats = ad ? [
-    Number(ad.spend) > 0 && `${anchorMoney(ad.spend)} spend`,
-    kpiPill(kpi, ad),
+    Number(ad.spend) > 0 && `${anchorMoney(ad.spend, currency)} spend`,
+    kpiPill(kpi, ad, currency),
   ].filter(Boolean) : [];
   const thumb = <AdThumbImg ad={ad} className="cs-weekly-anchor__thumb" fallback={<span className="cs-weekly-anchor__thumb is-empty"><Zap className="h-4 w-4" /></span>} />;
   const text = <span className="min-w-0 flex-1">
@@ -164,6 +166,53 @@ export function AnchorAdRow({ idea, onOpen = null, opening = false, disabled = f
     {managerUrl && <a href={managerUrl} target="_blank" rel="noopener noreferrer" className="cs-weekly-anchor__external" title="Open in Ads Manager">
       <ExternalLink className="h-4 w-4" />
     </a>}
+  </div>;
+}
+
+/**
+ * The ad an anchored concept builds on, shown large at the top of the card:
+ * its creative on the left, then its name and results with the concept's own
+ * text (`children`) beside it. The creative opens the ad's full analysis.
+ */
+export function AnchorAdLead({ idea, onOpen = null, opening = false, disabled = false, adAccountId = null, children = null }) {
+  const kpi = useKpi();
+  const currency = useCurrency();
+  const ad = idea.anchorAd;
+  const name = ad?.adName || idea.anchorAdName || "Unnamed ad";
+  const label = ANCHOR_LABELS[idea.tier] || "Built on";
+  const managerUrl = adsManagerAdUrl(adAccountId, idea.anchorAdId);
+  const isVideo = String(ad?.mediaType || "").toLowerCase() === "video";
+  const stats = ad ? [
+    Number(ad.spend) > 0 && `${anchorMoney(ad.spend, currency)} spend`,
+    kpiPill(kpi, ad, currency),
+  ].filter(Boolean) : [];
+  const empty = <span className="cs-anchor-lead__empty"><Zap className="h-5 w-5" /></span>;
+  const picture = <>
+    <AdThumbImg ad={ad} fallback={empty} />
+    {isVideo && <span className="cs-anchor-lead__play" aria-hidden="true"><Play className="h-4 w-4 fill-white" /></span>}
+  </>;
+  const canOpen = Boolean(ad && onOpen);
+
+  return <div className="cs-anchor-lead">
+    {canOpen
+      ? <button type="button" className="cs-anchor-lead__media is-link" onClick={() => onOpen(idea.anchorAdId, idea.id)} disabled={opening || disabled} title="Open this ad's analysis" aria-label={`Open the analysis of ${name}`}>
+        {picture}
+        <span className="cs-anchor-lead__open">{opening ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ChevronRight className="h-3.5 w-3.5" />}View analysis</span>
+      </button>
+      : <span className="cs-anchor-lead__media">{ad ? picture : empty}</span>}
+    <div className="cs-anchor-lead__text">
+      <div className="cs-anchor-lead__ad">
+        <span className="cs-anchor-lead__label">{label}</span>
+        <span className="cs-anchor-lead__name" title={name}>
+          {name}
+          {managerUrl && <a href={managerUrl} target="_blank" rel="noopener noreferrer" title="Open in Ads Manager" aria-label="Open in Ads Manager"><ExternalLink className="h-3.5 w-3.5" /></a>}
+        </span>
+        {ad
+          ? stats.length > 0 && <span className="cs-anchor-lead__stats">{stats.map((stat) => <span key={stat}>{stat}</span>)}</span>
+          : <span className="cs-anchor-lead__stats"><span>No longer in Insights</span></span>}
+      </div>
+      {children}
+    </div>
   </div>;
 }
 
@@ -265,6 +314,7 @@ export function formatTier(value) {
 }
 
 AnchorAdRow.propTypes = { idea: PropTypes.object.isRequired, onOpen: PropTypes.func, opening: PropTypes.bool, disabled: PropTypes.bool, adAccountId: PropTypes.string };
+AnchorAdLead.propTypes = { ...AnchorAdRow.propTypes, children: PropTypes.node };
 ConceptStatics.propTypes = { statics: PropTypes.array.isRequired, generating: PropTypes.bool.isRequired };
 Brief.propTypes = { brief: PropTypes.object.isRequired };
 BriefSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };

@@ -168,8 +168,8 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           <div className="csp-is-panel__actions">
             <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="csp-btn is-quiet">Ad Library <ExternalLink /></a>
             {onOpenAd && !noAds && (
-              <button type="button" className="csp-btn is-outline" onClick={() => setReportOpen(true)} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
-                <FileText />Brand report
+              <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={() => setReportOpen(true)} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+                <FileText />Brand insights
               </button>
             )}
             {!noAds && !own && (
@@ -238,7 +238,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="cs-weekly-static-button">Ad Library <ExternalLink className="h-4 w-4" /></a>
           {onOpenAd && !noAds && (
             <button type="button" className="cs-weekly-static-button" onClick={() => setReportOpen(true)} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
-              <FileText className="h-4 w-4" />Brand report
+              <FileText className="h-4 w-4" />Brand insights
             </button>
           )}
           {!noAds && !own && (

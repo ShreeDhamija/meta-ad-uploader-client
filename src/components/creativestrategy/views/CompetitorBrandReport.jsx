@@ -131,7 +131,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
             <div className="cs-rep-head">
               <BrandLogo url={brand.logoUrl} name={brand.name} size={44} />
               <div className="min-w-0">
-                <p className={paper ? "csp-eyebrow" : "cs-sm-detail__eyebrow"}>Brand report</p>
+                <p className={paper ? "csp-eyebrow" : "cs-sm-detail__eyebrow"}>Brand insights</p>
                 <DialogPrimitive.Title className={paper ? undefined : "cs-ad-drawer__title"}>
                   <span className="cs-rep-head__name">{brand.name}{brand.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" />}</span>
                 </DialogPrimitive.Title>
@@ -168,10 +168,6 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                     </section>
                   )}
 
-                  <AdRow title="Top 5 running ads" note="The strongest of the ads running now, not of all time: rank by impressions, days running and variants." ads={report.topAds} onOpen={onOpenAd} paper={paper} />
-                  <AdRow title="5 longest-running ads" note="Still live. Brands rarely keep paying for ads that do not work." ads={report.longestRunning} onOpen={onOpenAd} paper={paper} />
-                  <AdRow title="10 newest ads" note="What the brand is testing now." ads={report.newest} onOpen={onOpenAd} paper={paper} />
-
                   <section className="cs-rep-section">
                     <header>
                       <h3>What the analyzed ads show</h3>
@@ -195,6 +191,10 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                       </>
                     )}
                   </section>
+
+                  <AdRow title="Top 5 running ads" note="The strongest of the ads running now, not of all time: rank by impressions, days running and variants." ads={report.topAds} onOpen={onOpenAd} paper={paper} />
+                  <AdRow title="5 longest-running ads" note="Still live. Brands rarely keep paying for ads that do not work." ads={report.longestRunning} onOpen={onOpenAd} paper={paper} />
+                  <AdRow title="10 newest ads" note="What the brand is testing now." ads={report.newest} onOpen={onOpenAd} paper={paper} />
 
                   <p className={paper ? "csp-muted" : "cs-comp-note"}>Ad Library data has no spend or results, so &ldquo;top&rdquo; means long-running, high-ranked or much-duplicated.</p>
                 </div>

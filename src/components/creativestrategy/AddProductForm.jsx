@@ -36,8 +36,8 @@ const TYPES = [
 const EMPTY_FORM = { name: "", url: "", productType: "physical" };
 // A product type that already says what kind of brand this is fills the brand
 // type in, so it needn't be chosen. It stays editable: an app can be "Apps and
-// games", and a service can be "Regulated health and finance".
-const IMPLIED_BRAND_TYPE = { saas: "saas_b2b", service: "local_services", info: "local_services" };
+// games", and a service can be "Telehealth and regulated health".
+const IMPLIED_BRAND_TYPE = { saas: "saas_b2b", service: "local_services", info: "education" };
 
 // Shared by the two places that show this form (Products and the onboarding).
 /** Title and description for each screen. */

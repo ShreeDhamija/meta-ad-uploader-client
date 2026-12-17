@@ -25,6 +25,7 @@ import { useJobRunner, useJobs } from "../JobsContext";
 import { toast } from "@/components/ui/toast";
 import RunBy from "../run-by";
 import { kpiPill, useKpi } from "../kpi";
+import { formatMoney, useCurrency } from "../currency";
 import { FactWarningChip, FactWarnings } from "../FactWarnings";
 import { DiffusionLoader } from "../loaders";
 import "../paper/generate.css";
@@ -1644,16 +1645,17 @@ ReferenceLine.propTypes = { reference: PropTypes.object };
 /** The reference ad block in the full brief popup. */
 function ReferenceBlock({ reference }) {
   const kpi = useKpi();
+  const currency = useCurrency();
   const paper = usePaperLook();
   if (!reference) return null;
-  const money = (value) => `$${Math.round(value).toLocaleString()}`;
+  const money = formatMoney;
   // A tracked brand's ad from Inspiration: an "upload" row that points back to the Ad Library.
   const fromAdLibrary = reference.source === "ad_library";
   const stats = fromAdLibrary
     ? `${reference.brandName ? `${reference.brandName}'s ad` : "A tracked brand's ad"} from the Ad Library, remade for this brand.`
     : reference.kind === "upload"
       ? (reference.imageUrl ? "Uploaded ad, remade for this brand." : "Uploaded video, remade for this brand. The video isn't stored, so there's no link to it.")
-      : [reference.spend != null && `${money(reference.spend)} spend`, kpiPill(kpi, reference), "this brief is a new version of it"].filter(Boolean).join(" · ");
+      : [reference.spend != null && `${money(reference.spend, currency)} spend`, kpiPill(kpi, reference, currency), "this brief is a new version of it"].filter(Boolean).join(" · ");
   const link = fromAdLibrary && reference.adLibraryUrl ? reference.adLibraryUrl : reference.imageUrl;
   return (
     <ResultSection title="Reference ad">

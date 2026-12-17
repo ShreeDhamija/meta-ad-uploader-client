@@ -2070,8 +2070,9 @@ div.csp-pv-tile {
   border-color: rgba(var(--csp-ink-rgb, 38, 33, 28), 0.5);
 }
 
-/* ── Popup fields (Add product, account setup): a little rounder, with the soft shadow of the account selector at the top of the page. ── */
+/* ── Popup fields (Add product, account setup): a little rounder, with the same shadow as the account selector at the top of the page. ── */
 .csp-pr-dialog :is(.csp-input, .csp-textarea, .csp-select) {
   border-radius: 16px;
-  box-shadow: 0 2px 5px rgba(var(--csp-shadow-rgb), 0.1) !important;
+  /* The selector's drop shadow (--csp-card-sh) without its 1px ring: these fields already have a border. */
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.07) !important;
 }

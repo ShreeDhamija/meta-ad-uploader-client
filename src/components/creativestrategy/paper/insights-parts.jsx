@@ -7,22 +7,24 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "../icons";
 import { cn } from "@/lib/utils";
 import PromoPill from "../PromoPill";
 import { kpiPill, useKpi } from "../kpi";
+import { formatMoney, useCurrency } from "../currency";
 import { CreativeThumbnail } from "../views/AdDetailDrawer";
 import { PaperFacts, PaperMediaTag, PaperSection } from "./parts";
 
-const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
+const money = (n, currency) => formatMoney(n, currency);
 // A row shows its share of spend as a figure on the right, so the same fact is left out of its line of facts.
 const isShareFact = (fact) => typeof fact === "string" && /^\d+(\.\d+)?% (of spend|spend|share)$/.test(fact);
 
 /** One ad, as a tile that opens its full analysis. */
 export function PaperAdTile({ ad, onOpen }) {
   const kpi = useKpi();
+  const currency = useCurrency();
   const content = (
     <>
       <CreativeThumbnail ad={ad} />
       <span className="csp-adtile__main">
         <span className="csp-adtile__name">{ad.adName || "Unnamed"}</span>
-        <PaperFacts items={[`${money(ad.spend)} spend`, kpiPill(kpi, ad), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% hook rate` : null]} />
+        <PaperFacts items={[`${money(ad.spend, currency)} spend`, kpiPill(kpi, ad, currency), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% hook rate` : null]} />
       </span>
       {ad.isPromo && <PromoPill offer={ad.offer} />}
       <PaperMediaTag mediaType={ad.mediaType} />
@@ -143,6 +145,7 @@ export const HOOKS_SHOWN = 8;
 /** Top hooks as numbered quotes; each opens the ad panel leading with its hook. */
 export function PaperHookList({ hooks, onOpenAd }) {
   const kpi = useKpi();
+  const currency = useCurrency();
   const [showAll, setShowAll] = useState(false);
   const listRef = useRef(null);
   const visible = showAll ? hooks : hooks.slice(0, HOOKS_SHOWN);
@@ -160,7 +163,7 @@ export function PaperHookList({ hooks, onOpenAd }) {
               <span className="csp-hook__index">{index + 1}</span>
               <span className="csp-hook__main">
                 <span className="csp-hook__quote">&ldquo;{hook.hookText}&rdquo;</span>
-                <PaperFacts items={[`${money(hook.spend)} spend`, kpiPill(kpi, hook), hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}% hook rate` : null]} />
+                <PaperFacts items={[`${money(hook.spend, currency)} spend`, kpiPill(kpi, hook, currency), hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}% hook rate` : null]} />
               </span>
               {hook.isNew && <span className="csp-tag csp-hook__new" title="Entered the top hooks this week">New this week</span>}
               <PaperMediaTag mediaType={hook.mediaType} />

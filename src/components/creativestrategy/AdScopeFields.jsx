@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Filter, Loader2, X } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePaperLook } from "./theme";
+import { currencySymbol, useCurrency } from "./currency";
 import "./paper/products.css";
 
 // Same field look as the Analytics onboarding inputs.
@@ -39,14 +40,14 @@ export function adScopeIsEmpty(scope) {
   return !payload.include.length && !payload.exclude.length && payload.minSpend == null;
 }
 
-/** Short summary for a button or caption. */
-export function describeAdScope(scope) {
+/** Short summary for a button or caption. `currency` is the account's (useCurrency()); "$" without it. */
+export function describeAdScope(scope, currency) {
   const { include, exclude, minSpend } = adScopePayload(scope);
   const quote = (list) => list.map((phrase) => `"${phrase}"`).join(" or ");
   return [
     include.length ? `named ${quote(include)}` : "",
     exclude.length ? `not ${quote(exclude)}` : "",
-    minSpend != null ? `$${minSpend.toLocaleString()}+ spend` : "",
+    minSpend != null ? `${currencySymbol(currency)}${minSpend.toLocaleString()}+ spend` : "",
   ].filter(Boolean).join(" · ");
 }
 
@@ -90,6 +91,8 @@ PhraseInput.propTypes = {
 export function AdScopeFields({ value, onChange, disabled = false }) {
   const set = (patch) => onChange({ ...value, ...patch });
   const paper = usePaperLook();
+  // The minimum is typed in the account's own currency.
+  const currency = useCurrency();
   return (
     <div className={paper ? "csp-pr-scope" : "space-y-4"}>
       <PhraseInput label="Only include ads whose name contains" hint="(any of these)" placeholder="e.g. FC2"
@@ -99,7 +102,7 @@ export function AdScopeFields({ value, onChange, disabled = false }) {
       <div className={paper ? "csp-field" : "space-y-1.5"}>
         <p className={paper ? "csp-label" : "text-sm font-medium text-gray-700"}>Minimum spend per ad <span className={paper ? "csp-pr-soft" : "text-xs font-normal text-gray-400"}>(30 days)</span></p>
         <div className={paper ? "csp-pr-affix has-prefix" : "relative w-40"}>
-          <span className={paper ? "csp-pr-affix__mark" : "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400"}>$</span>
+          <span className={paper ? "csp-pr-affix__mark" : "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400"}>{currencySymbol(currency)}</span>
           <input type="number" min="0" step="1" disabled={disabled} value={value.minSpend ?? ""} placeholder="No minimum"
             aria-label={paper ? "Minimum spend per ad" : undefined}
             onChange={(e) => set({ minSpend: e.target.value })} className={paper ? "csp-input" : `w-40 py-2.5 pl-7 pr-3 placeholder:text-gray-400 ${FIELD}`} />
@@ -117,7 +120,7 @@ export function AdScopeControl({ scope, busy = false, onSave, note }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const current = adScopeFromProduct(scope);
-  const summary = describeAdScope(current);
+  const summary = describeAdScope(current, useCurrency());
   const paper = usePaperLook();
   const save = async (next) => {
     setSaving(true); setError(null);

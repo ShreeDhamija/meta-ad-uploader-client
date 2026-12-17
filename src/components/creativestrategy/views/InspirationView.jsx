@@ -8,7 +8,7 @@
 // analyze inline and are never stored.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Flame, Heart, Loader2, Search, SlidersHorizontal, Star, Upload, X } from "../icons";
+import { Box, Flame, Heart, Loader2, SlidersHorizontal, Star, Upload, X } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -470,10 +470,6 @@ export default function InspirationView({ ctx }) {
                 </button>
               )}
               {dropdowns}
-              <div className={`csp-is-search ${allTimeOn ? "is-off" : ""}`}>
-                <Search />
-                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" disabled={allTimeOn} />
-              </div>
               <div className="csp-is-toolbar__end">
                 {swipe && (
                   <button type="button" className={`csp-btn is-quiet ${showModels ? "is-on" : ""}`} aria-expanded={showModels} onClick={() => setShowModels((v) => !v)}
@@ -572,10 +568,6 @@ export default function InspirationView({ ctx }) {
                 </button>
               )}
               {dropdowns}
-              <div className={`cs-comp-search ${allTimeOn ? "is-off" : ""}`}>
-                <span className="cs-comp-search__icon"><Search className="h-4 w-4" /></span>
-                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search copy, angle, transcript" aria-label="Search ads" disabled={allTimeOn} />
-              </div>
               <div className="cs-comp-toolbar__end flex items-center gap-1.5">
                 {sortSelect}
                 <SignalInfo />

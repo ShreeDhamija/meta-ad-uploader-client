@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { kpiPill, useKpi } from "../kpi";
+import { formatMoney, useCurrency } from "../currency";
 import { Check, Film, Loader2, Upload, X } from "../icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -18,7 +19,7 @@ import { usePaperLook } from "../theme";
 // The upload route takes base64 JSON up to 60 MB, so the file must stay under ~44 MB.
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
-const money = (value) => (value == null ? null : `$${Math.round(value).toLocaleString()}`);
+const money = (value, currency) => (value == null ? null : formatMoney(value, currency));
 
 function readFile(file) {
   return new Promise((resolve, reject) => {
@@ -32,6 +33,7 @@ function readFile(file) {
 /** The chosen reference in the sidebar, or the button that opens the picker. */
 export function ReferenceAdField({ value, onChange, productId, clientId, disabled = false, compact = false }) {
   const paper = usePaperLook();
+  const currency = useCurrency();
   const [open, setOpen] = useState(false);
   const help = "Without one, the brief is built from a new concept. With one, it’s built on that ad: your own ad gets a new version, an uploaded ad is remade for this brand.";
   // Paper options row: one pill, the explanation as its tooltip.
@@ -62,7 +64,7 @@ export function ReferenceAdField({ value, onChange, productId, clientId, disable
           {value.imageUrl ? <img src={value.imageUrl} alt="" /> : <span className={paper ? "csp-gn-ref__icon" : "cs-reference-chip__icon"}><Film className="h-4 w-4" /></span>}
           <span className={paper ? "csp-gn-ref__text" : "min-w-0 flex-1"}>
             <span className={paper ? "csp-gn-ref__name" : "block truncate text-[13px] font-medium text-stone-800"} title={value.name}>{value.name}</span>
-            <span className={paper ? "csp-gn-ref__sub" : "block text-[11px] text-stone-500"}>{value.kind === "upload" ? "Uploaded video, remade for this brand" : [money(value.spend) && `${money(value.spend)} spend`, "new version of this ad"].filter(Boolean).join(" · ")}</span>
+            <span className={paper ? "csp-gn-ref__sub" : "block text-[11px] text-stone-500"}>{value.kind === "upload" ? "Uploaded video, remade for this brand" : [money(value.spend, currency) && `${money(value.spend, currency)} spend`, "new version of this ad"].filter(Boolean).join(" · ")}</span>
           </span>
           <button type="button" onClick={() => setOpen(true)} disabled={disabled} className={paper ? "csp-btn is-quiet is-small" : "text-[12px] font-medium text-[#6c3403] underline-offset-2 hover:underline"}>Change</button>
           <button type="button" onClick={() => onChange(null)} disabled={disabled} aria-label="Remove reference" className={paper ? "csp-icon-btn" : "text-stone-400 hover:text-stone-700"}><X className="h-4 w-4" /></button>
@@ -167,11 +169,12 @@ function ReferenceAdDialog({ open, onClose, productId, clientId, selectedId, onS
 
 function ReferenceCard({ item, selected, onSelect }) {
   const kpi = useKpi();
+  const currency = useCurrency();
   const paper = usePaperLook();
   const lineClass = paper ? "csp-gn-refcard__line" : "text-[12px] text-stone-600";
   const labelClass = paper ? undefined : "font-semibold text-stone-700";
   const stats = item.kind === "ad"
-    ? [money(item.spend) && `${money(item.spend)} spend`, kpiPill(kpi, item), item.hookRate ? `${Math.round(item.hookRate)}% hook rate` : null].filter(Boolean)
+    ? [money(item.spend, currency) && `${money(item.spend, currency)} spend`, kpiPill(kpi, item, currency), item.hookRate ? `${Math.round(item.hookRate)}% hook rate` : null].filter(Boolean)
     : [item.createdAt ? `Uploaded ${new Date(item.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" })}` : "Uploaded"];
   return (
     <button type="button" onClick={onSelect} aria-pressed={paper ? Boolean(selected) : undefined} className={`${paper ? "csp-gn-refcard" : "cs-reference-card"} ${selected ? "is-selected" : ""}`}>

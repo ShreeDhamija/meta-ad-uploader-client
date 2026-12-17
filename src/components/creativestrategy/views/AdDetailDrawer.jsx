@@ -14,12 +14,13 @@ import { humanize } from "../JsonView";
 import { CsScrollArea } from "../ui";
 import { useJobs } from "../JobsContext";
 import { useKpi } from "../kpi";
+import { formatMoney, useCurrency } from "../currency";
 import { AdMediaPlayer, AdThumbImg } from "../meta-media";
 import { usePaperTheme } from "../theme";
 import { PaperMediaTag } from "../paper/parts";
 import "../paper/insights.css";
 
-const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
+const money = (n, currency) => formatMoney(n, currency);
 
 /** The ad in Meta Ads Manager (same link shape as the job queue's "View in Ads Manager"). */
 export function adsManagerAdUrl(adAccountId, adId) {
@@ -40,6 +41,7 @@ const isAnalyzedAd = (ad) => Boolean(ad?.primaryAngle && ad?.mediaDescription);
 export function HookDetails({ hook, variant = "inline", averages = null }) {
   // The account's main metric: a ROAS account gets a ROAS scorecard in place of CPA.
   const kpi = useKpi();
+  const currency = useCurrency();
   const formula = hook.hookFormula || {};
   const primaryCopy = hook.adsManagerCopy || {};
   const transcript = parseTranscript(hook.transcript, hook.firstSpokenSentence);
@@ -54,13 +56,13 @@ export function HookDetails({ hook, variant = "inline", averages = null }) {
   const stats = [
     hook.purchases > 0 && `${hook.purchases} conversions`,
     hook.ctr != null && `${Number(hook.ctr).toFixed(2)}% CTR`,
-    hook.cpm != null && `${money(hook.cpm)} CPM`,
+    hook.cpm != null && `${money(hook.cpm, currency)} CPM`,
     hook.hookRate > 0 && `${(hook.hookRate * 100).toFixed(1)}% hook rate`,
     hook.avgWatchTime > 0 && `${Number(hook.avgWatchTime).toFixed(1)}s avg watch`,
     hook.frequency > 0 && `${Number(hook.frequency).toFixed(1)}x frequency`,
     hook.funnelPosition && humanize(hook.funnelPosition),
   ].filter(Boolean);
-  const drawerStats = buildScorecards(hook, kpi, averages);
+  const drawerStats = buildScorecards(hook, kpi, averages, currency);
   const tagRow = (tags.length > 0 || hook.isPromo) && <div className="cs-intel-tag-row">{hook.isPromo && <PromoPill offer={hook.offer} />}{tags.map((tag, tagIndex) => <span key={tag} className={`cs-intel-attribute-pill is-tone-${tagIndex % 4}`}>{tag}</span>)}</div>;
   const scorecards = <dl className="cs-ad-drawer__stats">{drawerStats.map(([label, value, comparison]) => <div key={label}>
     <dt>{label}</dt>
@@ -170,18 +172,18 @@ HookDetails.propTypes = { hook: PropTypes.object.isRequired, variant: PropTypes.
  * "CPA 23.41 vs 30.12; …" comparison supplies the average (the same baseline
  * the grade used); account averages fill in for ungraded ads.
  */
-function buildScorecards(hook, kpi, averages) {
+function buildScorecards(hook, kpi, averages, currency) {
   const isVideo = String(hook.mediaType || "").toLowerCase() === "video";
   const graded = parseGradeComparisons(hook.gradeRationale);
   const averageFor = (key) => graded[key]?.average ?? averages?.[key] ?? null;
   return [
-    ["Spend", money(hook.spend)],
+    ["Spend", money(hook.spend, currency)],
     kpi === "roas"
       ? ["ROAS", hook.roas > 0 ? `${Number(hook.roas).toFixed(2)}x` : "—", compareToAverage("roas", hook.roas, averageFor("roas"))]
-      : ["CPA", hook.costPerPurchase ? money(hook.costPerPurchase) : "—", compareToAverage("cpa", hook.costPerPurchase, averageFor("cpa"))],
+      : ["CPA", hook.costPerPurchase ? money(hook.costPerPurchase, currency) : "—", compareToAverage("cpa", hook.costPerPurchase, averageFor("cpa"), currency)],
     ["Conversions", hook.purchases > 0 ? String(hook.purchases) : "—"],
     ["CTR", hook.ctr != null ? `${Number(hook.ctr).toFixed(2)}%` : "—", compareToAverage("ctr", hook.ctr, averageFor("ctr"))],
-    ["CPM", hook.cpm != null ? money(hook.cpm) : "—", compareToAverage("cpm", hook.cpm, averageFor("cpm"))],
+    ["CPM", hook.cpm != null ? money(hook.cpm, currency) : "—", compareToAverage("cpm", hook.cpm, averageFor("cpm"), currency)],
     ["Frequency", hook.frequency > 0 ? `${Number(hook.frequency).toFixed(1)}x` : "—"],
     ...(isVideo ? [
       ["Hook rate", hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}%` : "—", compareToAverage("hook", hook.hookRate, averageFor("hook"))],
@@ -202,19 +204,19 @@ function parseGradeComparisons(text) {
 }
 
 const LOWER_IS_BETTER = new Set(["cpa", "cpm"]);
-const formatAverage = (key, value) => (key === "cpa" || key === "cpm" ? money(value)
+const formatAverage = (key, value, currency) => (key === "cpa" || key === "cpm" ? money(value, currency)
   : key === "roas" ? `${Number(value).toFixed(2)}x`
   : key === "ctr" ? `${Number(value).toFixed(2)}%` : `${(value * 100).toFixed(1)}%`);
 
 /** "22% below $30 avg" with a good/bad tone, or null when there's nothing to compare. */
-function compareToAverage(key, actual, average) {
+function compareToAverage(key, actual, average, currency) {
   const value = Number(actual);
   if (!Number.isFinite(value) || value <= 0 || !(average > 0)) return null;
   const ratio = value / average;
   const pctOff = Math.round(Math.abs(ratio - 1) * 100);
-  if (pctOff < 5) return { tone: "is-flat", label: `≈ ${formatAverage(key, average)} avg` };
+  if (pctOff < 5) return { tone: "is-flat", label: `≈ ${formatAverage(key, average, currency)} avg` };
   const better = LOWER_IS_BETTER.has(key) ? ratio < 1 : ratio > 1;
-  return { tone: better ? "is-good" : "is-bad", label: `${pctOff}% ${ratio < 1 ? "below" : "above"} ${formatAverage(key, average)} avg` };
+  return { tone: better ? "is-good" : "is-bad", label: `${pctOff}% ${ratio < 1 ? "below" : "above"} ${formatAverage(key, average, currency)} avg` };
 }
 
 /** Account averages for scorecards when an ad has no saved grade (impression-weighted). */
@@ -333,11 +335,12 @@ const STAT_DOT = {
 /** Everything the analysis knows about one ad, for the paper panel. Same data as HookDetails. */
 function PaperAdDetails({ ad, averages }) {
   const kpi = useKpi();
+  const currency = useCurrency();
   const formula = ad.hookFormula || {};
   const copy = ad.adsManagerCopy || {};
   const transcript = parseTranscript(ad.transcript, ad.firstSpokenSentence);
   const isVideo = String(ad.mediaType || "").toLowerCase() === "video";
-  const stats = buildScorecards(ad, kpi, averages);
+  const stats = buildScorecards(ad, kpi, averages, currency);
   const formulaParts = [["Pattern interrupt", formula.pattern_interrupt], ["Qualifier", formula.qualifier], ["Gap", formula.gap]].filter(([, value]) => value);
   const attributes = [
     ["Angle", ad.primaryAngle],

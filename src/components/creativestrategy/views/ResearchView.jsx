@@ -22,6 +22,7 @@ import AdCommentsSection from "./AdCommentsSection";
 import { AudienceFitBlock, AudienceFitChip } from "./PersonaAudienceFit";
 import { cn } from "@/lib/utils";
 import { usePaperLook } from "../theme";
+import { formatMoney, useCurrency } from "../currency";
 import { PaperSection, SectionNav } from "../paper/parts";
 import { ResearchRow } from "../paper/research-parts";
 import "../paper/research.css";
@@ -565,17 +566,17 @@ function personaBadges(persona) {
 }
 
 /** What the ad audit saw of a persona, one short fact each. */
-function adEvidenceParts(evidence) {
+function adEvidenceParts(evidence, currency) {
   if (!evidence) return [];
   const count = evidence.ad_count ?? evidence.ad_names?.length ?? 0;
   const parts = [`Seen in ${count} ad${count === 1 ? "" : "s"}`];
-  if (evidence.total_spend) parts.push(`$${Math.round(evidence.total_spend).toLocaleString()} spend`);
+  if (evidence.total_spend) parts.push(`${formatMoney(evidence.total_spend, currency)} spend`);
   if (evidence.last_seen_at) parts.push(`last audit ${new Date(evidence.last_seen_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`);
   return parts;
 }
 
-function adEvidenceLine(evidence) {
-  return evidence ? adEvidenceParts(evidence).join(" · ") : null;
+function adEvidenceLine(evidence, currency) {
+  return evidence ? adEvidenceParts(evidence, currency).join(" · ") : null;
 }
 
 const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
@@ -628,15 +629,16 @@ SuggestedPersonasCard.propTypes = { signals: PropTypes.array.isRequired, busy: P
 
 export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false }) {
   const paper = usePaperLook();
+  const currency = useCurrency();
   const angles = toDisplayList(findValue(persona, ["angles", "angle"]));
   const name = personaName(persona, index);
   const summary = typeof persona.description === "string" ? persona.description.trim() : "";
-  const evidence = adEvidenceLine(persona.ad_evidence);
+  const evidence = adEvidenceLine(persona.ad_evidence, currency);
 
   // Paper: a tinted heading band, then labelled parts; works on any canvas (Research and Summary).
   if (paper) {
     const badges = personaBadges(persona);
-    const facts = adEvidenceParts(persona.ad_evidence);
+    const facts = adEvidenceParts(persona.ad_evidence, currency);
     return (
       <article className={cn("csp-rs-persona", orange && "is-alt")}>
         <header className="csp-rs-persona__head">
@@ -712,11 +714,12 @@ export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false
 
 export function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, models, fit }) {
   const paper = usePaperLook();
+  const currency = useCurrency();
   const [refining, setRefining] = useState(false);
   const [instructions, setInstructions] = useState("");
   const name = personaName(persona, index);
   const description = typeof persona?.description === "string" ? persona.description.trim() : "";
-  const evidence = adEvidenceLine(persona?.ad_evidence);
+  const evidence = adEvidenceLine(persona?.ad_evidence, currency);
 
   useEffect(() => {
     setRefining(false);
@@ -726,7 +729,7 @@ export function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, mo
   // Paper: a white dialog (fade only) with the profile as open, readable blocks.
   if (paper) {
     const badges = persona ? personaBadges(persona) : [];
-    const facts = adEvidenceParts(persona?.ad_evidence);
+    const facts = adEvidenceParts(persona?.ad_evidence, currency);
     return (
       <Dialog open={Boolean(persona)} onOpenChange={onOpenChange}>
         <DialogContent disableSlide overlayClassName="bg-black/35 backdrop-blur-[1px]" className="csp-scope csp-dialog csp-rs-dialog sm:max-w-[920px]">

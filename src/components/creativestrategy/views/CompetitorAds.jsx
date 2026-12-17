@@ -3,7 +3,7 @@
 // drawer. Ads come from Meta's public Ad Library. There is no spend data, so
 // "tier" is a signal (rank by impressions, days running, variants), never
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { BadgeCheck, Check, Info, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "../icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -118,6 +118,26 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
   };
   const full = used >= limit;
   const paper = usePaperLook();
+  // Paper: the row runs past the page's padding to the edge of the window.
+  // `bleed` is how far that edge is from the row's own right side.
+  const rowRef = useRef(null);
+  const [bleed, setBleed] = useState(0);
+  useLayoutEffect(() => {
+    const el = rowRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      // The edge of what scrolls the page (its scrollbar left out), else the window's.
+      let scroller = el.parentElement;
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      const edge = scroller ? scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth : document.documentElement.clientWidth;
+      setBleed(Math.max(0, Math.round(edge - el.getBoundingClientRect().right)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [paper]);
   const fullTitle = full ? `You track ${limit} brands, the most allowed. Remove one to track another.` : undefined;
   // Under "Track a brand": a few suggested brands' logos, or why no more can be added.
   const addFoot = (noteClass, logosClass) => (full
@@ -153,12 +173,14 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
   );
   if (paper) {
     return (
-      <section className="csp-is-tracked">
+      <section className="csp-is-tracked" ref={rowRef}>
         <header className="csp-is-tracked__head">
           <h2>Tracked brands</h2>
           <span className="csp-muted">{used} of {limit}</span>
         </header>
-        <div className="csp-is-brands">
+        {/* One row that scrolls sideways; its last card stops in line with the page. */}
+        <CsScrollArea axis="x" className="csp-is-brands-scroll" style={{ marginRight: -bleed }}>
+        <div className="csp-is-brands" style={{ paddingRight: bleed }}>
           <button type="button" className="csp-is-add" onClick={() => onAdd()} disabled={full} title={addTitle}>
             <span><Plus />Track a brand</span>
             {addFoot("csp-is-add__note", "csp-is-add__logos")}
@@ -181,6 +203,7 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
             );
           })}
         </div>
+        </CsScrollArea>
       </section>
     );
   }

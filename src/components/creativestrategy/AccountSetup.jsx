@@ -22,6 +22,7 @@ import { EMPTY_GOAL, conversionEventName, fetchConversionEvents, loadOptimizatio
 import { useJobs } from "./JobsContext";
 import { ErrorBanner, ModalScroll } from "./ui";
 import { usePaperLook } from "./theme";
+import { currencyOfBrand, currencySymbol, useCurrency } from "./currency";
 import "./paper/products.css";
 
 const NOTES_MAX = 4000;
@@ -31,17 +32,27 @@ const EMPTY_SETUP = { ...EMPTY_GOAL, brandType: "", hipaaMode: false, brandNotes
 const BRAND_TYPES = [
   { key: "supplements", label: "Supplements/consumables" },
   { key: "beauty", label: "Beauty and personal care" },
-  { key: "apparel_home", label: "Fashion, apparel, jewellery and home" },
+  { key: "fashion", label: "Fashion, apparel and jewellery" },
+  { key: "home_garden", label: "Home and garden" },
   { key: "food_beverage", label: "Food and beverage" },
   { key: "tech", label: "Tech and electronics" },
   { key: "pets", label: "Pets" },
-  { key: "regulated", label: "Regulated health and finance" },
+  { key: "sports_outdoor", label: "Sports, fitness and outdoor" },
+  { key: "kids_toys", label: "Kids, toys and gifts" },
+  { key: "regulated_health", label: "Telehealth and regulated health" },
+  { key: "finance", label: "Finance and insurance" },
   { key: "saas_b2b", label: "SaaS and B2B" },
   { key: "apps_games", label: "Apps and games" },
-  { key: "local_services", label: "Services, education and lead generation" },
+  { key: "local_services", label: "Local services (trades, salons, restaurants)" },
+  { key: "education", label: "Education, courses and coaching" },
+  { key: "real_estate", label: "Real estate" },
+  { key: "travel", label: "Travel and hospitality" },
   { key: "luxury", label: "High-ticket and luxury" },
   { key: "other", label: "Other" },
 ];
+// Keys stored before the list was split read as the type they most likely meant.
+const RENAMED_BRAND_TYPES = { apparel_home: "fashion", regulated: "regulated_health" };
+const brandTypeOf = (category) => { const key = RENAMED_BRAND_TYPES[category] || category; return BRAND_TYPES.some((t) => t.key === key) ? key : ""; };
 
 /** The goal the service already copied onto the brand row, as form state. */
 function goalOfBrand(mode, event, targetCpa, targetRoas) {
@@ -69,7 +80,7 @@ export function useAccountSetupForm(brand, active) {
   const brandId = brand?.id || null;
   const adAccountId = brand?.metaAdAccountId || null;
   const hipaaMode = Boolean(brand?.hipaaMode);
-  const brandType = BRAND_TYPES.some((t) => t.key === brand?.category) ? brand.category : "";
+  const brandType = brandTypeOf(brand?.category);
   const brandNotes = brand?.brandNotes || "";
   const brandMode = brand?.optimizationMode || null;
   const brandEvent = brand?.goalConversionEvent || null;
@@ -223,6 +234,8 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
   const { value, setValue, events, eventsLoading, loading, hasSavedGoal, hasAdAccount } = form;
   const set = (patch) => setValue((current) => ({ ...current, ...patch }));
   const isCpa = value.mode === "cpa";
+  // The target CPA is typed in the account's own currency.
+  const symbol = currencySymbol(useCurrency());
   const setMode = (mode) => set({ mode, conversionEvent: mode === "cpa" ? value.conversionEvent || events[0]?.event || null : null });
   // A saved event that is no longer among the account's ad-set events still shows.
   const eventOptions = isCpa && value.conversionEvent && !events.some((evt) => evt.event === value.conversionEvent)
@@ -292,7 +305,7 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
               <p className="csp-label">Target {isCpa ? "CPA" : "ROAS"} <span className="csp-pr-soft">(optional)</span></p>
               <p className="csp-hint">Sets the benchmark your ads are judged against.</p>
               <div className={`csp-pr-affix ${isCpa ? "has-prefix" : "has-suffix"}`}>
-                {isCpa && <span className="csp-pr-affix__mark">$</span>}
+                {isCpa && <span className="csp-pr-affix__mark">{symbol}</span>}
                 {targetInput("csp-input")}
                 {!isCpa && <span className="csp-pr-affix__mark is-end">x</span>}
               </div>
@@ -377,7 +390,7 @@ export function AccountSetupFields({ form, disabled = false, hideBrandType = fal
             </div>
             <p className="text-xs text-gray-400">Sets the benchmark your ads are judged against.</p>
             <div className="relative w-32">
-              {isCpa && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">$</span>}
+              {isCpa && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">{symbol}</span>}
               <input type="number" min="0" step={isCpa ? "1" : "0.1"} disabled={disabled}
                 value={isCpa ? value.targetCPA : value.targetROAS}
                 onChange={(e) => set(isCpa ? { targetCPA: e.target.value } : { targetROAS: e.target.value })}
@@ -413,8 +426,8 @@ export function HipaaField({ form, disabled = false }) {
   const { value, setValue } = form;
   const setHipaa = (checked) => setValue((current) => ({ ...current, hipaaMode: checked }));
   const hint = <>For telehealth and similar. Video scripts and UGC briefs follow full telehealth ad rules: no &ldquo;I&rdquo; or &ldquo;my&rdquo; (a UGC creator may say &ldquo;I&rdquo; only about booking and the visit), never name or hint at the viewer&apos;s condition, and no promises of results, approval or same-day care. Other copy avoids first-person patient stories, naming the viewer&apos;s condition and guarantee claims.</>;
-  // "Regulated" covers finance too, so this only nudges; HIPAA mode is never switched on for them.
-  const nudge = value.brandType === "regulated" && !value.hipaaMode
+  // A nudge only: HIPAA mode is never switched on for them.
+  const nudge = value.brandType === "regulated_health" && !value.hipaaMode
     ? "Health brand? Turn on HIPAA mode so copy follows telehealth ad rules."
     : "";
   if (paper) {
@@ -447,7 +460,7 @@ export function goalSummary(brand) {
   if (brand?.optimizationMode === "roas") return `ROAS${brand.targetRoas ? ` · target ${brand.targetRoas}x` : ""}`;
   if (brand?.optimizationMode === "cpa") {
     const event = conversionEventName(brand.goalConversionEvent);
-    return `CPA${event ? ` · ${event}` : ""}${brand.targetCpa ? ` · target $${brand.targetCpa}` : ""}`;
+    return `CPA${event ? ` · ${event}` : ""}${brand.targetCpa ? ` · target ${currencySymbol(currencyOfBrand(brand))}${brand.targetCpa}` : ""}`;
   }
   return null;
 }

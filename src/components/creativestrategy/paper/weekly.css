@@ -350,9 +350,19 @@
 }
 
 /* Filters popup: the fields scroll past 300px, the heading and the count stay put. */
+/* The box is drawn 4px outside the fields (10px on the scrollbar side) so their rings
+   and focus outlines are not cut off at its edges. The viewport scrolls on its own
+   rule: without it the list kept its height but would not move. */
 .csp-wk-pop__scroll {
-  margin-right: -10px;
-  padding-right: 10px;
+  min-height: 0;
+  margin: -4px -10px -4px -4px;
+}
+
+.csp-wk-pop__scroll [data-radix-scroll-area-viewport] {
+  max-height: min(340px, calc(100vh - 260px));
+  padding: 4px 10px 4px 4px;
+  overflow-y: scroll !important;
+  overscroll-behavior: contain;
 }
 
 .csp-wk-pop__scroll .csp-wk-field + .csp-wk-field {

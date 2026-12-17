@@ -43,6 +43,7 @@ import ModelsView from "./views/ModelsView";
 import SummaryView from "./views/SummaryView";
 import MonthlyReviewView from "./views/MonthlyReviewView";
 import { KpiContext, kpiOfBrand } from "./kpi";
+import { CurrencyContext, currencyOfBrand } from "./currency";
 
 // Internal cost tracker: shown only to these Facebook user ids (the API enforces the same list).
 const COST_TRACKER_UIDS = new Set(["10236978990363167", "10237991305022107"]);
@@ -525,7 +526,10 @@ export default function CreativeStrategyLayout() {
   const viewErrors = (error || productError) ? <div className="mb-4 text-sm text-red-600">{error || productError}</div> : null;
   const view = (
     <CsLookContext.Provider value={look}>
-      <KpiContext.Provider value={kpiOfBrand(selectedBrand)}>{renderView()}</KpiContext.Provider>
+      <KpiContext.Provider value={kpiOfBrand(selectedBrand)}>
+        {/* The selected account's currency: every amount in the views is shown in it. */}
+        <CurrencyContext.Provider value={currencyOfBrand(selectedBrand)}>{renderView()}</CurrencyContext.Provider>
+      </KpiContext.Provider>
     </CsLookContext.Provider>
   );
   const viewportClassName = fixedTab ? "cs-main-viewport h-full" : "h-full [&>div]:!block";
@@ -547,10 +551,11 @@ export default function CreativeStrategyLayout() {
     <JobsProvider key={userId} userId={userId}>
       <Toaster position="top-center" />
       <div className={cn("creative-strategy flex min-h-screen", paper && "csp-root")} data-cs-theme={theme} data-cs-dark={dark ? "true" : undefined} data-cs-backdrop={paper && tint ? "tint" : undefined} data-cs-tab={activeTab}>
-        {showOnboarding && <CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
+        {/* The first-run product setup sits outside the view, so it gets the account's currency here. */}
+        {showOnboarding && <CurrencyContext.Provider value={currencyOfBrand(selectedBrand)}><CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
           brands, brandsLoading, brandsReady: brandsLoaded && !brandsLoading, selectedBrandId, setSelectedBrandId, setSelectedProductId,
           reloadBrands: refreshBrands, reloadProducts: () => loadProducts(selectedBrandId), showSetupPopup, markSetupPopupSeen,
-        }} />}
+        }} /></CurrencyContext.Provider>}
         {paper ? (
           <PaperSidebar
             nav={NAV}

@@ -9,6 +9,7 @@
 // view only needs the selected brand: `kpiOfBrand(ctx.selectedBrand)`.
 
 import { createContext, useContext } from "react";
+import { formatMoney } from "./currency";
 
 /**
  * The selected account's main metric, provided by CreativeStrategyLayout, so
@@ -21,12 +22,11 @@ export const useKpi = () => useContext(KpiContext);
 export const kpiOfBrand = (brand) => (brand?.optimizationMode === "roas" ? "roas" : "cpa");
 
 const num = (value) => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
-const money = (value) => `$${Math.round(value).toLocaleString()}`;
 
 export const KPI_LABEL = { cpa: "CPA", roas: "ROAS" };
 
-/** Formats a value of the metric: "$23" or "2.40x". */
-export const formatKpi = (kpi, value) => (kpi === "roas" ? `${num(value).toFixed(2)}x` : money(num(value)));
+/** Formats a value of the metric: "$23" or "2.40x". `currency` is the account's (useCurrency()); without it CPA reads in "$". */
+export const formatKpi = (kpi, value, currency) => (kpi === "roas" ? `${num(value).toFixed(2)}x` : formatMoney(num(value), currency));
 
 /**
  * The metric from totals. CPA = spend ÷ conversions; ROAS = revenue ÷ spend.
@@ -44,9 +44,9 @@ export function kpiOfItem(kpi, item) {
 }
 
 /** "ROAS 2.40x" / "CPA $23" for a pill or caption; null when the item has no value. */
-export function kpiPill(kpi, item) {
+export function kpiPill(kpi, item, currency) {
   const value = kpiOfItem(kpi, item);
-  return value == null ? null : `${formatKpi(kpi, value)} ${KPI_LABEL[kpi]}`;
+  return value == null ? null : `${formatKpi(kpi, value, currency)} ${KPI_LABEL[kpi]}`;
 }
 
 /** True when `value` is better than `other` on this metric (lower CPA, higher ROAS). */
