@@ -1993,14 +1993,14 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 }
 
 /* ── What's winning, grid view: one small chart per value ─────────────────── */
-.csp-ov-cells {
+.csp-ov-wcells {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
   gap: 12px;
   margin-top: 16px;
 }
 
-.csp-ov-cell {
+.csp-ov-wcell {
   display: flex;
   min-width: 0;
   min-height: 272px;
@@ -2010,29 +2010,29 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   background: var(--csp-box-bg);
   box-shadow: inset 0 0 0 1px var(--csp-box-line);
   cursor: pointer;
-  transition: background-color 150ms ease, box-shadow 150ms ease;
+  transition: box-shadow 150ms ease;
 }
 
-.csp-ov-cell:hover,
-.csp-ov-cell.is-open,
-.csp-ov-cell:focus-visible {
+/* Hover keeps the card's colour: only a faint lift. */
+.csp-ov-wcell:hover,
+.csp-ov-wcell.is-open,
+.csp-ov-wcell:focus-visible {
   outline: none;
-  background: var(--csp-surface);
-  box-shadow: var(--csp-raise-hover);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line), 0 2px 6px rgba(var(--csp-shadow-rgb), 0.06);
 }
 
-.csp-ov-cell__head {
+.csp-ov-wcell__head {
   display: flex;
   align-items: flex-start;
   gap: 8px;
 }
 
-.csp-ov-cell__head .csp-ov-swatch {
+.csp-ov-wcell__head .csp-ov-swatch {
   flex-shrink: 0;
   margin-top: 5px;
 }
 
-.csp-ov-cell__name {
+.csp-ov-wcell__name {
   display: -webkit-box;
   overflow: hidden;
   color: var(--csp-ink);
@@ -2045,7 +2045,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   -webkit-line-clamp: 2;
 }
 
-.csp-ov-cell__desc {
+.csp-ov-wcell__desc {
   display: -webkit-box;
   margin-top: 4px;
   overflow: hidden;
@@ -2056,25 +2056,27 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   -webkit-line-clamp: 2;
 }
 
-.csp-ov-cell__facts {
+.csp-ov-wcell__facts {
   margin-top: 4px;
   color: var(--csp-ink-60);
   font-size: 12px;
   line-height: 1.4;
 }
 
-/* The chart takes what is left of the card, so every card's plot ends on the same line. */
-.csp-ov-cell__chart {
-  min-height: 140px;
-  flex: 1;
-  margin-top: 10px;
+/* The chart has a set height (a chart sized by what is left of the card draws nothing) and sits at the card's foot. */
+.csp-ov-wcell__chart {
+  width: 100%;
+  height: 156px;
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 10px;
 }
 
-.csp-ov-cell__chart :is(.recharts-wrapper, .recharts-surface, .recharts-wrapper *):is(:focus, :focus-visible) {
+.csp-ov-wcell__chart :is(.recharts-wrapper, .recharts-surface, .recharts-wrapper *):is(:focus, :focus-visible) {
   outline: none;
 }
 
-.csp-ov-cell__tip {
+.csp-ov-wcell__tip {
   display: flex;
   gap: 6px;
   padding: 4px 9px;
@@ -2086,7 +2088,7 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   white-space: nowrap;
 }
 
-.csp-ov-cell__tip strong {
+.csp-ov-wcell__tip strong {
   font-weight: 600;
 }
 

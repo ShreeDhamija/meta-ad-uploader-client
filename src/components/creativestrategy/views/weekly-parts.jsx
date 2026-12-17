@@ -190,6 +190,7 @@ export function AnchorAdLead({ idea, onOpen = null, opening = false, disabled = 
   const picture = <>
     <AdThumbImg ad={ad} fallback={empty} />
     {isVideo && <span className="cs-anchor-lead__play" aria-hidden="true"><Play className="h-4 w-4 fill-white" /></span>}
+    <span className="cs-anchor-lead__ref">{opening && <Loader2 className="h-3 w-3 animate-spin" />}Reference ad</span>
   </>;
   const canOpen = Boolean(ad && onOpen);
 
@@ -197,9 +198,8 @@ export function AnchorAdLead({ idea, onOpen = null, opening = false, disabled = 
     {canOpen
       ? <button type="button" className="cs-anchor-lead__media is-link" onClick={() => onOpen(idea.anchorAdId, idea.id)} disabled={opening || disabled} title="Open this ad's analysis" aria-label={`Open the analysis of ${name}`}>
         {picture}
-        <span className="cs-anchor-lead__open">{opening ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ChevronRight className="h-3.5 w-3.5" />}View analysis</span>
       </button>
-      : <span className="cs-anchor-lead__media">{ad ? picture : empty}</span>}
+      : <span className="cs-anchor-lead__media">{ad ? picture : <>{empty}<span className="cs-anchor-lead__ref">Reference ad</span></>}</span>}
     <div className="cs-anchor-lead__text">
       <div className="cs-anchor-lead__ad">
         <span className="cs-anchor-lead__label">{label}</span>

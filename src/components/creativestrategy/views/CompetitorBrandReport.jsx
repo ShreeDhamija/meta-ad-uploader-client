@@ -7,7 +7,7 @@
 // score (rank by impressions, days running, variants), never results.
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, EyeOff, Play, X } from "../icons";
+import { BadgeCheck, EyeOff, Play, Trophy, X } from "../icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { creativeApi } from "@/lib/creativeApi";
 import { humanize } from "../JsonView";
@@ -66,9 +66,12 @@ function Breakdown({ title, rows, format = humanize }) {
     <div className="cs-rep-breakdown">
       <h4>{title}</h4>
       <ul>
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <li key={row.value}>
-            <span className="cs-rep-breakdown__label" title={format(row.value)}>{format(row.value)}</span>
+            {/* The list arrives most common first. */}
+            {index === 0
+              ? <span className="cs-rep-breakdown__label is-top" title={`${format(row.value)} · the most common`}><Trophy className="cs-rep-medal" aria-hidden="true" /><span>{format(row.value)}</span></span>
+              : <span className="cs-rep-breakdown__label" title={format(row.value)}>{format(row.value)}</span>}
             <span className="cs-rep-breakdown__bar"><i style={{ width: `${Math.max(6, (row.count / most) * 100)}%` }} /></span>
             <span className="cs-rep-breakdown__count">{row.count}<small>{percent(row.count, total)}%</small></span>
           </li>
@@ -184,7 +187,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                         {insights.angles?.length > 0 && (
                           <div className="cs-rep-breakdown">
                             <h4>Angles in its strongest ads</h4>
-                            <ul className="cs-rep-angles">{insights.angles.map((angle) => <li key={angle}>{angle}</li>)}</ul>
+                            <ul className="cs-rep-angles">{insights.angles.map((angle, index) => <li key={angle} className={index === 0 ? "is-top" : undefined}>{index === 0 && <Trophy className="cs-rep-medal" aria-hidden="true" />}{angle}</li>)}</ul>
                           </div>
                         )}
                         {report.counts.withOffer > 0 && <p className={paper ? "csp-muted" : "cs-comp-note"}>{report.counts.withOffer} of {analyzed} analyzed ads lead with an offer.</p>}

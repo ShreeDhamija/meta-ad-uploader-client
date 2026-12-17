@@ -30,15 +30,8 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
     ? `Scale test of ${scaleTestOf(idea)}. It beat its funnel stage on a small share of spend, so this gives it more to run on.`
     : "Built on an ad that beat its funnel stage on a small share of spend. This gives it more to run on.";
   const tags = ideaTags(idea);
-  // What the concept is and why this ad: beside the ad's creative when it builds on one.
-  const idea_text = <>
-    {idea.conceptDescription && <div className="csp-cc__field"><strong>Description</strong><p>{idea.conceptDescription}</p></div>}
-    {idea.hypothesis && (
-      <dl className="csp-cc__why">
-        <div><dt>Why this ad</dt><dd>{idea.hypothesis}</dd></div>
-      </dl>
-    )}
-  </>;
+  // What the concept is: beside the reference ad's creative when it builds on one.
+  const description = idea.conceptDescription && <div className="csp-cc__field"><strong>Description</strong><p>{idea.conceptDescription}</p></div>;
 
   return (
     <article className={cn("csp-concept csp-cc", `tier-${idea.tier}`, approved && "is-approved", (rejected || archived) && "is-dismissed", leaving && "cs-card-leaving")}>
@@ -56,8 +49,14 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
 
       <div className="csp-cc__body">
         {idea.anchorAdId
-          ? <AnchorAdLead idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId}>{idea_text}</AnchorAdLead>
-          : idea_text}
+          ? <AnchorAdLead idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId}>{description}</AnchorAdLead>
+          : description}
+        {/* Full width, under the reference ad. */}
+        {idea.hypothesis && (
+          <dl className="csp-cc__why">
+            <div><dt>Why this ad</dt><dd>{idea.hypothesis}</dd></div>
+          </dl>
+        )}
         {idea.whyNow && (
           <dl className="csp-cc__why">
             <div><dt>Why now</dt><dd>{idea.whyNow}</dd></div>

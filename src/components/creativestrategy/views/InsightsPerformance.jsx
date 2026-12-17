@@ -297,7 +297,7 @@ const plainValue = (value) => String(value ?? "").replace(/_/g, " ").replace(/\s
 const CARD_FIELD_GROUPS = [
   { title: "Metrics", fields: [["ctr", "CTR"], ["cpm", "CPM"], ["cpc", "CPC"], ["freq", "Frequency"], ["hook", "Hook rate"], ["watch", "Watch time"], ["hold", "Hold rate"], ["views3s", "3s views"]] },
   { title: "Charts", fields: [["retention", "Retention"], ["age", "Viewer age"]] },
-  { title: "Creative read", fields: [["angle", "Angle"], ["hookStyle", "Hook style"], ["emotion", "Emotion"], ["desires", "Core desires"], ["awareness", "Awareness"], ["benefit", "Benefit"], ["bucket", "Bucket"], ["funnel", "Funnel"]] },
+  { title: "Creative read", fields: [["angle", "Angle"], ["hookStyle", "Hook style"], ["emotion", "Emotion"], ["desires", "Core desires"], ["awareness", "Awareness"], ["bucket", "Bucket"], ["funnel", "Funnel"]] },
 ];
 // Creative read values for one ad, as [label, value] pills. Core desires is a list (two at most).
 const READS = {
@@ -306,14 +306,13 @@ const READS = {
   emotion: (ad) => ad.emotionalTrigger,
   desires: (ad) => (Array.isArray(ad.lifeForce8) ? ad.lifeForce8.slice(0, 2).map(plainValue) : null),
   awareness: (ad) => ad.awarenessStage && plainValue(ad.awarenessStage),
-  benefit: (ad) => ad.benefitType && plainValue(ad.benefitType),
   bucket: (ad) => ad.conceptClassification && plainValue(ad.conceptClassification),
   funnel: (ad) => ad.funnelPosition && plainValue(ad.funnelPosition),
 };
 const READ_LABEL = Object.fromEntries(CARD_FIELD_GROUPS[2].fields);
 // By default a card is mostly its creative read: spend and the main metric
 // always show, then two delivery metrics and no charts.
-const DEFAULT_CARD_FIELDS = ["ctr", "hook", "angle", "hookStyle", "emotion", "desires", "awareness", "benefit"];
+const DEFAULT_CARD_FIELDS = ["ctr", "hook", "angle", "hookStyle", "emotion", "desires", "awareness"];
 // v2: the default changed, so choices saved under the old key are left behind.
 const CARD_FIELDS_KEY = "cs-top-card-fields-v2";
 

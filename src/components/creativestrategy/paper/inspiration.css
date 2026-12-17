@@ -1787,3 +1787,110 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
 .csp-btn.csp-is-insights:active:not(:disabled) {
   transform: translateY(1px);
 }
+
+/* Brand panel header: name and facts on the left, the two actions on the right on one
+   line, and the close button pinned to the corner. The text gives way before the buttons wrap. */
+.csp-is-panel {
+  position: relative;
+}
+
+.csp-is-panel__head {
+  flex-wrap: nowrap;
+  padding-right: 40px;
+}
+
+.csp-is-panel__id {
+  flex: 1 1 0;
+}
+
+.csp-is-panel__id h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.csp-is-panel__actions {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.csp-is-panel__sub {
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.csp-is-panel__sub a {
+  gap: 3px;
+  color: #1a6fd6;
+}
+
+[data-cs-dark="true"] .csp-is-panel__sub a {
+  color: #7db4f5;
+}
+
+.csp-is-panel__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.12);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-is-panel__close:hover {
+  background: rgba(var(--csp-ink-rgb), 0.2);
+}
+
+.csp-is-panel__close svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+/* Only a phone-width panel stacks the actions under the name. */
+@media (max-width: 640px) {
+  .csp-is-panel__head {
+    flex-wrap: wrap;
+  }
+}
+
+/* Brand insights: the most common value in each list carries a medal. */
+.cs-rep-breakdown__label.is-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--csp-ink, #30150a);
+  font-weight: 700;
+}
+
+.cs-rep-breakdown__label.is-top > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-rep-medal {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: #e0a100;
+}
+
+.cs-rep-breakdown ul.cs-rep-angles li.is-top {
+  margin-left: -18px;
+  color: var(--csp-ink, #30150a);
+  font-weight: 600;
+  list-style: none;
+}
+
+.cs-rep-breakdown ul.cs-rep-angles li.is-top .cs-rep-medal {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
+}

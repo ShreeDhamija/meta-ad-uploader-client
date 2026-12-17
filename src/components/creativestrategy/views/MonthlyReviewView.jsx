@@ -778,7 +778,7 @@ const shortMonth = (month) => {
 function CellTip({ active, payload }) {
   const point = active && payload?.[0]?.payload;
   if (!point) return null;
-  return <div className="csp-ov-cell__tip"><strong>{point.label}</strong>{plural(point.wins, "win")}</div>;
+  return <div className="csp-ov-wcell__tip"><strong>{point.label}</strong>{plural(point.wins, "win")}</div>;
 }
 CellTip.propTypes = { active: PropTypes.bool, payload: PropTypes.array };
 
@@ -804,7 +804,7 @@ function WinnersGrid({ cells, max, dim, showDescriptions, winnersByValue, media,
   const leave = () => { clear(); timers.current.close = setTimeout(() => setOpenValue(null), 220); };
 
   return (
-    <div className="csp-ov-cells">
+    <div className="csp-ov-wcells">
       {cells.map((cell, index) => {
         const winners = winnersByValue.get(cell.value) || [];
         const isOpen = openValue === cell.value;
@@ -814,19 +814,19 @@ function WinnersGrid({ cells, max, dim, showDescriptions, winnersByValue, media,
             <PopoverAnchor asChild>
               <div
                 ref={(el) => { if (el) anchors.current.set(cell.value, el); else anchors.current.delete(cell.value); }}
-                className={cn("csp-ov-cell", isOpen && "is-open")} role="button" tabIndex={0} aria-expanded={isOpen} aria-haspopup="dialog"
+                className={cn("csp-ov-wcell", isOpen && "is-open")} role="button" tabIndex={0} aria-expanded={isOpen} aria-haspopup="dialog"
                 onMouseEnter={() => enter(cell.value)} onMouseLeave={leave}
                 onClick={() => { clear(); show(cell.value); }}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clear(); if (isOpen) setOpenValue(null); else show(cell.value); } }}
               >
-                <div className="csp-ov-cell__head">
+                <div className="csp-ov-wcell__head">
                   <i className="csp-ov-swatch" style={{ background: cell.color }} aria-hidden="true" />
-                  <span className="csp-ov-cell__name" title={cell.value}>{cell.value}</span>
+                  <span className="csp-ov-wcell__name" title={cell.value}>{cell.value}</span>
                 </div>
-                {showDescriptions && cell.description && <p className="csp-ov-cell__desc" title={cell.description}>{cell.description}</p>}
-                <p className="csp-ov-cell__facts">{plural(cell.wins, "winning concept")} · {money(cell.winning_spend, currency)}</p>
-                <div className="csp-ov-cell__chart" role="img" aria-label={`${cell.value}: ${cell.points.map((p) => `${p.short} ${p.wins}`).join(", ")}`}>
-                  <ResponsiveContainer width="100%" height="100%">
+                {showDescriptions && cell.description && <p className="csp-ov-wcell__desc" title={cell.description}>{cell.description}</p>}
+                <p className="csp-ov-wcell__facts">{plural(cell.wins, "winning concept")} · {money(cell.winning_spend, currency)}</p>
+                <div className="csp-ov-wcell__chart" role="img" aria-label={`${cell.value}: ${cell.points.map((p) => `${p.short} ${p.wins}`).join(", ")}`}>
+                  <ResponsiveContainer width="100%" height={146}>
                     <AreaChart data={cell.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
                       <defs>
                         <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">

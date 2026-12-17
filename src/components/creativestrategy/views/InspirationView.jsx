@@ -469,6 +469,7 @@ export default function InspirationView({ ctx }) {
                   <Star fill={starredOnly && !allTimeOn ? "currentColor" : "none"} /><span>Starred</span>
                 </button>
               )}
+              {sortSelect}
               {dropdowns}
               <div className="csp-is-toolbar__end">
                 {swipe && (
@@ -477,7 +478,7 @@ export default function InspirationView({ ctx }) {
                     <SlidersHorizontal />Models
                   </button>
                 )}
-                {sortSelect}<SignalInfo />
+                <SignalInfo />
               </div>
             </div>
 
@@ -567,9 +568,9 @@ export default function InspirationView({ ctx }) {
                   <Star className="h-3.5 w-3.5" fill={starredOnly && !allTimeOn ? "currentColor" : "none"} />Starred
                 </button>
               )}
+              {sortSelect}
               {dropdowns}
               <div className="cs-comp-toolbar__end flex items-center gap-1.5">
-                {sortSelect}
                 <SignalInfo />
               </div>
             </div>

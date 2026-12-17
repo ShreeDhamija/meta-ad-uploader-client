@@ -84,19 +84,22 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const card = Object.fromEntries(Object.entries(data).filter(([key]) => !OWN_FIELDS.has(key)));
   const source = own ? `Your research on this brand · ${when(blurb?.at)}` : `From your product research · ${when(blurb?.at)}`;
 
-  // The line under the brand's name: handle, counts and its website.
+  // The line under the brand's name: its Instagram (linked), counts and website.
+  // The paper look ends it with the Ad Library link, which is a button in the classic one.
+  const sublineParts = [
+    brand.igUsername && <a key="ig" href={`https://www.instagram.com/${encodeURIComponent(brand.igUsername)}/`} target="_blank" rel="noopener noreferrer" title="Open on Instagram">@{brand.igUsername}</a>,
+    brand.activeAdCount != null && <span key="running">{brand.activeAdCount.toLocaleString()} ads running</span>,
+    overview?.counts && <span key="analyzed">{overview.counts.analyzed} analyzed</span>,
+    site && (
+      <a key="site" href={`https://${site.replace(/^https?:\/\//, "")}`} target="_blank" rel="noopener noreferrer" title={`Open ${site}`}>
+        {site.replace(/^https?:\/\//, "").replace(/^www\./, "")}<ExternalLink className="h-3 w-3" />
+      </a>
+    ),
+    paper && <a key="library" href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer">Ad Library<ExternalLink className="h-3 w-3" /></a>,
+  ].filter(Boolean);
   const subline = (
     <>
-      {[brand.igUsername && `@${brand.igUsername}`, brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
-        overview?.counts && `${overview.counts.stored} stored, ${overview.counts.analyzed} analyzed`].filter(Boolean).join(" · ")}
-      {site && (
-        <>
-          {(brand.igUsername || brand.activeAdCount != null || overview?.counts) && " · "}
-          <a href={`https://${site.replace(/^https?:\/\//, "")}`} target="_blank" rel="noopener noreferrer" title={`Open ${site}`}>
-            {site.replace(/^https?:\/\//, "").replace(/^www\./, "")}<ExternalLink className="h-3 w-3" />
-          </a>
-        </>
-      )}
+      {sublineParts.map((part, index) => <span key={part.key}>{index > 0 && " · "}{part}</span>)}
     </>
   );
   const summary = text(data.summary) || text(data.patterns_and_takeaways) || "Research summary";
@@ -166,7 +169,6 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
             </div>
           </div>
           <div className="csp-is-panel__actions">
-            <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="csp-btn is-quiet">Ad Library <ExternalLink /></a>
             {onOpenAd && !noAds && (
               <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={() => setReportOpen(true)} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
                 <FileText />Brand insights
@@ -178,8 +180,9 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
                 {waitingSince ? "Researching…" : "Research this brand"}
               </button>
             )}
-            <button type="button" className="csp-icon-btn" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X /></button>
           </div>
+          {/* Pinned to the panel's corner, so it never moves when the buttons do. */}
+          <button type="button" className="csp-is-panel__close" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X /></button>
         </header>
 
         {error && <p className="csp-is-adp-error" role="alert">{error}</p>}

@@ -616,9 +616,9 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
         {idea.anchorAdId
           ? <AnchorAdLead idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId}>
             <p className="text-sm font-normal leading-6 text-[#5f524c]">{idea.conceptDescription}</p>
-            {idea.hypothesis && <p className="mt-3 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Why this ad:</strong> {idea.hypothesis}</p>}
           </AnchorAdLead>
           : <p className="text-sm font-normal leading-6 text-[#5f524c]">{idea.conceptDescription}</p>}
+        {idea.anchorAdId && idea.hypothesis && <p className="mt-3 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Why this ad:</strong> {idea.hypothesis}</p>}
         {idea.suggestedAngle && <p className="mt-4 text-sm text-[#3b2c26]"><strong>Angle:</strong> <span className="underline decoration-[#6c3403]/35 underline-offset-4">{idea.suggestedAngle}</span></p>}
         {!idea.anchorAdId && idea.hypothesis && <p className="mt-3 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Hypothesis:</strong> {idea.hypothesis}</p>}
         {idea.whyNow && <p className="mt-2 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Why now:</strong> {idea.whyNow}</p>}
