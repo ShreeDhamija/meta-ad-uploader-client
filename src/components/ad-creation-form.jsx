@@ -26,6 +26,7 @@ import RocketIcon2 from "@/assets/icons/rocket.svg?react";
 import UploadIcon from "@/assets/icons/upload.svg?react";
 import DraftsModal from "@/components/DraftsModal";
 import FacebookReauthDialog from "@/components/FacebookReauthDialog";
+import PageBackedInstagramDialog, { attachInstagramToPage, pageHasNoInstagram } from "@/components/PageBackedInstagramDialog";
 import FlexAdsImportModal from "@/components/FlexAdsImportModal";
 import FrameioPickerModal from "@/components/FrameioPickerModal";
 import MetaMediaLibraryModal from "@/components/MetaMediaLibraryModal";
@@ -1562,6 +1563,7 @@ export default function AdCreationForm({
   const [openInstagram, setOpenInstagram] = useState(false);
   const [instagramSearchValue, setInstagramSearchValue] = useState("");
   const [isLinkPagesOpen, setIsLinkPagesOpen] = useState(false);
+  const [isPageBackedIgOpen, setIsPageBackedIgOpen] = useState(false);
   const [publishPending, setPublishPending] = useState(false);
   const [isQueueingJobs, setIsQueueingJobs] = useState(false);
   const queueingJobsRef = useRef(false);
@@ -1689,6 +1691,10 @@ export default function AdCreationForm({
     setOpenPage(false);
     setOpenInstagram(false);
     setIsLinkPagesOpen(true);
+  }, []);
+  const handleOpenPageBackedIg = useCallback(() => {
+    setOpenInstagram(false);
+    setIsPageBackedIgOpen(true);
   }, []);
   const handleAddDescriptionsToggle = useCallback(
     (checked) => {
@@ -3439,6 +3445,26 @@ export default function AdCreationForm({
   const selectedInstagramDetails =
     pages.find((p) => p.instagramAccount?.id === instagramAccountId)?.instagramAccount ||
     pages.flatMap((p) => p.additionalInstagramAccounts || []).find((acct) => acct.id === instagramAccountId);
+  // Selected Page has no Instagram: offer to create a Page-backed Instagram account for it.
+  const selectedFormPage = pages.find((p) => p.id === pageId);
+  const selectedPageNeedsInstagram = pageHasNoInstagram(selectedFormPage);
+  // Stores a new Page-backed IG account on its Page and selects it on the variant it was
+  // created from, plus every other variant on that Page that has no Instagram yet, so no
+  // one is offered to create it again.
+  const applyPageBackedIgToVariants = (sourceVariantId, pageIdForIg, instagramAccount) => {
+    setPages((prev) => attachInstagramToPage(prev, pageIdForIg, instagramAccount));
+    const patch = { instagramAccountId: instagramAccount.id };
+    const variantIds = variants?.length ? variants.map((variant) => variant.id) : [sourceVariantId];
+    if (!variantIds.includes(sourceVariantId)) variantIds.push(sourceVariantId);
+    variantIds.forEach((variantId) => {
+      if (variantId === sourceVariantId) return updateVariantFields(variantId, patch);
+      const state = getVariantState(variantId);
+      if (state && String(state.pageId) === String(pageIdForIg) && !state.instagramAccountId) updateVariantFields(variantId, patch);
+    });
+  };
+  const handlePageBackedIgCreated = (instagramAccount) => {
+    applyPageBackedIgToVariants(activeVariantId, selectedFormPage.id, instagramAccount);
+  };
 
   const refreshPages = async () => {
     setIsLoading(true);
@@ -3896,6 +3922,10 @@ export default function AdCreationForm({
     },
     [getVariantState, updateVariantFields],
   );
+
+  // A Page-backed IG account was created from a variant row: store it on the Page and select it there.
+  const handleOverviewPageInstagramCreated = (variantId, pageIdForIg, instagramAccount) =>
+    applyPageBackedIgToVariants(variantId, pageIdForIg, instagramAccount);
 
   const handleOverviewCampaignToggle = useCallback(
     async (variantId, campaignId) => {
@@ -10752,6 +10782,12 @@ export default function AdCreationForm({
                   redirectState="home"
                   contentClassName="!top-[calc(50%+40px)]"
                 />
+                <PageBackedInstagramDialog
+                  open={isPageBackedIgOpen}
+                  onOpenChange={setIsPageBackedIgOpen}
+                  page={selectedFormPage}
+                  onCreated={handlePageBackedIgCreated}
+                />
                 <div className="space-y-3">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -10922,6 +10958,11 @@ export default function AdCreationForm({
                                 {selectedInstagramDetails?.username || instagramAccountId}
                               </span>
                             </div>
+                          ) : selectedPageNeedsInstagram ? (
+                            <span className="truncate text-gray-500">
+                              No IG account for this page.{" "}
+                              <span className="text-xs font-medium text-black underline underline-offset-2">Click to create one</span>
+                            </span>
                           ) : !hasInstagramAccounts ? (
                             <span className="truncate text-gray-500">
                               No IG accounts found.{" "}
@@ -10956,6 +10997,19 @@ export default function AdCreationForm({
                           />
                           <CommandList className="max-h-none overflow-hidden rounded-2xl" selectOnFocus={false}>
                             <ScrollArea viewportClassName="max-h-[300px]">
+                              {selectedPageNeedsInstagram && (
+                                <div className="px-4 py-4 text-center border-b border-gray-100">
+                                  <p className="mb-2 text-sm text-gray-500">{selectedFormPage?.name} has no Instagram account.</p>
+                                  <Button
+                                    type="button"
+                                    variant="link"
+                                    onClick={handleOpenPageBackedIg}
+                                    className="h-auto p-0 text-xs font-medium text-black underline underline-offset-2 hover:text-gray-700"
+                                  >
+                                    Create a page-backed Instagram account
+                                  </Button>
+                                </div>
+                              )}
                               {filteredInstagramAccounts.length > 0 ? (
                                 <CommandGroup>
                                   {filteredInstagramAccounts.map((page) => (
@@ -10981,7 +11035,7 @@ export default function AdCreationForm({
                                     </CommandItem>
                                   ))}
                                 </CommandGroup>
-                              ) : (
+                              ) : selectedPageNeedsInstagram ? null : (
                                 <div className="px-4 py-5 text-center">
                                   <p className="mb-2 text-sm text-gray-500">No IG accounts found.</p>
                                   <Button
@@ -14193,6 +14247,7 @@ export default function AdCreationForm({
             onStartNewAdSet={handleOverviewStartNewAdSet}
             onNewAdSetChange={handleOverviewNewAdSetChange}
             onPageSelect={handleOverviewPageSelect}
+            onPageInstagramCreated={handleOverviewPageInstagramCreated}
             onTemplateSelect={handleOverviewTemplateSelect}
             onLinkSelect={handleOverviewLinkSelect}
             onLinkInputChange={handleOverviewLinkInputChange}
