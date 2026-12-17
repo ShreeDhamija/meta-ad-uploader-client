@@ -1,5 +1,6 @@
 // Intelligence (= the source app's "Insights" tab). The detailed sections use
 // creative_strategy_audit aggregates plus per-ad ad_creative_insights evidence.
+import { plainTranscript } from "./TimedTranscript";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
@@ -519,7 +520,7 @@ export function deriveHooksFromAds(ads, auditHooks) {
       if (hookText) hookSource = "overlay";
     }
     if (!hookText && isVideo && audioHook && throwaway(audioHook) && ad.transcript) {
-      const sentences = String(ad.transcript).split(/[.!?]+/).map((s) => s.trim()).filter((s) => s.length > 10);
+      const sentences = plainTranscript(ad.transcript).split(/[.!?]+/).map((s) => s.trim()).filter((s) => s.length > 10);
       const fallback = sentences[1] || sentences[0] || "";
       if (fallback && !isHookError(fallback) && !throwaway(fallback)) { hookText = fallback; hookSource = "audio"; }
     }

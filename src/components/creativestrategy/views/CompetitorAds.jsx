@@ -3,6 +3,7 @@
 // drawer. Ads come from Meta's public Ad Library. There is no spend data, so
 // "tier" is a signal (rank by impressions, days running, variants), never
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
+import TimedTranscript, { timedLines } from "./TimedTranscript";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { BadgeCheck, Check, Info, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "../icons";
@@ -1071,7 +1072,9 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
                         {ad.transcript && (
                           <section className="csp-adp__section csp-box">
                             <h3>Transcript</h3>
-                            <CsScrollArea className="csp-adp__transcript" viewportClassName="max-h-[340px]"><p>{ad.transcript}</p></CsScrollArea>
+                            <CsScrollArea className="csp-adp__transcript" viewportClassName="max-h-[340px]">
+                              {timedLines(ad.transcript) ? <TimedTranscript lines={timedLines(ad.transcript)} hook={ad.firstSpokenSentence} /> : <p>{ad.transcript}</p>}
+                            </CsScrollArea>
                           </section>
                         )}
                       </>
@@ -1173,7 +1176,7 @@ export function CompetitorAdDrawer({ adId, clientId, productId = null, onClose, 
                         <Field label="Why the hook works">{hookWhy}</Field>
                         <Field label="Structure">{structure}</Field>
                         <Field label="What it looks like">{ad.mediaDescription}</Field>
-                        <Field label="Transcript">{ad.transcript}</Field>
+                        <Field label="Transcript">{timedLines(ad.transcript) ? <TimedTranscript lines={timedLines(ad.transcript)} hook={ad.firstSpokenSentence} markClassName="cs-hook-mark" /> : ad.transcript}</Field>
                       </dl>
                     ) : pending ? (
                       <p className="flex items-center gap-2 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Analyzing this ad…</p>

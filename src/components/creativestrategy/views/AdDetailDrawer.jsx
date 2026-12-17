@@ -2,6 +2,7 @@
 // Top performers) and Weekly Strategy ("Built on" ads). Everything it shows
 // comes from the ad_creative_insights row; the media player and thumbnails
 // need an <AdMediaProvider> above it for the product.
+import TimedTranscript, { timedLines } from "./TimedTranscript";
 import { useState } from "react";
 import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
@@ -101,9 +102,9 @@ export function HookDetails({ hook, variant = "inline", averages = null }) {
       {transcript.wordCount && <span className="cs-hook-chip">First sentence: {transcript.wordCount} words</span>}
     </div>
     <CsScrollArea className="cs-intel-transcript" viewportClassName={drawer ? "max-h-[360px]" : "max-h-[190px]"}>
-      <p>{transcript.highlight
+      {transcript.lines ? <TimedTranscript lines={transcript.lines} hook={transcript.firstSentence} markClassName="cs-hook-mark" /> : <p>{transcript.highlight
         ? <>{transcript.full.slice(0, transcript.highlight[0])}<mark className="cs-hook-mark" title="Opening hook (0–8s)">{transcript.full.slice(transcript.highlight[0], transcript.highlight[1])}</mark>{transcript.full.slice(transcript.highlight[1])}</>
-        : <>{transcript.firstSentence && <><mark className="cs-hook-mark" title="Opening hook (0–8s)">{transcript.firstSentence}</mark>{"\n\n"}</>}{transcript.full}</>}</p>
+        : <>{transcript.firstSentence && <><mark className="cs-hook-mark" title="Opening hook (0–8s)">{transcript.firstSentence}</mark>{"\n\n"}</>}{transcript.full}</>}</p>}
     </CsScrollArea>
   </section>;
   const media = <div className="cs-ad-drawer__media">
@@ -411,9 +412,9 @@ function PaperAdDetails({ ad, averages }) {
           {transcript.wordCount && <span className="csp-tag">First sentence: {transcript.wordCount} words</span>}
         </div>
         <CsScrollArea className="csp-adp__transcript" viewportClassName="max-h-[340px]">
-          <p>{transcript.highlight
+          {transcript.lines ? <TimedTranscript lines={transcript.lines} hook={transcript.firstSentence} /> : <p>{transcript.highlight
             ? <>{transcript.full.slice(0, transcript.highlight[0])}<mark className="csp-adp__mark" title="Opening hook (0–8s)">{transcript.full.slice(transcript.highlight[0], transcript.highlight[1])}</mark>{transcript.full.slice(transcript.highlight[1])}</>
-            : <>{transcript.firstSentence && <><mark className="csp-adp__mark" title="Opening hook (0–8s)">{transcript.firstSentence}</mark>{"\n\n"}</>}{transcript.full}</>}</p>
+            : <>{transcript.firstSentence && <><mark className="csp-adp__mark" title="Opening hook (0–8s)">{transcript.firstSentence}</mark>{"\n\n"}</>}{transcript.full}</>}</p>}
         </CsScrollArea>
       </section>}
 
@@ -511,7 +512,7 @@ const TRANSCRIPT_LABEL = /^(full transcript|first (?:hook )?sentence(?:\s*\([^)]
  * hook, which is highlighted inside the text rather than shown as its own row.
  */
 function parseTranscript(transcript, fallbackFirstSentence) {
-  const out = { full: "", firstSentence: "", speechQuality: "", wordCount: "", highlight: null };
+  const out = { full: "", firstSentence: "", speechQuality: "", wordCount: "", highlight: null, lines: null };
   const raw = String(transcript || "").trim();
   if (!raw) return out;
   const sections = {};
@@ -534,7 +535,9 @@ function parseTranscript(transcript, fallbackFirstSentence) {
   if (/^none\b/i.test(out.firstSentence)) out.firstSentence = "";
   out.speechQuality = (sections.speechQuality ?? []).join(" ").split(/[.;—-]/)[0].trim().slice(0, 40);
   out.wordCount = ((sections.wordCount ?? []).join(" ").match(/\d+/) || [""])[0];
-  if (out.firstSentence && out.full) {
+  // Newer analyses time every line; those are shown as a timed script instead of a paragraph.
+  out.lines = timedLines(out.full);
+  if (!out.lines && out.firstSentence && out.full) {
     const at = out.full.toLowerCase().indexOf(out.firstSentence.toLowerCase());
     if (at >= 0) out.highlight = [at, at + out.firstSentence.length];
   }

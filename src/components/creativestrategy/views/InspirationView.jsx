@@ -6,6 +6,7 @@
 //                    offered as concept references in Generate → Visual inspiration.
 // Uploaded images analyze in a background job (JobStatus polls); uploaded videos
 // analyze inline and are never stored.
+import { plainTranscript } from "./TimedTranscript";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Box, Flame, Heart, Loader2, SlidersHorizontal, Star, Upload, X } from "../icons";
@@ -614,7 +615,7 @@ function UploadedReferenceCard({ item: it }) {
       <Row k="Awareness" v={it.awarenessStage && humanize(it.awarenessStage)} />
       <Row k="Blocks" v={(it.buildingBlocks || []).join(" → ")} />
       {it.mediaDescription && <p>{it.mediaDescription}</p>}
-      {it.transcript && <p className="line-clamp-4 whitespace-pre-wrap">{it.transcript}</p>}
+      {it.transcript && <p className="line-clamp-4 whitespace-pre-wrap">{plainTranscript(it.transcript)}</p>}
     </>
   );
   if (paper) {
