@@ -5,7 +5,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  ChevronDown, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, Star,
+  Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, Star,
 } from "../icons";
 import { XCircleSolid } from "@mynaui/icons-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -78,7 +78,6 @@ export default function WeeklyBoard({ board }) {
   const rootRef = useRef(null);
   const columnCount = useColumnCount(rootRef);
   // The week's card opens small (progress, runs and a one-line summary); the button opens the rest.
-  const [showDetails, setShowDetails] = useState(false);
 
   const hasIdeas = ideas.length > 0;
   const total = inProduct.length;
@@ -106,8 +105,6 @@ export default function WeeklyBoard({ board }) {
   const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
   const runProblem = runProblemText(run);
   const shownSizingNote = sizingNote && !CURRENCY_NOTE.test(sizingNote) ? sizingNote : "";
-  // Whether "Show more" has anything to open.
-  const hasDetails = Boolean(shownSizingNote || (digest && (digest.rows.length > 0 || firstToShip.length > 0)));
   const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
 
   const runButton = (
@@ -171,7 +168,20 @@ export default function WeeklyBoard({ board }) {
 
   return (
     <div className="csp-weekly" ref={rootRef}>
-      {renderHeaderActions(runButton)}
+      {/* Last and next run sit under the button, as Insights shows when it was updated. */}
+      {renderHeaderActions(
+        <div className="flex flex-col items-end gap-2">
+          {runButton}
+          {selectedBrandId && (
+            <p className="text-[11px] text-neutral-500">
+              Last run: {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}
+              {lastRunAt && run?.by && <>{" "}<RunBy uid={run.by.uid} auto={run.by.auto} /></>}
+              {" · "}Next run: {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time>, Sydney time</>
+                : loading ? "Loading…" : schedule?.enabled === false ? "not scheduled" : "unavailable"}
+            </p>
+          )}
+        </div>,
+      )}
       {err && <div className="csp-banner is-error" role="alert">{err}</div>}
       {jobActive && hasIdeas && (
         <div className="csp-banner is-info" role="status">
@@ -184,8 +194,8 @@ export default function WeeklyBoard({ board }) {
         <PaperEmpty icon={MousePointerClick} title="No account selected" hint="Select an account above to see this week's concepts." />
       ) : (
         <>
-          {/* The week at a glance: review progress, last and next run, model choices. */}
-          <section className="csp-card csp-week" aria-label="This week">
+          {/* The week at a glance, all of it in one short strip: review progress, what the concepts hold, where to start. */}
+          <section className="csp-card csp-week is-compact" aria-label="This week">
             <div className="csp-week__progress">
               <p className="csp-eyebrow csp-head-font">{latestWeek.total ? latestWeek.label : "This week"}</p>
               <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : loading ? "Loading…" : "No concepts yet"}</p>
@@ -193,61 +203,36 @@ export default function WeeklyBoard({ board }) {
                 <span style={{ width: `${percent}%` }} />
               </div>
             </div>
-            <dl className="csp-week__facts">
-              <div>
-                <dt>Last run</dt>
-                <dd>
-                  {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}
-                  {lastRunAt && run?.by && <small><RunBy uid={run.by.uid} auto={run.by.auto} /></small>}
-                </dd>
-              </div>
-              <div>
-                <dt>Next run</dt>
-                <dd>
-                  {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time><small>Sydney time</small></>
-                    : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}
-                </dd>
-              </div>
-            </dl>
-            {hasDetails && (
-              <button type="button" className={cn("csp-btn is-quiet csp-week__toggle", showDetails && "is-open")} aria-expanded={showDetails} onClick={() => setShowDetails((value) => !value)}>
-                {showDetails ? "Show less" : "Show more"}
-                <ChevronDown />
-              </button>
-            )}
-            {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
-            {showDetails && shownSizingNote && (
-              <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>
-            )}
-            {runProblem && <p className="csp-week__note" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
             {/* What this week's concepts hold, counted from the concepts themselves. */}
-            {digest && (
-              <div className="csp-wk-digest">
-                <h3 className="csp-head-font">What this week holds</h3>
-                <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>
-                {showDetails && digest.rows.length > 0 && (
-                  <dl className="csp-wk-digest__rows">
-                    {digest.rows.map((row) => (
-                      <div key={row.key}>
-                        <dt>{row.label}</dt>
-                        <dd>
-                          {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label}>{value.label} <i>{value.count}</i></span>)}
-                          {row.values.length > DIGEST_VALUES && (
-                            <span className="is-more" title={row.values.slice(DIGEST_VALUES).map((value) => `${value.label} ${value.count}`).join(", ")}>+{row.values.length - DIGEST_VALUES} more</span>
-                          )}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {showDetails && firstToShip.length > 0 && (
-                  <div className="csp-wk-digest__bet">
+            {(digest || shownSizingNote) && (
+              <div className="csp-wk-digest" aria-label="What this week holds">
+                <div className="csp-wk-digest__main">
+                  {digest && <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>}
+                  {digest?.rows.length > 0 && (
+                    <dl className="csp-wk-digest__rows">
+                      {digest.rows.map((row) => (
+                        <div key={row.key}>
+                          <dt>{row.label}</dt>
+                          <dd title={row.values.map((value) => `${value.label} ${value.count}`).join(", ")}>
+                            {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label}>{value.label} <i>{value.count}</i></span>)}
+                            {row.values.length > DIGEST_VALUES && <span className="is-more">+{row.values.length - DIGEST_VALUES} more</span>}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
+                  {shownSizingNote && <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>}
+                </div>
+                {firstToShip.length > 0 && (
+                  <div className="csp-wk-digest__bet" title={firstToShip.join("\n")}>
                     <strong>Start with</strong>
                     {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
                   </div>
                 )}
               </div>
             )}
+            {runProblem && <p className="csp-week__note is-problem" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
           </section>
 
           {/* One pinned row: the two concept tabs, then status, type and the filter popup. */}

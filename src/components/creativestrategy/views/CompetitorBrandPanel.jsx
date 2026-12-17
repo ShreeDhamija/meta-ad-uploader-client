@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { BadgeCheck, ExternalLink, FileText, Loader2, Maximize2, Sparkles, X } from "../icons";
+import { Facebook, Instagram } from "@mynaui/icons-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
@@ -84,19 +85,27 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const card = Object.fromEntries(Object.entries(data).filter(([key]) => !OWN_FIELDS.has(key)));
   const source = own ? `Your research on this brand · ${when(blurb?.at)}` : `From your product research · ${when(blurb?.at)}`;
 
-  // The line under the brand's name: its Instagram (linked), counts and website.
-  // The paper look ends it with the Ad Library link, which is a button in the classic one.
-  const sublineParts = [
-    brand.igUsername && <a key="ig" href={`https://www.instagram.com/${encodeURIComponent(brand.igUsername)}/`} target="_blank" rel="noopener noreferrer" title="Open on Instagram">@{brand.igUsername}</a>,
-    brand.activeAdCount != null && <span key="running">{brand.activeAdCount.toLocaleString()} ads running</span>,
-    overview?.counts && <span key="analyzed">{overview.counts.analyzed} analyzed</span>,
-    site && (
-      <a key="site" href={`https://${site.replace(/^https?:\/\//, "")}`} target="_blank" rel="noopener noreferrer" title={`Open ${site}`}>
-        {site.replace(/^https?:\/\//, "").replace(/^www\./, "")}<ExternalLink className="h-3 w-3" />
-      </a>
-    ),
-    paper && <a key="library" href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer">Ad Library<ExternalLink className="h-3 w-3" /></a>,
-  ].filter(Boolean);
+  // How much the brand runs and how much of it we have read: beside the name in
+  // the paper look, in the line under it in the classic one.
+  const counts = [
+    brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
+    overview?.counts && `${overview.counts.analyzed} analyzed`,
+  ].filter(Boolean).join(" · ");
+  const siteLink = site && (
+    <a key="site" href={`https://${site.replace(/^https?:\/\//, "")}`} target="_blank" rel="noopener noreferrer" title={`Open ${site}`}>
+      {site.replace(/^https?:\/\//, "").replace(/^www\./, "")}<ExternalLink className="h-3 w-3" />
+    </a>
+  );
+  const igLink = brand.igUsername && (
+    <a key="ig" href={`https://www.instagram.com/${encodeURIComponent(brand.igUsername)}/`} target="_blank" rel="noopener noreferrer" title="Open on Instagram">
+      {paper && <Instagram aria-hidden="true" />}@{brand.igUsername}
+    </a>
+  );
+  // The line under the brand's name. Paper: Instagram, Ad Library, then the website.
+  const sublineParts = (paper
+    ? [igLink, <a key="library" href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" title="Open in Meta's Ad Library"><Facebook aria-hidden="true" />Ad Library</a>, siteLink]
+    : [igLink, counts && <span key="counts">{counts}</span>, siteLink]
+  ).filter(Boolean);
   const subline = (
     <>
       {sublineParts.map((part, index) => <span key={part.key}>{index > 0 && " · "}{part}</span>)}
@@ -164,7 +173,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           <div className="csp-is-panel__id">
             <BrandLogo url={brand.logoUrl} name={brand.name} size={56} />
             <div className="min-w-0">
-              <h2>{brand.name}{brand.verified && <BadgeCheck className="h-5 w-5 shrink-0 text-sky-500" />}</h2>
+              <h2>{brand.name}{brand.verified && <BadgeCheck className="h-5 w-5 shrink-0 text-sky-500" />}{counts && <span className="csp-is-panel__counts">({counts})</span>}</h2>
               <p className="csp-is-panel__sub">{subline}</p>
             </div>
           </div>

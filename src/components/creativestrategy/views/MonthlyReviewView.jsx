@@ -945,7 +945,7 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
   const currency = useCurrency();
   // Bars (one per value in each month), lines (one per value across the months),
   // or a grid: one small chart per value, which also stands in for the ranked list.
-  const [chartType, setChartType] = useState("bar");
+  const [chartType, setChartType] = useState("grid");
   // The hover card: { kind: "month" | "value", row, series, x, y }, placed inside the plot.
   const [tip, setTip] = useState(null);
   const plotRef = useRef(null);
@@ -1130,7 +1130,7 @@ function WinnersByMonth({ review, dimension, setDimension, token, winnersActive,
             </SelectContent>
           </Select>
           <div className="csp-ov-trend__type" role="group" aria-label="Chart type">
-            {[["bar", "Bar chart", ChartColumn], ["line", "Line chart", ChartLine], ["grid", "Grid: one chart per value", GridIcon]].map(([key, label, Icon]) => (
+            {[["grid", "Grid: one chart per value", GridIcon], ["bar", "Bar chart", ChartColumn], ["line", "Line chart", ChartLine]].map(([key, label, Icon]) => (
               <button key={key} type="button" aria-pressed={chartType === key} aria-label={label} title={label} onClick={() => { setChartType(key); setTip(null); }}><Icon /></button>
             ))}
           </div>
