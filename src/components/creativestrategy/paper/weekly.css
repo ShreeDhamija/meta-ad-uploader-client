@@ -877,3 +877,36 @@
 .csp-week.is-compact .csp-progress__bar {
   max-width: none;
 }
+
+/* ── Idea Overview popup and the week strip in dark mode ── */
+.csp-wk-all {
+  background: var(--csp-pop, #fff);
+}
+
+.csp-wk-all li i {
+  flex-shrink: 0;
+  color: var(--csp-ink-70);
+  font-weight: 600;
+}
+
+body[data-cs-dark="true"] .csp-wk-all {
+  background: var(--csp-pop, #241a15);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+body[data-cs-dark="true"] .csp-wk-all__group .csp-wk-all__title {
+  color: color-mix(in srgb, rgb(var(--csp-read)) 50%, #fff);
+}
+
+body[data-cs-dark="true"] .csp-wk-all li,
+body[data-cs-dark="true"] .csp-wk-all__bet {
+  color: var(--csp-ink, #f4ece6);
+}
+
+body[data-cs-dark="true"] .csp-wk-all li i {
+  color: var(--csp-ink-70, rgba(244, 236, 230, 0.7));
+}
+
+[data-cs-dark="true"] .csp-week.is-compact .csp-week__mix {
+  color: var(--csp-ink-60, rgba(244, 236, 230, 0.6));
+}

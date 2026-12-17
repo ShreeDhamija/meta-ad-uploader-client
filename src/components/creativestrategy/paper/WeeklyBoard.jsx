@@ -221,7 +221,7 @@ export default function WeeklyBoard({ board }) {
               <Popover open={breakdownOpen} onOpenChange={setBreakdownOpen}>
                 <PopoverTrigger asChild>
                   <button type="button" className="csp-btn is-quiet csp-wk-breakdown" onMouseEnter={() => hoverBreakdown(true)} onMouseLeave={() => hoverBreakdown(false)}>
-                    View full breakdown
+                    Idea Overview
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-all" onMouseEnter={() => hoverBreakdown(true)} onMouseLeave={() => hoverBreakdown(false)}
@@ -232,7 +232,8 @@ export default function WeeklyBoard({ board }) {
                         <div key={row.key} className={`csp-wk-all__group is-${row.key}`}>
                           <p className="csp-wk-all__title">{row.label}</p>
                           <ul>
-                            {row.values.map((value) => <li key={value.label}><span>{value.label}</span><i>{value.count}</i></li>)}
+                            {/* A count only where more than one concept shares the value. */}
+                            {row.values.map((value) => <li key={value.label}><span>{value.label}</span>{value.count > 1 && <i title={`In ${value.count} concepts`}>×{value.count}</i>}</li>)}
                           </ul>
                         </div>
                       ))}
