@@ -285,12 +285,20 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
     return () => { window.removeEventListener("cs-jobs-attention", onAttention); window.clearTimeout(timer); };
   }, []);
 
+  // Whether one of the panel's filter menus is open, and when the last one shut.
+  const menu = useRef({ open: false, closedAt: 0 });
+  const onMenuOpenChange = (isOpen) => { menu.current = { open: isOpen, closedAt: isOpen ? menu.current.closedAt : Date.now() }; };
+
   useEffect(() => {
     if (!open) return;
     // A filter menu opens outside the panel (in a portal): using it is not a click away,
     // and Escape closes the menu first.
     const inMenu = (target) => Boolean(target?.closest?.("[role='listbox'], [data-radix-popper-content-wrapper]"));
-    const onClick = (event) => { if (ref.current && !ref.current.contains(event.target) && !inMenu(event.target)) setOpen(false); };
+    // While a filter menu is open the page under it takes no clicks, so a click that
+    // only dismisses the menu lands on the page root, not the panel: that click (and
+    // the one just after the menu shuts) never closes the tracker.
+    const menuBusy = () => menu.current.open || Date.now() - menu.current.closedAt < 350 || Boolean(document.querySelector("[role='listbox']"));
+    const onClick = (event) => { if (ref.current && !ref.current.contains(event.target) && !inMenu(event.target) && !menuBusy()) setOpen(false); };
     const onKey = (event) => { if (event.key === "Escape" && !document.querySelector("[role='listbox']")) { setOpen(false); trigger.current?.focus(); } };
     document.addEventListener("mousedown", onClick); document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
@@ -379,35 +387,35 @@ export default function JobsIndicator({ resultTabFor, onOpenResult }) {
     </button>
     {attention && !open && <div className="cs-job-attention-tip" role="status">Setup is running here. Click to follow each step.</div>}
     {open && <section id="cs-job-history" aria-label="Job history" className="absolute right-0 mt-2 w-[500px] max-w-[90vw] max-h-[566px] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-lg p-4 z-50">
-      <div className="mb-3 flex h-5 items-center justify-between gap-3">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-sm font-semibold text-stone-800">Job history</h2>
-          <span className="text-xs text-stone-500">Last 7 days</span>
+      <div className="mb-3 flex h-7 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="shrink-0 text-sm font-semibold text-stone-800">Job history</h2>
+          <span className="shrink-0 text-xs text-stone-500">Last 7 days</span>
+          {/* The panel's own filters (not the page's account and product pickers), always there. */}
+          {list.length > 0 && (
+            <div className="cs-job-filters">
+              <Select value={account} onOpenChange={onMenuOpenChange} onValueChange={(value) => { setAccountFilter(value); setProductFilter("all"); }}>
+                <SelectTrigger className="cs-job-filter" aria-label="Filter by account"><SelectValue /></SelectTrigger>
+                <SelectContent className="cs-job-filter-menu">
+                  <SelectItem value="all">All accounts</SelectItem>
+                  {accounts.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={product} onOpenChange={onMenuOpenChange} onValueChange={setProductFilter}>
+                <SelectTrigger className="cs-job-filter" aria-label="Filter by product"><SelectValue /></SelectTrigger>
+                <SelectContent className="cs-job-filter-menu">
+                  <SelectItem value="all">All products</SelectItem>
+                  {products.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </div>
         <button type="button" onClick={clearHistory} disabled={!list.some((job) => !PENDING(job))}
           className="cs-job-clear inline-flex h-5 items-center gap-1 rounded-full border border-red-500 bg-white px-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-default disabled:border-stone-200 disabled:text-stone-300 disabled:hover:bg-white">
           <X className="h-3 w-3" aria-hidden="true" />Clear
         </button>
       </div>
-      {/* The panel's own filters (not the page's account and product pickers), always there. */}
-      {list.length > 0 && (
-        <div className="cs-job-filters">
-          <Select value={account} onValueChange={(value) => { setAccountFilter(value); setProductFilter("all"); }}>
-            <SelectTrigger className="cs-job-filter" aria-label="Filter by account"><SelectValue /></SelectTrigger>
-            <SelectContent className="cs-job-filter-menu">
-              <SelectItem value="all">All accounts</SelectItem>
-              {accounts.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={product} onValueChange={setProductFilter}>
-            <SelectTrigger className="cs-job-filter" aria-label="Filter by product"><SelectValue /></SelectTrigger>
-            <SelectContent className="cs-job-filter-menu">
-              <SelectItem value="all">All products</SelectItem>
-              {products.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
       <ScrollArea viewportClassName="!h-auto max-h-[min(454px,calc(100dvh-212px))]">
       <div className="cs-job-list space-y-3 pr-3">
         {historyError && <div className="text-xs text-red-700">{historyError} <button type="button" onClick={refreshHistory} className="underline">Retry</button></div>}
