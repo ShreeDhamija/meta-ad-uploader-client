@@ -33,8 +33,6 @@ const FILTERS = [
   ...IDEA_TAGS.map((tag) => [tag.key, tag.label]),
 ];
 const TAG_FILTERS = new Set(IDEA_TAGS.map((tag) => tag.key));
-/** Values named on each line of the week's summary; the rest are a count. */
-const DIGEST_VALUES = 4;
 const readable = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 // Not shown: the run's sizing note when it only says the account's currency is unknown.
 const CURRENCY_NOTE = /currency is not known/i;
@@ -105,6 +103,13 @@ export default function WeeklyBoard({ board }) {
   const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
   const runProblem = runProblemText(run);
   const shownSizingNote = sizingNote && !CURRENCY_NOTE.test(sizingNote) ? sizingNote : "";
+  // The week's breakdown popup: opens on hover, stays while the pointer is on it or its button.
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const breakdownTimer = useRef(null);
+  const hoverBreakdown = (over) => {
+    window.clearTimeout(breakdownTimer.current);
+    breakdownTimer.current = window.setTimeout(() => setBreakdownOpen(over), over ? 80 : 180);
+  };
   const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
 
   const runButton = (
@@ -207,43 +212,36 @@ export default function WeeklyBoard({ board }) {
               {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
               {shownSizingNote && <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>}
             </div>
-            {/* What this week's concepts hold, counted from the concepts themselves: one colour per tag. */}
+            {/* What this week's concepts hold, counted from the concepts themselves: opens on hover (or a click). */}
             {(digest?.rows.length > 0 || firstToShip.length > 0) && (
-              <div className="csp-wk-digest" aria-label="What this week holds">
-                {digest?.rows.length > 0 && (
-                  <dl className="csp-wk-grid">
-                    {digest.rows.map((row) => (
-                      <div key={row.key} className={`csp-wk-grid__cell is-${row.key}`}>
-                        <dt>{row.label}</dt>
-                        <dd>
-                          {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label} className="csp-wk-grid__value">{value.label}<i>{value.count}</i></span>)}
-                          {row.values.length > DIGEST_VALUES && (
-                            <Popover>
-                              <PopoverTrigger asChild>
-                                <button type="button" className="csp-wk-grid__all" aria-label={`View all ${row.values.length} ${row.label.toLowerCase()}`}>View all {row.values.length}</button>
-                              </PopoverTrigger>
-                              <PopoverContent align="start" sideOffset={6} className={`csp-scope csp-wk-all is-${row.key}`} onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
-                                <p className="csp-wk-all__title">{row.label}</p>
-                                <ScrollArea className="csp-wk-all__scroll">
-                                  <ul>
-                                    {row.values.map((value) => <li key={value.label}><span>{value.label}</span><i>{value.count}</i></li>)}
-                                  </ul>
-                                </ScrollArea>
-                              </PopoverContent>
-                            </Popover>
-                          )}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {firstToShip.length > 0 && (
-                  <div className="csp-wk-digest__bet">
-                    <strong>Start with</strong>
-                    {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
-                  </div>
-                )}
-              </div>
+              <Popover open={breakdownOpen} onOpenChange={setBreakdownOpen}>
+                <PopoverTrigger asChild>
+                  <button type="button" className="csp-btn is-quiet csp-wk-breakdown" onMouseEnter={() => hoverBreakdown(true)} onMouseLeave={() => hoverBreakdown(false)}>
+                    View full breakdown
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-all" onMouseEnter={() => hoverBreakdown(true)} onMouseLeave={() => hoverBreakdown(false)}
+                  onOpenAutoFocus={(e) => e.preventDefault()} onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
+                  <ScrollArea className="csp-wk-all__scroll">
+                    <div className="csp-wk-all__body">
+                      {digest?.rows.map((row) => (
+                        <div key={row.key} className={`csp-wk-all__group is-${row.key}`}>
+                          <p className="csp-wk-all__title">{row.label}</p>
+                          <ul>
+                            {row.values.map((value) => <li key={value.label}><span>{value.label}</span><i>{value.count}</i></li>)}
+                          </ul>
+                        </div>
+                      ))}
+                      {firstToShip.length > 0 && (
+                        <div className="csp-wk-all__group">
+                          <p className="csp-wk-all__title">Start with</p>
+                          {firstToShip.map((bet) => <p key={bet} className="csp-wk-all__bet">{bet}</p>)}
+                        </div>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </PopoverContent>
+              </Popover>
             )}
             {runProblem && <p className="csp-week__note is-problem" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
           </section>

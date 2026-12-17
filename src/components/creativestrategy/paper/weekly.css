@@ -790,3 +790,78 @@
   color: var(--csp-ink-60);
   font-weight: 500;
 }
+
+/* ── The week strip, v4: progress and the week in words on the left, the breakdown in a hover popup ── */
+.csp-weekly .csp-week.is-compact {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 14px 20px;
+}
+
+.csp-week.is-compact .csp-week__count {
+  margin-top: 1px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.csp-week.is-compact .csp-week__progress .csp-wk-digest__lead {
+  margin-top: 10px;
+}
+
+.csp-wk-breakdown {
+  align-self: center;
+  white-space: nowrap;
+}
+
+/* The breakdown popup: every tag's values as a plain list. */
+.csp-wk-all {
+  width: 320px;
+  padding: 4px 0 4px 14px;
+}
+
+.csp-wk-all__scroll [data-radix-scroll-area-viewport] {
+  max-height: min(420px, calc(100vh - 220px));
+}
+
+.csp-wk-all__body {
+  display: grid;
+  gap: 10px;
+  padding: 8px 14px 8px 0;
+}
+
+.csp-wk-all__group { --csp-read: 104, 77, 149; }
+.csp-wk-all__group.is-persona { --csp-read: 22, 128, 70; }
+.csp-wk-all__group.is-awareness { --csp-read: 37, 99, 205; }
+.csp-wk-all__group.is-creativeFormat { --csp-read: 138, 98, 18; }
+.csp-wk-all__group.is-hook { --csp-read: 201, 94, 12; }
+
+.csp-wk-all__group .csp-wk-all__title {
+  margin: 0 0 2px;
+  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.csp-wk-all__group ul {
+  padding: 0;
+}
+
+.csp-wk-all__bet {
+  margin: 0 0 4px;
+  color: var(--csp-ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+@media (max-width: 860px) {
+  .csp-weekly .csp-week.is-compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-wk-breakdown {
+    justify-self: start;
+  }
+}
