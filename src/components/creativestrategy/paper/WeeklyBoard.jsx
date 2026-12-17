@@ -103,6 +103,8 @@ export default function WeeklyBoard({ board }) {
   const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
   const runProblem = runProblemText(run);
   const shownSizingNote = sizingNote && !CURRENCY_NOTE.test(sizingNote) ? sizingNote : "";
+  // "11 built on your ads (…) and 9 fresh (…). 7 video and 13 static": the digest's lead without its "20 concepts:" opening.
+  const weekMix = digest ? digest.lead.join(" ").replace(/^\d+ concepts?:\s*/i, "").replace(/\.$/, "") : "";
   // The week's breakdown popup: opens on hover, stays while the pointer is on it or its button.
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const breakdownTimer = useRef(null);
@@ -203,12 +205,14 @@ export default function WeeklyBoard({ board }) {
           <section className="csp-card csp-week is-compact" aria-label="This week">
             <div className="csp-week__progress">
               <p className="csp-eyebrow csp-head-font">{latestWeek.total ? latestWeek.label : "This week"}</p>
-              <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : loading ? "Loading…" : "No concepts yet"}</p>
+              <p className="csp-week__count">
+                {latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : loading ? "Loading…" : "No concepts yet"}
+                {/* What the concepts are, in brackets: the total is already in the count. */}
+                {latestWeek.total > 0 && weekMix && <span className="csp-week__mix"> ({weekMix})</span>}
+              </p>
               <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={latestWeek.total} aria-valuenow={latestWeek.reviewed}>
                 <span style={{ width: `${percent}%` }} />
               </div>
-              {/* The week in a sentence, under the progress. */}
-              {digest && <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>}
               {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
               {shownSizingNote && <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>}
             </div>

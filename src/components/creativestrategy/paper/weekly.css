@@ -865,3 +865,15 @@
     justify-self: start;
   }
 }
+
+/* The reviewed count and what the concepts are, on one line. */
+.csp-week.is-compact .csp-week__mix {
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.csp-week.is-compact .csp-progress__bar {
+  max-width: none;
+}
