@@ -297,7 +297,14 @@ function PageSelectors({
                   ) : selectedPageNeedsInstagram ? (
                     <span className="truncate text-gray-500">
                       No IG account for this page.{" "}
-                      <span className="text-xs font-medium text-black underline underline-offset-2">
+                      <span
+                        className="text-xs font-medium text-black underline underline-offset-2 cursor-pointer"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          handleOpenPageBackedIg();
+                        }}
+                      >
                         Click to create one
                       </span>
                     </span>
