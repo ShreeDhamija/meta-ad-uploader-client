@@ -7,51 +7,58 @@
  * Doubled :not(#_) only raises specificity above the per-look competitor rules.
  */
 
-/* ── The card: closed behind its heading until opened ─────────────────────── */
-.cs-cc > header {
-  position: relative;
+/* ── The card ─────────────────────────────────────────────────────────────── */
+/* clip, not hidden: the corners still round, and "Show less" can float at the foot of the page
+   (a hidden overflow would make the card, or the research row around it, the sticky button's frame). */
+.cs-cc:not(#_):not(#_),
+.csp-card.csp-rs-row:has(.cs-cc) {
+  overflow: clip;
 }
 
-.cs-cc.is-collapsible:not(#_):not(#_) > header {
-  padding-right: 56px;
-  cursor: pointer;
+.cs-cc {
+  scroll-margin-top: 96px;
 }
 
-/* Closed: the heading band is the whole card, so it loses the gap under it. */
-.csp-rs-prose .cs-cc.is-collapsible:not(.is-open):not(#_):not(#_) > header {
-  margin-bottom: 6px;
+/* Main takeaways: the callout, a step larger, under a yellow medal. */
+.cs-cc__takeaways:not(#_):not(#_) {
+  font-size: 15px;
+  line-height: 1.55;
 }
 
-.cs-cc__toggle {
-  position: absolute;
-  top: 50%;
-  right: 12px;
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  color: inherit;
-  background: rgba(255, 255, 255, 0.16);
-  cursor: pointer;
-  transform: translateY(-50%);
-  transition: background-color 150ms ease;
+.cs-cc__takeaways:not(#_):not(#_) > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
 }
 
-.cs-cc > header:hover .cs-cc__toggle,
-.cs-cc__toggle:focus-visible {
-  background: rgba(255, 255, 255, 0.32);
+.cs-cc__takeaways > span svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: #e2a50c;
 }
 
-.cs-cc__toggle svg {
-  width: 18px;
-  height: 18px;
-  transition: transform 150ms ease;
+/* "Show more": the Insights button. Open, it floats at the foot of the page. */
+.cs-cc__more {
+  justify-self: start;
+  margin-top: 0;
 }
 
-.cs-cc.is-open .cs-cc__toggle svg {
-  transform: rotate(180deg);
+.cs-cc__more.is-sticky {
+  --csp-sh: var(--csp-raise), 0 8px 22px rgba(var(--csp-shadow-rgb, 38, 33, 28), 0.18);
+  position: sticky;
+  bottom: 14px;
+  z-index: 4;
+  display: flex;
+  width: fit-content;
+  justify-self: center;
+  box-shadow: var(--csp-sh);
+}
+
+.cs-cc__more.is-sticky:hover:not(:disabled) {
+  --csp-sh: var(--csp-raise-hover), 0 8px 22px rgba(var(--csp-shadow-rgb, 38, 33, 28), 0.2);
 }
 
 .cs-cc__body {
@@ -88,10 +95,41 @@
   line-height: 1.5;
 }
 
+/* The heading closes and reopens the box. */
+.cs-cbox__head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  color: var(--csp-ink-60, #8a746c);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cs-cbox__head > svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+
+.cs-cbox.is-open > .cs-cbox__head > svg {
+  transform: rotate(180deg);
+}
+
+.cs-cbox__head:hover > svg {
+  color: var(--csp-ink, #30150a);
+}
+
 .cs-cbox__title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   margin: 0;
   color: var(--csp-ink, #30150a);
   font-family: var(--csp-font-head, inherit);
@@ -256,21 +294,18 @@
   font-weight: 650;
 }
 
-/* ── Messaging and creative: two columns of cells, ruled apart ────────────── */
+/* ── Messaging and creative, and the market tiles: two columns of tinted tiles ── */
 .cs-cgrid {
   display: grid;
-  overflow: hidden;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  border-radius: 12px;
-  background: rgba(var(--csp-ink-rgb, 59, 23, 11), 0.1);
-  box-shadow: 0 0 0 1px rgba(var(--csp-ink-rgb, 59, 23, 11), 0.1);
+  gap: 10px;
 }
 
 .cs-cgrid > .cs-research-field {
   min-width: 0;
-  padding: 12px 14px 14px;
-  background: var(--csp-surface, #fff);
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: var(--csp-box-bg, #faf5ef);
 }
 
 /* An odd one out at the end takes the whole row, so no empty cell shows. */

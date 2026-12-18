@@ -10,7 +10,7 @@ import {
   AlertTriangle, Ban, BadgeCheck, ChevronDown, ChevronUp, CircleCheck, ClipboardList, Clapperboard, Compass,
   DollarSign, ExternalLink, Eye, FileSearch, Flame, GalleryHorizontal, Gauge, HelpCircle, Image as ImageIcon, Info, Layers, Lightbulb, ListChecks,
   Map as MapIcon, Megaphone, MessageCircle, Mic, Package, Palette, Play, Puzzle, Quote, Repeat, Scale, Search, ShieldAlert,
-  ShieldCheck, ShieldX, Sparkles, Star, Swords, Target, ThumbsDown, ThumbsUp, TrendingUp, Type, UserCheck,
+  ShieldCheck, ShieldX, Sparkles, Star, Swords, Target, ThumbsDown, ThumbsUp, TrendingUp, Trophy, Type, UserCheck,
   Users, UserX, Video, Wrench, Zap,
 } from "../icons";
 import { humanize } from "../JsonView";
@@ -857,12 +857,16 @@ const HOW_COMMON_RANK = { repeated: 0, a_few: 1, once: 2 };
 // Themes shown before "Show more": the most common ones.
 const REVIEWS_SHOWN = 3;
 
-/** A white box inside a competitor's card: a heading, then its content. */
+/** A white box inside a competitor's card: a heading that closes and reopens it, then its content. Starts open. */
 function CardBox({ title, count, note, children }) {
+  const [open, setOpen] = useState(true);
   return (
-    <section className="cs-cbox">
-      <h6 className="cs-cbox__title">{title}{count != null && <span>{count}</span>}{note && <small>{note}</small>}</h6>
-      {children}
+    <section className={`cs-cbox ${open ? "is-open" : ""}`}>
+      <button type="button" className="cs-cbox__head" onClick={() => setOpen((current) => !current)} aria-expanded={open}>
+        <span className="cs-cbox__title">{title}{count != null && <span>{count}</span>}{note && <small>{note}</small>}</span>
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {open && children}
     </section>
   );
 }
@@ -991,13 +995,15 @@ function TopAd({ ad, match, onOpenAd }) {
 }
 
 /**
- * One competitor: a heading band, then its takeaways, what its customers say, its messaging and creative,
- * and its top ads, each in its own box. `collapsible` starts it closed behind the heading (the Research
- * page's list); `bare` drops the heading and the card around it (the brand report popup, which has its own).
+ * One competitor: a heading band, its main takeaways and what its customers say, then its top ads and its
+ * messaging and creative, each in its own box. `expandable` keeps those last two behind "Show more" (the
+ * Research page's list); `bare` drops the heading and the card around it (the brand report popup, which has
+ * its own), and `showTopAds` off leaves the top ads out there, since the report lists the brand's ads itself.
  * `ads` are the brand's stored ads when the caller already has them; otherwise they are looked up by domain.
  */
-export function CompetitorCard({ competitor, index, collapsible = false, bare = false, ads = null, onOpenAd = null }) {
-  const [open, setOpen] = useState(!collapsible);
+export function CompetitorCard({ competitor, index, expandable = false, bare = false, showTopAds = true, ads = null, onOpenAd = null }) {
+  const [more, setMore] = useState(!expandable);
+  const cardRef = useRef(null);
   const angles = strings(competitor.angles);
   const extras = Object.entries(competitor).filter(([key, value]) => !COMPETITOR_HANDLED.has(key) && isFilled(value));
   const copy = competitor.copy_patterns && typeof competitor.copy_patterns === "object"
@@ -1008,14 +1014,13 @@ export function CompetitorCard({ competitor, index, collapsible = false, bare = 
     ["Creators", observed(competitor.creators)],
     ["Music", observed(competitor.music)],
   ].filter(([, value]) => value);
-  const topAds = list(competitor.top_ads).filter((ad) => ad && typeof ad === "object");
+  const topAds = showTopAds ? list(competitor.top_ads).filter((ad) => ad && typeof ad === "object") : [];
   const domain = text(competitor.domain);
   const reviews = competitor.customer_reviews && typeof competitor.customer_reviews === "object" ? competitor.customer_reviews : null;
-  const complaintCount = list(reviews?.items).length;
   // The ads as they stood when the research ran, so the box says when that was.
   const researched = competitor.researched_at ? new Date(competitor.researched_at) : null;
   const researchedOn = researched && !Number.isNaN(researched.getTime()) ? researched.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
-  const found = useCompetitorAds(domain, open && !ads && topAds.length > 0);
+  const found = useCompetitorAds(domain, more && !ads && topAds.length > 0);
   const matches = matchTopAds(topAds, ads || found);
   const messaging = [
     strings(competitor.offers).length > 0 && <Field key="offers" label="Offers"><SmartList items={competitor.offers} /></Field>,
@@ -1040,18 +1045,22 @@ export function CompetitorCard({ competitor, index, collapsible = false, bare = 
     ...extras.map(([key, value]) => <Field key={key} label={words(key)}><SmartValue value={value} /></Field>),
   ].filter(Boolean);
 
-  const toggle = () => setOpen((current) => !current);
   const name = competitor.name || `Competitor ${index + 1}`;
+  const behindMore = [topAds.length > 0 && "top ads", messaging.length > 0 && "messaging and creative"].filter(Boolean);
+  const toggleMore = () => {
+    // Closing a long card from its foot: bring its heading back into view instead of landing further down the page.
+    if (more && cardRef.current?.getBoundingClientRect().top < 0) requestAnimationFrame(() => cardRef.current?.scrollIntoView({ block: "start" }));
+    setMore((current) => !current);
+  };
 
   return (
-    <article className={`cs-research-competitor cs-cc ${index % 2 === 1 ? "is-orange" : ""} ${bare ? "is-bare" : ""} ${collapsible ? "is-collapsible" : ""} ${open ? "is-open" : ""}`}>
+    <article ref={cardRef} className={`cs-research-competitor cs-cc ${index % 2 === 1 ? "is-orange" : ""} ${bare ? "is-bare" : ""}`}>
       {!bare && (
-        // The heading holds a link, so it cannot itself be a button: a click anywhere on it toggles, and the chevron is the button.
-        <header onClick={collapsible ? toggle : undefined}>
+        <header>
           <div className="cs-research-competitor__title">
             <h5>{name}</h5>
             {domain && (
-              <a href={/^https?:/i.test(domain) ? domain : `https://${domain}`} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+              <a href={/^https?:/i.test(domain) ? domain : `https://${domain}`} target="_blank" rel="noopener noreferrer">
                 {domain.replace(/^https?:\/\/(www\.)?/i, "")}<ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
             )}
@@ -1062,39 +1071,49 @@ export function CompetitorCard({ competitor, index, collapsible = false, bare = 
             {competitor.active_ads_count_estimate != null && <span>~{competitor.active_ads_count_estimate} active ads</span>}
             {text(competitor.creative_velocity) && <span>{words(competitor.creative_velocity)} velocity</span>}
             {strings(competitor.awareness_stages_targeted).map((stage) => <span key={stage}>{words(stage)}</span>)}
-            {collapsible && complaintCount > 0 && <span>{plural(complaintCount, "complaint")}</span>}
-            {collapsible && topAds.length > 0 && <span>{plural(topAds.length, "top ad")}</span>}
           </div>
-          {collapsible && (
-            <button type="button" className="cs-cc__toggle" onClick={(event) => { event.stopPropagation(); toggle(); }} aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${name}`}>
-              <ChevronDown aria-hidden="true" />
-            </button>
-          )}
         </header>
       )}
-      {open && (
-        <div className="cs-cc__body">
-          {text(competitor.patterns_and_takeaways) && <Callout icon={Lightbulb} label="Takeaways">{text(competitor.patterns_and_takeaways)}</Callout>}
-          {reviews && <CustomerReviews reviews={reviews} />}
-          {messaging.length > 0 && (
-            <CardBox title="Messaging and creative">
-              <div className="cs-cgrid">{messaging}</div>
-            </CardBox>
-          )}
-          {topAds.length > 0 && (
-            <CardBox title="Top ads at time of research" count={topAds.length} note={researchedOn}>
-              <div className="cs-tads">{topAds.map((ad, adIndex) => <TopAd key={adIndex} ad={ad} match={matches[adIndex]} onOpenAd={onOpenAd} />)}</div>
-            </CardBox>
-          )}
-        </div>
-      )}
+      <div className="cs-cc__body">
+        {text(competitor.patterns_and_takeaways) && (
+          <div className="cs-research-callout cs-cc__takeaways">
+            <span><Trophy aria-hidden="true" />Main takeaways</span>
+            <div>{text(competitor.patterns_and_takeaways)}</div>
+          </div>
+        )}
+        {reviews && <CustomerReviews reviews={reviews} />}
+        {more && topAds.length > 0 && (
+          <CardBox title="Top ads at time of research" count={topAds.length} note={researchedOn}>
+            <div className="cs-tads">{topAds.map((ad, adIndex) => <TopAd key={adIndex} ad={ad} match={matches[adIndex]} onOpenAd={onOpenAd} />)}</div>
+          </CardBox>
+        )}
+        {more && messaging.length > 0 && (
+          <CardBox title="Messaging and creative">
+            <div className="cs-cgrid">{messaging}</div>
+          </CardBox>
+        )}
+        {expandable && behindMore.length > 0 && (
+          // The Insights "Show all hooks" button: quiet when closed; open, it floats at the foot of the page so the card can be closed from anywhere in it.
+          <button type="button" className={`csp-btn csp-more cs-cc__more ${more ? "is-raised is-sticky" : "is-quiet"}`} aria-expanded={more} onClick={toggleMore}>
+            {more ? "Show less" : `Show ${behindMore.join(", ")}`}
+            <ChevronDown className={more ? "rotate-180" : undefined} aria-hidden="true" />
+          </button>
+        )}
+      </div>
     </article>
   );
 }
 
-// Nothing here hides behind "View full details": each competitor opens on its own and shows everything it has.
+// Nothing here hides behind "View full details": each competitor has its own "Show more".
 function competitorScanBlocks(data, { paper }) {
   const competitors = list(data.competitors);
+  // The market as a whole: tiles two across, like a competitor's messaging and creative.
+  const market = [
+    strings(data.untapped_angles).length > 0 && <Field key="untapped" label="Untapped angles"><Bullets items={data.untapped_angles} /></Field>,
+    strings(data.market_cliches).length > 0 && <Field key="cliches" label="Market clichés to avoid"><Bullets items={data.market_cliches} /></Field>,
+    strings(data.awareness_stage_coverage_gaps).length > 0 && <Field key="gaps" label="Awareness stage gaps"><Bullets items={data.awareness_stage_coverage_gaps} /></Field>,
+    text(data.market_format_patterns) && <Field key="formats" label="Format patterns in the market"><Para value={data.market_format_patterns} /></Field>,
+  ].filter(Boolean);
   return [
     // Paper leaves the long summary out: the competitors below carry it.
     paper ? null : leadBlock(data.summary),
@@ -1106,13 +1125,10 @@ function competitorScanBlocks(data, { paper }) {
     ]),
     competitors.length > 0 ? block("competitors", (
       <div className="cs-research-competitors">
-        {competitors.map((competitor, index) => <CompetitorCard key={competitor.name || index} competitor={competitor} index={index} collapsible />)}
+        {competitors.map((competitor, index) => <CompetitorCard key={competitor.name || index} competitor={competitor} index={index} expandable />)}
       </div>
     ), { key: true, wide: true }) : null,
-    listBlock("untapped", "Untapped angles", Lightbulb, data.untapped_angles, { key: true, tone: "good" }),
-    listBlock("cliches", "Market clichés to avoid", Ban, data.market_cliches, { key: true, tone: "bad" }),
-    listBlock("awareness-gaps", "Awareness stage gaps", Eye, data.awareness_stage_coverage_gaps, { key: true, wide: true }),
-    textBlock("formats", "Format patterns in the market", Clapperboard, data.market_format_patterns, { key: true, wide: true }),
+    market.length > 0 ? block("market", <div className="cs-cgrid">{market}</div>, { key: true, wide: true }) : null,
     ...genericBlocks(data, ["summary", "competitors", "market_cliches", "untapped_angles", "market_format_patterns", "awareness_stage_coverage_gaps"], { key: true }),
   ];
 }
@@ -1626,8 +1642,8 @@ Note.propTypes = { children: node, icon: PropTypes.elementType };
 SmartValue.propTypes = { value: PropTypes.any };
 GenericCard.propTypes = { item: PropTypes.any };
 CompetitorCard.propTypes = {
-  competitor: PropTypes.object.isRequired, index: PropTypes.number.isRequired, collapsible: PropTypes.bool, bare: PropTypes.bool,
-  ads: PropTypes.array, onOpenAd: PropTypes.func,
+  competitor: PropTypes.object.isRequired, index: PropTypes.number.isRequired, expandable: PropTypes.bool, bare: PropTypes.bool,
+  showTopAds: PropTypes.bool, ads: PropTypes.array, onOpenAd: PropTypes.func,
 };
 CardBox.propTypes = { title: PropTypes.string.isRequired, count: PropTypes.number, note: PropTypes.string, children: node };
 ReviewGroup.propTypes = { title: PropTypes.string.isRequired, rows: PropTypes.array.isRequired };

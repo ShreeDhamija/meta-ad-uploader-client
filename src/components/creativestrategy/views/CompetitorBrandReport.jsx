@@ -1,7 +1,7 @@
 // The brand report: one popup for everything known about a tracked brand. When
 // the brand has research, its summary and how your ads can differ open the
-// report and the rest of the research (what its customers say, its messaging,
-// its top ads broken down) closes it. Between them, what it is running: its
+// report and the rest of the research (its main takeaways, what its customers
+// say, its messaging and creative) closes it. Between them, what it is running: its
 // format mix, its 5 strongest ads, its 5 longest-running, its 10 newest, and,
 // from the ads that have been analyzed, which hook types, formats, awareness
 // stages, emotions and angles it leans on. Everything comes from ads already
@@ -17,7 +17,6 @@ import { humanize } from "../JsonView";
 import { MEDIA_LABEL, TIER_LABEL, adHook, isRestricted } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
 import { CompetitorCard } from "./ResearchSections";
-import { adsOfReport } from "./competitor-top-ads";
 import { usePaperLook } from "../theme";
 import { CsScrollArea } from "../ui";
 import "../paper/inspiration.css";
@@ -225,7 +224,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                 <section className="cs-rep-section">
                   <header><h3>Research in detail</h3><p>{research.note}</p></header>
                   <div className={paper ? "csp-rs-prose" : undefined}>
-                    <CompetitorCard competitor={research.competitor} index={0} bare ads={adsOfReport(report)} onOpenAd={onOpenAd} />
+                    <CompetitorCard competitor={research.competitor} index={0} bare showTopAds={false} />
                   </div>
                 </section>
               )}
