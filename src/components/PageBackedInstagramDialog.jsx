@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { writeCache } from "@/lib/dataCache"
+import InstagramIcon from "@/assets/icons/ig.svg?react"
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.withblip.com';
 
@@ -58,33 +59,39 @@ export default function PageBackedInstagramDialog({ open, onOpenChange, page, on
 
   return (
     <Dialog open={open} onOpenChange={(next) => !isCreating && onOpenChange(next)}>
-      <DialogContent className={`max-w-md ${className}`}>
+      <DialogContent overlayClassName="bg-black/50" className={`sm:max-w-[440px] !rounded-[30px] p-8 ${className}`}>
         <DialogHeader>
-          <DialogTitle>Create an Instagram account for {pageName}?</DialogTitle>
-          <DialogDescription>
-            {pageName} has no Instagram account, so your ads can't show an Instagram profile.
+          <DialogTitle className="flex items-center gap-2">
+            <InstagramIcon className="h-5 w-5 shrink-0" />
+            Create Page Backed Instagram Account
+          </DialogTitle>
+          <DialogDescription asChild>
+            <ul className="list-disc space-y-2 pl-5 pt-3 text-sm leading-5 text-gray-600">
+              <li>{pageName} has no Instagram account, so your ads can't show an Instagram profile.</li>
+              <li>Meta will create a page-backed Instagram account that uses {pageName}'s name and picture.</li>
+              <li>It only runs ads: no one can log in to it or post from it.</li>
+            </ul>
           </DialogDescription>
         </DialogHeader>
 
-        <p className="text-sm text-gray-600">
-          Meta can create a page-backed Instagram account that uses your Page's name and picture. It only runs ads: no one can log in or post from it.
-        </p>
-
         {error && <p className="text-sm text-red-600">{error}</p>}
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isCreating}>
+        <DialogFooter className="flex gap-2 pt-2">
+          <Button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            disabled={isCreating}
+            className="h-[50px] flex-1 rounded-[20px] bg-[#F00D55] text-base text-white hover:bg-[#cf0b48]"
+          >
             Cancel
           </Button>
-          <Button type="button" onClick={handleCreate} disabled={isCreating || !page?.id}>
-            {isCreating ? (
-              <>
-                <Loader className="w-4 h-4 animate-spin" />
-                Creating…
-              </>
-            ) : (
-              "Create Instagram account"
-            )}
+          <Button
+            type="button"
+            onClick={handleCreate}
+            disabled={isCreating || !page?.id}
+            className="h-[50px] flex-1 rounded-[20px] bg-[#003CFF] text-base text-white hover:bg-[#002fd1]"
+          >
+            {isCreating ? <Loader className="h-4 w-4 animate-spin" /> : "Create Account"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -885,7 +885,16 @@ export default function VariantOverview({
                   ) : pageNeedsInstagram && onPageInstagramCreated ? (
                     <span className="block flex-1 truncate text-left text-gray-500">
                       No IG account for this page.{" "}
-                      <span className="text-xs font-medium text-black underline underline-offset-2">Click to create one</span>
+                      <span
+                        className="text-xs font-medium text-black underline underline-offset-2 cursor-pointer"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setPageBackedIgTarget({ rowId: row.id, page: selectedPage });
+                        }}
+                      >
+                        Click to create one
+                      </span>
                     </span>
                   ) : (
                     <span className="block flex-1 truncate text-left">
