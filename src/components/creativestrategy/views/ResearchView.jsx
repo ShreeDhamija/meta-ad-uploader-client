@@ -19,6 +19,7 @@ import { useJobRunner } from "../JobsContext";
 import redditIcon from "@/assets/icons/signup/reddit.svg";
 import RunBy from "../run-by";
 import AdCommentsSection from "./AdCommentsSection";
+import { CompetitorAdsContext } from "./competitor-top-ads";
 import { AudienceFitBlock, AudienceFitChip } from "./PersonaAudienceFit";
 import { cn } from "@/lib/utils";
 import { usePaperLook } from "../theme";
@@ -329,7 +330,7 @@ export default function ResearchView({ ctx }) {
   );
   // Research sections in reading order; ones still being worked out show a placeholder.
   const intelRows = (
-    <>
+    <CompetitorAdsContext.Provider value={ctx.selectedBrandId || null}>
       {PROGRESSIVE_RESEARCH_SECTIONS.flatMap((section) => [researchIntel[section.type]
         ? <ResearchIntelRow key={section.type} type={section.type} title={section.title} icon={section.icon} starred={section.starred} data={researchIntel[section.type]} runBy={lastRunBy} />
         : paper ? (
@@ -342,11 +343,14 @@ export default function ResearchView({ ctx }) {
             <ProgressiveSection title={section.title} active={stageActive(section.phase)} lines={2} className={`rounded-[20px] ${section.icon ? "[&_h3]:pl-7" : ""}`} />
           </div>
         ),
-        // Ad comments sit right below review mining: both are what customers say.
-        section.type === "review_mining" ? <AdCommentsSection key={`ad_comments:${selectedProductId}`} productId={selectedProductId} /> : null,
+        // Ad comments sit right below the competitor scan, then a hairline sets the brand's own sections apart.
+        ...(section.type === "competitor_scan" ? [
+          <AdCommentsSection key={`ad_comments:${selectedProductId}`} productId={selectedProductId} />,
+          <hr key="divider" className="cs-research-divider" />,
+        ] : []),
       ])}
       {extraSectionTypes.map((type) => <ResearchIntelRow key={type} type={type} title={humanize(type)} data={intel[type]} guidelines={guidelines} runBy={lastRunBy} />)}
-    </>
+    </CompetitorAdsContext.Provider>
   );
   const crossMapNote = "Persona cross-map compares research personas with audiences found in your ads. Run ad analysis, then Research, to build it. The persona summary table above works from research alone.";
   const personaDialog = (
@@ -367,7 +371,7 @@ export default function ResearchView({ ctx }) {
       { id: "rs-personas", label: "Personas" },
       ...PROGRESSIVE_RESEARCH_SECTIONS.flatMap((section) => [
         { id: `rs-${section.type}`, label: section.title },
-        ...(section.type === "review_mining" ? [{ id: "rs-ad_comments", label: "Ad comments" }] : []),
+        ...(section.type === "competitor_scan" ? [{ id: "rs-ad_comments", label: "Ad comments" }] : []),
       ]),
       ...extraSectionTypes.map((type) => ({ id: `rs-${type}`, label: humanize(type) })),
     ] : [];

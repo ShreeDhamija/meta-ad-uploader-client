@@ -1,23 +1,21 @@
 // The brand view on the Inspiration page: shown when one tracked brand is
-// selected. A two-line research summary that opens the full research in a
-// popup (the same card the Research page uses for a competitor), a button to
-// research the brand for this account (until it has been), a brand report
-// (CompetitorBrandReport: format mix, top, longest-running and newest ads, and
-// what its analyzed ads lean on), and its stored ads at a glance.
+// selected. A two-line research summary with a "Full Brand Insights" button
+// that opens the brand report (CompetitorBrandReport: the research in full,
+// format mix, top, longest-running and newest ads, and what its analyzed ads
+// lean on), a button to research the brand while it has no research at all,
+// and its stored ads at a glance.
 // The summary comes from this account's own research on the brand when that
 // exists, otherwise from the brand's entry in the product's research scan.
 // Data: GET /competitors/:linkId/overview. Styles: the "Inspiration" block.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, ExternalLink, FileText, Loader2, Maximize2, Sparkles, X } from "../icons";
+import { BadgeCheck, ExternalLink, FileText, Loader2, Sparkles, X } from "../icons";
 import { Facebook, Instagram } from "@mynaui/icons-react";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { useJobs } from "../JobsContext";
 import { TIER_LABEL, adLibraryPageUrl } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
-import { CompetitorCard } from "./ResearchSections";
 import CompetitorBrandReport from "./CompetitorBrandReport";
 import { usePaperLook } from "../theme";
 import "../paper/inspiration.css";
@@ -25,7 +23,7 @@ import "../paper/inspiration.css";
 const list = (value) => (Array.isArray(value) ? value.filter((v) => typeof v === "string" && v.trim()) : []);
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const when = (value) => (value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
-// Fields the popup shows itself, or that are bookkeeping, so the research card does not repeat them.
+// Fields the report shows itself, or that are bookkeeping, so the research card does not repeat them.
 const OWN_FIELDS = new Set(["summary", "how_to_differentiate", "generated_at", "product_id", "ads_used", "homepage_read", "complaints"]);
 
 export default function CompetitorBrandPanel({ brand, clientId, productId = null, onClose, onFindAnother = null, onOpenAd = null }) {
@@ -33,7 +31,6 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const paper = usePaperLook();
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState(null);
-  const [open, setOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [waitingSince, setWaitingSince] = useState(null);
   const current = useRef(brand.linkId);
@@ -48,7 +45,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
     } catch (e) { if (current.current === linkId) setError(e.message); return null; }
   }, [brand.linkId, productId]);
 
-  useEffect(() => { setOverview(null); setError(null); setOpen(false); setReportOpen(false); setWaitingSince(null); load(); }, [load]);
+  useEffect(() => { setOverview(null); setError(null); setReportOpen(false); setWaitingSince(null); load(); }, [load]);
 
   // Research is a background job: look again until a newer summary lands (give up after 5 minutes).
   useEffect(() => {
@@ -129,42 +126,20 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   ) : null;
   const basisNote = own
     ? `Written from ${data.ads_used || 0} of this brand's analyzed ads${data.homepage_read ? " and its website" : ""}. Ad Library data has no spend or results, so a "top" ad here means long-running, high-ranked or much-duplicated.`
-    : "This is the brand's entry in your product research. Use Research this brand for a read based on its tracked ads.";
+    : "This is the brand's entry in your product research.";
 
-  /* The full research, laid out as the Research page lays out a competitor. Rendered inside the
-     page root so the Research styles apply. */
-  const researchDialog = (
-    <DialogPrimitive.Root open={open && Boolean(blurb)} onOpenChange={setOpen}>
-      <DialogPrimitive.Portal container={typeof document !== "undefined" ? document.querySelector(".creative-strategy") : undefined}>
-        <DialogPrimitive.Overlay className={paper ? "csp-adp-overlay" : "cs-ad-drawer-overlay"} />
-        <DialogPrimitive.Content className={paper ? "csp-dialog csp-is-research-dialog" : "cs-comp-modal"} aria-describedby={undefined}>
-          <header className={paper ? "csp-is-dialog-head" : "cs-ad-drawer__header"}>
-            <div className="min-w-0">
-              <p className={paper ? "csp-eyebrow" : "cs-sm-detail__eyebrow"}>{source}</p>
-              <DialogPrimitive.Title className={paper ? undefined : "cs-ad-drawer__title"}>{brand.name}</DialogPrimitive.Title>
-            </div>
-            <DialogPrimitive.Close className={paper ? "csp-icon-btn" : "cs-ad-drawer__close"} aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
-          </header>
-          <div className={paper ? "csp-is-research-dialog__scroll" : "cs-comp-modal__scroll"}>
-            <div className={paper ? "csp-is-research-dialog__body" : "cs-comp-modal__body"}>
-              {text(data.summary) && <p className={paper ? "csp-adp__prose" : "cs-comp-modal__summary"}>{text(data.summary)}</p>}
-              {differ.length > 0 && (
-                <div className={paper ? "csp-is-differ" : "cs-comp-research cs-comp-modal__differ"}>
-                  <strong>How your ads can differ</strong>
-                  <ul className={paper ? undefined : "cs-comp-bullets"}>{differ.map((item) => <li key={item}>{item}</li>)}</ul>
-                </div>
-              )}
-              <CompetitorCard competitor={{ ...card, name: card.name || brand.name, customer_reviews: own ? data.complaints : undefined }} index={0} full />
-              <p className={paper ? "csp-muted" : "cs-comp-note"}>{basisNote}</p>
-            </div>
-          </div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+  /* One popup for the brand: its research (when it has any) and what it is running. */
+  const reportDialog = (
+    <CompetitorBrandReport
+      brand={brand} open={reportOpen} onOpenChange={setReportOpen} onOpenAd={onOpenAd}
+      research={blurb ? {
+        source, summary: text(data.summary), differ, note: basisNote,
+        competitor: { ...card, name: card.name || brand.name, customer_reviews: own ? data.complaints : undefined, researched_at: card.researched_at || blurb.at },
+      } : null}
+    />
   );
-
-  const reportDialog = onOpenAd && <CompetitorBrandReport brand={brand} open={reportOpen} onOpenChange={setReportOpen} onOpenAd={onOpenAd} />;
-  const reportTitle = "Format mix, top, longest-running and newest ads, and what its analyzed ads lean on";
+  const reportTitle = "The research in full, format mix, top, longest-running and newest ads, and what its analyzed ads lean on";
+  const openReport = () => setReportOpen(true);
 
   if (paper) {
     return (
@@ -178,12 +153,12 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
             </div>
           </div>
           <div className="csp-is-panel__actions">
-            {onOpenAd && !noAds && (
-              <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={() => setReportOpen(true)} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
-                <FileText />Brand insights
+            {!noAds && (overview || error) && !blurb && (
+              <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={openReport} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+                <FileText />Full Brand Insights
               </button>
             )}
-            {!noAds && !own && (
+            {!noAds && overview && !blurb && (
               <button type="button" className="csp-btn is-outline" onClick={research} disabled={Boolean(waitingSince) || fetching}>
                 {waitingSince ? <Loader2 className="animate-spin" /> : <Sparkles />}
                 {waitingSince ? "Researching…" : "Research this brand"}
@@ -208,13 +183,16 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
         )}
 
         {overview && !noAds && (blurb ? (
-          <button type="button" className="csp-is-research" onClick={() => setOpen(true)} title="Open the full research" aria-haspopup="dialog">
+          // The whole tile opens the report; the button is the control a keyboard reaches.
+          <div className="csp-is-research is-link" onClick={openReport}>
             <span className="min-w-0">
               <span className="csp-is-research__label">{source}</span>
               <span className="csp-is-research__text is-clamped">{summary}</span>
             </span>
-            <Maximize2 />
-          </button>
+            <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={(event) => { event.stopPropagation(); openReport(); }} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+              <FileText />Full Brand Insights
+            </button>
+          </div>
         ) : (
           <p className="csp-muted">{noResearchNote}</p>
         ))}
@@ -228,7 +206,6 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
           </div>
         )}
 
-        {researchDialog}
         {reportDialog}
       </section>
     );
@@ -248,12 +225,12 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="cs-weekly-static-button">Ad Library <ExternalLink className="h-4 w-4" /></a>
-          {onOpenAd && !noAds && (
-            <button type="button" className="cs-weekly-static-button" onClick={() => setReportOpen(true)} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
-              <FileText className="h-4 w-4" />Brand insights
+          {!noAds && (overview || error) && !blurb && (
+            <button type="button" className="cs-weekly-static-button" onClick={openReport} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+              <FileText className="h-4 w-4" />Full Brand Insights
             </button>
           )}
-          {!noAds && !own && (
+          {!noAds && overview && !blurb && (
             <button type="button" className="cs-weekly-static-button" onClick={research} disabled={Boolean(waitingSince) || fetching}>
               {waitingSince ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {waitingSince ? "Researching…" : "Research this brand"}
@@ -281,13 +258,15 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
 
         {overview && !noAds && (blurb ? (
           <div className="cs-comp-research">
-            <button type="button" className="cs-comp-research__toggle" onClick={() => setOpen(true)} title="Open the full research">
+            <div className="cs-comp-research__toggle" style={{ cursor: "pointer" }} onClick={openReport}>
               <span className="min-w-0">
                 <span className="cs-comp-research__eyebrow">{source}</span>
                 <span className="cs-comp-research__summary is-clamped">{summary}</span>
               </span>
-              <Maximize2 className="h-4 w-4 shrink-0" />
-            </button>
+              <button type="button" className="cs-weekly-static-button shrink-0" onClick={(event) => { event.stopPropagation(); openReport(); }} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+                <FileText className="h-4 w-4" />Full Brand Insights
+              </button>
+            </div>
           </div>
         ) : (
           <p className="cs-comp-note">{noResearchNote}</p>
@@ -303,7 +282,6 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
         )}
       </div>
 
-      {researchDialog}
       {reportDialog}
     </section>
   );

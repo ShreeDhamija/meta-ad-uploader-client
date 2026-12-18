@@ -307,6 +307,27 @@ button.csp-is-research:hover {
   flex: 1;
 }
 
+/* With research: the whole tile opens the brand report, and holds its button. */
+.csp-is-research.is-link {
+  align-items: center;
+  cursor: pointer;
+}
+
+.csp-is-research.is-link:hover {
+  background: rgba(var(--csp-ink-rgb), 0.07);
+}
+
+.csp-is-research > .csp-btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .csp-is-research.is-link {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 .csp-is-research > svg {
   width: 18px;
   height: 18px;

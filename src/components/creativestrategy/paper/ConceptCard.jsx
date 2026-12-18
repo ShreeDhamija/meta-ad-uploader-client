@@ -7,7 +7,7 @@ import { CircleCheck, ClipboardList, FileText, ImagePlus, Loader2 } from "../ico
 import { ConceptDecision } from "../views/weekly-parts";
 import { cn } from "@/lib/utils";
 import { FactWarnings } from "../FactWarnings";
-import { AnchorAdLead, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, ideaTags, isAnalysisIdea, isScaleTest, productionKey, scaleTestOf, tagLabel } from "../views/weekly-parts";
+import { AnchorAdLead, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, ideaTags, competitorGapOf, isAnalysisIdea, isScaleTest, productionKey, scaleTestOf, tagLabel } from "../views/weekly-parts";
 // The card's own additions live in the Weekly stylesheet; Summary shows the card too.
 import "./weekly.css";
 
@@ -26,6 +26,7 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
   const production = PRODUCTION_NOTES[productionId];
   const seedName = isAnalysisIdea(idea) ? String(idea.referenceSource).replace(/^seed:\s*/i, "") : null;
   const scaleTest = isScaleTest(idea);
+  const competitorGap = competitorGapOf(idea);
   const scaleTestHint = scaleTestOf(idea)
     ? `Scale test of ${scaleTestOf(idea)}. It beat its funnel stage on a small share of spend, so this gives it more to run on.`
     : "Built on an ad that beat its funnel stage on a small share of spend. This gives it more to run on.";
@@ -40,6 +41,7 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
         <div className="csp-tagrow">
           <span className={`csp-tag tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
           {seedName && <span className="csp-tag is-plain" title={`Developed from the ad analysis idea "${seedName}"`}>From ad analysis gap</span>}
+          {competitorGap && <span className="csp-tag is-plain" title={competitorGap}>From competitor gap</span>}
           {scaleTest && <span className="csp-tag is-plain" title={scaleTestHint}>Scale test</span>}
           {approved && <span className="csp-tag is-good"><CircleCheck />Starred</span>}
           {rejected && <span className="csp-tag is-plain">Dismissed</span>}

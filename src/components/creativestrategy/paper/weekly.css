@@ -446,6 +446,21 @@
   white-space: nowrap;
 }
 
+/* "Why these ads": one sentence under the week's progress; wraps instead of cutting off. */
+.csp-week.is-compact .csp-week__why {
+  margin: 8px 0 0;
+  max-width: 78ch;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.csp-week.is-compact .csp-week__why strong {
+  color: var(--csp-ink);
+  font-weight: 600;
+}
+
 .csp-week.is-compact .csp-week__note.is-problem {
   grid-column: 1 / -1;
   white-space: normal;

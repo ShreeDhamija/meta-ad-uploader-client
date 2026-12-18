@@ -1,0 +1,477 @@
+/*
+ * One competitor's card (CompetitorCard in views/ResearchSections.jsx), in both
+ * looks: the Research page's competitor scan and the brand report popup.
+ * The heading band keeps its styles from each look's own stylesheet; this file
+ * adds the open/close control and the boxes inside the card. Colours come from
+ * the paper tokens, with the classic browns as fallbacks.
+ * Doubled :not(#_) only raises specificity above the per-look competitor rules.
+ */
+
+/* ── The card: closed behind its heading until opened ─────────────────────── */
+.cs-cc > header {
+  position: relative;
+}
+
+.cs-cc.is-collapsible:not(#_):not(#_) > header {
+  padding-right: 56px;
+  cursor: pointer;
+}
+
+/* Closed: the heading band is the whole card, so it loses the gap under it. */
+.csp-rs-prose .cs-cc.is-collapsible:not(.is-open):not(#_):not(#_) > header {
+  margin-bottom: 6px;
+}
+
+.cs-cc__toggle {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color 150ms ease;
+}
+
+.cs-cc > header:hover .cs-cc__toggle,
+.cs-cc__toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.cs-cc__toggle svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 150ms ease;
+}
+
+.cs-cc.is-open .cs-cc__toggle svg {
+  transform: rotate(180deg);
+}
+
+.cs-cc__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+}
+
+/* In the brand report the popup is the card. */
+.cs-cc.is-bare:not(#_):not(#_) {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.cs-cc.is-bare > .cs-cc__body {
+  padding: 0;
+}
+
+/* ── A box inside the card ────────────────────────────────────────────────── */
+.cs-cbox {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border-radius: 14px;
+  color: var(--csp-prose, #4f423c);
+  background: var(--csp-surface, #fff);
+  box-shadow: 0 0 0 1px rgba(var(--csp-ink-rgb, 59, 23, 11), 0.1);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cs-cbox__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--csp-ink, #30150a);
+  font-family: var(--csp-font-head, inherit);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.cs-cbox__title > span {
+  padding: 0 7px;
+  border-radius: 999px;
+  color: var(--csp-ink-60, #8a746c);
+  background: rgba(var(--csp-ink-rgb, 59, 23, 11), 0.07);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+/* When the box's content dates from: quiet, after the count. */
+.cs-cbox__title > small {
+  color: var(--csp-ink-60, #8a746c);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.cs-cbox__more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink, #30150a);
+  background: rgba(var(--csp-ink-rgb, 59, 23, 11), 0.06);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.cs-cbox__more:hover {
+  background: rgba(var(--csp-ink-rgb, 59, 23, 11), 0.11);
+}
+
+.cs-cbox__more svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cs-cbox-note {
+  margin: 0;
+  color: var(--csp-ink-60, #8a746c);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ── What their customers say: one theme per row, split by hairlines ──────── */
+.cs-cr-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cs-cr {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(var(--csp-ink-rgb, 59, 23, 11), 0.09);
+}
+
+.cs-cr:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.cs-cr:last-child {
+  padding-bottom: 0;
+}
+
+.cs-cr__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.cs-cr__head strong {
+  color: var(--csp-ink, #30150a);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.cs-cr__freq {
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--csp-ink-60, #8a746c);
+  background: rgba(var(--csp-ink-rgb, 59, 23, 11), 0.06);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.cs-cr__freq.is-repeated {
+  color: #a23a1c;
+  background: rgba(214, 84, 44, 0.13);
+}
+
+.cs-cr__freq.is-a_few {
+  color: #96600a;
+  background: rgba(226, 155, 32, 0.16);
+}
+
+[data-cs-dark="true"] .cs-cr__freq.is-repeated { color: #ff9b7d; }
+[data-cs-dark="true"] .cs-cr__freq.is-a_few { color: #f3c267; }
+
+.cs-cr__detail {
+  margin: 0;
+}
+
+.cs-cr__quote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid rgba(var(--csp-ink-rgb, 59, 23, 11), 0.18);
+  color: var(--csp-ink-60, #6c5a52);
+  font-style: italic;
+}
+
+.cs-cr__quote a {
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cs-cr__angle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  color: var(--csp-ink, #30150a);
+  background: rgba(var(--csp-accent-rgb, 249, 115, 22), 0.09);
+}
+
+.cs-cr__angle svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--csp-accent, #f97316);
+}
+
+.cs-cr__angle b {
+  font-weight: 650;
+}
+
+/* ── Messaging and creative: two columns of cells, ruled apart ────────────── */
+.cs-cgrid {
+  display: grid;
+  overflow: hidden;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border-radius: 12px;
+  background: rgba(var(--csp-ink-rgb, 59, 23, 11), 0.1);
+  box-shadow: 0 0 0 1px rgba(var(--csp-ink-rgb, 59, 23, 11), 0.1);
+}
+
+.cs-cgrid > .cs-research-field {
+  min-width: 0;
+  padding: 12px 14px 14px;
+  background: var(--csp-surface, #fff);
+}
+
+/* An odd one out at the end takes the whole row, so no empty cell shows. */
+.cs-cgrid > .cs-research-field:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.cs-cgrid:not(#_):not(#_) > .cs-research-field > span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--csp-ink, #30150a);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ── Top ads: the picture with the hook beside it, the breakdown below ────── */
+.cs-tads {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 10px;
+}
+
+.cs-tad {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--csp-box-bg, #faf5ef);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line, rgba(108, 52, 3, 0.12));
+}
+
+.cs-tad__top {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cs-tad__media {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 84px;
+  flex-shrink: 0;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(var(--csp-ink-rgb, 59, 23, 11), 0.07);
+}
+
+:is(button, a).cs-tad__media {
+  cursor: pointer;
+  transition: box-shadow 150ms ease;
+}
+
+:is(button, a).cs-tad__media:hover,
+:is(button, a).cs-tad__media:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--csp-accent, #f97316);
+}
+
+.cs-tad__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cs-tad__blank {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--csp-ink-45, #a2938b);
+}
+
+.cs-tad__blank svg {
+  width: 22px;
+  height: 22px;
+}
+
+.cs-tad__play {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.cs-tad__play svg {
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+}
+
+.cs-tad__main {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 6px;
+}
+
+.cs-tad__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cs-tad__tags span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--csp-ink-70, #6c4a39);
+  background: var(--csp-surface, #fff);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb, 59, 23, 11), 0.12);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.cs-tad__hook {
+  margin: 0;
+  color: var(--csp-ink, #30150a);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cs-tad__angle {
+  margin: 0;
+  color: var(--csp-prose, #4f423c);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.cs-tad__angle b {
+  color: var(--csp-ink, #30150a);
+  font-weight: 650;
+}
+
+.cs-tad__link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cs-tad__link svg {
+  width: 12px;
+  height: 12px;
+}
+
+.cs-tad__rest {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(var(--csp-ink-rgb, 59, 23, 11), 0.09);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.cs-tad__rest dt {
+  color: var(--csp-ink, #30150a);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cs-tad__rest dd {
+  margin: 1px 0 0;
+  color: var(--csp-prose, #4f423c);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .cs-cgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cs-cc__body {
+    padding: 10px;
+  }
+}
+
+/* ── Research page: a hairline between the first sections and the rest ────── */
+.cs-research-divider {
+  width: 100%;
+  height: 0;
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid rgba(var(--csp-ink-rgb, 59, 23, 11), 0.14);
+}

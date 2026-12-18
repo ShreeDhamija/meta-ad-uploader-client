@@ -19,7 +19,7 @@ import { FilterDropdown } from "../views/CompetitorAds";
 import "./inspiration.css";
 import PaperConceptCard from "./ConceptCard";
 import PaperGuide from "./Guide";
-import { IDEA_TAGS, PRODUCTION_NOTES, STATUSES, UGC_FILTER, tagLabel, weekDigest } from "../views/weekly-parts";
+import { IDEA_TAGS, PRODUCTION_NOTES, STATUSES, UGC_FILTER, tagLabel, weekDigest, whyTheseAdsOf } from "../views/weekly-parts";
 import "./weekly.css";
 
 const STATUS_LABELS = { pending: "To review" };
@@ -101,6 +101,8 @@ export default function WeeklyBoard({ board }) {
   const digest = weekDigest(latestWeekIdeas || []);
   // The concept(s) the strategist would ship first, in its own words (runs from before this was kept have none).
   const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
+  // Why the week's concepts lean the way they do: one sentence from the account's last-14-days read.
+  const why = whyTheseAdsOf(run);
   const runProblem = runProblemText(run);
   const shownSizingNote = sizingNote && !CURRENCY_NOTE.test(sizingNote) ? sizingNote : "";
   // "11 built on your ads (…) and 9 fresh (…). 7 video and 13 static": the digest's lead without its "20 concepts:" opening.
@@ -215,9 +217,10 @@ export default function WeeklyBoard({ board }) {
               </div>
               {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
               {shownSizingNote && <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>}
+              {why && <p className="csp-week__why" title={`From how the account did over the last ${why.days} days. The full read is in Idea Overview.`}><strong>Why these ads:</strong> {why.brief}</p>}
             </div>
             {/* What this week's concepts hold, counted from the concepts themselves: opens on hover (or a click). */}
-            {(digest?.rows.length > 0 || firstToShip.length > 0) && (
+            {(digest?.rows.length > 0 || firstToShip.length > 0 || why?.paragraphs.length > 0) && (
               <Popover open={breakdownOpen} onOpenChange={setBreakdownOpen}>
                 <PopoverTrigger asChild>
                   <button type="button" className="csp-btn is-quiet csp-wk-breakdown" onMouseEnter={() => hoverBreakdown(true)} onMouseLeave={() => hoverBreakdown(false)}>
@@ -228,6 +231,12 @@ export default function WeeklyBoard({ board }) {
                   onOpenAutoFocus={(e) => e.preventDefault()} onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
                   <ScrollArea className="csp-wk-all__scroll">
                     <div className="csp-wk-all__body">
+                      {why?.paragraphs.length > 0 && (
+                        <div className="csp-wk-all__group">
+                          <p className="csp-wk-all__title">Why these ads</p>
+                          {why.paragraphs.map((paragraph) => <p key={paragraph} className="csp-wk-all__bet">{paragraph}</p>)}
+                        </div>
+                      )}
                       {digest?.rows.map((row) => (
                         <div key={row.key} className={`csp-wk-all__group is-${row.key}`}>
                           <p className="csp-wk-all__title">{row.label}</p>

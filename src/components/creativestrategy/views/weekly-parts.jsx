@@ -33,6 +33,23 @@ export const TIERS = [
 /** Fresh concepts developed from an ad-analysis gap idea cite "seed:<name>". */
 export const isAnalysisIdea = (idea) => /^seed:/i.test(String(idea.referenceSource ?? ""));
 
+/**
+ * A fresh concept built on something tracked brands run and this brand does not
+ * (a format, hook style or angle). Returns the pill's hover text, or null.
+ */
+export const competitorGapOf = (idea) => {
+  const evidence = idea.sourceEvidence || {};
+  if (!evidence.competitor_gap) return null;
+  const what = evidence.competitor_gap_label || String(evidence.competitor_gap).replace(/^gap:(format|hook|angle)=/i, (_, kind) => `${kind === "hook" ? "Hook style" : kind[0].toUpperCase() + kind.slice(1)}: `);
+  return `Built on something the brands you track run and your ads do not. ${what}`;
+};
+
+/** "Why these ads": the account read this week's concepts were written from (null on runs from before it was kept). */
+export const whyTheseAdsOf = (run) => {
+  const why = run?.summary?.why_these_ads;
+  return why?.brief ? { brief: why.brief, paragraphs: String(why.detail || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean), days: why.window_days || 14 } : null;
+};
+
 // The tags a concept shares with ads (the ones the Strategy map groups ads by),
 // in the order the card lists them. `key` is the filter's name, `field` the
 // concept's property. Concepts written before the tags existed have none.

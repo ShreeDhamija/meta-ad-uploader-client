@@ -8,14 +8,16 @@ import { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
   AlertTriangle, Ban, BadgeCheck, ChevronDown, ChevronUp, CircleCheck, ClipboardList, Clapperboard, Compass,
-  DollarSign, ExternalLink, Eye, FileSearch, Flame, Gauge, HelpCircle, Info, Layers, Lightbulb, ListChecks,
-  Map as MapIcon, Megaphone, MessageCircle, Mic, Package, Palette, Puzzle, Quote, Repeat, Scale, Search, ShieldAlert,
+  DollarSign, ExternalLink, Eye, FileSearch, Flame, GalleryHorizontal, Gauge, HelpCircle, Image as ImageIcon, Info, Layers, Lightbulb, ListChecks,
+  Map as MapIcon, Megaphone, MessageCircle, Mic, Package, Palette, Play, Puzzle, Quote, Repeat, Scale, Search, ShieldAlert,
   ShieldCheck, ShieldX, Sparkles, Star, Swords, Target, ThumbsDown, ThumbsUp, TrendingUp, Type, UserCheck,
-  Users, UserX, Wrench, Zap,
+  Users, UserX, Video, Wrench, Zap,
 } from "../icons";
 import { humanize } from "../JsonView";
 import { usePaperLook } from "../theme";
 import { formatMoney, useCurrency } from "../currency";
+import { matchTopAds, useCompetitorAds } from "./competitor-top-ads";
+import "../paper/competitor-card.css";
 import InstagramIcon from "@/assets/icons/signup/instagram.svg";
 import FacebookIcon from "@/assets/icons/signup/facebook.svg";
 import RedditIcon from "@/assets/icons/signup/reddit.svg";
@@ -846,10 +848,61 @@ function languageBankBlocks(data, { paper } = {}) {
 const COMPETITOR_HANDLED = new Set([
   "name", "domain", "category", "positioning", "music", "angles", "top_ads", "creators", "emotions", "text_hooks",
   "visual_hooks", "copy_patterns", "editing_style", "creative_types", "creative_velocity", "patterns_and_takeaways",
-  "active_ads_count_estimate", "awareness_stages_targeted", "offers", "strengths", "weaknesses", "customer_reviews",
+  "active_ads_count_estimate", "awareness_stages_targeted", "offers", "strengths", "weaknesses", "customer_reviews", "researched_at",
 ]);
 const HOW_COMMON = { repeated: "Came up repeatedly", a_few: "Came up a few times", once: "Came up once" };
 const SOURCE_KIND = { trustpilot: "Trustpilot", reddit: "Reddit", web: "Review site" };
+
+const HOW_COMMON_RANK = { repeated: 0, a_few: 1, once: 2 };
+// Themes shown before "Show more": the most common ones.
+const REVIEWS_SHOWN = 3;
+
+/** A white box inside a competitor's card: a heading, then its content. */
+function CardBox({ title, count, note, children }) {
+  return (
+    <section className="cs-cbox">
+      <h6 className="cs-cbox__title">{title}{count != null && <span>{count}</span>}{note && <small>{note}</small>}</h6>
+      {children}
+    </section>
+  );
+}
+
+/** One side of the reviews (complaints or praise): the most common themes first, three before "Show more". */
+function ReviewGroup({ title, rows }) {
+  const [all, setAll] = useState(false);
+  if (rows.length === 0) return null;
+  const how = (row) => (HOW_COMMON[row.how_common] ? row.how_common : "once");
+  const sorted = [...rows].sort((a, b) => HOW_COMMON_RANK[how(a)] - HOW_COMMON_RANK[how(b)]);
+  const hidden = sorted.length - REVIEWS_SHOWN;
+  return (
+    <CardBox title={title} count={rows.length}>
+      <ul className="cs-cr-list">
+        {(all ? sorted : sorted.slice(0, REVIEWS_SHOWN)).map((row) => (
+          <li key={row.theme} className="cs-cr">
+            <div className="cs-cr__head">
+              <strong>{row.theme}</strong>
+              <span className={`cs-cr__freq is-${how(row)}`}>{HOW_COMMON[how(row)]}</span>
+            </div>
+            {text(row.detail) && <p className="cs-cr__detail">{row.detail}</p>}
+            {row.quotes.map((q) => (
+              <blockquote key={q.quote} className="cs-cr__quote">
+                “{q.quote}” <a href={q.url} target="_blank" rel="noopener noreferrer">{SOURCE_KIND[q.kind] || "Source"} <ExternalLink className="inline h-3 w-3" aria-hidden="true" /></a>
+              </blockquote>
+            ))}
+            {text(row.our_angle) && (
+              <p className="cs-cr__angle"><Lightbulb aria-hidden="true" /><span><b>Possible opening for your ads:</b> {row.our_angle}</span></p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <button type="button" className="cs-cbox__more" onClick={() => setAll((current) => !current)} aria-expanded={all}>
+          {all ? <>Show fewer <ChevronUp aria-hidden="true" /></> : <>Show {hidden} more <ChevronDown aria-hidden="true" /></>}
+        </button>
+      )}
+    </CardBox>
+  );
+}
 
 /** What a competitor's customers complain about and praise, from public reviews. Quotes link to the page
  *  they were found on and are checked word for word on the server. */
@@ -857,30 +910,15 @@ function CustomerReviews({ reviews }) {
   const usable = (rows) => list(rows).filter((row) => row?.theme && Array.isArray(row.quotes));
   const complaints = usable(reviews?.items);
   const praise = usable(reviews?.praise);
-  const group = (label, rows) => rows.length > 0 && (
-    <div className="cs-comp-complaints">
-      <strong>{label}</strong>
-      {rows.map((row) => (
-        <div key={row.theme} className="cs-comp-complaint">
-          <p><b>{row.theme}</b> <span className="cs-comp-tag">{HOW_COMMON[row.how_common] || HOW_COMMON.once}</span></p>
-          {text(row.detail) && <p>{row.detail}</p>}
-          {row.quotes.map((q) => (
-            <blockquote key={q.quote}>
-              “{q.quote}” <a href={q.url} target="_blank" rel="noopener noreferrer">{SOURCE_KIND[q.kind] || "Source"} <ExternalLink className="inline h-3 w-3" aria-hidden="true" /></a>
-            </blockquote>
-          ))}
-          {text(row.our_angle) && <p className="cs-comp-complaint__angle">Possible opening for your ads: {row.our_angle}</p>}
-        </div>
-      ))}
-    </div>
-  );
+  if (complaints.length === 0 && praise.length === 0) {
+    return <p className="cs-cbox-note">No customer reviews of this brand were found in the public review pages and Reddit threads we could read.</p>;
+  }
   return (
-    <div className="cs-comp-reviews is-wide">
-      {complaints.length === 0 && praise.length === 0
-        ? <p>No customer reviews of this brand were found in the public review pages and Reddit threads we could read.</p>
-        : <>{group("What their customers complain about", complaints)}{group("What their customers praise", praise)}</>}
-      <p className="cs-comp-note">A sample of public posts, not a survey.</p>
-    </div>
+    <>
+      <ReviewGroup title="What their customers complain about" rows={complaints} />
+      <ReviewGroup title="What their customers praise" rows={praise} />
+      <p className="cs-cbox-note">A sample of public posts, not a survey.</p>
+    </>
   );
 }
 CustomerReviews.propTypes = { reviews: PropTypes.object };
@@ -892,7 +930,74 @@ const observed = (value) => {
   return body && !NOT_OBSERVED.test(body) && !(STALE_SOURCE.test(body) && body.length < 160) ? body : "";
 };
 
-export function CompetitorCard({ competitor, index, full }) {
+const TOP_AD_ICON = { video: Video, image: ImageIcon, carousel: GalleryHorizontal };
+const TOP_AD_HANDLED = new Set([
+  "format", "running_days", "creative_type", "visual_hook", "text_hook", "angle", "awareness_stage", "emotions",
+  "copy_excerpt", "transcript_excerpt", "why_it_works", "source_ad", "ad_archive_id", "thumbnail_key", "thumbnail_url",
+]);
+
+/** One of a competitor's top ads: its picture with the hook and angle beside it, the rest of the breakdown below.
+ *  The picture is the one saved with the research (`thumbnail_url`), else the matched stored ad's. It opens the ad
+ *  in the app when `match` (the stored ad, competitor-top-ads.js) can be opened here, else in Meta's Ad Library. */
+function TopAd({ ad, match, onOpenAd }) {
+  const format = text(ad.format).toLowerCase();
+  const Icon = TOP_AD_ICON[format] || ImageIcon;
+  const hook = text(ad.text_hook).replace(/^["“]+|["”]+$/g, "");
+  const tags = [
+    words(format), words(ad.creative_type),
+    typeof ad.running_days === "number" && ad.running_days > 0 ? `Running ${ad.running_days}d` : "",
+    words(ad.awareness_stage),
+  ].filter(Boolean);
+  const rest = [
+    ["Visual hook", text(ad.visual_hook)],
+    ["Emotions", strings(ad.emotions).join(", ")],
+    ["Copy", text(ad.copy_excerpt)],
+    ["Transcript", text(ad.transcript_excerpt)],
+    ["Why it works", text(ad.why_it_works)],
+    ...Object.entries(ad).filter(([key, value]) => !TOP_AD_HANDLED.has(key) && typeof value !== "object" && isFilled(value)).map(([key, value]) => [words(key), String(value)]),
+  ].filter(([, value]) => value);
+  const thumbnail = text(ad.thumbnail_url) || match?.thumbnailUrl;
+  const archiveId = text(ad.ad_archive_id) || match?.adArchiveId;
+  const picture = thumbnail
+    ? <><img src={thumbnail} alt="" loading="lazy" />{(format === "video" || match?.mediaType === "video") && <span className="cs-tad__play"><Play aria-hidden="true" /></span>}</>
+    : <span className="cs-tad__blank"><Icon aria-hidden="true" /></span>;
+  const media = match && onOpenAd
+    ? <button type="button" className="cs-tad__media" onClick={() => onOpenAd(match.id)} title="Open this ad">{picture}</button>
+    : archiveId
+      ? <a className="cs-tad__media" href={`https://www.facebook.com/ads/library/?id=${encodeURIComponent(archiveId)}`} target="_blank" rel="noopener noreferrer" title="Open in Meta's Ad Library">{picture}</a>
+      : <span className="cs-tad__media">{picture}</span>;
+  return (
+    <article className="cs-tad">
+      <div className="cs-tad__top">
+        {media}
+        <div className="cs-tad__main">
+          {tags.length > 0 && <div className="cs-tad__tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+          {hook && <p className="cs-tad__hook">“{hook}”</p>}
+          {text(ad.angle) && <p className="cs-tad__angle"><b>Angle:</b> {text(ad.angle)}</p>}
+          {archiveId && (
+            <a className="cs-tad__link" href={`https://www.facebook.com/ads/library/?id=${encodeURIComponent(archiveId)}`} target="_blank" rel="noopener noreferrer">
+              View in Ad Library <ExternalLink aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      </div>
+      {rest.length > 0 && (
+        <dl className="cs-tad__rest">
+          {rest.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+      )}
+    </article>
+  );
+}
+
+/**
+ * One competitor: a heading band, then its takeaways, what its customers say, its messaging and creative,
+ * and its top ads, each in its own box. `collapsible` starts it closed behind the heading (the Research
+ * page's list); `bare` drops the heading and the card around it (the brand report popup, which has its own).
+ * `ads` are the brand's stored ads when the caller already has them; otherwise they are looked up by domain.
+ */
+export function CompetitorCard({ competitor, index, collapsible = false, bare = false, ads = null, onOpenAd = null }) {
+  const [open, setOpen] = useState(!collapsible);
   const angles = strings(competitor.angles);
   const extras = Object.entries(competitor).filter(([key, value]) => !COMPETITOR_HANDLED.has(key) && isFilled(value));
   const copy = competitor.copy_patterns && typeof competitor.copy_patterns === "object"
@@ -903,70 +1008,92 @@ export function CompetitorCard({ competitor, index, full }) {
     ["Creators", observed(competitor.creators)],
     ["Music", observed(competitor.music)],
   ].filter(([, value]) => value);
-  const topAds = list(competitor.top_ads);
+  const topAds = list(competitor.top_ads).filter((ad) => ad && typeof ad === "object");
   const domain = text(competitor.domain);
+  const reviews = competitor.customer_reviews && typeof competitor.customer_reviews === "object" ? competitor.customer_reviews : null;
+  const complaintCount = list(reviews?.items).length;
+  // The ads as they stood when the research ran, so the box says when that was.
+  const researched = competitor.researched_at ? new Date(competitor.researched_at) : null;
+  const researchedOn = researched && !Number.isNaN(researched.getTime()) ? researched.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+  const found = useCompetitorAds(domain, open && !ads && topAds.length > 0);
+  const matches = matchTopAds(topAds, ads || found);
+  const messaging = [
+    strings(competitor.offers).length > 0 && <Field key="offers" label="Offers"><SmartList items={competitor.offers} /></Field>,
+    angles.length > 0 && <Field key="angles" label="Angles"><Bullets items={angles} /></Field>,
+    strings(competitor.strengths).length > 0 && <Field key="strengths" label="Strengths"><SmartList items={competitor.strengths} tone="good" /></Field>,
+    strings(competitor.weaknesses).length > 0 && <Field key="weaknesses" label="Weaknesses"><SmartList items={competitor.weaknesses} tone="bad" /></Field>,
+    strings(competitor.text_hooks).length > 0 && <Field key="text_hooks" label="Text hooks"><Bullets items={competitor.text_hooks} /></Field>,
+    strings(competitor.visual_hooks).length > 0 && <Field key="visual_hooks" label="Visual hooks"><Bullets items={competitor.visual_hooks} /></Field>,
+    strings(competitor.emotions).length > 0 && <Field key="emotions" label="Emotions"><Chips items={competitor.emotions} /></Field>,
+    copy.length > 0 && (
+      <Field key="copy" label="Copy patterns">
+        <div className="cs-research-fields">
+          {copy.map(([key, value]) => <p key={key}><strong>{key === "ctas" ? "CTAs" : words(key)}:</strong> {text(value)}</p>)}
+        </div>
+      </Field>
+    ),
+    creative.length > 0 && (
+      <Field key="creative" label="Creative">
+        <div className="cs-research-fields">{creative.map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}</div>
+      </Field>
+    ),
+    ...extras.map(([key, value]) => <Field key={key} label={words(key)}><SmartValue value={value} /></Field>),
+  ].filter(Boolean);
+
+  const toggle = () => setOpen((current) => !current);
+  const name = competitor.name || `Competitor ${index + 1}`;
 
   return (
-    <article className={`cs-research-competitor ${index % 2 === 1 ? "is-orange" : ""}`}>
-      <header>
-        <div className="cs-research-competitor__title">
-          <h5>{competitor.name || `Competitor ${index + 1}`}</h5>
-          {domain && (
-            <a href={/^https?:/i.test(domain) ? domain : `https://${domain}`} target="_blank" rel="noopener noreferrer">
-              {domain.replace(/^https?:\/\/(www\.)?/i, "")}<ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
+    <article className={`cs-research-competitor cs-cc ${index % 2 === 1 ? "is-orange" : ""} ${bare ? "is-bare" : ""} ${collapsible ? "is-collapsible" : ""} ${open ? "is-open" : ""}`}>
+      {!bare && (
+        // The heading holds a link, so it cannot itself be a button: a click anywhere on it toggles, and the chevron is the button.
+        <header onClick={collapsible ? toggle : undefined}>
+          <div className="cs-research-competitor__title">
+            <h5>{name}</h5>
+            {domain && (
+              <a href={/^https?:/i.test(domain) ? domain : `https://${domain}`} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+                {domain.replace(/^https?:\/\/(www\.)?/i, "")}<ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+          {(text(competitor.positioning) || text(competitor.category)) && <p>{text(competitor.positioning) || text(competitor.category)}</p>}
+          <div className="cs-research-competitor__tags">
+            {text(competitor.positioning) && text(competitor.category) && <span>{text(competitor.category)}</span>}
+            {competitor.active_ads_count_estimate != null && <span>~{competitor.active_ads_count_estimate} active ads</span>}
+            {text(competitor.creative_velocity) && <span>{words(competitor.creative_velocity)} velocity</span>}
+            {strings(competitor.awareness_stages_targeted).map((stage) => <span key={stage}>{words(stage)}</span>)}
+            {collapsible && complaintCount > 0 && <span>{plural(complaintCount, "complaint")}</span>}
+            {collapsible && topAds.length > 0 && <span>{plural(topAds.length, "top ad")}</span>}
+          </div>
+          {collapsible && (
+            <button type="button" className="cs-cc__toggle" onClick={(event) => { event.stopPropagation(); toggle(); }} aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${name}`}>
+              <ChevronDown aria-hidden="true" />
+            </button>
+          )}
+        </header>
+      )}
+      {open && (
+        <div className="cs-cc__body">
+          {text(competitor.patterns_and_takeaways) && <Callout icon={Lightbulb} label="Takeaways">{text(competitor.patterns_and_takeaways)}</Callout>}
+          {reviews && <CustomerReviews reviews={reviews} />}
+          {messaging.length > 0 && (
+            <CardBox title="Messaging and creative">
+              <div className="cs-cgrid">{messaging}</div>
+            </CardBox>
+          )}
+          {topAds.length > 0 && (
+            <CardBox title="Top ads at time of research" count={topAds.length} note={researchedOn}>
+              <div className="cs-tads">{topAds.map((ad, adIndex) => <TopAd key={adIndex} ad={ad} match={matches[adIndex]} onOpenAd={onOpenAd} />)}</div>
+            </CardBox>
           )}
         </div>
-        {(text(competitor.positioning) || text(competitor.category)) && <p>{text(competitor.positioning) || text(competitor.category)}</p>}
-        <div className="cs-research-competitor__tags">
-          {text(competitor.positioning) && text(competitor.category) && <span>{text(competitor.category)}</span>}
-          {competitor.active_ads_count_estimate != null && <span>~{competitor.active_ads_count_estimate} active ads</span>}
-          {text(competitor.creative_velocity) && <span>{words(competitor.creative_velocity)} velocity</span>}
-          {strings(competitor.awareness_stages_targeted).map((stage) => <span key={stage}>{words(stage)}</span>)}
-        </div>
-      </header>
-      <div className="cs-research-competitor__body">
-        {text(competitor.patterns_and_takeaways) && (
-          <div className="is-wide"><Callout icon={Lightbulb} label="Takeaways">{text(competitor.patterns_and_takeaways)}</Callout></div>
-        )}
-        {competitor.customer_reviews && typeof competitor.customer_reviews === "object" && <CustomerReviews reviews={competitor.customer_reviews} />}
-        {strings(competitor.offers).length > 0 && <Field label="Offers"><SmartList items={competitor.offers} /></Field>}
-        {angles.length > 0 && <Field label="Angles"><Bullets items={angles} limit={full ? undefined : 3} /></Field>}
-        {strings(competitor.strengths).length > 0 && <Field label="Strengths"><SmartList items={competitor.strengths} tone="good" /></Field>}
-        {strings(competitor.weaknesses).length > 0 && <Field label="Weaknesses"><SmartList items={competitor.weaknesses} tone="bad" /></Field>}
-        {full && (
-          <>
-            {strings(competitor.text_hooks).length > 0 && <Field label="Text hooks"><Bullets items={competitor.text_hooks} /></Field>}
-            {strings(competitor.visual_hooks).length > 0 && <Field label="Visual hooks"><Bullets items={competitor.visual_hooks} /></Field>}
-            {strings(competitor.emotions).length > 0 && <Field label="Emotions"><Chips items={competitor.emotions} /></Field>}
-            {copy.length > 0 && (
-              <Field label="Copy patterns">
-                <div className="cs-research-fields">
-                  {copy.map(([key, value]) => (
-                    <p key={key}><strong>{key === "ctas" ? "CTAs" : words(key)}:</strong> {text(value)}</p>
-                  ))}
-                </div>
-              </Field>
-            )}
-            {creative.length > 0 && (
-              <Field label="Creative">
-                <div className="cs-research-fields">{creative.map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}</div>
-              </Field>
-            )}
-            {topAds.length > 0 && (
-              <div className="is-wide">
-                <Field label={`Top ads (${topAds.length})`}><Items>{topAds.map((ad, adIndex) => <GenericCard key={adIndex} item={ad} />)}</Items></Field>
-              </div>
-            )}
-            {extras.map(([key, value]) => <Field key={key} label={words(key)}><SmartValue value={value} /></Field>)}
-          </>
-        )}
-      </div>
+      )}
     </article>
   );
 }
 
-function competitorScanBlocks(data, { full, paper }) {
+// Nothing here hides behind "View full details": each competitor opens on its own and shows everything it has.
+function competitorScanBlocks(data, { paper }) {
   const competitors = list(data.competitors);
   return [
     // Paper leaves the long summary out: the competitors below carry it.
@@ -979,14 +1106,14 @@ function competitorScanBlocks(data, { full, paper }) {
     ]),
     competitors.length > 0 ? block("competitors", (
       <div className="cs-research-competitors">
-        {competitors.map((competitor, index) => <CompetitorCard key={competitor.name || index} competitor={competitor} index={index} full={full} />)}
+        {competitors.map((competitor, index) => <CompetitorCard key={competitor.name || index} competitor={competitor} index={index} collapsible />)}
       </div>
     ), { key: true, wide: true }) : null,
-    listBlock("untapped", "Untapped angles", Lightbulb, data.untapped_angles, { key: true, tone: "good", limit: full ? undefined : 4 }),
-    listBlock("cliches", "Market clichés to avoid", Ban, data.market_cliches, { key: true, tone: "bad", limit: full ? undefined : 4 }),
-    listBlock("awareness-gaps", "Awareness stage gaps", Eye, data.awareness_stage_coverage_gaps, { wide: true }),
-    textBlock("formats", "Format patterns in the market", Clapperboard, data.market_format_patterns, { wide: true }),
-    ...genericBlocks(data, ["summary", "competitors", "market_cliches", "untapped_angles", "market_format_patterns", "awareness_stage_coverage_gaps"]),
+    listBlock("untapped", "Untapped angles", Lightbulb, data.untapped_angles, { key: true, tone: "good" }),
+    listBlock("cliches", "Market clichés to avoid", Ban, data.market_cliches, { key: true, tone: "bad" }),
+    listBlock("awareness-gaps", "Awareness stage gaps", Eye, data.awareness_stage_coverage_gaps, { key: true, wide: true }),
+    textBlock("formats", "Format patterns in the market", Clapperboard, data.market_format_patterns, { key: true, wide: true }),
+    ...genericBlocks(data, ["summary", "competitors", "market_cliches", "untapped_angles", "market_format_patterns", "awareness_stage_coverage_gaps"], { key: true }),
   ];
 }
 
@@ -1498,6 +1625,12 @@ Para.propTypes = { value: PropTypes.any };
 Note.propTypes = { children: node, icon: PropTypes.elementType };
 SmartValue.propTypes = { value: PropTypes.any };
 GenericCard.propTypes = { item: PropTypes.any };
-CompetitorCard.propTypes = { competitor: PropTypes.object.isRequired, index: PropTypes.number.isRequired, full: PropTypes.bool };
+CompetitorCard.propTypes = {
+  competitor: PropTypes.object.isRequired, index: PropTypes.number.isRequired, collapsible: PropTypes.bool, bare: PropTypes.bool,
+  ads: PropTypes.array, onOpenAd: PropTypes.func,
+};
+CardBox.propTypes = { title: PropTypes.string.isRequired, count: PropTypes.number, note: PropTypes.string, children: node };
+ReviewGroup.propTypes = { title: PropTypes.string.isRequired, rows: PropTypes.array.isRequired };
+TopAd.propTypes = { ad: PropTypes.object.isRequired, match: PropTypes.object, onOpenAd: PropTypes.func };
 SummaryCell.propTypes = { value: PropTypes.any };
 ResearchSectionBody.propTypes = { type: PropTypes.string.isRequired, data: PropTypes.any, renderPersona: PropTypes.func, guidelines: PropTypes.object };

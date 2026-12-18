@@ -10,7 +10,7 @@ import AdDetailDrawer from "./AdDetailDrawer";
 import WeeklyBoard from "../paper/WeeklyBoard";
 import {
   AnchorAdLead, Brief, CONCEPT_GROUPS, ConceptDecision, ConceptStatics, IDEA_TAGS, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
-  conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tagKey, tierGroupOf, weekStartOf,
+  conceptGroupOf, competitorGapOf, formatTier, groupByWeek, isAnalysisIdea, whyTheseAdsOf, isUgcShoot, productionKey, tagKey, tierGroupOf, weekStartOf,
 } from "./weekly-parts";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
@@ -440,6 +440,13 @@ export default function WeeklyView({ ctx }) {
       {ideas.some((idea) => idea.format === "static") && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyStatic} title="Models for the next static" disabled={Boolean(startingStatic)} />}
       <ErrorBanner message={err} />
       <PartialResultsNotice active={Boolean(jobActive)} completed={0} total={1} label="concept board" />
+      {/* Why the week's concepts lean the way they do: one sentence from the account's last-14-days read, the full read on request. */}
+      {selectedBrandId && ideas.length > 0 && whyTheseAdsOf(run) && (
+        <details className="rounded-lg border border-neutral-200 bg-white px-4 py-3 text-xs leading-5 text-[#6d605a]">
+          <summary className="cursor-pointer"><strong className="text-[#4f4039]">Why these ads:</strong> {whyTheseAdsOf(run).brief}</summary>
+          {whyTheseAdsOf(run).paragraphs.map((paragraph) => <p key={paragraph} className="mt-2">{paragraph}</p>)}
+        </details>
+      )}
 
       {!selectedBrandId ? (
         <EmptyState icon={MousePointerClick} title="No account selected" hint="Select an account above to run the weekly strategist." className="min-h-[420px]" />
@@ -606,6 +613,7 @@ export function ConceptCard({ idea, brief, briefing, generatingStatics, updating
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className={`cs-weekly-pill is-tier tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
           {isAnalysisIdea(idea) && <span className="cs-weekly-pill" title={`Developed from the ad analysis idea "${String(idea.referenceSource).replace(/^seed:\s*/i, "")}"`}>From ad analysis gap</span>}
+          {competitorGapOf(idea) && <span className="cs-weekly-pill" title={competitorGapOf(idea)}>From competitor gap</span>}
           {approved && <span className="cs-weekly-pill is-status is-approved">Starred</span>}
           {rejected && <span className="cs-weekly-pill is-status">Dismissed</span>}
           {archived && <span className="cs-weekly-pill is-status" title="Left pending for 4 weeks">Archived</span>}
