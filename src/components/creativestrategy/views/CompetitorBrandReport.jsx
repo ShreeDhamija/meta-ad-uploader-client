@@ -1,5 +1,5 @@
 // The brand report: one popup for everything known about a tracked brand. When
-// the brand has research, its summary and how your ads can differ open the
+// the brand has research, its main takeaways, summary and how your ads can differ open the
 // report and the rest of the research (its main takeaways, what its customers
 // say, its messaging and creative) closes it. Between them, what it is running: its
 // format mix, its 5 strongest ads, its 5 longest-running, its 10 newest, and,
@@ -118,6 +118,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
     return () => { current = false; };
   }, [open, brand.linkId]);
 
+  const takeaways = typeof research?.competitor?.patterns_and_takeaways === "string" ? research.competitor.patterns_and_takeaways.trim() : "";
   const media = report?.media || [];
   const mediaTotal = media.reduce((sum, row) => sum + row.count, 0);
   const insights = report?.insights || {};
@@ -151,6 +152,15 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
           <CsScrollArea className="cs-rep-scroll" viewportClassName="max-h-[calc(100dvh-176px)]">
             <div className={paper ? "csp-is-research-dialog__body" : "cs-comp-modal__body"}>
               {error && <p className={paper ? "csp-is-adp-error" : "text-sm text-red-600"} role="alert">{error}</p>}
+              {/* The one thing to take from the research, before anything else. */}
+              {takeaways && (
+                <div className={paper ? "csp-rs-prose" : undefined}>
+                  <div className="cs-research-callout cs-cc__takeaways">
+                    <span><Trophy aria-hidden="true" />Main takeaways</span>
+                    <div>{takeaways}</div>
+                  </div>
+                </div>
+              )}
               {research && (research.summary || research.differ.length > 0) && (
                 <section className="cs-rep-section">
                   <header><h3>Research summary</h3><p>{research.source}</p></header>
@@ -224,7 +234,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                 <section className="cs-rep-section">
                   <header><h3>Research in detail</h3><p>{research.note}</p></header>
                   <div className={paper ? "csp-rs-prose" : undefined}>
-                    <CompetitorCard competitor={research.competitor} index={0} bare showTopAds={false} />
+                    <CompetitorCard competitor={{ ...research.competitor, patterns_and_takeaways: undefined }} index={0} bare showTopAds={false} />
                   </div>
                 </section>
               )}

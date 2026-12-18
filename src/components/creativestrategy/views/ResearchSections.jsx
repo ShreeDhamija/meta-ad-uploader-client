@@ -1117,12 +1117,7 @@ function competitorScanBlocks(data, { paper }) {
   return [
     // Paper leaves the long summary out: the competitors below carry it.
     paper ? null : leadBlock(data.summary),
-    statsBlock([
-      { label: "Competitors", value: competitors.length || null },
-      { label: "Untapped angles", value: list(data.untapped_angles).length || null },
-      { label: "Market clichés", value: list(data.market_cliches).length || null },
-      { label: "Awareness gaps", value: list(data.awareness_stage_coverage_gaps).length || null },
-    ]),
+    // The counts sit in the section's heading (researchSectionMeta), not in scorecards here.
     competitors.length > 0 ? block("competitors", (
       <div className="cs-research-competitors">
         {competitors.map((competitor, index) => <CompetitorCard key={competitor.name || index} competitor={competitor} index={index} expandable />)}
@@ -1550,7 +1545,10 @@ export function researchSectionMeta(type, data) {
     brand_deep_dive: () => [count(data.usps, "USP"), count(data.claims, "claim"), count(data.benefits, "benefit")],
     review_mining: () => [count(data.pain_points, "pain point"), count(data.objections, "objection")],
     language_bank: () => [list(data.entries).length ? count(data.entries, "phrase") : "No phrases captured"],
-    competitor_scan: () => [count(data.competitors, "competitor"), count(data.untapped_angles, "untapped angle")],
+    competitor_scan: () => [
+      count(data.competitors, "competitor"), count(data.untapped_angles, "untapped angle"),
+      count(data.market_cliches, "market cliché"), count(data.awareness_stage_coverage_gaps, "awareness gap"),
+    ],
     sentiment_alignment: () => ["What copy can and can't say for this brand", count(data.brand_avoids, "tone to avoid", "tones to avoid")],
     consumer_research_report: () => [count(data.purchase_drivers, "purchase driver"), count(data.common_objections, "objection")],
     persona_summary_table: () => [count(data.columns, "persona"), count(data.rows, "field")],
