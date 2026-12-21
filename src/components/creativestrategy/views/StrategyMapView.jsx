@@ -401,7 +401,7 @@ export function StrategyMapBoard({ embedded = false, id, after = null }) {
           >
             <div className="csp-card csp-ov-board">
               <h3 className="csp-subhead csp-ov-board__title">{rowLabel} × {axisLabel}</h3>
-              <Grid key={`${rowBy}|${axis}`} grid={grid} rowLabel={rowLabel} media={media} activeId={activeId} onSelect={select} />
+              <Grid key={`${rowBy}|${axis}`} grid={grid} rowLabel={rowLabel} media={media} activeId={activeId} onSelect={select} spendTag={map?.reviewComputedAt ? "(6mo)" : ""} />
             </div>
           </PaperSection>
 
@@ -475,7 +475,7 @@ function IdeaChip({ count }) {
 }
 IdeaChip.propTypes = { count: PropTypes.number.isRequired };
 
-function Grid({ grid, rowLabel = "Persona", media, activeId, onSelect }) {
+function Grid({ grid, rowLabel = "Persona", media, activeId, onSelect, spendTag = "" }) {
   const kpi = useKpi();
   const currency = useCurrency();
   // Scrolled sideways: the pinned persona column casts a shadow on what passes under it.
@@ -522,7 +522,7 @@ function Grid({ grid, rowLabel = "Persona", media, activeId, onSelect }) {
                     ? <span className="csp-tag is-good" title={NEW_PERSONA_HINT}>New</span>
                     : SOURCE_LABEL[row.persona.source] && <span className={`csp-tag ${SOURCE_TONE[row.persona.source] || "is-video"}`}>{SOURCE_LABEL[row.persona.source]}</span>}
                   <p>
-                    {row.stats.count ? <>{money(row.stats.spend, currency)} · {statLine(row.stats, null, currency)}</> : "No ads yet"}
+                    {row.stats.count ? <>{money(row.stats.spend, currency)}{spendTag ? ` ${spendTag}` : ""} · {statLine(row.stats, null, currency)}</> : "No ads yet"}
                   </p>
                 </div>
                 </PersonaTip>
@@ -568,7 +568,7 @@ function Grid({ grid, rowLabel = "Persona", media, activeId, onSelect }) {
     </TooltipProvider>
   );
 }
-Grid.propTypes = { grid: PropTypes.object.isRequired, axis: PropTypes.string.isRequired, rowLabel: PropTypes.string, media: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired };
+Grid.propTypes = { grid: PropTypes.object.isRequired, spendTag: PropTypes.string, rowLabel: PropTypes.string, media: PropTypes.object.isRequired, activeId: PropTypes.string, onSelect: PropTypes.func.isRequired };
 
 function BusyButton({ busy, children, ...props }) {
   return <button type="button" {...props}>{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{children}</button>;

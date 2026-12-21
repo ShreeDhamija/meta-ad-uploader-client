@@ -23,6 +23,17 @@ function personaFitFor(fit, persona) {
   return key ? fit.personas.find((p) => p.key === key) ?? null : null;
 }
 
+/** "(6mo)" or "(30d)": the period the spend covers (the Strategy map's). */
+const windowTag = (fit) => (fit?.window === "30d" ? "(30d)" : "(6mo)");
+const WINDOW_HINT = { "6mo": "Spend over the last six months, the same total as the Strategy map", "30d": "Spend over the last 30 days: this product has no Monthly Review yet" };
+
+/** A persona's spend as one short fact for its card, e.g. "$7,320 spend (6mo)"; null when no ad is mapped to it. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function personaSpendFact(fit, persona, currency) {
+  const row = personaFitFor(fit, persona);
+  return row && row.ads > 0 ? `${money(row.spend, currency)} spend ${windowTag(fit)}` : null;
+}
+
 function statedText(stated) {
   if (!stated) return null;
   const parts = [];
@@ -38,7 +49,7 @@ export function AudienceFitChip({ fit, persona }) {
   return (
     <span className="csp-rs-fitchip">
       <span title={status.title} className={`csp-tag ${status.tag}`}>{status.label}</span>
-      {row.ads > 0 && <span className="csp-tag is-plain">{pct(row.spendShare)} of ad spend</span>}
+      {row.ads > 0 && <span className="csp-tag is-plain" title={WINDOW_HINT[fit.window] || WINDOW_HINT["6mo"]}>{pct(row.spendShare)} of ad spend {windowTag(fit)}</span>}
     </span>
   );
 }
@@ -82,9 +93,9 @@ export function AudienceFitBlock({ fit, persona }) {
         <div>
           <h5 className="csp-rs-fit__label">Share of ad spend</h5>
           <p className="csp-rs-fit__value">{pct(row.spendShare)}</p>
-          <p className="csp-muted">{row.ads} ad{row.ads === 1 ? "" : "s"} · {money(row.spend, currency)} of {money(fit.totalSpend, currency)}</p>
+          <p className="csp-muted">{row.ads} ad{row.ads === 1 ? "" : "s"} · {money(row.spend, currency)} of {money(fit.totalSpend, currency)} {windowTag(fit)}</p>
           <p className="csp-rs-fit__status"><span title={status.title} className={`csp-tag ${status.tag}`}>{status.label}</span></p>
-          <p className="csp-hint">A real test is at least {money(fit.floor, currency)} of spend. History starts from when the Insights audit began saving the persona on each ad.</p>
+          <p className="csp-hint">A real test is at least {money(fit.floor, currency)} of spend. {WINDOW_HINT[fit.window] || WINDOW_HINT["6mo"]}.</p>
         </div>
         <div>
           <h5 className="csp-rs-fit__label">Who Meta shows these ads to</h5>

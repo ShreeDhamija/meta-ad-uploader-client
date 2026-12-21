@@ -20,7 +20,7 @@ import redditIcon from "@/assets/icons/signup/reddit.svg";
 import RunBy from "../run-by";
 import AdCommentsSection from "./AdCommentsSection";
 import { CompetitorAdsContext } from "./competitor-top-ads";
-import { AudienceFitBlock, AudienceFitChip } from "./PersonaAudienceFit";
+import { AudienceFitBlock, AudienceFitChip, personaSpendFact } from "./PersonaAudienceFit";
 import { cn } from "@/lib/utils";
 import { formatMoney, useCurrency } from "../currency";
 import { PaperSection, SectionNav } from "../paper/parts";
@@ -470,8 +470,9 @@ function personaName(persona, index) {
 /** Source and validation tags, as on the source app's persona cards. */
 function personaBadges(persona) {
   const badges = [];
+  if (!persona.source || persona.source === "research") badges.push({ label: "From research", title: "Written by the Research run from reviews, Reddit and the brand’s own pages" });
   if (persona.source === "ad_derived") badges.push({ label: "From ads", title: "Found in this brand's live ads by the Insights audit; no research persona matched it" });
-  if (persona.source === "custom") badges.push({ label: "Custom", title: "Added by your team" });
+  if (persona.source === "custom") badges.push({ label: "Added by you", title: "Added by your team with Add persona" });
   if (persona.source === "client") badges.push({ label: "From client", title: "Described by the client" });
   if (persona.source !== "ad_derived" && persona.ad_evidence) badges.push({ label: "Validated by ads", title: "The latest Insights audit found live ads reaching this persona", check: true });
   if (persona.human_edited) badges.push({ label: "Edited", title: "Edited by a person; research re-runs keep this version" });
@@ -479,11 +480,13 @@ function personaBadges(persona) {
 }
 
 /** What the ad audit saw of a persona, one short fact each. */
-function adEvidenceParts(evidence, currency) {
-  if (!evidence) return [];
+/** `spendFact` is the persona's spend as the Strategy map counts it ("$7,320 spend (6mo)"); it replaces the audit's own figure. */
+function adEvidenceParts(evidence, currency, spendFact = null) {
+  if (!evidence) return spendFact ? [spendFact] : [];
   const count = evidence.ad_count ?? evidence.ad_names?.length ?? 0;
   const parts = [`Seen in ${count} ad${count === 1 ? "" : "s"}`];
-  if (evidence.total_spend) parts.push(`${formatMoney(evidence.total_spend, currency)} spend`);
+  if (spendFact) parts.push(spendFact);
+  else if (evidence.total_spend) parts.push(`${formatMoney(evidence.total_spend, currency)} spend`);
   if (evidence.last_seen_at) parts.push(`last audit ${new Date(evidence.last_seen_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`);
   return parts;
 }
@@ -535,13 +538,12 @@ export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false
 
   // Paper: a tinted heading band, then labelled parts; works on any canvas (Research and Summary).
   const badges = personaBadges(persona);
-  const facts = adEvidenceParts(persona.ad_evidence, currency);
+  const facts = adEvidenceParts(persona.ad_evidence, currency, personaSpendFact(fit, persona, currency));
   return (
     <article className={cn("csp-rs-persona", orange && "is-alt")}>
       <header className="csp-rs-persona__head">
         <h3 className="csp-head-font">{name}</h3>
         <div className="csp-tagrow">
-          {index != null && <span className="csp-tag is-plain">Persona {index + 1}</span>}
           {badges.map((badge) => (
             <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check ? "is-good" : "is-plain")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
           ))}
@@ -592,7 +594,7 @@ export function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, mo
 
   // Paper: a white dialog (fade only) with the profile as open, readable blocks.
   const badges = persona ? personaBadges(persona) : [];
-  const facts = adEvidenceParts(persona?.ad_evidence, currency);
+  const facts = adEvidenceParts(persona?.ad_evidence, currency, personaSpendFact(fit, persona, currency));
   return (
     <Dialog open={Boolean(persona)} onOpenChange={onOpenChange}>
       <DialogContent disableSlide overlayClassName="bg-black/35 backdrop-blur-[1px]" className="csp-scope csp-dialog csp-rs-dialog sm:max-w-[920px]">
