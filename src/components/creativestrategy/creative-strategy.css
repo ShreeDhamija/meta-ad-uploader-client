@@ -3062,12 +3062,12 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   color: var(--csp-accent, #c2410c);
 }
 
-/* Insights: the guide behind the "i" beside "Most common patterns by spend" (both looks). */
-.cs-pattern-guide { display: grid; gap: 12px; width: 340px; max-width: calc(100vw - 32px); padding: 12px 14px; font-size: 12.5px; font-weight: 400; line-height: 1.45; text-align: left; }
-.cs-pattern-guide.is-classic { border: 1px solid rgba(108, 52, 3, 0.14); border-radius: 12px; color: #3b2a22; background: #fff; box-shadow: 0 8px 24px rgba(59, 23, 11, 0.14); }
-.cs-pattern-guide strong { font-weight: 650; }
-.cs-pattern-guide p { margin: 1px 0 0; opacity: 0.7; }
-.cs-pattern-guide dl { display: grid; gap: 4px; margin: 6px 0 0; }
+/* Insights: the guide behind the "i" beside "Most common patterns by spend". Titles and terms in ink; the text under them a point smaller and grey. */
+.cs-pattern-guide { display: grid; gap: 12px; width: 340px; max-width: calc(100vw - 32px); padding: 14px 16px; font-size: 13px; font-weight: 400; line-height: 1.5; text-align: left; }
+.cs-pattern-guide > div + div { padding-top: 12px; border-top: 1px solid var(--csp-line, rgba(0, 0, 0, 0.08)); }
+.cs-pattern-guide strong { color: var(--csp-ink); font-size: 13px; font-weight: 700; }
+.cs-pattern-guide p { margin: 1px 0 0; color: var(--csp-ink-60); font-size: 12px; }
+.cs-pattern-guide dl { display: grid; gap: 6px; margin: 8px 0 0; }
 .cs-pattern-guide dl > div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; }
-.cs-pattern-guide dt { font-weight: 600; }
-.cs-pattern-guide dd { margin: 0; }
+.cs-pattern-guide dt { color: var(--csp-ink); font-size: 12px; font-weight: 700; }
+.cs-pattern-guide dd { margin: 0; color: var(--csp-ink-60); font-size: 12px; }

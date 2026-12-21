@@ -610,9 +610,9 @@ function PatternGuide() {
     <TooltipProvider delayDuration={100}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" className="csp-icon-btn" aria-label="What confidence and saturation risk mean"><Info className={undefined} /></button>
+          <button type="button" className="csp-icon-btn" aria-label="What confidence and saturation risk mean"><Info /></button>
         </TooltipTrigger>
-        <TooltipContent side="bottom" align="end" className={cn("cs-pattern-guide", "csp-scope csp-ov-tip")}>
+        <TooltipContent side="bottom" align="end" className="cs-pattern-guide csp-scope csp-ov-tip">
           <div>
             <strong>Confidence</strong>
             <p>How sure the audit is that the pattern works for this account.</p>
@@ -646,7 +646,7 @@ export function StrategicPatterns({ patterns, ads, onOpenAd }) {
       badge: level && <span className="cs-intel-attribute-pill is-tone-1" title={CONFIDENCE_HINT[level] || undefined}>Confidence: {humanize(pattern.learning_sheet_level)}</span>,
       // The same label for the paper look, which draws its own tags.
       tag: level ? { label: `Confidence: ${humanize(pattern.learning_sheet_level)}`, tone: CONFIDENCE_TONE[level] || "accent", title: CONFIDENCE_HINT[level] || undefined } : null,
-      pills: [`${pct.toFixed(0)}% of spend`, pattern.emotional_driver && `Driver: ${pattern.emotional_driver}`, `${clusterAdCount(pattern, matched)} ads`, pattern.saturation_risk && `${humanize(pattern.saturation_risk)} saturation risk`],
+      pills: [`${pct.toFixed(0)}% of spend`, pattern.emotional_driver && `Driver: ${pattern.emotional_driver}`, `${clusterAdCount(pattern, matched)} ads`, pattern.saturation_risk && `Saturation risk: ${humanize(pattern.saturation_risk)}`],
       sharePct: pct,
       shift: shiftOf(matched),
       ads: matched,

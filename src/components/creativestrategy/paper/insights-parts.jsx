@@ -36,13 +36,13 @@ export function PaperAdTile({ ad, onOpen }) {
 }
 PaperAdTile.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func };
 
-/** A row's facts as small pills ("Driver: relief", "4 ads", "High saturation risk"). */
+/** A row's facts as small pills ("Driver: relief", "4 ads", "Saturation risk: High"). */
 function PaperPills({ items }) {
   const visible = items.filter(Boolean);
   if (!visible.length) return null;
   return (
     <span className="csp-item__tags">
-      {visible.map((item, index) => <span key={`${item}-${index}`} className={cn("csp-tag", /high saturation/i.test(item) ? "is-hot" : /^driver:/i.test(item) ? "is-accent" : "is-plain")}>{item}</span>)}
+      {visible.map((item, index) => <span key={`${item}-${index}`} className={cn("csp-tag", /^saturation risk: high/i.test(item) ? "is-hot" : /^driver:/i.test(item) ? "is-accent" : "is-plain")}>{item}</span>)}
     </span>
   );
 }
