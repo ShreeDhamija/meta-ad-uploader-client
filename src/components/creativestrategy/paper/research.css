@@ -239,8 +239,10 @@
   scroll-margin-top: 84px;
 }
 
+/* clip, not hidden: hidden would make the card a scroll container, and the floating "Show less" inside it could not stick to the page. */
 .csp-card.csp-rs-row {
   overflow: hidden;
+  overflow: clip;
   border-radius: 18px;
 }
 
@@ -1672,6 +1674,7 @@
 
 .csp-rs-prose:not(#_) .cs-research-competitor {
   overflow: hidden;
+  overflow: clip;
   border-radius: 18px;
   background: var(--csp-surface);
   box-shadow: var(--csp-card-sh);
@@ -2463,4 +2466,9 @@
 
 .csp-rs-more.is-sticky:not(#_) {
   margin-top: 18px;
+}
+
+/* A lone box in a two-column set takes the whole row. */
+.csp-rs-prose:not(#_):not(#_) :is(.cs-adc-themes.is-two, .cs-research-items.is-two) > :only-child {
+  grid-column: 1 / -1;
 }

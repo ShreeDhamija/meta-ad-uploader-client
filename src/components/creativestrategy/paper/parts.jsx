@@ -107,6 +107,22 @@ export function SectionNav({ items, label = "Sections" }) {
     };
   }, [ids]);
 
+  // Keep the highlighted link in view when the row of links is wider than the page.
+  useEffect(() => {
+    const nav = ref.current;
+    const chip = nav?.querySelector(".csp-chip.is-active");
+    if (!chip) return;
+    // The row itself scrolls sideways, or a wrapper close above it does.
+    let scroller = nav;
+    for (let hops = 0; scroller && hops < 3 && scroller.scrollWidth <= scroller.clientWidth + 1; hops += 1) scroller = scroller.parentElement;
+    if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const box = scroller.getBoundingClientRect();
+    const at = chip.getBoundingClientRect();
+    const pad = 24;
+    if (at.left < box.left + pad) scroller.scrollBy({ left: at.left - box.left - pad, behavior: "smooth" });
+    else if (at.right > box.right - pad) scroller.scrollBy({ left: at.right - box.right + pad, behavior: "smooth" });
+  }, [active, ids]);
+
   const jump = (id) => {
     setActive(id);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
