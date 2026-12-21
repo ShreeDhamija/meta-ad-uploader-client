@@ -2654,14 +2654,6 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   font-size: 13px;
   font-weight: 650;
 }
-
-.cs-adc-stats { display: flex; align-items: stretch; margin: 0; }
-.cs-adc-stats > div { display: flex; align-items: baseline; gap: 7px; padding: 0 18px; }
-.cs-adc-stats > div:first-child { padding-left: 0; }
-.cs-adc-stats > div + div { border-left: 1px solid rgba(108, 52, 3, 0.2); }
-.cs-adc-stats dd { margin: 0; color: #211815; font-size: 22px; font-weight: 650; line-height: 1.1; }
-.cs-adc-stats dt { color: #6f5d55; font-size: 12px; }
-.cs-adc-stats small { color: #8a746c; font-size: 11px; }
 .cs-adc-fold {
   border: 1px solid rgba(108, 52, 3, 0.14);
   border-radius: 16px;

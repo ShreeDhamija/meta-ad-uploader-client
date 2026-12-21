@@ -245,6 +245,30 @@ export default function WeeklyView({ ctx }) {
       setErr(error.message);
     }
   };
+  // Dismisses every concept of a past week that is still to review, in one go.
+  const dismissAll = async (ids) => {
+    const wanted = new Set(ids);
+    const targets = ideas.filter((item) => wanted.has(item.id) && (item.status ?? "pending") === "pending");
+    if (targets.length === 0) return;
+    const targetIds = new Set(targets.map((item) => item.id));
+    setErr(null);
+    if (targets.some((item) => !inStatus({ ...item, status: "rejected" }))) {
+      setLeaving((current) => new Set([...current, ...targetIds]));
+      await new Promise((resolve) => { window.setTimeout(resolve, CARD_LEAVE_MS); });
+    }
+    targets.forEach((item) => deciding.current.set(item.id, "rejected"));
+    setIdeas((current) => current.map((item) => (targetIds.has(item.id) ? { ...item, status: "rejected" } : item)));
+    setLeaving((current) => new Set([...current].filter((id) => !targetIds.has(id))));
+    const results = await Promise.allSettled(targets.map((item) => creativeApi.setIdeaStatus(item.id, "rejected")));
+    shownRequest.current = loadRequest.current;
+    targets.forEach((item) => { if (deciding.current.get(item.id) === "rejected") deciding.current.delete(item.id); });
+    const failed = new Map(targets.filter((_, index) => results[index].status === "rejected").map((item) => [item.id, item.status]));
+    if (failed.size > 0) {
+      setIdeas((current) => current.map((item) => (failed.has(item.id) ? { ...item, status: failed.get(item.id) } : item)));
+      setErr(`${failed.size} concept${failed.size === 1 ? "" : "s"} could not be dismissed. Try again.`);
+    }
+    load(selectedBrandId, { silent: true });
+  };
   const approve = (id) => decide(id, "approved", () => creativeApi.approveIdea(id));
   const updateStatus = (id, nextStatus) => decide(id, nextStatus, () => creativeApi.setIdeaStatus(id, nextStatus));
 
@@ -419,7 +443,7 @@ export default function WeeklyView({ ctx }) {
         filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,
         products, showProductFilter, activeProduct, setProductFilter, unassigned,
         run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
-        runStrategy, approve, updateStatus, makeBrief, makeStatic,
+        runStrategy, approve, updateStatus, dismissAll, makeBrief, makeStatic,
         briefing, generatingStatics, leaving, startingBrief, startingStatic, focusedId,
         openAnchor: selectedProductId ? openAnchor : null, openingAnchor,
       }} />

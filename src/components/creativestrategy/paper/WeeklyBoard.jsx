@@ -133,6 +133,7 @@ export default function WeeklyBoard({ board }) {
             {week.date && <span>{week.date}</span>}
             <span className="csp-wweek__count" title={`${week.items.length} concept${week.items.length === 1 ? "" : "s"}`}>{week.items.length}</span>
             <i aria-hidden="true" />
+            <DismissAll week={week} onDismiss={board.dismissAll} />
           </div>
           <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
             {intoColumns(week.items, columnCount).map((column, index) => (
@@ -364,6 +365,23 @@ export default function WeeklyBoard({ board }) {
  * last 4 weeks of concepts with their status before each run (the server's
  * recent-concepts block), so a review is feedback, not just sorting.
  */
+/** At the end of a past week's line: dismisses every concept of that week that is still to review. */
+function DismissAll({ week, onDismiss }) {
+  const [busy, setBusy] = useState(false);
+  const pending = week.items.filter((idea) => (idea.status ?? "pending") === "pending");
+  if (week.label === "This week" || pending.length === 0 || !onDismiss) return null;
+  const run = async () => {
+    setBusy(true);
+    try { await onDismiss(pending.map((idea) => idea.id)); } finally { setBusy(false); }
+  };
+  return (
+    <button type="button" className="csp-btn is-quiet csp-wweek__dismiss" disabled={busy} onClick={run}
+      title={`Dismiss the ${pending.length} concept${pending.length === 1 ? "" : "s"} still to review from this week. You can restore them from Dismissed.`}>
+      Dismiss all
+    </button>
+  );
+}
+
 function ReviewGuide() {
   return (
     <PaperGuide label="How reviewing concepts works" title="How reviewing works" className="csp-wk-pick">
@@ -418,4 +436,5 @@ function BoardSkeleton({ label, columnCount }) {
 }
 
 WeeklyBoard.propTypes = { board: PropTypes.object.isRequired };
+DismissAll.propTypes = { week: PropTypes.object.isRequired, onDismiss: PropTypes.func };
 BoardSkeleton.propTypes = { label: PropTypes.string.isRequired, columnCount: PropTypes.number.isRequired };

@@ -1285,36 +1285,6 @@
   font-size: 13px;
 }
 
-.csp-rs-prose:not(#_) .cs-adc-stats > div {
-  gap: 8px;
-  padding: 0 24px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats > div:first-child {
-  padding-left: 0;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats > div + div {
-  border-left: 1px solid var(--csp-line);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats dd {
-  color: var(--csp-ink);
-  font-size: 23px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats dt {
-  color: var(--csp-ink-60);
-  font-size: 13px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats small {
-  color: var(--csp-ink-60);
-  font-size: 12.5px;
-}
-
 .csp-rs-prose:not(#_) .cs-adc-fold {
   border: 0;
   border-radius: 16px;
@@ -1791,29 +1761,6 @@
   margin-bottom: 18px;
 }
 
-.csp-rs-prose:not(#_) .cs-adc-stats > div {
-  padding: 0 18px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats > div:first-child {
-  padding-left: 0;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats dd {
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats dt {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats small {
-  font-size: 12px;
-  font-weight: 400;
-}
-
 .csp-rs-prose:not(#_) .cs-adc-fold {
   border-radius: 14px;
 }
@@ -1948,19 +1895,6 @@
 /* Ad comments: a quieter totals line, then the themes as rows of one card. */
 .csp-rs-prose:not(#_) .cs-adc-toolbar {
   margin-bottom: 14px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats > div {
-  gap: 6px;
-  padding: 0 14px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats > div:first-child {
-  padding-left: 0;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-stats dd {
-  font-size: 16px;
 }
 
 .csp-rs-prose:not(#_) .cs-adc-heading {
@@ -2446,4 +2380,87 @@
   color: var(--csp-ink-60);
   font-size: 12.5px;
   line-height: 1.45;
+}
+
+/* ── Round 6: counts in the heading pills, coloured icon circles, wider grids ── */
+
+/* Ad comments: only the refresh button is left above the themes. */
+.csp-rs-prose:not(#_):not(#_) .cs-adc-toolbar {
+  justify-content: flex-end;
+}
+
+/* A fold's hint lines up with its title, past the icon circle. */
+.csp-rs-fold__title {
+  gap: 4px 10px;
+}
+
+.csp-rs-fold__desc {
+  padding-left: 32px;
+}
+
+/* "Possible answer": quiet ink label beside a yellow circle, not purple. */
+.csp-rs-prose:not(#_):not(#_) .cs-adc-theme__answer {
+  color: var(--csp-ink-70);
+  background: var(--csp-box-bg);
+}
+
+.csp-rs-prose:not(#_):not(#_) .cs-adc-theme__answer > span {
+  gap: 8px;
+  color: var(--csp-ink);
+}
+
+/* "Show less": floats at the foot of the page while a section's full details are open. */
+.csp-rs-more.is-sticky {
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* Text in a full-width block uses the width it has. */
+.csp-rs-prose:not(#_):not(#_) .cs-research-layout__cell.is-wide > .cs-research-block > :is(.cs-research-para, .cs-research-value-list),
+.csp-rs-prose:not(#_):not(#_) .cs-research-items.is-two :is(.cs-research-para, .cs-research-value-list) {
+  max-width: none;
+}
+
+/* Two cards to a row, across the whole section. */
+.csp-rs-prose:not(#_):not(#_) .cs-research-items.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Two fields side by side (brand voice: sounds like, avoids). */
+.cs-research-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+
+/* Brand deep dive: every block is a tinted card, like the market tiles under Competitor scan. */
+.csp-rs-prose:not(#_):not(#_) .cs-research-layout.is-cards {
+  gap: 10px;
+}
+
+.csp-rs-prose:not(#_):not(#_) .cs-research-layout.is-cards > .cs-research-layout__cell > .cs-persona-block {
+  height: 100%;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: var(--csp-box-bg);
+}
+
+.csp-rs-prose:not(#_):not(#_) .cs-research-layout.is-cards > .cs-research-layout__cell > :is(.cs-research-lead, .cs-research-stats, .cs-research-subheading) {
+  margin-bottom: 8px;
+}
+
+.csp-rs-prose:not(#_):not(#_) .cs-research-layout.is-cards .cs-persona-block :is(.cs-research-item, .cs-research-quote, .cs-research-callout:not(.is-dark)) {
+  background: var(--csp-surface);
+  box-shadow: none;
+}
+
+@media (max-width: 720px) {
+  .cs-research-pair,
+  .csp-rs-prose:not(#_):not(#_) .cs-research-items.is-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.csp-rs-more.is-sticky:not(#_) {
+  margin-top: 18px;
 }

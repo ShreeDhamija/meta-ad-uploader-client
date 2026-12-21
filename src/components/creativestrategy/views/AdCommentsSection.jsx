@@ -51,17 +51,10 @@ export default function AdCommentsSection({ productId }) {
 
   const toggle = () => setOpen((current) => !current);
   const lead = "Reads the comments under your top-spending and most-discussed ads. For research only: it does not change hooks, copy or weekly strategy.";
-  // The opened section; the same in both looks apart from the button style.
+  // The opened section. The counts sit in the heading's pills.
   const body = (
     <>
       <div className="cs-adc-toolbar">
-        <dl className="cs-adc-stats">
-          <div><dd>{ads.length.toLocaleString()}</dd><dt>Ads read</dt></div>
-          <div>
-            <dd>{read.toLocaleString()}</dd>
-            <dt>Comments <small>({PLATFORMS.map((platform) => `${PLATFORM_LABEL[platform]} ${readOn(platform).toLocaleString()}`).join(", ")})</small></dt>
-          </div>
-        </dl>
         <button type="button" onClick={refresh} disabled={running} className="csp-btn is-raised csp-rs-btn">
           {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
           {running ? "Reading comments…" : ads.length ? "Refresh comments" : "Read ad comments"}
@@ -85,8 +78,11 @@ export default function AdCommentsSection({ productId }) {
       description={lead}
       facts={(ads.length > 0 || data?.updatedAt) && (
         <span className="csp-rs-row__facts">
-          {ads.length > 0 && <span className="csp-tag is-plain">{plural(ads.length, "ad")} read</span>}
-          {ads.length > 0 && <span className="csp-tag is-plain">{plural(read, "comment")}</span>}
+          {ads.length > 0 && (
+            <span className="csp-tag is-plain">
+              {plural(ads.length, "ad")} read, {plural(read, "comment")} ({PLATFORMS.map((platform) => `${PLATFORM_LABEL[platform]} ${readOn(platform).toLocaleString()}`).join(", ")})
+            </span>
+          )}
           {data?.updatedAt && <span className="csp-rs-row__when">Last run {formatDate(data.updatedAt)}</span>}
         </span>
       )}

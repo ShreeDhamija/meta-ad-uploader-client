@@ -510,3 +510,34 @@
   border: 0;
   border-top: 1px solid rgba(var(--csp-ink-rgb, 59, 23, 11), 0.14);
 }
+
+/* ── Icons in filled circles: white on a colour ───────────────────────────── */
+.cs-ic {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  background: #8a8a8a;
+  font-style: normal;
+}
+
+.cs-ic:not(#_):not(#_):not(#_) svg {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  color: #fff;
+}
+
+.cs-ic.is-green { background: #2f9e5b; }
+.cs-ic.is-red { background: #d9482b; }
+.cs-ic.is-blue { background: #2f7fd9; }
+.cs-ic.is-yellow { background: #e2a50c; }
+.cs-ic.is-orange { background: #ef7d1a; }
+
+/* Main takeaways: the label keeps its size, the text under it is a step smaller. */
+.cs-cc__takeaways:not(#_):not(#_):not(#_) {
+  font-size: 13.5px;
+  line-height: 1.55;
+}
