@@ -1,45 +1,15 @@
-// Creative Strategy look: "paper" (the new beige, card-based design) or
-// "classic" (the original). The choice is per browser and switches instantly;
-// nothing about the data or the tabs depends on it.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
+// Creative Strategy's look: the <body> tag its styles hang off, dark mode and
+// the tinted backdrop. Dark mode and the backdrop are per browser.
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Moon, Sparkles, Sun } from "./icons";
+import { Moon, Sun } from "./icons";
 
-export const CS_THEMES = [
-  { key: "paper", label: "New look" },
-  { key: "classic", label: "Classic" },
-];
-
-const STORAGE_KEY = "cs-theme";
-
-/**
- * The look around the current view: `theme` is the chosen look and `native`
- * is true when the open tab has been redesigned for paper (so it lays itself
- * out on the canvas). The layout provides it; portaled content still reads it.
- */
-export const CsLookContext = createContext({ theme: "classic", native: false });
-/** True inside a tab that is laid out for the paper look. */
-export const usePaperLook = () => { const look = useContext(CsLookContext); return look.theme === "paper" && look.native; };
-/** True whenever the paper look is on, redesigned tab or not (for shared panels such as the ad drawer). */
-export const usePaperTheme = () => useContext(CsLookContext).theme === "paper";
-
-const readTheme = () => {
-  try { return localStorage.getItem(STORAGE_KEY) === "paper" ? "paper" : "classic"; } catch { return "classic"; }
-};
-
-/** [theme, setTheme]. Also tags <body> so the page behind the app matches the canvas. */
-export function useCsTheme() {
-  const [theme, setThemeState] = useState(readTheme);
-  const setTheme = useCallback((next) => {
-    const value = next === "classic" ? "classic" : "paper";
-    setThemeState(value);
-    try { localStorage.setItem(STORAGE_KEY, value); } catch { /* Keep it for this visit. */ }
-  }, []);
+/** Tags <body> while Creative Strategy is open, so the page behind the app and popups rendered outside it match the canvas. */
+export function useCsLook() {
   useEffect(() => {
-    document.body.dataset.csTheme = theme;
+    document.body.dataset.csTheme = "paper";
     return () => { delete document.body.dataset.csTheme; };
-  }, [theme]);
-  return [theme, setTheme];
+  }, []);
 }
 
 // Dark mode follows the clock: on from 6pm to 6am (the browser's local time).
@@ -66,12 +36,11 @@ const readOverride = () => {
 };
 
 /**
- * [dark, setDark] for the paper look's dark mode. It switches on by itself
- * at 6pm and off at 6am; a manual switch holds until the next of those times.
- * `dark` is only ever true while the look is paper. Tags <body> too, so
- * popups rendered outside the app root match.
+ * [dark, setDark] for dark mode. It switches on by itself at 6pm and off at
+ * 6am; a manual switch holds until the next of those times. Tags <body> too,
+ * so popups rendered outside the app root match.
  */
-export function useCsDark(theme) {
+export function useCsDark() {
   const [override, setOverride] = useState(readOverride);
   const [night, setNight] = useState(() => isNight());
   // Wake at the next switch time: follow the clock again and drop a lapsed manual choice.
@@ -96,8 +65,7 @@ export function useCsDark(theme) {
       else localStorage.setItem(DARK_KEY, JSON.stringify({ dark: value, until: nextSwitch() }));
     } catch { /* Keep it for this visit. */ }
   }, []);
-  const wanted = override ?? night;
-  const dark = wanted && theme === "paper";
+  const dark = override ?? night;
   useLayoutEffect(() => {
     if (!dark) return undefined;
     document.body.dataset.csDark = "true";
@@ -122,7 +90,7 @@ const readTint = () => {
   try { return localStorage.getItem(BACKDROP_KEY) !== "flat"; } catch { return true; }
 };
 
-/** [tint, setTint]: the paper look's faint tinted gradient behind the page. On until switched off, per browser. */
+/** [tint, setTint]: the faint tinted gradient behind the page. On until switched off, per browser. */
 export function useCsBackdrop() {
   const [tint, setTintState] = useState(readTint);
   const setTint = useCallback((next) => {
@@ -134,23 +102,3 @@ export function useCsBackdrop() {
   }, []);
   return [tint, setTint];
 }
-
-/** Two-option switch with a sliding thumb. Works in either sidebar. */
-export function ThemeSwitch({ theme, onChange, className = "" }) {
-  return (
-    <div className={`csp-theme ${className}`} data-value={theme} role="group" aria-label="Creative Strategy look">
-      <span className="csp-theme__thumb" aria-hidden="true" />
-      {CS_THEMES.map(({ key, label }) => (
-        <button key={key} type="button" className="csp-theme__option" aria-pressed={theme === key} onClick={() => onChange(key)}>
-          {key === "paper" && <Sparkles aria-hidden="true" />}
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-ThemeSwitch.propTypes = { theme: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, className: PropTypes.string };
-
-/** The look the switch would move to, for the icon-only sidebar's single button. */
-export const otherTheme = (theme) => (theme === "paper" ? "classic" : "paper");
-export const themeLabel = (theme) => CS_THEMES.find((item) => item.key === theme)?.label || theme;

@@ -6,10 +6,8 @@
 //      account's other products), packaging description and headline font.
 // Creating the product starts its setup cascade in the job tracker.
 // Used by Products → Add New Product and by the onboarding's last screen.
-import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { creativeApi } from "@/lib/creativeApi";
@@ -23,7 +21,6 @@ import { ErrorBanner } from "./ui";
 import { AccountSetupFields, BrandTypeField, ComboList, comboScrollProps, useAccountSetupForm } from "./AccountSetup";
 import { AdScopeFields, EMPTY_AD_SCOPE, adScopePayload } from "./AdScopeFields";
 import ProductVisualsFields, { EMPTY_VISUALS, hasVisuals, saveProductVisuals } from "./ProductVisualsFields";
-import { usePaperLook } from "./theme";
 import "./paper/products.css";
 
 // "info" and "service" were handled the same everywhere except one line of UGC
@@ -158,7 +155,6 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
     }
   };
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const paper = usePaperLook();
   const visibleBrands = brands.filter((brand) => `${brand.name} ${brand.metaAdAccountId}`.toLowerCase().includes(accountQuery.trim().toLowerCase()));
   const pickBrand = (brand) => { setFormBrandId(brand.id); setAccountOpen(false); setAccountQuery(""); setStepIndex(0); };
   const accountLabel = createBrand?.name || (brandsLoading ? "Loading accounts…" : "Select account");
@@ -179,159 +175,85 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   const visualsFields = <ProductVisualsFields brandId={createBrandId} value={visuals} onChange={setVisuals} disabled={creating} />;
 
   // Paper look: labelled fields with room between them. Same state and handlers.
-  if (paper) {
-    return (
-      <>
-        {renderHeader?.(headerArgs)}
-        <form onSubmit={add} className="csp-pr-form">
-          {stepKey === "product" && !lockedBrandId && (
-            <div className="csp-field">
-              <span className="csp-label" id="cs-pr-account-label">Account</span>
-              <Popover open={accountOpen} onOpenChange={setAccountOpen}>
-                <PopoverTrigger asChild>
-                  <button type="button" role="combobox" aria-expanded={accountOpen} aria-labelledby="cs-pr-account-label" disabled={creating || brandsLoading} className="csp-input csp-pr-combo">
-                    <span className={createBrand ? "" : "is-placeholder"}>{accountLabel}</span><ChevronDown aria-hidden="true" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="start" {...comboScrollProps} className="csp-scope csp-pr-pop is-menu z-[60] w-[var(--radix-popover-trigger-width)]">
-                  <Command shouldFilter={false} className="csp-pr-command">
-                    <CommandInput wrapperClassName="csp-pr-command__search" placeholder="Search accounts…" value={accountQuery} onValueChange={setAccountQuery} />
-                    <ComboList className="csp-pr-command__list" empty="No accounts found.">
-                      {visibleBrands.map((brand) => (
-                        <CommandItem key={brand.id} value={brand.id} onSelect={() => pickBrand(brand)} className="csp-pr-command__item">
-                          <span className="min-w-0 flex-1 truncate">{brand.name}</span>{createBrandId === brand.id && <Check aria-hidden="true" />}
-                        </CommandItem>
-                      ))}
-                    </ComboList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-              {!createBrand && <span className="csp-hint">Pick the ad account this product belongs to. The rest of the form opens once it&apos;s chosen.</span>}
-            </div>
-          )}
-          {createBrand && <>
-            {stepKey === "product" && <>
-              <label className="csp-field">
-                <span className="csp-label">Product name</span>
-                <Input placeholder="e.g. Daily Barrier Cream" value={form.name} onChange={set("name")} className="csp-input" autoFocus />
-              </label>
-              <div className="csp-field">
-                <label className="csp-label" htmlFor="cs-pr-product-url">Product page</label>
-                <ProductUrlField
-                  value={form.url}
-                  onChange={(url) => setForm((f) => ({ ...f, url }))}
-                  adAccountId={createBrand.metaAdAccountId}
-                  disabled={creating}
-                />
-              </div>
-              <div className="csp-field">
-                <span className="csp-label" id="cs-pr-type-label">Product type</span>
-                <Select value={form.productType} onValueChange={setType}>
-                  <SelectTrigger className="csp-select" aria-labelledby="cs-pr-type-label">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="cs-select-content bg-white">{typeOptions}</SelectContent>
-                </Select>
-              </div>
-              {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
-              <details className="csp-pr-more">
-                <summary>
-                  <Filter aria-hidden="true" />
-                  <span>Filter ads <em>optional</em></span>
-                  <ChevronDown aria-hidden="true" className="csp-pr-more__chevron" />
-                </summary>
-                <div className="csp-pr-more__body">
-                  <p className="csp-hint">{scopeNote}</p>
-                  <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
-                </div>
-              </details>
-            </>}
-            {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType />}
-            {stepKey === "visuals" && visualsFields}
-            <ErrorBanner message={err} />
-            <div className="csp-pr-form__actions">
-              {step > 1 && (
-                <button type="button" disabled={creating} onClick={goBack} className="csp-btn is-raised is-large">
-                  <ArrowLeft aria-hidden="true" /> Back
-                </button>
-              )}
-              <button type="submit" disabled={!form.name.trim() || !urlValid || creating} className="cs-primary-button cs-modal-submit w-full">
-                {submitLabel}
-              </button>
-            </div>
-          </>}
-        </form>
-      </>
-    );
-  }
-
   return (
     <>
       {renderHeader?.(headerArgs)}
-      <form onSubmit={add} className="mt-3 space-y-4">
-        {stepKey === "product" && !lockedBrandId && <div className="space-y-2">
-          <p className="text-sm font-medium text-neutral-700">Account</p>
-          <Popover open={accountOpen} onOpenChange={setAccountOpen}>
-            <PopoverTrigger asChild><Button type="button" variant="outline" role="combobox" aria-expanded={accountOpen} disabled={creating || brandsLoading} className="w-full justify-between rounded-2xl border-gray-300 bg-white shadow hover:bg-white">
-              <span className="truncate font-normal">{accountLabel}</span><ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            </Button></PopoverTrigger>
-            <PopoverContent align="start" {...comboScrollProps} className="z-[60] w-[var(--radix-popover-trigger-width)] rounded-2xl bg-white p-0 shadow-lg">
-              <Command shouldFilter={false} className="rounded-2xl">
-                <CommandInput wrapperClassName="border-gray-200 bg-gray-50" placeholder="Search accounts…" value={accountQuery} onValueChange={setAccountQuery} />
-                <ComboList className="p-1" empty="No accounts found.">
-                  {visibleBrands.map((brand) => <CommandItem key={brand.id} value={brand.id} onSelect={() => pickBrand(brand)} className="m-1 cursor-pointer rounded-xl px-3 py-2 data-[selected=true]:bg-gray-100">
-                    <span className="min-w-0 flex-1 truncate">{brand.name}</span>{createBrandId === brand.id && <Check className="h-4 w-4 text-blue-500" />}
-                  </CommandItem>)}
-                </ComboList>
-              </Command>
-            </PopoverContent>
-          </Popover>
-        </div>}
+      <form onSubmit={add} className="csp-pr-form">
+        {stepKey === "product" && !lockedBrandId && (
+          <div className="csp-field">
+            <span className="csp-label" id="cs-pr-account-label">Account</span>
+            <Popover open={accountOpen} onOpenChange={setAccountOpen}>
+              <PopoverTrigger asChild>
+                <button type="button" role="combobox" aria-expanded={accountOpen} aria-labelledby="cs-pr-account-label" disabled={creating || brandsLoading} className="csp-input csp-pr-combo">
+                  <span className={createBrand ? "" : "is-placeholder"}>{accountLabel}</span><ChevronDown aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" {...comboScrollProps} className="csp-scope csp-pr-pop is-menu z-[60] w-[var(--radix-popover-trigger-width)]">
+                <Command shouldFilter={false} className="csp-pr-command">
+                  <CommandInput wrapperClassName="csp-pr-command__search" placeholder="Search accounts…" value={accountQuery} onValueChange={setAccountQuery} />
+                  <ComboList className="csp-pr-command__list" empty="No accounts found.">
+                    {visibleBrands.map((brand) => (
+                      <CommandItem key={brand.id} value={brand.id} onSelect={() => pickBrand(brand)} className="csp-pr-command__item">
+                        <span className="min-w-0 flex-1 truncate">{brand.name}</span>{createBrandId === brand.id && <Check aria-hidden="true" />}
+                      </CommandItem>
+                    ))}
+                  </ComboList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+            {!createBrand && <span className="csp-hint">Pick the ad account this product belongs to. The rest of the form opens once it&apos;s chosen.</span>}
+          </div>
+        )}
         {createBrand && <>
-        {stepKey === "product" && <>
-        <Input
-          aria-label="Product name"
-          placeholder="Product name"
-          value={form.name}
-          onChange={set("name")}
-          className="cs-modal-input"
-          autoFocus
-        />
-        <ProductUrlField
-          value={form.url}
-          onChange={(url) => setForm((f) => ({ ...f, url }))}
-          adAccountId={createBrand.metaAdAccountId}
-          disabled={creating}
-        />
-        <Select value={form.productType} onValueChange={setType}>
-          <SelectTrigger className="cs-modal-input w-full" aria-label="Product type">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="cs-select-content bg-white">{typeOptions}</SelectContent>
-        </Select>
-        {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
-        <details className="group rounded-2xl border border-gray-200 px-5 py-4">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-gray-700 [&::-webkit-details-marker]:hidden">
-            <Filter className="h-4 w-4 text-blue-500" />
-            Filter ads <span className="font-normal text-gray-400">(optional)</span>
-          </summary>
-          <p className="mb-4 mt-2 text-xs leading-relaxed text-gray-400">{scopeNote}</p>
-          <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
-        </details>
-        </>}
-        {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType />}
-        {stepKey === "visuals" && visualsFields}
-        <ErrorBanner message={err} />
-        <DialogFooter className="gap-2 sm:space-x-0">
-          {step > 1 && (
-            <button type="button" disabled={creating} onClick={goBack} className="cs-onboarding__back h-[52px] rounded-[20px]">
-              <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+          {stepKey === "product" && <>
+            <label className="csp-field">
+              <span className="csp-label">Product name</span>
+              <Input placeholder="e.g. Daily Barrier Cream" value={form.name} onChange={set("name")} className="csp-input" autoFocus />
+            </label>
+            <div className="csp-field">
+              <label className="csp-label" htmlFor="cs-pr-product-url">Product page</label>
+              <ProductUrlField
+                value={form.url}
+                onChange={(url) => setForm((f) => ({ ...f, url }))}
+                adAccountId={createBrand.metaAdAccountId}
+                disabled={creating}
+              />
+            </div>
+            <div className="csp-field">
+              <span className="csp-label" id="cs-pr-type-label">Product type</span>
+              <Select value={form.productType} onValueChange={setType}>
+                <SelectTrigger className="csp-select" aria-labelledby="cs-pr-type-label">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="cs-select-content bg-white">{typeOptions}</SelectContent>
+              </Select>
+            </div>
+            {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
+            <details className="csp-pr-more">
+              <summary>
+                <Filter aria-hidden="true" />
+                <span>Filter ads <em>optional</em></span>
+                <ChevronDown aria-hidden="true" className="csp-pr-more__chevron" />
+              </summary>
+              <div className="csp-pr-more__body">
+                <p className="csp-hint">{scopeNote}</p>
+                <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
+              </div>
+            </details>
+          </>}
+          {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType />}
+          {stepKey === "visuals" && visualsFields}
+          <ErrorBanner message={err} />
+          <div className="csp-pr-form__actions">
+            {step > 1 && (
+              <button type="button" disabled={creating} onClick={goBack} className="csp-btn is-raised is-large">
+                <ArrowLeft aria-hidden="true" /> Back
+              </button>
+            )}
+            <button type="submit" disabled={!form.name.trim() || !urlValid || creating} className="cs-primary-button cs-modal-submit w-full">
+              {submitLabel}
             </button>
-          )}
-          <button type="submit" disabled={!form.name.trim() || !urlValid || creating} className="cs-primary-button cs-modal-submit w-full">
-            {submitLabel}
-          </button>
-        </DialogFooter>
+          </div>
         </>}
       </form>
     </>

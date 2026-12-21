@@ -17,7 +17,6 @@ import { useJobs } from "../JobsContext";
 import { TIER_LABEL, adLibraryPageUrl } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
 import CompetitorBrandReport from "./CompetitorBrandReport";
-import { usePaperLook } from "../theme";
 import "../paper/inspiration.css";
 
 const list = (value) => (Array.isArray(value) ? value.filter((v) => typeof v === "string" && v.trim()) : []);
@@ -28,7 +27,6 @@ const OWN_FIELDS = new Set(["summary", "how_to_differentiate", "generated_at", "
 
 export default function CompetitorBrandPanel({ brand, clientId, productId = null, onClose, onFindAnother = null, onOpenAd = null }) {
   const { track } = useJobs();
-  const paper = usePaperLook();
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -82,8 +80,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const card = Object.fromEntries(Object.entries(data).filter(([key]) => !OWN_FIELDS.has(key)));
   const source = own ? `Your research on this brand · ${when(blurb?.at)}` : `From your product research · ${when(blurb?.at)}`;
 
-  // How much the brand runs and how much of it we have read: beside the name in
-  // the paper look, in the line under it in the classic one.
+  // How much the brand runs and how much of it we have read, beside the name.
   const counts = [
     brand.activeAdCount != null && `${brand.activeAdCount.toLocaleString()} ads running`,
     overview?.counts && `${overview.counts.analyzed} analyzed`,
@@ -95,13 +92,11 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   );
   const igLink = brand.igUsername && (
     <a key="ig" href={`https://www.instagram.com/${encodeURIComponent(brand.igUsername)}/`} target="_blank" rel="noopener noreferrer" title="Open on Instagram">
-      {paper && <Instagram aria-hidden="true" />}@{brand.igUsername}
+      <Instagram aria-hidden="true" />@{brand.igUsername}
     </a>
   );
   // The line under the brand's name. Paper: Instagram, Ad Library, then the website.
-  const sublineParts = (paper
-    ? [igLink, <a key="library" href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" title="Open in Meta's Ad Library"><Facebook aria-hidden="true" />Ad Library</a>, siteLink]
-    : [igLink, counts && <span key="counts">{counts}</span>, siteLink]
+  const sublineParts = ([igLink, <a key="library" href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" title="Open in Meta's Ad Library"><Facebook aria-hidden="true" />Ad Library</a>, siteLink]
   ).filter(Boolean);
   const subline = (
     <>
@@ -141,146 +136,69 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   const reportTitle = "The research in full, format mix, top, longest-running and newest ads, and what its analyzed ads lean on";
   const openReport = () => setReportOpen(true);
 
-  if (paper) {
-    return (
-      <section className="csp-card csp-is-panel">
-        <header className="csp-is-panel__head">
-          <div className="csp-is-panel__id">
-            <BrandLogo url={brand.logoUrl} name={brand.name} size={56} />
-            <div className="min-w-0">
-              <h2>{brand.name}{brand.verified && <BadgeCheck className="h-5 w-5 shrink-0 text-sky-500" />}{counts && <span className="csp-is-panel__counts">({counts})</span>}</h2>
-              <p className="csp-is-panel__sub">{subline}</p>
-            </div>
-          </div>
-          <div className="csp-is-panel__actions">
-            {!noAds && (overview || error) && !blurb && (
-              <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={openReport} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
-                <FileText />Full Brand Insights
-              </button>
-            )}
-            {!noAds && overview && !blurb && (
-              <button type="button" className="csp-btn is-outline" onClick={research} disabled={Boolean(waitingSince) || fetching}>
-                {waitingSince ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                {waitingSince ? "Researching…" : "Research this brand"}
-              </button>
-            )}
-          </div>
-          {/* Pinned to the panel's corner, so it never moves when the buttons do. */}
-          <button type="button" className="csp-is-panel__close" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X /></button>
-        </header>
-
-        {error && <p className="csp-is-adp-error" role="alert">{error}</p>}
-        {!overview && !error && <div className="csp-skel" style={{ height: 84, borderRadius: 18 }} aria-hidden="true" />}
-
-        {overview && noAds && (
-          <div className="csp-is-research">
-            <span className="min-w-0">
-              <span className="csp-is-research__label">This page is not running any ads</span>
-              <span className="csp-is-research__text">{noAdsNote}</span>
-            </span>
-            {onFindAnother && <button type="button" className="csp-btn is-outline" onClick={onFindAnother}>Find another page</button>}
-          </div>
-        )}
-
-        {overview && !noAds && (blurb ? (
-          // The whole tile opens the report; the button is the control a keyboard reaches.
-          <div className="csp-is-research is-link" onClick={openReport}>
-            <span className="min-w-0">
-              <span className="csp-is-research__label">{source}</span>
-              <span className="csp-is-research__text is-clamped">{summary}</span>
-            </span>
-            <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={(event) => { event.stopPropagation(); openReport(); }} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
-              <FileText />Full Brand Insights
-            </button>
-          </div>
-        ) : (
-          <p className="csp-muted">{noResearchNote}</p>
-        ))}
-
-        {gatedNote && <p className="csp-muted">{gatedNote}</p>}
-
-        {overview && !noAds && (tiers.length > 0 || formats.length > 0) && (
-          <div className="csp-tagrow">
-            {tiers.map((t) => <span key={t.value} className="csp-tag csp-is-tier" data-tier={t.value}>{t.count} {TIER_LABEL[t.value] || t.value}</span>)}
-            {formats.map((f) => <span key={f.value} className="csp-tag">{f.count} {f.value}</span>)}
-          </div>
-        )}
-
-        {reportDialog}
-      </section>
-    );
-  }
-
   return (
-    <section className="cs-intel-panel cs-comp-brandpanel">
-      <header className="cs-comp-brandpanel__head">
-        <div className="flex min-w-0 items-center gap-3">
-          <BrandLogo url={brand.logoUrl} name={brand.name} size={40} />
+    <section className="csp-card csp-is-panel">
+      <header className="csp-is-panel__head">
+        <div className="csp-is-panel__id">
+          <BrandLogo url={brand.logoUrl} name={brand.name} size={56} />
           <div className="min-w-0">
-            <h2 className="flex items-center gap-1.5">{brand.name}{brand.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" />}</h2>
-            <p className="cs-intel-panel__subheader cs-comp-brandpanel__sub">
-              {subline}
-            </p>
+            <h2>{brand.name}{brand.verified && <BadgeCheck className="h-5 w-5 shrink-0 text-sky-500" />}{counts && <span className="csp-is-panel__counts">({counts})</span>}</h2>
+            <p className="csp-is-panel__sub">{subline}</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a href={adLibraryPageUrl(brand.pageId)} target="_blank" rel="noopener noreferrer" className="cs-weekly-static-button">Ad Library <ExternalLink className="h-4 w-4" /></a>
+        <div className="csp-is-panel__actions">
           {!noAds && (overview || error) && !blurb && (
-            <button type="button" className="cs-weekly-static-button" onClick={openReport} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
-              <FileText className="h-4 w-4" />Full Brand Insights
+            <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={openReport} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+              <FileText />Full Brand Insights
             </button>
           )}
           {!noAds && overview && !blurb && (
-            <button type="button" className="cs-weekly-static-button" onClick={research} disabled={Boolean(waitingSince) || fetching}>
-              {waitingSince ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            <button type="button" className="csp-btn is-outline" onClick={research} disabled={Boolean(waitingSince) || fetching}>
+              {waitingSince ? <Loader2 className="animate-spin" /> : <Sparkles />}
               {waitingSince ? "Researching…" : "Research this brand"}
             </button>
           )}
-          <button type="button" className="cs-ad-drawer__close" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X className="h-4 w-4" /></button>
         </div>
+        {/* Pinned to the panel's corner, so it never moves when the buttons do. */}
+        <button type="button" className="csp-is-panel__close" onClick={onClose} aria-label={`Close ${brand.name} and show every brand`}><X /></button>
       </header>
 
-      <div className="cs-comp">
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        {!overview && !error && <div className="cs-comp-skel" style={{ height: 62 }} aria-hidden="true" />}
+      {error && <p className="csp-is-adp-error" role="alert">{error}</p>}
+      {!overview && !error && <div className="csp-skel" style={{ height: 84, borderRadius: 18 }} aria-hidden="true" />}
 
-        {overview && noAds && (
-          <div className="cs-comp-research">
-            <div className="cs-comp-research__toggle" style={{ cursor: "default" }}>
-              <span className="min-w-0">
-                <span className="cs-comp-research__eyebrow">This page is not running any ads</span>
-                <span className="cs-comp-research__summary">{noAdsNote}</span>
-              </span>
-              {onFindAnother && <button type="button" className="cs-weekly-static-button shrink-0" onClick={onFindAnother}>Find another page</button>}
-            </div>
-          </div>
-        )}
+      {overview && noAds && (
+        <div className="csp-is-research">
+          <span className="min-w-0">
+            <span className="csp-is-research__label">This page is not running any ads</span>
+            <span className="csp-is-research__text">{noAdsNote}</span>
+          </span>
+          {onFindAnother && <button type="button" className="csp-btn is-outline" onClick={onFindAnother}>Find another page</button>}
+        </div>
+      )}
 
-        {overview && !noAds && (blurb ? (
-          <div className="cs-comp-research">
-            <div className="cs-comp-research__toggle" style={{ cursor: "pointer" }} onClick={openReport}>
-              <span className="min-w-0">
-                <span className="cs-comp-research__eyebrow">{source}</span>
-                <span className="cs-comp-research__summary is-clamped">{summary}</span>
-              </span>
-              <button type="button" className="cs-weekly-static-button shrink-0" onClick={(event) => { event.stopPropagation(); openReport(); }} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
-                <FileText className="h-4 w-4" />Full Brand Insights
-              </button>
-            </div>
-          </div>
-        ) : (
-          <p className="cs-comp-note">{noResearchNote}</p>
-        ))}
+      {overview && !noAds && (blurb ? (
+        // The whole tile opens the report; the button is the control a keyboard reaches.
+        <div className="csp-is-research is-link" onClick={openReport}>
+          <span className="min-w-0">
+            <span className="csp-is-research__label">{source}</span>
+            <span className="csp-is-research__text is-clamped">{summary}</span>
+          </span>
+          <button type="button" className="csp-btn csp-band-orange csp-is-insights" onClick={(event) => { event.stopPropagation(); openReport(); }} disabled={fetching} title={reportTitle} aria-haspopup="dialog">
+            <FileText />Full Brand Insights
+          </button>
+        </div>
+      ) : (
+        <p className="csp-muted">{noResearchNote}</p>
+      ))}
 
-        {gatedNote && <p className="cs-comp-note">{gatedNote}</p>}
+      {gatedNote && <p className="csp-muted">{gatedNote}</p>}
 
-        {overview && !noAds && (tiers.length > 0 || formats.length > 0) && (
-          <div className="cs-comp-card__tags">
-            {tiers.map((t) => <span key={t.value} className="cs-comp-tag" data-tier={t.value}>{t.count} {TIER_LABEL[t.value] || t.value}</span>)}
-            {formats.map((f) => <span key={f.value} className="cs-comp-tag">{f.count} {f.value}</span>)}
-          </div>
-        )}
-      </div>
+      {overview && !noAds && (tiers.length > 0 || formats.length > 0) && (
+        <div className="csp-tagrow">
+          {tiers.map((t) => <span key={t.value} className="csp-tag csp-is-tier" data-tier={t.value}>{t.count} {TIER_LABEL[t.value] || t.value}</span>)}
+          {formats.map((f) => <span key={f.value} className="csp-tag">{f.count} {f.value}</span>)}
+        </div>
+      )}
 
       {reportDialog}
     </section>

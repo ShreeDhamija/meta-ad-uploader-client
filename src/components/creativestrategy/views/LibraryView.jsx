@@ -17,12 +17,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { CARD_LEAVE_MS, ViewLoading, EmptyState, ErrorBanner } from "../ui";
+import { CARD_LEAVE_MS, EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
 import "./library.css";
 import "../paper/library.css";
 import { cn } from "@/lib/utils";
-import { usePaperLook } from "../theme";
 import { PaperEmpty, PaperFacts } from "../paper/parts";
 import { RunByNote } from "../run-by";
 import { FactWarnings } from "../FactWarnings";
@@ -94,7 +93,6 @@ const SHOW_MODELS_BUTTON = false;
 
 export default function LibraryView({ ctx }) {
   const { selectedProductId, selectedBrand, renderHeaderActions } = ctx;
-  const paper = usePaperLook();
   const rootRef = useRef(null);
   const columnCount = useColumnCount(rootRef);
   // Paper only: model choices open from the header instead of sitting on the page.
@@ -297,8 +295,8 @@ export default function LibraryView({ ctx }) {
 
   // The same header actions in both looks; only the classes differ.
   const header = renderHeaderActions(
-        <div className={paper ? "csp-lb-actions" : "flex flex-wrap items-center gap-3"}>
-          {SHOW_MODELS_BUTTON && paper && selectedProductId && (
+        <div className="csp-lb-actions">
+          {SHOW_MODELS_BUTTON && selectedProductId && (
             <button type="button" className={cn("csp-btn is-quiet csp-lb-tall", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
               <Cpu />
               AI models
@@ -309,7 +307,7 @@ export default function LibraryView({ ctx }) {
             onClick={templateMode ? cancelTemplate : startTemplate}
             disabled={!selectedProductId || !adAccountId || loading || items.length === 0}
             title={!adAccountId ? "This brand has no Meta ad account to save templates to" : undefined}
-            className={paper ? "csp-btn is-outline csp-lb-tall" : "cs-library-template-button"}
+            className="csp-btn is-outline csp-lb-tall"
           >
             {templateMode ? <X className="h-4 w-4" /> : <FilePlus2 className="h-4 w-4" />}
             {templateMode ? "Cancel template" : "Create new template"}
@@ -328,14 +326,14 @@ export default function LibraryView({ ctx }) {
                 </PopoverTrigger>
               </div>
             </PopoverAnchor>
-            <PopoverContent align="end" sideOffset={6} className={paper ? "csp-scope csp-lb-menu" : "cs-library-split__menu"}>
-              <p className={paper ? "csp-lb-menu__label" : "cs-library-split__menu-label"}>What to generate</p>
+            <PopoverContent align="end" sideOffset={6} className="csp-scope csp-lb-menu">
+              <p className="csp-lb-menu__label">What to generate</p>
               {GENERATE_OPTIONS.map((option) => (
                 <button
                   key={option.key}
                   type="button"
                   onClick={() => { setGenerateKey(option.key); setGenerateMenuOpen(false); }}
-                  className={`${paper ? "csp-lb-menu__option" : "cs-library-split__option"} ${generateKey === option.key ? "is-active" : ""}`}
+                  className={`${"csp-lb-menu__option"} ${generateKey === option.key ? "is-active" : ""}`}
                 >
                   <span>{option.label}</span>
                   {generateKey === option.key && <Check className="h-4 w-4" />}
@@ -343,7 +341,7 @@ export default function LibraryView({ ctx }) {
               ))}
             </PopoverContent>
           </Popover>
-          {lastRun && <RunByNote label="Last generated" at={lastRun.at} uid={lastRun.uid} auto={lastRun.auto} className={paper ? "csp-lb-runby" : "w-full text-right text-[11px] text-neutral-500"} />}
+          {lastRun && <RunByNote label="Last generated" at={lastRun.at} uid={lastRun.uid} auto={lastRun.auto} className="csp-lb-runby" />}
         </div>,
   );
 
@@ -381,166 +379,47 @@ export default function LibraryView({ ctx }) {
     />
   );
 
-  if (paper) {
-    const hasItems = Boolean(selectedProductId) && !loading && items.length > 0;
-    return (
-      <div ref={rootRef} className="csp-lb">
-        {header}
-        {selectedProductId && showModels && (
-          <div className="csp-card csp-models csp-lb-models">
-            <RunModelControls models={models} operations={RUN_OPERATIONS.library} disabled={Boolean(jobActive)} />
-          </div>
-        )}
-        <ErrorBanner message={err} />
-
-        {hasItems && (templateMode ? (
-          <div className="csp-toolbar csp-lb-toolbar" role="region" aria-label="Create copy template">
-            <div className="csp-card csp-lb-picker">
-              <div className="min-w-0">
-                <p className="csp-lb-picker__title">Pick up to {MAX_PER_TYPE} headlines and {MAX_PER_TYPE} primary texts</p>
-                <PaperFacts items={[
-                  `Headlines ${picked.headline.length}/${MAX_PER_TYPE}`,
-                  `Primary text ${picked.primary_text.length}/${MAX_PER_TYPE}`,
-                  `Saved to Copy Templates for ${templateTarget}`,
-                ]} />
-              </div>
-              <div className="csp-lb-picker__actions">
-                <button type="button" onClick={cancelTemplate} className="csp-btn is-quiet">Cancel</button>
-                <button type="button" onClick={() => setNameDialogOpen(true)} disabled={pickedTotal === 0} className="cs-primary-button">Save template</button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="csp-toolbar csp-lb-toolbar">
-            <div className="csp-pills" role="group" aria-label="Status">
-              {STATUS_FILTERS.map((option) => (
-                <button key={option.key} type="button" onClick={() => setStatusFilter(option.key)} aria-pressed={statusFilter === option.key} className={cn("csp-pill", statusFilter === option.key && "is-active")}>
-                  {option.label} <span>{statusCounts[option.key] || 0}</span>
-                </button>
-              ))}
-            </div>
-            <div className="csp-lb-toolbar__side">
-              {filtersActive && <button type="button" onClick={resetFilters} className="csp-btn is-quiet is-small">Clear filters</button>}
-              <Select value={personaFilter} onValueChange={setPersonaFilter}>
-                <SelectTrigger className="csp-pick csp-lb-select" aria-label="Persona">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="cs-select-content bg-white">
-                  <SelectItem value="all">All personas</SelectItem>
-                  {personaOptions.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={sortOrder} onValueChange={setSortOrder}>
-                <SelectTrigger className="csp-pick csp-lb-select" aria-label="Sort by date generated">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="cs-select-content bg-white">
-                  <SelectItem value="newest">Newest first</SelectItem>
-                  <SelectItem value="oldest">Oldest first</SelectItem>
-                </SelectContent>
-              </Select>
-              <LibraryGuide />
-            </div>
-          </div>
-        ))}
-
-        {!selectedProductId ? (
-          <EmptyState icon={Box} title="No product selected" hint="Select a product above to generate and manage copy." className="min-h-[420px]" />
-        ) : loading ? (
-          // The board's own columns, with placeholder cards until this product's copy arrives.
-          <div className="csp-lb-board" data-cols={columnCount} role="status" aria-busy="true" aria-label="Loading library">
-            {TYPES.map((type) => (
-              <section key={type.key} className={cn("csp-lb-col", `is-${type.key}`)}>
-                <header className="csp-lb-col__head">
-                  <div className="csp-lb-col__title"><h2>{PAPER_LABELS[type.key]}</h2></div>
-                  <p>{type.description}</p>
-                </header>
-                <div className="csp-lb-col__list">
-                  {[0, 1, 2].map((n) => (
-                    <div key={n} className="csp-card csp-lb-card is-skeleton" aria-hidden="true">
-                      <span className="csp-skel" style={{ width: "34%", height: 14 }} />
-                      <span className="csp-skel" style={{ width: "100%", height: 12 }} />
-                      <span className="csp-skel" style={{ width: `${88 - n * 12}%`, height: 12 }} />
-                      <span className="csp-skel" style={{ width: "52%", height: 12 }} />
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <PaperEmpty icon={BookOpen} title="Nothing in the library yet" hint="Generate the library to fill it with hooks, headlines and primary text." />
-        ) : (
-          <div className="csp-lb-board" data-cols={columnCount}>
-            {TYPES.map((type) => {
-              const list = grouped[type.key] || [];
-              const selectable = templateMode && TEMPLATE_TYPES.includes(type.key);
-              const hasAny = items.some((item) => item.itemType === type.key);
-              const label = PAPER_LABELS[type.key];
-              return (
-                <section key={type.key} aria-label={label} className={cn("csp-lb-col", `is-${type.key}`, templateMode && !selectable && "is-dimmed")}>
-                  <header className="csp-lb-col__head">
-                    <div className="csp-lb-col__title">
-                      <h2>{label}</h2>
-                      <span className="csp-lb-col__count">{list.length}</span>
-                      {selectable && <span className="csp-tag is-accent">{picked[type.key].length}/{MAX_PER_TYPE} picked</span>}
-                    </div>
-                    <p>{templateMode && !selectable ? "Not part of copy templates" : type.description}</p>
-                  </header>
-                  {list.length === 0 ? (
-                    <div className="csp-lb-none">
-                      <strong>No {label.toLowerCase()} {hasAny ? "match these filters" : "yet"}</strong>
-                      <span>{hasAny ? "Change or clear the filters above." : "Generate the library to add some."}</span>
-                    </div>
-                  ) : (
-                    <div className="csp-lb-col__list">
-                      {list.map((item) => renderCard(item, type, selectable))}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-          </div>
-        )}
-
-        {dialog}
-      </div>
-    );
-  }
-
+  const hasItems = Boolean(selectedProductId) && !loading && items.length > 0;
   return (
-    <div ref={rootRef} className="space-y-5">
+    <div ref={rootRef} className="csp-lb">
       {header}
-      {selectedProductId && <RunModelControls models={models} operations={RUN_OPERATIONS.library} disabled={Boolean(jobActive)} />}
+      {selectedProductId && showModels && (
+        <div className="csp-card csp-models csp-lb-models">
+          <RunModelControls models={models} operations={RUN_OPERATIONS.library} disabled={Boolean(jobActive)} />
+        </div>
+      )}
       <ErrorBanner message={err} />
 
-      {selectedProductId && !loading && items.length > 0 && (
-        templateMode ? (
-          <div className="cs-library-template-bar" role="region" aria-label="Create copy template">
+      {hasItems && (templateMode ? (
+        <div className="csp-toolbar csp-lb-toolbar" role="region" aria-label="Create copy template">
+          <div className="csp-card csp-lb-picker">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#3b170b]">Pick up to {MAX_PER_TYPE} headlines and {MAX_PER_TYPE} primary texts</p>
-              <p className="mt-0.5 text-xs text-[#6c3403]/75">
-                Headlines {picked.headline.length}/{MAX_PER_TYPE} · Primary text {picked.primary_text.length}/{MAX_PER_TYPE} — saved to Copy Templates for {templateTarget}.
-              </p>
+              <p className="csp-lb-picker__title">Pick up to {MAX_PER_TYPE} headlines and {MAX_PER_TYPE} primary texts</p>
+              <PaperFacts items={[
+                `Headlines ${picked.headline.length}/${MAX_PER_TYPE}`,
+                `Primary text ${picked.primary_text.length}/${MAX_PER_TYPE}`,
+                `Saved to Copy Templates for ${templateTarget}`,
+              ]} />
             </div>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={cancelTemplate} className="cs-library-action is-archive">Cancel</button>
-              <button type="button" onClick={() => setNameDialogOpen(true)} disabled={pickedTotal === 0} className="cs-library-action is-approve">
-                Save template
-              </button>
+            <div className="csp-lb-picker__actions">
+              <button type="button" onClick={cancelTemplate} className="csp-btn is-quiet">Cancel</button>
+              <button type="button" onClick={() => setNameDialogOpen(true)} disabled={pickedTotal === 0} className="cs-primary-button">Save template</button>
             </div>
           </div>
-        ) : (
-          <div className="cs-library-filters">
-            <div className="cs-weekly-switcher" role="group" aria-label="Status">
-              {STATUS_FILTERS.map((option) => (
-                <button key={option.key} type="button" onClick={() => setStatusFilter(option.key)} aria-pressed={statusFilter === option.key} className={`cs-weekly-switcher__item ${statusFilter === option.key ? "is-active" : ""}`}>
-                  {option.label} <span>{statusCounts[option.key] || 0}</span>
-                </button>
-              ))}
-            </div>
+        </div>
+      ) : (
+        <div className="csp-toolbar csp-lb-toolbar">
+          <div className="csp-pills" role="group" aria-label="Status">
+            {STATUS_FILTERS.map((option) => (
+              <button key={option.key} type="button" onClick={() => setStatusFilter(option.key)} aria-pressed={statusFilter === option.key} className={cn("csp-pill", statusFilter === option.key && "is-active")}>
+                {option.label} <span>{statusCounts[option.key] || 0}</span>
+              </button>
+            ))}
+          </div>
+          <div className="csp-lb-toolbar__side">
+            {filtersActive && <button type="button" onClick={resetFilters} className="csp-btn is-quiet is-small">Clear filters</button>}
             <Select value={personaFilter} onValueChange={setPersonaFilter}>
-              <SelectTrigger className="cs-weekly-filter-select cs-library-filter-select px-3" aria-label="Persona">
+              <SelectTrigger className="csp-pick csp-lb-select" aria-label="Persona">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="cs-select-content bg-white">
@@ -549,7 +428,7 @@ export default function LibraryView({ ctx }) {
               </SelectContent>
             </Select>
             <Select value={sortOrder} onValueChange={setSortOrder}>
-              <SelectTrigger className="cs-weekly-filter-select cs-library-filter-select px-3" aria-label="Sort by date generated">
+              <SelectTrigger className="csp-pick csp-lb-select" aria-label="Sort by date generated">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="cs-select-content bg-white">
@@ -557,49 +436,64 @@ export default function LibraryView({ ctx }) {
                 <SelectItem value="oldest">Oldest first</SelectItem>
               </SelectContent>
             </Select>
-            {filtersActive && (
-              <button type="button" onClick={resetFilters} className="cs-weekly-clear">Clear filters</button>
-            )}
+            <LibraryGuide />
           </div>
-        )
-      )}
+        </div>
+      ))}
 
       {!selectedProductId ? (
-        <EmptyState icon={Box} title="No product selected" hint="Select a product above to generate and manage copy." className="min-h-[420px]" />
+        <EmptyState icon={Box} title="No product selected" hint="Select a product above to generate and manage copy." />
       ) : loading ? (
-        <ViewLoading label="Loading library…" className="min-h-[420px]" />
+        // The board's own columns, with placeholder cards until this product's copy arrives.
+        <div className="csp-lb-board" data-cols={columnCount} role="status" aria-busy="true" aria-label="Loading library">
+          {TYPES.map((type) => (
+            <section key={type.key} className={cn("csp-lb-col", `is-${type.key}`)}>
+              <header className="csp-lb-col__head">
+                <div className="csp-lb-col__title"><h2>{PAPER_LABELS[type.key]}</h2></div>
+                <p>{type.description}</p>
+              </header>
+              <div className="csp-lb-col__list">
+                {[0, 1, 2].map((n) => (
+                  <div key={n} className="csp-card csp-lb-card is-skeleton" aria-hidden="true">
+                    <span className="csp-skel" style={{ width: "34%", height: 14 }} />
+                    <span className="csp-skel" style={{ width: "100%", height: 12 }} />
+                    <span className="csp-skel" style={{ width: `${88 - n * 12}%`, height: 12 }} />
+                    <span className="csp-skel" style={{ width: "52%", height: 12 }} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <PaperEmpty icon={BookOpen} title="Nothing in the library yet" hint="Generate the library to fill it with hooks, headlines and primary text." />
       ) : (
-        <div className="cs-library-board">
+        <div className="csp-lb-board" data-cols={columnCount}>
           {TYPES.map((type) => {
             const list = grouped[type.key] || [];
             const selectable = templateMode && TEMPLATE_TYPES.includes(type.key);
             const hasAny = items.some((item) => item.itemType === type.key);
+            const label = PAPER_LABELS[type.key];
             return (
-              <section key={type.key} className={`cs-library-column ${templateMode && !selectable ? "is-dimmed" : ""}`}>
-                <div className="cs-library-column__header">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-semibold text-[#3b170b]">{type.label}</h2>
-                      <span className="cs-library-count">{list.length}</span>
-                      {selectable && <span className="cs-library-count is-picked">{picked[type.key].length}/{MAX_PER_TYPE} picked</span>}
-                    </div>
-                    <p className="mt-1 text-xs font-normal text-[#6c3403]/70">{templateMode && !selectable ? "Not part of copy templates" : type.description}</p>
+              <section key={type.key} aria-label={label} className={cn("csp-lb-col", `is-${type.key}`, templateMode && !selectable && "is-dimmed")}>
+                <header className="csp-lb-col__head">
+                  <div className="csp-lb-col__title">
+                    <h2>{label}</h2>
+                    <span className="csp-lb-col__count">{list.length}</span>
+                    {selectable && <span className="csp-tag is-accent">{picked[type.key].length}/{MAX_PER_TYPE} picked</span>}
                   </div>
-                </div>
-
-                <div className="cs-library-column__body">
-                  {list.length === 0 ? (
-                    <div className="cs-library-empty">
-                      <BookOpen className="h-5 w-5 text-[#6c3403]/45" />
-                      <p className="text-sm font-medium text-[#4f3329]">No {type.label.toLowerCase()} {hasAny ? "match these filters" : "yet"}</p>
-                      <p className="text-xs leading-5 text-[#6c3403]/60">
-                        {hasAny ? "Change or clear the filters above." : "Generate the library to populate this column."}
-                      </p>
-                    </div>
-                  ) : (
-                    list.map((item) => renderCard(item, type, selectable))
-                  )}
-                </div>
+                  <p>{templateMode && !selectable ? "Not part of copy templates" : type.description}</p>
+                </header>
+                {list.length === 0 ? (
+                  <div className="csp-lb-none">
+                    <strong>No {label.toLowerCase()} {hasAny ? "match these filters" : "yet"}</strong>
+                    <span>{hasAny ? "Change or clear the filters above." : "Generate the library to add some."}</span>
+                  </div>
+                ) : (
+                  <div className="csp-lb-col__list">
+                    {list.map((item) => renderCard(item, type, selectable))}
+                  </div>
+                )}
               </section>
             );
           })}
@@ -622,115 +516,69 @@ export function LibraryCard({ item, updating = null, setStatus, personaLabels, s
       .then(() => toast.success("Copied"))
       .catch(() => toast.error("Couldn't copy"));
   };
-  const paper = usePaperLook();
 
-  if (paper) {
-    const created = item.createdAt ? new Date(item.createdAt) : null;
-    const generated = created && !Number.isNaN(created.getTime()) ? `Generated ${created.toLocaleDateString(undefined, { dateStyle: "medium" })}` : null;
-    // Long copy is cut short inside the library columns, with a toggle to read it all.
-    const long = String(item.content || "").length > LONG_COPY;
-    return (
-      <article
-        className={cn("csp-card csp-lb-card", item.status === "approved" && "is-approved", item.status === "archived" && "is-archived", leaving && "cs-card-leaving", selectable && "is-selectable", picked && "is-picked", pickDisabled && "is-pick-disabled")}
-        onClick={selectable && !pickDisabled ? onTogglePick : undefined}
-      >
-        <div className="csp-lb-card__top">
-          {selectable && (
-            <Checkbox
-              checked={picked}
-              disabled={pickDisabled}
-              onCheckedChange={onTogglePick}
-              onClick={(event) => event.stopPropagation()}
-              className="csp-lb-checkbox"
-              aria-label="Add to template"
-            />
-          )}
-          <div className="csp-lb-card__copy">
-            <p className={cn("csp-lb-card__text", long && !expanded && "is-clamped")}>{item.content}</p>
-            {long && (
-              <button
-                type="button"
-                className="csp-lb-card__more"
-                aria-expanded={expanded}
-                onClick={(event) => { event.stopPropagation(); setExpanded((value) => !value); }}
-              >
-                {expanded ? "Show less" : "Show more"}
-                <ChevronDown />
-              </button>
-            )}
-          </div>
-        </div>
-        <FactWarnings flags={item.metadata?.fact_flags} className="csp-lb-warn" />
-
-        <div className="csp-lb-card__meta">
-          {(statusLabel || personas.length > 0) && (
-            <span className="csp-tagrow">
-              {statusLabel && (
-                <span className={cn("csp-tag", item.status === "approved" ? "is-good" : "is-outline")}>
-                  {item.status === "approved" ? <ThumbsUp /> : <ThumbsDown />}
-                  {statusLabel}
-                </span>
-              )}
-              {personas.map((key) => <span key={key} className="csp-tag is-plain">{personaLabels.get(key) || prettySlug(key)}</span>)}
-            </span>
-          )}
-          <PaperFacts items={[generated]} />
-        </div>
-
-        {!selectable && (
-          <div className="csp-lb-card__actions">
-            {thumbs}
-            {onMoreLikeThis && (
-              <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="csp-btn is-outline is-small cs-more-btn" title="Write a few new ones from this one, for the same persona">
-                {moreBusy ? <Loader2 className="animate-spin" /> : <span className="cs-spark" aria-hidden="true"><Sparkles className="cs-spark__line" /><SparklesSolid className="cs-spark__fill" /></span>} More like this
-              </button>
-            )}
-            <button type="button" onClick={copyContent} className="csp-icon-btn csp-lb-card__copybtn" aria-label="Copy text" title="Copy text">
-              <Copy />
-            </button>
-          </div>
-        )}
-      </article>
-    );
-  }
-
+  const created = item.createdAt ? new Date(item.createdAt) : null;
+  const generated = created && !Number.isNaN(created.getTime()) ? `Generated ${created.toLocaleDateString(undefined, { dateStyle: "medium" })}` : null;
+  // Long copy is cut short inside the library columns, with a toggle to read it all.
+  const long = String(item.content || "").length > LONG_COPY;
   return (
     <article
-      className={`cs-library-card ${item.status === "archived" ? "is-archived" : ""} ${leaving ? "cs-card-leaving" : ""} ${selectable ? "is-selectable" : ""} ${picked ? "is-picked" : ""} ${pickDisabled ? "is-pick-disabled" : ""}`}
+      className={cn("csp-card csp-lb-card", item.status === "approved" && "is-approved", item.status === "archived" && "is-archived", leaving && "cs-card-leaving", selectable && "is-selectable", picked && "is-picked", pickDisabled && "is-pick-disabled")}
       onClick={selectable && !pickDisabled ? onTogglePick : undefined}
     >
-      <div className="flex items-start gap-3">
+      <div className="csp-lb-card__top">
         {selectable && (
           <Checkbox
             checked={picked}
             disabled={pickDisabled}
             onCheckedChange={onTogglePick}
             onClick={(event) => event.stopPropagation()}
-            className="cs-library-checkbox mt-1"
+            className="csp-lb-checkbox"
             aria-label="Add to template"
           />
         )}
-        <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm font-normal leading-6 text-[#342923]">{item.content}</p>
-      </div>
-      <FactWarnings flags={item.metadata?.fact_flags} className="mt-3" />
-
-      {(statusLabel || personas.length > 0) && (
-        <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          {statusLabel && <span className={`cs-library-pill is-${item.status}`}>{statusLabel}</span>}
-          {personas.map((key) => <span key={key} className="cs-library-pill">{personaLabels.get(key) || prettySlug(key)}</span>)}
-        </div>
-      )}
-
-      {!selectable && (
-        <div className="mt-4 flex items-center gap-2 border-t border-[#6c3403]/15 pt-3">
-          {thumbs}
-          {onMoreLikeThis && (
-            <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="cs-library-more cs-more-btn" title="Write a few new ones from this one, for the same persona">
-              {moreBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <span className="cs-spark" aria-hidden="true"><Sparkles className="cs-spark__line" /><SparklesSolid className="cs-spark__fill" /></span>} More like this
+        <div className="csp-lb-card__copy">
+          <p className={cn("csp-lb-card__text", long && !expanded && "is-clamped")}>{item.content}</p>
+          {long && (
+            <button
+              type="button"
+              className="csp-lb-card__more"
+              aria-expanded={expanded}
+              onClick={(event) => { event.stopPropagation(); setExpanded((value) => !value); }}
+            >
+              {expanded ? "Show less" : "Show more"}
+              <ChevronDown />
             </button>
           )}
-          <button type="button" onClick={copyContent} className="cs-library-copy" aria-label="Copy text" title="Copy text">
-            <Copy className="h-4 w-4" />
+        </div>
+      </div>
+      <FactWarnings flags={item.metadata?.fact_flags} className="csp-lb-warn" />
+
+      <div className="csp-lb-card__meta">
+        {(statusLabel || personas.length > 0) && (
+          <span className="csp-tagrow">
+            {statusLabel && (
+              <span className={cn("csp-tag", item.status === "approved" ? "is-good" : "is-outline")}>
+                {item.status === "approved" ? <ThumbsUp /> : <ThumbsDown />}
+                {statusLabel}
+              </span>
+            )}
+            {personas.map((key) => <span key={key} className="csp-tag is-plain">{personaLabels.get(key) || prettySlug(key)}</span>)}
+          </span>
+        )}
+        <PaperFacts items={[generated]} />
+      </div>
+
+      {!selectable && (
+        <div className="csp-lb-card__actions">
+          {thumbs}
+          {onMoreLikeThis && (
+            <button type="button" onClick={onMoreLikeThis} disabled={moreDisabled} className="csp-btn is-outline is-small cs-more-btn" title="Write a few new ones from this one, for the same persona">
+              {moreBusy ? <Loader2 className="animate-spin" /> : <span className="cs-spark" aria-hidden="true"><Sparkles className="cs-spark__line" /><SparklesSolid className="cs-spark__fill" /></span>} More like this
+            </button>
+          )}
+          <button type="button" onClick={copyContent} className="csp-icon-btn csp-lb-card__copybtn" aria-label="Copy text" title="Copy text">
+            <Copy />
           </button>
         </div>
       )}
@@ -808,7 +656,6 @@ function TemplateNameDialog({ open, onOpenChange, adAccountId, picked, onSaved }
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const paper = usePaperLook();
 
   useEffect(() => {
     if (!open || !adAccountId) return undefined;
@@ -854,63 +701,31 @@ function TemplateNameDialog({ open, onOpenChange, adAccountId, picked, onSaved }
 
   const summary = `${picked.headline.length} headline${picked.headline.length === 1 ? "" : "s"} and ${picked.primary_text.length} primary text${picked.primary_text.length === 1 ? "" : "s"} will be saved to Copy Templates.`;
 
-  if (paper) {
-    return (
-      <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
-        <DialogContent disableSlide className="csp-scope csp-dialog csp-lb-dialog sm:max-w-md">
-          <div>
-            <DialogTitle>Name your template</DialogTitle>
-            <DialogDescription>{summary}</DialogDescription>
-          </div>
-          <form onSubmit={save} className="csp-lb-dialog__form">
-            <div className="csp-field">
-              <label htmlFor="csp-lb-template-name" className="csp-label">Template name</label>
-              <input
-                id="csp-lb-template-name"
-                autoFocus
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="e.g. Spring launch — headline set"
-                maxLength={120}
-                className="csp-input"
-              />
-              {nameTaken && <p className="csp-hint csp-lb-error">A template with this name already exists for this ad account.</p>}
-              {error && <p className="csp-hint csp-lb-error">{error}</p>}
-            </div>
-            <div className="csp-dialog__actions">
-              <button type="button" onClick={() => onOpenChange(false)} disabled={saving} className="csp-btn is-quiet">Cancel</button>
-              <button type="submit" disabled={!canSave} className="cs-primary-button">
-                {saving ? "Saving…" : "Save template"}
-              </button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
-      <DialogContent className="cs-library-template-dialog bg-white sm:max-w-md">
-        <DialogTitle className="text-lg font-semibold text-[#3b170b]">Name your template</DialogTitle>
-        <DialogDescription className="text-sm text-neutral-500">
-          {picked.headline.length} headline{picked.headline.length === 1 ? "" : "s"} and {picked.primary_text.length} primary text{picked.primary_text.length === 1 ? "" : "s"} will be saved to Copy Templates.
-        </DialogDescription>
-        <form onSubmit={save} className="mt-1 space-y-3">
-          <input
-            autoFocus
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Spring launch — headline set"
-            maxLength={120}
-            className="cs-library-template-input"
-            aria-label="Template name"
-          />
-          {nameTaken && <p className="text-xs text-red-600">A template with this name already exists for this ad account.</p>}
-          {error && <p className="text-xs text-red-600">{error}</p>}
-          <div className="cs-library-dialog-actions">
-            <button type="button" onClick={() => onOpenChange(false)} disabled={saving} className="cs-library-action is-archive">Cancel</button>
-            <button type="submit" disabled={!canSave} className="cs-library-action is-approve">
+      <DialogContent disableSlide className="csp-scope csp-dialog csp-lb-dialog sm:max-w-md">
+        <div>
+          <DialogTitle>Name your template</DialogTitle>
+          <DialogDescription>{summary}</DialogDescription>
+        </div>
+        <form onSubmit={save} className="csp-lb-dialog__form">
+          <div className="csp-field">
+            <label htmlFor="csp-lb-template-name" className="csp-label">Template name</label>
+            <input
+              id="csp-lb-template-name"
+              autoFocus
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="e.g. Spring launch — headline set"
+              maxLength={120}
+              className="csp-input"
+            />
+            {nameTaken && <p className="csp-hint csp-lb-error">A template with this name already exists for this ad account.</p>}
+            {error && <p className="csp-hint csp-lb-error">{error}</p>}
+          </div>
+          <div className="csp-dialog__actions">
+            <button type="button" onClick={() => onOpenChange(false)} disabled={saving} className="csp-btn is-quiet">Cancel</button>
+            <button type="submit" disabled={!canSave} className="cs-primary-button">
               {saving ? "Saving…" : "Save template"}
             </button>
           </div>

@@ -215,8 +215,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .csp-sm-untested,
-  .csp-sm-concepts .cs-weekly-card {
+  .csp-sm-untested {
     padding: 22px 20px;
   }
 }

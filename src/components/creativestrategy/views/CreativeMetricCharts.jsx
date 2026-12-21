@@ -12,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 // Renamed: recharts has its own Tooltip (the hover card over the bars).
 import { Tooltip as UiTooltip, TooltipContent as UiTooltipContent, TooltipProvider, TooltipTrigger as UiTooltipTrigger } from "@/components/ui/tooltip";
 import { KPI_LABEL, formatKpi, kpiOfItem, useKpi } from "../kpi";
-import { usePaperLook } from "../theme";
 import { formatMoney, useCurrency } from "../currency";
 import { ChevronLeft, ChevronRight, Info, Loader2, Play, Zap } from "../icons";
 import { AdThumbImg } from "../meta-media";
@@ -91,7 +90,7 @@ const TICK_GAP = 8;
  * Column labels: the group's name fitted to its column (two lines at most,
  * "…" where it is cut), then its ad count. A cut name shows in full on hover.
  */
-function GroupTick({ x, y, payload, groups, width, visibleTicksCount, paper }) {
+function GroupTick({ x, y, payload, groups, width, visibleTicksCount }) {
   const group = groups.find((g) => g.key === payload.value);
   if (!group) return null;
   // Each column gets an equal share of the axis.
@@ -114,13 +113,13 @@ function GroupTick({ x, y, payload, groups, width, visibleTicksCount, paper }) {
     <UiTooltip>
       <UiTooltipTrigger asChild>{label}</UiTooltipTrigger>
       {/* Same look as the strategy map's cut column names. */}
-      <UiTooltipContent side="bottom" className={paper ? "csp-scope csp-ov-tip" : "cs-sm-colhead__tip"}>{group.label}</UiTooltipContent>
+      <UiTooltipContent side="bottom" className="csp-scope csp-ov-tip">{group.label}</UiTooltipContent>
     </UiTooltip>
   );
 }
 GroupTick.propTypes = {
   x: PropTypes.number, y: PropTypes.number, payload: PropTypes.object, groups: PropTypes.array.isRequired,
-  width: PropTypes.number, visibleTicksCount: PropTypes.number, paper: PropTypes.bool,
+  width: PropTypes.number, visibleTicksCount: PropTypes.number,
 };
 
 /** The hover card: everything known about one group, this chart's own rows first. */
@@ -170,15 +169,14 @@ GroupTooltip.propTypes = { currency: PropTypes.string, clickable: PropTypes.bool
 
 /** One chart card: a title, what it shows, a legend for two series, and the plot. */
 function ChartCard({ title, hint, series, empty, children }) {
-  const paper = usePaperLook();
   return (
-    <figure className={paper ? "csp-card csp-ov-chart cs-mx-card" : "cs-intel-content-card cs-mx-card"}>
+    <figure className="csp-card csp-ov-chart cs-mx-card">
       <figcaption>
-        <h3 className={paper ? "csp-subhead" : "cs-intel-subsection-title"}>{title}</h3>
+        <h3 className="csp-subhead">{title}</h3>
         <p>{hint}</p>
       </figcaption>
       {series.length > 1 && (
-        <div className={paper ? "csp-ov-legend is-chart" : "cs-monthly-legend"} aria-label="Chart legend">
+        <div className="csp-ov-legend is-chart" aria-label="Chart legend">
           {series.map((s) => <span key={s.label}><i style={{ background: s.color }} />{s.label}</span>)}
         </div>
       )}
@@ -374,7 +372,6 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
   const kpi = useKpi();
   // Amounts are in the map's currency when the service sends one, else the selected account's.
   const currency = mapCurrency(map, useCurrency());
-  const paper = usePaperLook();
   const [axis, setAxis] = useState(DEFAULT_CHART_AXIS);
   // The panel a click opens covers the chart without a mouseleave reaching it,
   // so the hover card is put away on click until the mouse moves over a chart again.
@@ -397,7 +394,7 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
   const axes = (unit) => (
     <>
       <CartesianGrid vertical={false} stroke={GRID} />
-      <XAxis dataKey="key" interval={0} height={50} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={<GroupTick groups={groups} paper={paper} />} />
+      <XAxis dataKey="key" interval={0} height={50} tickLine={false} axisLine={{ stroke: "#d6d3d1" }} tick={<GroupTick groups={groups} />} />
       <YAxis tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11, fill: "#a8a29e" }} tickFormatter={unit} />
     </>
   );
@@ -491,11 +488,11 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
 
   const picker = (
     <Select value={axis} onValueChange={setAxis}>
-      <SelectTrigger className={paper ? "csp-pick" : "cs-weekly-filter-select cs-panel-select"} aria-label="Group the charts by">
-        {paper ? <span><span className="csp-pick__prefix">Group by</span><SelectValue /></span> : <SelectValue />}
+      <SelectTrigger className="csp-pick" aria-label="Group the charts by">
+        <span><span className="csp-pick__prefix">Group by</span><SelectValue /></span>
       </SelectTrigger>
       <SelectContent className="cs-select-content bg-white">
-        {CHART_AXES.map((a) => <SelectItem key={a.key} value={a.key}>{paper ? a.label : `Group by: ${a.label.toLowerCase()}`}</SelectItem>)}
+        {CHART_AXES.map((a) => <SelectItem key={a.key} value={a.key}>{a.label}</SelectItem>)}
       </SelectContent>
     </Select>
   );
@@ -508,31 +505,18 @@ export default function CreativeMetricCharts({ map, month = null, onSelectGroup 
         <UiTooltipTrigger asChild>
           <button type="button" className="csp-ov-info" aria-label="How to read these charts"><Info /></button>
         </UiTooltipTrigger>
-        <UiTooltipContent side="bottom" align="end" className={paper ? "csp-scope csp-ov-tip csp-ov-tip--wide" : "cs-sm-colhead__tip max-w-xs"}>{description}</UiTooltipContent>
+        <UiTooltipContent side="bottom" align="end" className="csp-scope csp-ov-tip csp-ov-tip--wide">{description}</UiTooltipContent>
       </UiTooltip>
     </TooltipProvider>
   );
   const actions = <div className="csp-ov-controls">{about}{picker}</div>;
   const summary = <WinningSummary map={map} month={month} kpi={kpi} />;
 
-  if (paper) {
-    return (
-      <PaperSection id="cs-ov-metrics" title={`Trends by ${dim.label.toLowerCase()}`} actions={actions}>
-        {summary}
-        {grid}
-      </PaperSection>
-    );
-  }
   return (
-    <section className="cs-intel-panel">
-      <header className="cs-intel-panel__header">
-        <div className="min-w-0">
-          <h2>Trends by {dim.label.toLowerCase()}</h2>
-        </div>
-        {actions}
-      </header>
-      <div className="cs-intel-panel__body">{summary}{grid}</div>
-    </section>
+    <PaperSection id="cs-ov-metrics" title={`Trends by ${dim.label.toLowerCase()}`} actions={actions}>
+      {summary}
+      {grid}
+    </PaperSection>
   );
 }
 CreativeMetricCharts.propTypes = { map: PropTypes.object.isRequired, month: PropTypes.string, onSelectGroup: PropTypes.func };

@@ -14,7 +14,7 @@ import "./weekly.css";
 const PRODUCTION_TONE = { edit_only: "is-good", partial_reshoot: "is-video", new_shoot: "is-warn" };
 const label = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 
-export default function PaperConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null, leaving = false }) {
+export default function PaperConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null, leaving = false, focused = false }) {
   const writing = briefing.has(idea.id);
   const isStatic = idea.format === "static";
   const statics = idea.statics || [];
@@ -35,7 +35,7 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
   const description = idea.conceptDescription && <div className="csp-cc__field"><strong>Description</strong><p>{idea.conceptDescription}</p></div>;
 
   return (
-    <article className={cn("csp-concept csp-cc", `tier-${idea.tier}`, approved && "is-approved", (rejected || archived) && "is-dismissed", leaving && "cs-card-leaving")}>
+    <article data-idea-id={idea.id} className={cn("csp-concept csp-cc", `tier-${idea.tier}`, approved && "is-approved", (rejected || archived) && "is-dismissed", leaving && "cs-card-leaving", focused && "is-focused")}>
       <header className="csp-cc__head">
         <h3>{idea.title}</h3>
         <div className="csp-tagrow">
@@ -117,6 +117,7 @@ PaperConceptCard.propTypes = {
   approve: PropTypes.func.isRequired,
   updateStatus: PropTypes.func.isRequired,
   leaving: PropTypes.bool,
+  focused: PropTypes.bool,
   makeBrief: PropTypes.func.isRequired,
   makeStatic: PropTypes.func.isRequired,
   openAnchor: PropTypes.func,

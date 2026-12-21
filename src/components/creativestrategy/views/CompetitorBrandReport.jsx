@@ -17,7 +17,6 @@ import { humanize } from "../JsonView";
 import { MEDIA_LABEL, TIER_LABEL, adHook, isRestricted } from "../competitor-labels";
 import { BrandLogo } from "./CompetitorAds";
 import { CompetitorCard } from "./ResearchSections";
-import { usePaperLook } from "../theme";
 import { CsScrollArea } from "../ui";
 import "../paper/inspiration.css";
 
@@ -25,8 +24,8 @@ const MEDIA_COLOR = { video: "#8b6fd0", image: "#e58442", carousel: "#4a90d6", c
 const percent = (count, total) => (total ? Math.round((count / total) * 100) : 0);
 
 /** One ad of a report row: its picture, what it opens with and how long it has run. Opens the ad panel. */
-function ReportAd({ ad, onOpen, paper }) {
-  const tag = paper ? "csp-tag" : "cs-comp-tag";
+function ReportAd({ ad, onOpen }) {
+  const tag = "csp-tag";
   return (
     <button type="button" className="cs-rep-ad" onClick={() => onOpen?.(ad.id)} title={onOpen ? "Open this ad" : undefined}>
       <span className="cs-rep-ad__media">
@@ -37,7 +36,7 @@ function ReportAd({ ad, onOpen, paper }) {
       </span>
       <span className="cs-rep-ad__tags">
         <span className={tag}>{MEDIA_LABEL[ad.mediaType] || ad.mediaType}</span>
-        {ad.winnerTier && ad.winnerTier !== "unranked" && <span className={paper ? "csp-tag csp-is-tier" : "cs-comp-tag"} data-tier={ad.winnerTier}>{TIER_LABEL[ad.winnerTier] || ad.winnerTier}</span>}
+        {ad.winnerTier && ad.winnerTier !== "unranked" && <span className="csp-tag csp-is-tier" data-tier={ad.winnerTier}>{TIER_LABEL[ad.winnerTier] || ad.winnerTier}</span>}
       </span>
       {adHook(ad) && <span className="cs-rep-ad__hook">{adHook(ad)}</span>}
       <span className="cs-rep-ad__meta">
@@ -47,19 +46,19 @@ function ReportAd({ ad, onOpen, paper }) {
     </button>
   );
 }
-ReportAd.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func, paper: PropTypes.bool };
+ReportAd.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func };
 
 /** A titled row of ads; nothing when the brand has none for it. */
-function AdRow({ title, note, ads, onOpen, paper }) {
+function AdRow({ title, note, ads, onOpen }) {
   if (!ads?.length) return null;
   return (
     <section className="cs-rep-section">
       <header><h3>{title}</h3>{note && <p>{note}</p>}</header>
-      <div className="cs-rep-ads">{ads.map((ad) => <ReportAd key={ad.id} ad={ad} onOpen={onOpen} paper={paper} />)}</div>
+      <div className="cs-rep-ads">{ads.map((ad) => <ReportAd key={ad.id} ad={ad} onOpen={onOpen} />)}</div>
     </section>
   );
 }
-AdRow.propTypes = { title: PropTypes.string.isRequired, note: PropTypes.string, ads: PropTypes.array, onOpen: PropTypes.func, paper: PropTypes.bool };
+AdRow.propTypes = { title: PropTypes.string.isRequired, note: PropTypes.string, ads: PropTypes.array, onOpen: PropTypes.func };
 
 /** Counted values as bars, the most common first. */
 function Breakdown({ title, rows, format = humanize }) {
@@ -86,8 +85,8 @@ function Breakdown({ title, rows, format = humanize }) {
 }
 Breakdown.propTypes = { title: PropTypes.string.isRequired, rows: PropTypes.array, format: PropTypes.func };
 
-function ReportSkeleton({ paper }) {
-  const skel = paper ? "csp-skel" : "cs-comp-skel";
+function ReportSkeleton() {
+  const skel = "csp-skel";
   return (
     <div className="cs-rep" aria-hidden="true">
       <div className={`${skel} cs-rep-skel is-bar`} />
@@ -100,11 +99,9 @@ function ReportSkeleton({ paper }) {
     </div>
   );
 }
-ReportSkeleton.propTypes = { paper: PropTypes.bool };
 
 /** `research`: { source, summary, differ, competitor, note } when the brand has research, else null. */
 export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpenAd = null, research = null }) {
-  const paper = usePaperLook();
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
 
@@ -134,27 +131,27 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal container={typeof document !== "undefined" ? document.querySelector(".creative-strategy") : undefined}>
-        <DialogPrimitive.Overlay className={paper ? "csp-adp-overlay" : "cs-ad-drawer-overlay"} />
-        <DialogPrimitive.Content className={paper ? "csp-dialog csp-is-research-dialog cs-rep-dialog" : "cs-comp-modal cs-rep-dialog"} aria-describedby={undefined}>
-          <header className={paper ? "csp-is-dialog-head" : "cs-ad-drawer__header"}>
+        <DialogPrimitive.Overlay className="csp-adp-overlay" />
+        <DialogPrimitive.Content className="csp-dialog csp-is-research-dialog cs-rep-dialog" aria-describedby={undefined}>
+          <header className="csp-is-dialog-head">
             <div className="cs-rep-head">
               <BrandLogo url={brand.logoUrl} name={brand.name} size={44} />
               <div className="min-w-0">
-                <p className={paper ? "csp-eyebrow" : "cs-sm-detail__eyebrow"}>Full brand insights</p>
-                <DialogPrimitive.Title className={paper ? undefined : "cs-ad-drawer__title"}>
+                <p className="csp-eyebrow">Full brand insights</p>
+                <DialogPrimitive.Title className={undefined}>
                   <span className="cs-rep-head__name">{brand.name}{brand.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" />}</span>
                 </DialogPrimitive.Title>
                 {facts && <p className="cs-rep-head__facts">{facts}</p>}
               </div>
             </div>
-            <DialogPrimitive.Close className={paper ? "csp-icon-btn" : "cs-ad-drawer__close"} aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
+            <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
           </header>
           <CsScrollArea className="cs-rep-scroll" viewportClassName="max-h-[calc(100dvh-176px)]">
-            <div className={paper ? "csp-is-research-dialog__body" : "cs-comp-modal__body"}>
-              {error && <p className={paper ? "csp-is-adp-error" : "text-sm text-red-600"} role="alert">{error}</p>}
+            <div className="csp-is-research-dialog__body">
+              {error && <p className="csp-is-adp-error" role="alert">{error}</p>}
               {/* The one thing to take from the research, before anything else. */}
               {takeaways && (
-                <div className={paper ? "csp-rs-prose" : undefined}>
+                <div className="csp-rs-prose">
                   <div className="cs-research-callout cs-cc__takeaways">
                     <span><Trophy aria-hidden="true" />Main takeaways</span>
                     <div>{takeaways}</div>
@@ -164,18 +161,18 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
               {research && (research.summary || research.differ.length > 0) && (
                 <section className="cs-rep-section">
                   <header><h3>Research summary</h3><p>{research.source}</p></header>
-                  {research.summary && <p className={paper ? "csp-adp__prose" : "cs-comp-modal__summary"}>{research.summary}</p>}
+                  {research.summary && <p className="csp-adp__prose">{research.summary}</p>}
                   {research.differ.length > 0 && (
-                    <div className={paper ? "csp-is-differ" : "cs-comp-research cs-comp-modal__differ"}>
+                    <div className="csp-is-differ">
                       <strong>How your ads can differ</strong>
-                      <ul className={paper ? undefined : "cs-comp-bullets"}>{research.differ.map((item) => <li key={item}>{item}</li>)}</ul>
+                      <ul className={undefined}>{research.differ.map((item) => <li key={item}>{item}</li>)}</ul>
                     </div>
                   )}
                 </section>
               )}
-              {!report && !error && <ReportSkeleton paper={paper} />}
+              {!report && !error && <ReportSkeleton />}
               {report && report.counts.stored === 0 && (
-                <p className={paper ? "csp-muted" : "cs-comp-note"}>No ads are stored for {brand.name} yet. The report fills in once its ads have been fetched.</p>
+                <p className="csp-muted">No ads are stored for {brand.name} yet. The report fills in once its ads have been fetched.</p>
               )}
               {report && report.counts.stored > 0 && (
                 <div className="cs-rep">
@@ -217,23 +214,23 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                             <ul className="cs-rep-angles">{insights.angles.map((angle, index) => <li key={angle} className={index === 0 ? "is-top" : undefined}>{index === 0 && <Trophy className="cs-rep-medal" aria-hidden="true" />}{angle}</li>)}</ul>
                           </div>
                         )}
-                        {report.counts.withOffer > 0 && <p className={paper ? "csp-muted" : "cs-comp-note"}>{report.counts.withOffer} of {analyzed} analyzed ads lead with an offer.</p>}
+                        {report.counts.withOffer > 0 && <p className="csp-muted">{report.counts.withOffer} of {analyzed} analyzed ads lead with an offer.</p>}
                       </>
                     )}
                   </section>
 
-                  <AdRow title="Top 5 running ads" note="The strongest of the ads running now, not of all time: rank by impressions, days running and variants." ads={report.topAds} onOpen={onOpenAd} paper={paper} />
-                  <AdRow title="5 longest-running ads" note="Still live. Brands rarely keep paying for ads that do not work." ads={report.longestRunning} onOpen={onOpenAd} paper={paper} />
-                  <AdRow title="10 newest ads" note="What the brand is testing now." ads={report.newest} onOpen={onOpenAd} paper={paper} />
+                  <AdRow title="Top 5 running ads" note="The strongest of the ads running now, not of all time: rank by impressions, days running and variants." ads={report.topAds} onOpen={onOpenAd} />
+                  <AdRow title="5 longest-running ads" note="Still live. Brands rarely keep paying for ads that do not work." ads={report.longestRunning} onOpen={onOpenAd} />
+                  <AdRow title="10 newest ads" note="What the brand is testing now." ads={report.newest} onOpen={onOpenAd} />
 
-                  <p className={paper ? "csp-muted" : "cs-comp-note"}>Ad Library data has no spend or results, so &ldquo;top&rdquo; means long-running, high-ranked or much-duplicated.</p>
+                  <p className="csp-muted">Ad Library data has no spend or results, so &ldquo;top&rdquo; means long-running, high-ranked or much-duplicated.</p>
                 </div>
               )}
               {/* The research in full, laid out as the Research page lays out a competitor (csp-rs-prose carries its paper styles). */}
               {research && (
                 <section className="cs-rep-section">
                   <header><h3>Research in detail</h3><p>{research.note}</p></header>
-                  <div className={paper ? "csp-rs-prose" : undefined}>
+                  <div className="csp-rs-prose">
                     <CompetitorCard competitor={{ ...research.competitor, patterns_and_takeaways: undefined }} index={0} bare showTopAds={false} />
                   </div>
                 </section>

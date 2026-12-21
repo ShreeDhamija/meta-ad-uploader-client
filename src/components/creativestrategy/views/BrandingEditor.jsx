@@ -6,12 +6,11 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { useJobRunner } from "../JobsContext";
 import TextareaAutosize from "react-textarea-autosize";
 import { CsScrollArea, ViewLoading, ErrorBanner, EmptyState } from "../ui";
-import { usePaperLook } from "../theme";
 import { PaperEmpty, PaperSection } from "../paper/parts";
 import "../paper/products.css";
 import {
-  Box, Check, Globe, Image as ImageIcon, Link, Loader2, Lock, MessageSquareText, Palette,
-  Pencil, Plus, ScanSearch, ShieldCheck, Sparkles, Trash2, Type, Upload,
+  Box, Check, Globe, Image as ImageIcon, Link, Loader2, Lock,
+  Pencil, Plus, ScanSearch, Trash2, Upload,
 } from "../icons";
 
 const EMPTY = {
@@ -63,13 +62,11 @@ export function PaperTextarea({ minRows = 4, maxHeight = 280, fill = false, ...p
 }
 PaperTextarea.propTypes = { minRows: PropTypes.number, maxHeight: PropTypes.number, fill: PropTypes.bool };
 
-// A guideline text box: the scroll-area field in the paper look, a plain textarea in classic.
-function GuideArea({ rows = 4, maxHeight, classicClassName = "cs-brand-input", ...props }) {
-  const paper = usePaperLook();
-  if (paper) return <PaperTextarea minRows={rows} maxHeight={maxHeight} {...props} />;
-  return <textarea rows={rows} className={classicClassName} {...props} />;
+// A guideline text box: the scroll-area field.
+function GuideArea({ rows = 4, maxHeight, ...props }) {
+  return <PaperTextarea minRows={rows} maxHeight={maxHeight} {...props} />;
 }
-GuideArea.propTypes = { rows: PropTypes.number, maxHeight: PropTypes.number, classicClassName: PropTypes.string };
+GuideArea.propTypes = { rows: PropTypes.number, maxHeight: PropTypes.number };
 
 const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -93,7 +90,6 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const [brokenLogo, setBrokenLogo] = useState(null); // the src that failed to load
   // Brand font: { name, hasFile, specimenPreviewUrl }. Saved on upload, not with the guidelines.
   const [font, setFont] = useState(null);
-  const paper = usePaperLook();
   const tellParent = useRef(onGuidelines);
   tellParent.current = onGuidelines;
   // The product's images: the library below edits them, the top card shows a few.
@@ -159,8 +155,6 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const noAccount = <EmptyState icon={Box} title="No account selected" hint="Select an account first." />;
   const loadingView = <ViewLoading label="Loading brand guidelines…" />;
   // Paper keeps its sections (and `children`) mounted while this loads.
-  if (!paper && !clientId) return noAccount;
-  if (!paper && loading) return loadingView;
 
   const save = async () => {
     setErr(null); setSaving(true);
@@ -175,7 +169,6 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const set = (key) => (value) => setG((current) => ({ ...current, [key]: value }));
   // Paper: each card has its own Save, top right. It is on when that card's fields changed.
   const cardSave = (keys) => {
-    if (!paper) return null;
     const changed = keys.some((key) => JSON.stringify(g[key]) !== JSON.stringify(loadedGuidelines[key]));
     return (
       <button type="button" onClick={save} disabled={saving || !changed} className="csp-btn is-primary is-small">
@@ -215,13 +208,13 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
     : <span className="px-2 text-center text-xs text-neutral-500">{logoSrc ? "This logo can't be loaded. Upload the file instead." : "No logo yet"}</span>;
   const logoButtons = (
     <>
-      <label className={`${paper ? "csp-btn is-raised" : "cs-brand-secondary is-small"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
+      <label className={`${"csp-btn is-raised"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
         {logoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
         {logoBusy ? "Uploading…" : g.logoUrl ? "Replace logo" : "Upload logo"}
         <input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onChange={uploadLogo} className="sr-only" disabled={logoBusy} />
       </label>
       {g.logoUrl && (
-        <button type="button" onClick={() => set("logoUrl")("")} className={paper ? "csp-btn is-quiet is-small" : "cs-brand-secondary is-small"}>
+        <button type="button" onClick={() => set("logoUrl")("")} className="csp-btn is-quiet is-small">
           Remove
         </button>
       )}
@@ -230,8 +223,8 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const logoHint = "A transparent PNG or SVG works best. A product with its own Logo image in the image library below uses that instead.";
   const logoFields = (
     <>
-      <Field label="Logo URL"><div className="relative"><Link className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={logoIsUpload ? "" : g.logoUrl} onChange={text("logoUrl")} placeholder={logoIsUpload ? "Uploaded file (paste a URL to replace it)" : "https://…"} className={paper ? "csp-input" : "cs-brand-input"} style={{ paddingLeft: 38 }} /></div></Field>
-      <Field label="Usage rules"><GuideArea rows={6} value={g.logoUsageRules} onChange={text("logoUsageRules")} placeholder="Minimum clear space, approved backgrounds, placement…" classicClassName="cs-brand-input min-h-[150px]" /></Field>
+      <Field label="Logo URL"><div className="relative"><Link className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={logoIsUpload ? "" : g.logoUrl} onChange={text("logoUrl")} placeholder={logoIsUpload ? "Uploaded file (paste a URL to replace it)" : "https://…"} className="csp-input" style={{ paddingLeft: 38 }} /></div></Field>
+      <Field label="Usage rules"><GuideArea rows={6} value={g.logoUsageRules} onChange={text("logoUsageRules")} placeholder="Minimum clear space, approved backgrounds, placement…" /></Field>
     </>
   );
   // Paper look: the brand at a glance. Logo, the palette as big swatches and a few of the product's images.
@@ -276,114 +269,54 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const cards = (
     <>
       {/* Paper edits the palette in the card at the top. */}
-      {!paper && (
-        <GuidelineCard icon={Palette} title="Color system" description="Detected palette, each color's role and where to use it." className="xl:col-span-2">
-          <div className="grid gap-3 xl:grid-cols-3">
-            <ColorRows label="Primary" hint="Core brand and high-recognition areas" rows={g.primaryColors} onChange={set("primaryColors")} />
-            <ColorRows label="Secondary" hint="Supporting surfaces and variation" rows={g.secondaryColors} onChange={set("secondaryColors")} />
-            <ColorRows label="Accent" hint="CTAs, highlights and emphasis" rows={g.accentColors} onChange={set("accentColors")} />
-          </div>
-        </GuidelineCard>
-      )}
 
-      <GuidelineCard icon={Type} title="Typography" description="Font families, weights and where each should appear." action={cardSave(["fonts"])}>
+      <GuidelineCard title="Typography" description="Font families, weights and where each should appear." action={cardSave(["fonts"])}>
         <FontRows rows={g.fonts} onChange={set("fonts")} />
         <BrandFontUpload clientId={clientId} font={font} onChange={setFont} />
       </GuidelineCard>
 
-      <GuidelineCard icon={MessageSquareText} title="Tone of voice" description="How the brand sounds and how its copy is built." action={cardSave(["toneOfVoice", "writingStyle"])}>
+      <GuidelineCard title="Tone of voice" description="How the brand sounds and how its copy is built." action={cardSave(["toneOfVoice", "writingStyle"])}>
         <Field label="Voice characteristics"><GuideArea rows={4} value={g.toneOfVoice} onChange={text("toneOfVoice")} placeholder="Confident, candid, expert without being clinical…" /></Field>
         <Field label="Writing style"><GuideArea rows={4} value={g.writingStyle} onChange={text("writingStyle")} placeholder="Short sentences, concrete claims, conversational second person…" /></Field>
       </GuidelineCard>
 
-      <GuidelineCard icon={ShieldCheck} title="Copy guardrails" description="Vocabulary the generators should prefer or avoid." action={cardSave(["preferredVocabulary", "bannedWords"])}>
+      <GuidelineCard title="Copy guardrails" description="Vocabulary the generators should prefer or avoid." action={cardSave(["preferredVocabulary", "bannedWords"])}>
         <TagsField label="Preferred vocabulary" placeholder="clinically tested, everyday confidence, built to last" values={g.preferredVocabulary} onChange={set("preferredVocabulary")} />
         <TagsField label="Banned words and phrases" placeholder="miracle, guaranteed, cheap" values={g.bannedWords} onChange={set("bannedWords")} />
       </GuidelineCard>
 
-      <GuidelineCard icon={ShieldCheck} title="Compliance (regulated brands)" description="Optional. Claim limits every copy and image generator must follow." action={cardSave(["complianceNotes", "complianceProhibitedPhrases"])}>
+      <GuidelineCard title="Compliance (regulated brands)" description="Optional. Claim limits every copy and image generator must follow." action={cardSave(["complianceNotes", "complianceProhibitedPhrases"])}>
         <Field label="What the brand may and may not claim"><GuideArea rows={4} value={g.complianceNotes} onChange={text("complianceNotes")} placeholder="Can say clinically studied. Cannot claim it cures, treats or is FDA approved…" /></Field>
         <TagsField label="Hard-blocked phrases" placeholder="cure, guaranteed results, FDA approved" values={g.complianceProhibitedPhrases} onChange={set("complianceProhibitedPhrases")} />
       </GuidelineCard>
 
-      {!paper && (
-        <GuidelineCard icon={ImageIcon} title="Logo" description="The mark every static ad uses. Check it's the right one; upload your own if the scraped one is wrong.">
-          <div className="flex items-center gap-4">
-            <div className="cs-logo-checker flex h-24 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200" style={CHECKERBOARD}>
-              {logoImage}
-            </div>
-            <div className="flex min-w-0 flex-col gap-2">{logoButtons}</div>
-          </div>
-          <p className="text-xs leading-relaxed text-neutral-500">{logoHint}</p>
-          {logoFields}
-        </GuidelineCard>
-      )}
 
-      <GuidelineCard id="cs-pr-source" icon={ScanSearch} title="Source notes" description="A long-form brand bible or reference copy used as extra context." className="xl:col-span-2" action={cardSave(["copyDocText"])}>
-        <GuideArea rows={6} maxHeight={360} value={g.copyDocText} onChange={text("copyDocText")} placeholder="Paste supporting brand guidance or reference copy here…" aria-label={paper ? "Source notes" : undefined} />
+      <GuidelineCard id="cs-pr-source" title="Source notes" description="A long-form brand bible or reference copy used as extra context." className="xl:col-span-2" action={cardSave(["copyDocText"])}>
+        <GuideArea rows={6} maxHeight={360} value={g.copyDocText} onChange={text("copyDocText")} placeholder="Paste supporting brand guidance or reference copy here…" aria-label="Source notes" />
       </GuidelineCard>
     </>
   );
-  const saveBar = !paper && (dirty || saving || justSaved) && (
-    <div className={paper ? "cs-floating-save csp-pr-savebar" : "cs-floating-save"} role="status" aria-live="polite">
-      {justSaved && !dirty ? (
-        <span className="cs-floating-save__text is-saved"><Check className="h-4 w-4" />Brand guidelines saved</span>
-      ) : (
-        <>
-          <span className="cs-floating-save__text"><i aria-hidden="true" />Unsaved brand guideline changes</span>
-          <button type="button" onClick={() => setG(loadedGuidelines)} disabled={saving} className={paper ? "csp-btn is-raised" : "cs-brand-secondary is-small"}>Discard</button>
-          <button type="button" onClick={save} disabled={saving} className="cs-primary-button !h-10 !min-h-10 !rounded-[14px] !px-4 !text-[13px]">
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? "Saving…" : "Save guidelines"}
-          </button>
-        </>
-      )}
-    </div>
-  );
+  const saveBar = false;
 
   // Paper look: two titled sections on the canvas, one white card per topic.
-  if (paper) {
-    return (
-      <>
-        <PaperSection id="cs-pr-brand" title="Brand guidelines" description={clientId && !loading ? reviewNote : undefined}
-          actions={justSaved && !dirty ? <span className="csp-pr-saved"><Check aria-hidden="true" />Saved</span>
-            : dirty ? <button type="button" onClick={() => setG(loadedGuidelines)} disabled={saving} className="csp-btn is-quiet is-small">Discard changes</button> : null}>
-          {!clientId ? noAccount : loading ? loadingView : (
-            <>
-              {refreshNote && <p className="csp-banner is-info">{refreshNote}</p>}
-              {brandTop}
-              <div className="csp-pr-guides">{cards}</div>
-              <ErrorBanner message={err} />
-            </>
-          )}
-        </PaperSection>
-        <ProductAssetsContext.Provider value={assetsContext}>{children}</ProductAssetsContext.Provider>
-        <ProductImageLibrary productId={productId} productName={productName} assets={assets} loadAssets={loadAssets} />
-        {saveBar}
-      </>
-    );
-  }
-
   return (
-    <div className="space-y-7">
-      <section className="space-y-4">
-        <div>
-          <h2 className="cs-brand-section-title"><Sparkles className="h-[18px] w-[18px] text-orange-500" />Brand guidelines</h2>
-          <p className="cs-brand-section-hint">
-            {reviewNote}
-          </p>
-          {refreshNote && <p className="mt-2 text-xs text-amber-700">{refreshNote}</p>}
-        </div>
-
-        <div className="grid gap-5 xl:grid-cols-2">
-          {cards}
-        </div>
-        <ErrorBanner message={err} />
-      </section>
-
+    <>
+      <PaperSection id="cs-pr-brand" title="Brand guidelines" description={clientId && !loading ? reviewNote : undefined}
+        actions={justSaved && !dirty ? <span className="csp-pr-saved"><Check aria-hidden="true" />Saved</span>
+          : dirty ? <button type="button" onClick={() => setG(loadedGuidelines)} disabled={saving} className="csp-btn is-quiet is-small">Discard changes</button> : null}>
+        {!clientId ? noAccount : loading ? loadingView : (
+          <>
+            {refreshNote && <p className="csp-banner is-info">{refreshNote}</p>}
+            {brandTop}
+            <div className="csp-pr-guides">{cards}</div>
+            <ErrorBanner message={err} />
+          </>
+        )}
+      </PaperSection>
+      <ProductAssetsContext.Provider value={assetsContext}>{children}</ProductAssetsContext.Provider>
       <ProductImageLibrary productId={productId} productName={productName} assets={assets} loadAssets={loadAssets} />
-
       {saveBar}
-    </div>
+    </>
   );
 }
 BrandingEditor.propTypes = { clientId: PropTypes.string, productId: PropTypes.string, productName: PropTypes.string, setUnsavedChanges: PropTypes.func, onGuidelines: PropTypes.func, children: PropTypes.node };
@@ -455,10 +388,9 @@ function ProductImageLibrary({ productId, productName, assets, loadAssets }) {
     return next;
   });
 
-  const paper = usePaperLook();
   const typeSelect = (
     <Select value={assetType} onValueChange={setAssetType}>
-      <SelectTrigger className={paper ? "csp-pick csp-pr-typeselect" : "cs-weekly-filter-select cs-brand-type-select px-3"} aria-label="Tag new images as"><SelectValue /></SelectTrigger>
+      <SelectTrigger className="csp-pick csp-pr-typeselect" aria-label="Tag new images as"><SelectValue /></SelectTrigger>
       <SelectContent className="cs-select-content bg-white">
         {ASSET_TYPES.map((type) => <SelectItem key={type} value={type}>Tag as: {assetLabel(type)}</SelectItem>)}
       </SelectContent>
@@ -494,210 +426,107 @@ function ProductImageLibrary({ productId, productName, assets, loadAssets }) {
   );
 
   // Paper look: an "add images" card, then the library as tiles on the canvas.
-  if (paper) {
-    return (
-      <PaperSection id="cs-pr-images" title="Product image library"
-        description={<>Reference images the static ad generator works from{productName ? ` for ${productName}` : ""}. <Lock className="inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" /> Locked types (hero product, UI screenshot, phone mockup, logo) are reproduced exactly; lifestyle and illustration images guide the style.</>}>
-        {!productId ? <p className="csp-muted">Select a product above to manage its images.</p> : (
-          <div className="csp-pr-images">
-            <div className="csp-card csp-pr-add">
-              <header className="csp-pr-add__head">
-                <div>
-                  <h3 className="csp-subhead">Add images</h3>
-                  <div className="csp-pills" role="tablist" aria-label="Add images">
-                    {ADD_MODES.map(({ key, label, icon: Icon }) => (
-                      <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => setMode(key)}
-                        className={`csp-pill csp-pr-pill ${mode === key ? "is-active" : ""}`}>
-                        <Icon aria-hidden="true" />{label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {mode !== "page" && typeSelect}
-              </header>
-
-              {mode === "upload" && (
-                <label className={`csp-pr-drop ${busy === "upload" ? "is-busy" : ""}`}>
-                  {busy === "upload" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
-                  <strong>{busy === "upload" ? "Uploading…" : "Choose an image to upload"}</strong>
-                  <span>PNG, JPG or WebP. It&apos;s saved as {assetLabel(assetType).toLowerCase()}.</span>
-                  <input type="file" accept="image/*" onChange={onUploadFile} className="sr-only" disabled={Boolean(busy)} />
-                </label>
-              )}
-
-              {mode === "page" && (
-                <>
-                  <label className="csp-field">
-                    <span className="csp-label">Page to read</span>
-                    <input value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} placeholder="https://your-store.com/product" className="csp-input" />
-                  </label>
-                  <div className="csp-pr-choices">
-                    <div className="csp-pr-choice">
-                      <div><strong>Review images</strong><p>Scan the page and pick which images to keep, then tag them yourself.</p></div>
-                      <button type="button" onClick={scan} disabled={!pageUrl.trim() || Boolean(busy)} className="csp-btn is-outline">
-                        {busy === "scan" ? <Loader2 className="animate-spin" /> : <ScanSearch />}{busy === "scan" ? "Scanning…" : "Review images"}
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {notice && <p className="csp-pr-notice" role="status">{notice}</p>}
-              <ErrorBanner message={err} />
-
-              {candidates.length > 0 && (
-                <div className="csp-pr-found">
-                  <div className="csp-pr-found__bar">
-                    <span className="csp-muted">{candidates.length} found · {picked.size} selected</span>
-                    <div className="csp-pr-found__actions">
-                      {typeSelect}
-                      <button type="button" onClick={clearCandidates} className="csp-btn is-quiet is-small">Cancel</button>
-                      {saveSelectedButton}
-                    </div>
-                  </div>
-                  <div className="cs-brand-masonry is-dense">{candidateTiles}</div>
-                </div>
-              )}
-            </div>
-
-            {assets.length === 0 ? (
-              <PaperEmpty icon={ImageIcon} title="No product images yet" hint="Import them from the product page or upload your own." />
-            ) : (
-              <div className="csp-pr-library">
-                <div className="csp-chips" role="tablist" aria-label="Filter images by tag">
-                  <button type="button" role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")} className={`csp-chip ${filter === "all" ? "is-active" : ""}`}>All <span>{assets.length}</span></button>
-                  {[...counts.entries()].map(([type, n]) => (
-                    <button key={type} type="button" role="tab" aria-selected={filter === type} onClick={() => setFilter(type)} className={`csp-chip ${filter === type ? "is-active" : ""}`}>
-                      {assetLabel(type)} <span>{n}</span>
+  return (
+    <PaperSection id="cs-pr-images" title="Product image library"
+      description={<>Reference images the static ad generator works from{productName ? ` for ${productName}` : ""}. <Lock className="inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" /> Locked types (hero product, UI screenshot, phone mockup, logo) are reproduced exactly; lifestyle and illustration images guide the style.</>}>
+      {!productId ? <p className="csp-muted">Select a product above to manage its images.</p> : (
+        <div className="csp-pr-images">
+          <div className="csp-card csp-pr-add">
+            <header className="csp-pr-add__head">
+              <div>
+                <h3 className="csp-subhead">Add images</h3>
+                <div className="csp-pills" role="tablist" aria-label="Add images">
+                  {ADD_MODES.map(({ key, label, icon: Icon }) => (
+                    <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => setMode(key)}
+                      className={`csp-pill csp-pr-pill ${mode === key ? "is-active" : ""}`}>
+                      <Icon aria-hidden="true" />{label}
                     </button>
                   ))}
                 </div>
-                <div className="cs-brand-masonry">{assetTiles}</div>
-              </div>
-            )}
-          </div>
-        )}
-      </PaperSection>
-    );
-  }
-
-  return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="cs-brand-section-title"><ImageIcon className="h-[18px] w-[18px] text-orange-500" />Product image library{productName ? <span className="font-normal text-neutral-400">· {productName}</span> : null}</h2>
-        <p className="cs-brand-section-hint">
-          Reference images the static ad generator works from. <Lock className="inline h-3 w-3 -translate-y-px" /> Locked types (hero product, UI screenshot, phone mockup, logo) are reproduced exactly; lifestyle and illustration images guide the style.
-        </p>
-      </div>
-
-      {!productId ? <p className="text-sm text-neutral-400">Select a product above to manage its images.</p> : (
-        <div className="grid gap-5">
-          <div className="cs-guide-card">
-            <header className="flex flex-wrap items-center justify-between gap-3">
-              <div className="cs-weekly-switcher is-compact" role="tablist" aria-label="Add images">
-                {ADD_MODES.map(({ key, label, icon: Icon }) => (
-                  <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => setMode(key)}
-                    className={`cs-weekly-switcher__item ${mode === key ? "is-active" : ""}`}>
-                    <Icon className="h-3.5 w-3.5" />{label}
-                  </button>
-                ))}
               </div>
               {mode !== "page" && typeSelect}
             </header>
 
             {mode === "upload" && (
-              <label className={`cs-brand-dropzone ${busy === "upload" ? "is-busy" : ""}`}>
-                {busy === "upload" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
+              <label className={`csp-pr-drop ${busy === "upload" ? "is-busy" : ""}`}>
+                {busy === "upload" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
                 <strong>{busy === "upload" ? "Uploading…" : "Choose an image to upload"}</strong>
                 <span>PNG, JPG or WebP. It&apos;s saved as {assetLabel(assetType).toLowerCase()}.</span>
-                <input type="file" accept="image/*" onChange={onUploadFile} className="hidden" disabled={Boolean(busy)} />
+                <input type="file" accept="image/*" onChange={onUploadFile} className="sr-only" disabled={Boolean(busy)} />
               </label>
             )}
 
             {mode === "page" && (
-              <div className="grid gap-3">
-                <input value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} placeholder="Page URL, e.g. https://your-store.com/product" className="cs-brand-input" />
-                <div className="grid gap-3">
-                  <div className="cs-brand-option">
+              <>
+                <label className="csp-field">
+                  <span className="csp-label">Page to read</span>
+                  <input value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} placeholder="https://your-store.com/product" className="csp-input" />
+                </label>
+                <div className="csp-pr-choices">
+                  <div className="csp-pr-choice">
                     <div><strong>Review images</strong><p>Scan the page and pick which images to keep, then tag them yourself.</p></div>
-                    <button type="button" onClick={scan} disabled={!pageUrl.trim() || Boolean(busy)} className="cs-brand-secondary">
-                      {busy === "scan" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanSearch className="h-4 w-4" />}{busy === "scan" ? "Scanning…" : "Review images"}
+                    <button type="button" onClick={scan} disabled={!pageUrl.trim() || Boolean(busy)} className="csp-btn is-outline">
+                      {busy === "scan" ? <Loader2 className="animate-spin" /> : <ScanSearch />}{busy === "scan" ? "Scanning…" : "Review images"}
                     </button>
                   </div>
                 </div>
-              </div>
+              </>
             )}
 
-            {notice && <p className="text-xs font-medium text-emerald-700">{notice}</p>}
+            {notice && <p className="csp-pr-notice" role="status">{notice}</p>}
             <ErrorBanner message={err} />
 
             {candidates.length > 0 && (
-              <div className="cs-brand-panel space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-neutral-500">{candidates.length} found · {picked.size} selected</span>
-                  <div className="flex flex-wrap items-center gap-2">
+              <div className="csp-pr-found">
+                <div className="csp-pr-found__bar">
+                  <span className="csp-muted">{candidates.length} found · {picked.size} selected</span>
+                  <div className="csp-pr-found__actions">
                     {typeSelect}
-                    <button type="button" onClick={clearCandidates} className="cs-brand-secondary is-small">Cancel</button>
+                    <button type="button" onClick={clearCandidates} className="csp-btn is-quiet is-small">Cancel</button>
                     {saveSelectedButton}
                   </div>
                 </div>
-                <div className="cs-brand-masonry is-dense">
-                  {candidateTiles}
-                </div>
+                <div className="cs-brand-masonry is-dense">{candidateTiles}</div>
               </div>
             )}
           </div>
 
           {assets.length === 0 ? (
-            <div className="cs-brand-empty"><ImageIcon className="h-5 w-5" />No product images yet. Import them from the product page or upload your own.</div>
+            <PaperEmpty icon={ImageIcon} title="No product images yet" hint="Import them from the product page or upload your own." />
           ) : (
-            <div className="space-y-3">
-              <div className="cs-weekly-switcher is-compact" role="tablist" aria-label="Filter images by tag">
-                <button type="button" role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")} className={`cs-weekly-switcher__item ${filter === "all" ? "is-active" : ""}`}>All <span>{assets.length}</span></button>
+            <div className="csp-pr-library">
+              <div className="csp-chips" role="tablist" aria-label="Filter images by tag">
+                <button type="button" role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")} className={`csp-chip ${filter === "all" ? "is-active" : ""}`}>All <span>{assets.length}</span></button>
                 {[...counts.entries()].map(([type, n]) => (
-                  <button key={type} type="button" role="tab" aria-selected={filter === type} onClick={() => setFilter(type)} className={`cs-weekly-switcher__item ${filter === type ? "is-active" : ""}`}>
+                  <button key={type} type="button" role="tab" aria-selected={filter === type} onClick={() => setFilter(type)} className={`csp-chip ${filter === type ? "is-active" : ""}`}>
                     {assetLabel(type)} <span>{n}</span>
                   </button>
                 ))}
               </div>
-              <div className="cs-brand-masonry">
-                {assetTiles}
-              </div>
+              <div className="cs-brand-masonry">{assetTiles}</div>
             </div>
           )}
         </div>
       )}
-    </section>
+    </PaperSection>
   );
 }
 ProductImageLibrary.propTypes = { productId: PropTypes.string, productName: PropTypes.string, assets: PropTypes.array.isRequired, loadAssets: PropTypes.func.isRequired };
 
 // ── Guideline building blocks ────────────────────────────────────────────────
 
-function GuidelineCard({ id, icon: Icon, title, description, children, className = "", action = null }) {
-  const paper = usePaperLook();
-  if (paper) {
-    return (
-      <section id={id} className={`csp-card csp-pr-guide ${className ? "is-wide" : ""}`}>
-        <header className="csp-pr-guide__head">
-          <div className="min-w-0"><h3>{title}</h3>{description && <p className="csp-hint">{description}</p>}</div>
-          {action}
-        </header>
-        {children}
-      </section>
-    );
-  }
+function GuidelineCard({ id, title, description, children, className = "", action = null }) {
   return (
-    <section className={`cs-guide-card ${className}`}>
-      <header className="flex items-start gap-3">
-        <span className="cs-guide-card__icon"><Icon className="h-4 w-4" /></span>
-        <div><h3 className="cs-guide-card__title">{title}</h3>{description && <p className="cs-guide-card__hint">{description}</p>}</div>
+    <section id={id} className={`csp-card csp-pr-guide ${className ? "is-wide" : ""}`}>
+      <header className="csp-pr-guide__head">
+        <div className="min-w-0"><h3>{title}</h3>{description && <p className="csp-hint">{description}</p>}</div>
+        {action}
       </header>
       {children}
     </section>
   );
 }
-GuidelineCard.propTypes = { id: PropTypes.string, icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, className: PropTypes.string, action: PropTypes.node };
+GuidelineCard.propTypes = { id: PropTypes.string, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, className: PropTypes.string, action: PropTypes.node };
 
 // Paper: the palette as big swatches. Hover one to edit or remove it; the last tile adds a color.
 const PALETTE_GROUPS = [["primaryColors", "Primary"], ["secondaryColors", "Secondary"], ["accentColors", "Accent"]];
@@ -773,105 +602,34 @@ function PaletteEditor({ guidelines, set }) {
 PaletteEditor.propTypes = { guidelines: PropTypes.object.isRequired, set: PropTypes.func.isRequired };
 
 function Field({ label, children }) {
-  const paper = usePaperLook();
-  if (paper) return <label className="csp-field"><span className="csp-label">{label}</span>{children}</label>;
-  return <label className="block"><span className="cs-brand-label">{label}</span>{children}</label>;
+  return <label className="csp-field"><span className="csp-label">{label}</span>{children}</label>;
 }
 Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
 
-function ColorRows({ label, hint, rows, onChange }) {
-  const update = (index, key, value) => onChange(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, [key]: value } : row)));
-  const paper = usePaperLook();
-  const addColor = () => onChange([...rows, { hex: "#000000", name: "", usage: "" }]);
-  if (paper) {
-    return (
-      <div className="csp-pr-palette">
-        <div className="csp-pr-palette__head">
-          <div><h4 className="csp-subhead">{label}</h4><p className="csp-hint">{hint}</p></div>
-          <button type="button" onClick={addColor} className="csp-btn is-quiet is-small"><Plus aria-hidden="true" /> Add</button>
-        </div>
-        {rows.length === 0 && <p className="csp-pr-none">No colors detected</p>}
-        {rows.map((row, index) => (
-          <div key={`${label}-${index}`} className="csp-pr-color">
-            <input aria-label={`${label} color ${index + 1}`} type="color" value={/^#[0-9a-fA-F]{6}$/.test(row.hex) ? row.hex : "#000000"} onChange={(e) => update(index, "hex", e.target.value)} className="csp-pr-swatch" />
-            <div className="csp-pr-color__text">
-              <input value={row.name || ""} onChange={(e) => update(index, "name", e.target.value)} placeholder="Color name" aria-label={`${label} color ${index + 1} name`} className="csp-pr-bare is-strong" />
-              <input value={row.usage || ""} onChange={(e) => update(index, "usage", e.target.value)} placeholder="Usage" aria-label={`${label} color ${index + 1} usage`} className="csp-pr-bare" />
-            </div>
-            <input value={row.hex || ""} onChange={(e) => update(index, "hex", e.target.value)} placeholder="#HEX" aria-label={`${label} color ${index + 1} hex`} className="csp-input csp-pr-hex" />
-            <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label={`Remove ${label} color`} className="csp-icon-btn csp-pr-remove"><Trash2 /></button>
-          </div>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="cs-brand-panel">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div><h4 className="text-[13px] font-semibold text-neutral-800">{label}</h4><p className="mt-0.5 text-[11px] leading-4 text-neutral-500">{hint}</p></div>
-        <button type="button" onClick={addColor} className="cs-brand-add is-inline"><Plus className="h-3.5 w-3.5" /> Add</button>
-      </div>
-      <div className="space-y-2">
-        {rows.length === 0 && <p className="cs-brand-placeholder">No colors detected</p>}
-        {rows.map((row, index) => (
-          <div key={`${label}-${index}`} className="cs-brand-row grid grid-cols-[38px_86px_1fr_auto] items-center gap-2">
-            <input aria-label={`${label} color ${index + 1}`} type="color" value={/^#[0-9a-fA-F]{6}$/.test(row.hex) ? row.hex : "#000000"} onChange={(e) => update(index, "hex", e.target.value)} className="cs-brand-swatch" />
-            <input value={row.hex || ""} onChange={(e) => update(index, "hex", e.target.value)} placeholder="#HEX" className="cs-brand-input is-compact font-mono text-xs" />
-            <div className="grid min-w-0 gap-1">
-              <input value={row.name || ""} onChange={(e) => update(index, "name", e.target.value)} placeholder="Color name" className="min-w-0 border-0 bg-transparent p-0 text-xs font-semibold text-neutral-800 outline-none placeholder:text-neutral-400" />
-              <input value={row.usage || ""} onChange={(e) => update(index, "usage", e.target.value)} placeholder="Usage" className="min-w-0 border-0 bg-transparent p-0 text-[11px] text-neutral-500 outline-none placeholder:text-neutral-400" />
-            </div>
-            <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label={`Remove ${label} color`} className="p-1 text-neutral-300 hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-ColorRows.propTypes = { label: PropTypes.string.isRequired, hint: PropTypes.string, rows: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };
-
 function FontRows({ rows, onChange }) {
   const update = (index, key, value) => onChange(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, [key]: value } : row)));
-  const paper = usePaperLook();
-  if (paper) {
-    return (
-      <div className="csp-pr-rows">
-        {rows.length === 0 && <p className="csp-pr-none">No fonts detected</p>}
-        {rows.map((row, index) => (
-          <div key={`font-${index}`} className="csp-pr-font">
-            <input value={row.family || ""} onChange={(e) => update(index, "family", e.target.value)} placeholder="Font family" aria-label={`Font ${index + 1} family`} className="csp-input" />
-            <input value={row.weight || ""} onChange={(e) => update(index, "weight", e.target.value)} placeholder="Weight" aria-label={`Font ${index + 1} weight`} className="csp-input" />
-            <input value={row.usage || ""} onChange={(e) => update(index, "usage", e.target.value)} placeholder="Headlines, body, CTA…" aria-label={`Font ${index + 1} usage`} className="csp-input" />
-            <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label="Remove font" className="csp-icon-btn csp-pr-remove"><Trash2 /></button>
-          </div>
-        ))}
-        <button type="button" onClick={() => onChange([...rows, { family: "", weight: "", usage: "" }])} className="csp-btn is-quiet is-small csp-pr-addrow"><Plus aria-hidden="true" /> Add font</button>
-      </div>
-    );
-  }
   return (
-    <div className="space-y-2">
-      {rows.length === 0 && <p className="cs-brand-placeholder">No fonts detected</p>}
+    <div className="csp-pr-rows">
+      {rows.length === 0 && <p className="csp-pr-none">No fonts detected</p>}
       {rows.map((row, index) => (
-        <div key={`font-${index}`} className="cs-brand-row grid gap-2 sm:grid-cols-[1.2fr_.6fr_1.3fr_auto] sm:items-center">
-          <input value={row.family || ""} onChange={(e) => update(index, "family", e.target.value)} placeholder="Font family" className="cs-brand-input is-compact" />
-          <input value={row.weight || ""} onChange={(e) => update(index, "weight", e.target.value)} placeholder="Weight" className="cs-brand-input is-compact" />
-          <input value={row.usage || ""} onChange={(e) => update(index, "usage", e.target.value)} placeholder="Headlines, body, CTA…" className="cs-brand-input is-compact" />
-          <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label="Remove font" className="justify-self-center p-2 text-neutral-300 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+        <div key={`font-${index}`} className="csp-pr-font">
+          <input value={row.family || ""} onChange={(e) => update(index, "family", e.target.value)} placeholder="Font family" aria-label={`Font ${index + 1} family`} className="csp-input" />
+          <input value={row.weight || ""} onChange={(e) => update(index, "weight", e.target.value)} placeholder="Weight" aria-label={`Font ${index + 1} weight`} className="csp-input" />
+          <input value={row.usage || ""} onChange={(e) => update(index, "usage", e.target.value)} placeholder="Headlines, body, CTA…" aria-label={`Font ${index + 1} usage`} className="csp-input" />
+          <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label="Remove font" className="csp-icon-btn csp-pr-remove"><Trash2 /></button>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...rows, { family: "", weight: "", usage: "" }])} className="cs-brand-add"><Plus className="h-3.5 w-3.5" /> Add font</button>
+      <button type="button" onClick={() => onChange([...rows, { family: "", weight: "", usage: "" }])} className="csp-btn is-quiet is-small csp-pr-addrow"><Plus aria-hidden="true" /> Add font</button>
     </div>
   );
 }
 FontRows.propTypes = { rows: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };
 
 function TagsField({ label, placeholder, values, onChange }) {
-  const paper = usePaperLook();
   return (
     <Field label={label}>
       <GuideArea rows={3} maxHeight={200} value={(values || []).join(", ")} placeholder={placeholder} onChange={(e) => onChange(e.target.value.split(/[,\n]/).map((value) => value.trim()).filter(Boolean))} />
-      <span className={paper ? "csp-hint" : "mt-1 block text-[11px] text-neutral-400"}>Separate with commas or new lines</span>
+      <span className="csp-hint">Separate with commas or new lines</span>
     </Field>
   );
 }
@@ -879,40 +637,20 @@ TagsField.propTypes = { label: PropTypes.string.isRequired, placeholder: PropTyp
 
 export function SnippetRows({ rows, onChange }) {
   const update = (index, key, value) => onChange(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, [key]: value } : row)));
-  const paper = usePaperLook();
-  if (paper) {
-    return (
-      <div className="csp-pr-rows">
-        {rows.length === 0 && <p className="csp-pr-none">No customer language yet</p>}
-        {rows.map((row, index) => (
-          <div key={`snippet-${index}`} className="csp-pr-quote">
-            <div className="csp-pr-quote__line">
-              <span className="csp-pr-quote__mark" aria-hidden="true">“</span>
-              <TextareaAutosize minRows={2} value={row.quote || ""} onChange={(e) => update(index, "quote", e.target.value)} placeholder="Exact customer phrase or characteristic brand language" aria-label={`Customer phrase ${index + 1}`} className="csp-pr-bare is-quote" />
-              <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label="Remove language snippet" className="csp-icon-btn csp-pr-remove"><Trash2 /></button>
-            </div>
-            <input value={row.source || ""} onChange={(e) => update(index, "source", e.target.value)} placeholder="Source or context" aria-label={`Customer phrase ${index + 1} source`} className="csp-pr-bare is-source" />
-          </div>
-        ))}
-        <button type="button" onClick={() => onChange([...rows, { quote: "", source: "" }])} className="csp-btn is-quiet is-small csp-pr-addrow"><Plus aria-hidden="true" /> Add language example</button>
-      </div>
-    );
-  }
   return (
-    <div className="space-y-2">
+    <div className="csp-pr-rows">
+      {rows.length === 0 && <p className="csp-pr-none">No customer language yet</p>}
       {rows.map((row, index) => (
-        <div key={`snippet-${index}`} className="cs-brand-row">
-          <div className="flex gap-1">
-            {/* Real quotation marks around the phrase, instead of a quote icon. */}
-            <span className="cs-brand-quote-mark" aria-hidden="true">“</span>
-            <textarea rows={2} value={row.quote || ""} onChange={(e) => update(index, "quote", e.target.value)} placeholder="Exact customer phrase or characteristic brand language" className="min-w-0 flex-1 resize-none border-0 bg-transparent p-0 text-sm text-neutral-800 outline-none placeholder:text-neutral-400" />
-            <span className="cs-brand-quote-mark self-end" aria-hidden="true">”</span>
-            <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label="Remove language snippet" className="self-start p-1 text-neutral-300 hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
+        <div key={`snippet-${index}`} className="csp-pr-quote">
+          <div className="csp-pr-quote__line">
+            <span className="csp-pr-quote__mark" aria-hidden="true">“</span>
+            <TextareaAutosize minRows={2} value={row.quote || ""} onChange={(e) => update(index, "quote", e.target.value)} placeholder="Exact customer phrase or characteristic brand language" aria-label={`Customer phrase ${index + 1}`} className="csp-pr-bare is-quote" />
+            <button type="button" onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))} aria-label="Remove language snippet" className="csp-icon-btn csp-pr-remove"><Trash2 /></button>
           </div>
-          <input value={row.source || ""} onChange={(e) => update(index, "source", e.target.value)} placeholder="Source or context" className="mt-2 w-full border-0 border-t border-neutral-200 bg-transparent px-0 pt-2 text-xs text-neutral-500 outline-none placeholder:text-neutral-400" />
+          <input value={row.source || ""} onChange={(e) => update(index, "source", e.target.value)} placeholder="Source or context" aria-label={`Customer phrase ${index + 1} source`} className="csp-pr-bare is-source" />
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...rows, { quote: "", source: "" }])} className="cs-brand-add"><Plus className="h-3.5 w-3.5" /> Add language example</button>
+      <button type="button" onClick={() => onChange([...rows, { quote: "", source: "" }])} className="csp-btn is-quiet is-small csp-pr-addrow"><Plus aria-hidden="true" /> Add language example</button>
     </div>
   );
 }
@@ -962,7 +700,6 @@ async function drawSpecimen(file) {
 
 // Also on the Add Product popup's photos screen (ProductVisualsFields).
 export function BrandFontUpload({ clientId, font, onChange }) {
-  const paper = usePaperLook();
   const [licensed, setLicensed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -992,8 +729,8 @@ export function BrandFontUpload({ clientId, font, onChange }) {
 
   const has = Boolean(font?.specimenPreviewUrl);
   return (
-    <div className={paper ? "csp-field" : "mt-4 space-y-2"}>
-      <span className={paper ? "csp-label" : "cs-brand-label"}>Headline font for statics</span>
+    <div className="csp-field">
+      <span className="csp-label">Headline font for statics</span>
       {has && (
         <div className="space-y-1.5">
           <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
@@ -1012,13 +749,13 @@ export function BrandFontUpload({ clientId, font, onChange }) {
         <span>My licence for this font allows uploading it to a web service, or it&apos;s a free font (for example from Google Fonts). Without this, only a picture of the letters is uploaded and the font file stays on your computer.</span>
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <label className={`${paper ? "csp-btn is-raised" : "cs-brand-secondary is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
+        <label className={`${"csp-btn is-raised"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
           {busy ? "Uploading…" : has ? "Replace font" : "Upload font"}
           <input type="file" accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onFile} className="sr-only" disabled={busy} />
         </label>
         {has && (
-          <button type="button" onClick={remove} disabled={busy} className={paper ? "csp-btn is-quiet is-small" : "cs-brand-secondary is-small"}>
+          <button type="button" onClick={remove} disabled={busy} className="csp-btn is-quiet is-small">
             Remove
           </button>
         )}

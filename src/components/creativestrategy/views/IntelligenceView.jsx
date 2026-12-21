@@ -2,9 +2,9 @@
 // creative_strategy_audit aggregates plus per-ad ad_creative_insights evidence.
 import { plainTranscript } from "./TimedTranscript";
 import { useCallback, useEffect, useRef, useState } from "react";
-import PromoPill from "../PromoPill";
 import PropTypes from "prop-types";
-import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Settings2, Zap } from "../icons";
+import { AlertTriangle, ChevronDown, ChevronRight, Info, Loader2, Settings2, Zap } from "../icons";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { matchInsightAds, funnelBuckets, funnelStageAds, shareShift } from "../insight-metrics";
 import { creativeApi, peekCached } from "@/lib/creativeApi";
 import RunModelControls from "../RunModelControls";
@@ -13,7 +13,7 @@ import { RUN_OPERATIONS } from "../run-model-operations";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { humanize } from "../JsonView";
-import { CsScrollArea, EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
+import { CsScrollArea } from "../ui";
 import { useJobRunner, useJobs } from "../JobsContext";
 import { toast } from "@/components/ui/toast";
 import { PerformerCard, SpendCpaChart, TopPerformers } from "./InsightsPerformance";
@@ -21,10 +21,9 @@ import { StrategyMapBoard, StrategyMapCharts, StrategyMapProvider } from "./Stra
 import { AdMediaProvider } from "../meta-media";
 import RunBy from "../run-by";
 import { AdScopeControl } from "../AdScopeFields";
-import { KpiContext, KPI_LABEL, formatKpi, kpiFromTotals, kpiPill, useKpi } from "../kpi";
-import AdDetailDrawer, { CreativeThumbnail, HookDetails, MediaTag, computeAccountAverages } from "./AdDetailDrawer";
+import { KpiContext, KPI_LABEL, formatKpi, kpiFromTotals, useKpi } from "../kpi";
+import AdDetailDrawer, { computeAccountAverages } from "./AdDetailDrawer";
 import { cn } from "@/lib/utils";
-import { usePaperLook } from "../theme";
 import { formatMoney, useCurrency } from "../currency";
 import { PaperEmpty, PaperSection, SectionNav, StatTiles } from "../paper/parts";
 import { HOOKS_SHOWN, PaperAdTile, PaperClusters, PaperHookList, SectionSkeleton } from "../paper/insights-parts";
@@ -44,7 +43,6 @@ export default function IntelligenceView({ ctx }) {
   } = ctx;
   const models = useRunModels(selectedProductId);
   // The paper look lays this tab out differently (see the paper branch below); the data is the same.
-  const paper = usePaperLook();
   const [showSettings, setShowSettings] = useState(false);
   const [ads, setAds] = useState([]);
   const [audit, setAudit] = useState(null);
@@ -246,7 +244,7 @@ export default function IntelligenceView({ ctx }) {
     <div className="flex flex-col items-end gap-2">
     <div className="flex items-center gap-2">
       {/* Paper: the settings toggle sits beside Run Analysis; its panel still opens under the stat tiles. */}
-      {SHOW_ANALYSIS_SETTINGS && paper && selectedProductId && (
+      {SHOW_ANALYSIS_SETTINGS && selectedProductId && (
         <button type="button" className={cn("csp-btn is-quiet", showSettings && "is-on")} aria-expanded={showSettings} onClick={() => setShowSettings((value) => !value)}>
           <Settings2 />
           Analysis settings
@@ -320,125 +318,83 @@ export default function IntelligenceView({ ctx }) {
     />
   );
 
-  if (paper) {
-    // Jump links for the sections that have something to show.
-    const navItems = [
-      ads.length > 0 && { id: "cs-in-map", label: "Strategy map" },
-      patterns.length > 0 && { id: "cs-in-patterns", label: "Patterns" },
-      topHooks.length > 0 && { id: "cs-in-hooks", label: "Hooks" },
-      hasOpeners && { id: "cs-in-openers", label: "Openers" },
-      hasThemes && { id: "cs-in-themes", label: "Themes" },
-      (ads.length > 0 || trendingAds.length > 0) && { id: "cs-in-top", label: "Top performers" },
-      pausedWinners.items.length > 0 && { id: "cs-in-paused", label: "Paused winners" },
-      totalSpend > 0 && { id: "cs-in-funnel", label: "Funnel" },
-      ads.length > 0 && { id: "cs-ov-metrics", label: "Trends" },
-      showAngles && { id: "cs-in-angles", label: "Angles" },
-      ...AD_TAG_SECTIONS.filter((section) => ads.some((ad) => [].concat(section.valuesOf(ad) ?? []).some(Boolean))).map((section) => ({ id: section.id, label: section.nav })),
-      hasPersonas && { id: "cs-in-personas", label: "Personas" },
-    ].filter(Boolean);
-    const nothingYet = !ads.length && !loading && !analyzeActive;
-    return (
-      <KpiContext.Provider value={kpi}>
-      <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
-      <div className="csp-insights">
-        {headerActions}
-        {err && <div className="csp-banner is-error" role="alert">{err}</div>}
-        {analyzeActive && (
-          <div className="csp-banner is-info" role="status">
-            <Loader2 className="animate-spin" />
-            <span><strong>{insightReadyCount} of 6</strong> insight sections ready. Finished sections are live; the rest fill in as the analysis runs.</span>
-          </div>
-        )}
-
-        {!selectedProductId ? (
-          <PaperEmpty icon={Zap} title="No product selected" hint="Select a product above to run and view ad analysis." />
-        ) : (
-          <>
-            {ads.length > 0 ? <StatTiles items={kpis} /> : (loading || adWorkActive) && (
-              <div className="csp-stats" aria-busy="true">
-                {[0, 1, 2, 3, 4].map((index) => (
-                  <div key={index} className="csp-card csp-stat">
-                    <span className="csp-skel" style={{ width: "58%", height: 14 }} />
-                    <span className="csp-skel" style={{ width: "44%", height: 34, marginTop: 14 }} />
-                  </div>
-                ))}
-              </div>
-            )}
-            {spendingAds.length > 0 && <p className="csp-caption">{coverageLead}</p>}
-
-            {navItems.length > 0 && (
-              <div className="csp-toolbar">
-                <SectionNav items={navItems} label="Insight sections" />
-              </div>
-            )}
-
-            {showSettings && (
-              <div className="csp-card csp-settings">
-                <div>
-                  <h3 className="csp-subhead">Ads to analyze</h3>
-                  {scopeControl}
-                </div>
-                <div>
-                  <h3 className="csp-subhead">AI models</h3>
-                  {modelControls}
-                  <p className="csp-muted">{modelNote}</p>
-                </div>
-                {spendingAds.length > 0 && (
-                  <div>
-                    <h3 className="csp-subhead">Coverage</h3>
-                    <div className="csp-muted">{coverageLead}{coverageRest}</div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {loading && !ads.length && !analyzeActive && <div className="csp-sections"><SectionSkeleton title="Loading insights…" active cards={3} /></div>}
-            {nothingYet && <PaperEmpty icon={Zap} title="No analysis yet" hint="Run Analysis to break down this product's top-spending ads: hooks, angles, personas and the patterns they share." action={runButton} />}
-            {/* One map load feeds the board and the charts; the page's own media provider serves their thumbnails. */}
-            <StrategyMapProvider ctx={ctx} withMedia={false}>
-              <div className="csp-sections">{sections}</div>
-            </StrategyMapProvider>
-          </>
-        )}
-        {drawer}
-      </div>
-      </AdMediaProvider>
-      </KpiContext.Provider>
-    );
-  }
-
+  const navItems = [
+    ads.length > 0 && { id: "cs-in-map", label: "Strategy map" },
+    patterns.length > 0 && { id: "cs-in-patterns", label: "Patterns" },
+    topHooks.length > 0 && { id: "cs-in-hooks", label: "Hooks" },
+    hasOpeners && { id: "cs-in-openers", label: "Openers" },
+    hasThemes && { id: "cs-in-themes", label: "Themes" },
+    (ads.length > 0 || trendingAds.length > 0) && { id: "cs-in-top", label: "Top performers" },
+    pausedWinners.items.length > 0 && { id: "cs-in-paused", label: "Paused winners" },
+    totalSpend > 0 && { id: "cs-in-funnel", label: "Funnel" },
+    ads.length > 0 && { id: "cs-ov-metrics", label: "Trends" },
+    showAngles && { id: "cs-in-angles", label: "Angles" },
+    ...AD_TAG_SECTIONS.filter((section) => ads.some((ad) => [].concat(section.valuesOf(ad) ?? []).some(Boolean))).map((section) => ({ id: section.id, label: section.nav })),
+    hasPersonas && { id: "cs-in-personas", label: "Personas" },
+  ].filter(Boolean);
+  const nothingYet = !ads.length && !loading && !analyzeActive;
   return (
     <KpiContext.Provider value={kpi}>
     <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
-    <div className="space-y-5">
+    <div className="csp-insights">
       {headerActions}
-      {selectedProductId && <>
-        {modelControls}
-        {scopeControl}
-        <p className="text-xs text-neutral-500">{modelNote}</p>
-      </>}
-      <ErrorBanner message={err} />
-      <PartialResultsNotice active={analyzeActive} completed={insightReadyCount} total={6} label="insight sections" />
-
-      {!selectedProductId ? (
-        <EmptyState icon={Zap} title="No product selected" hint="Select a product above to run and view ad analysis." />
-      ) : (
-        <div className="space-y-5">
-      {ads.length > 0 ? (
-          <div className="cs-intel-kpis">
-            {kpis.map(([label, val]) => <div key={label} className="cs-intel-kpi"><span>{label}</span><strong>{val}</strong></div>)}
-          </div>
-        ) : <ProgressiveSection title="Performance overview" description="Meta spend, efficiency, hook rate, and winners." active={adWorkActive || loading} cards={4} />}
-
-      {spendingAds.length > 0 && (
-        <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-600" role="status">
-          {coverageLead}{coverageRest}
+      {err && <div className="csp-banner is-error" role="alert">{err}</div>}
+      {analyzeActive && (
+        <div className="csp-banner is-info" role="status">
+          <Loader2 className="animate-spin" />
+          <span><strong>{insightReadyCount} of 6</strong> insight sections ready. Finished sections are live; the rest fill in as the analysis runs.</span>
         </div>
       )}
-      <StrategyMapProvider ctx={ctx} withMedia={false}>
-        {sections}
-      </StrategyMapProvider>
-        </div>
+
+      {!selectedProductId ? (
+        <PaperEmpty icon={Zap} title="No product selected" hint="Select a product above to run and view ad analysis." />
+      ) : (
+        <>
+          {ads.length > 0 ? <StatTiles items={kpis} /> : (loading || adWorkActive) && (
+            <div className="csp-stats" aria-busy="true">
+              {[0, 1, 2, 3, 4].map((index) => (
+                <div key={index} className="csp-card csp-stat">
+                  <span className="csp-skel" style={{ width: "58%", height: 14 }} />
+                  <span className="csp-skel" style={{ width: "44%", height: 34, marginTop: 14 }} />
+                </div>
+              ))}
+            </div>
+          )}
+          {spendingAds.length > 0 && <p className="csp-caption">{coverageLead}</p>}
+
+          {navItems.length > 0 && (
+            <div className="csp-toolbar">
+              <SectionNav items={navItems} label="Insight sections" />
+            </div>
+          )}
+
+          {showSettings && (
+            <div className="csp-card csp-settings">
+              <div>
+                <h3 className="csp-subhead">Ads to analyze</h3>
+                {scopeControl}
+              </div>
+              <div>
+                <h3 className="csp-subhead">AI models</h3>
+                {modelControls}
+                <p className="csp-muted">{modelNote}</p>
+              </div>
+              {spendingAds.length > 0 && (
+                <div>
+                  <h3 className="csp-subhead">Coverage</h3>
+                  <div className="csp-muted">{coverageLead}{coverageRest}</div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {loading && !ads.length && !analyzeActive && <div className="csp-sections"><SectionSkeleton title="Loading insights…" active cards={3} /></div>}
+          {nothingYet && <PaperEmpty icon={Zap} title="No analysis yet" hint="Run Analysis to break down this product's top-spending ads: hooks, angles, personas and the patterns they share." action={runButton} />}
+          {/* One map load feeds the board and the charts; the page's own media provider serves their thumbnails. */}
+          <StrategyMapProvider ctx={ctx} withMedia={false}>
+            <div className="csp-sections">{sections}</div>
+          </StrategyMapProvider>
+        </>
       )}
       {drawer}
     </div>
@@ -559,10 +515,9 @@ export function deriveHooksFromAds(ads, auditHooks) {
   return hooks;
 }
 
-/** A section that has no data yet: a greyed placeholder in classic; in paper a skeleton, and only while it is being worked on. */
+/** A section that has no data yet: a skeleton, and only while it is being worked on. */
 function Pending(props) {
-  const paper = usePaperLook();
-  return paper ? <SectionSkeleton {...props} /> : <ProgressiveSection {...props} />;
+  return <SectionSkeleton {...props} />;
 }
 
 function FailedDownloadsBanner({ ads, total }) {
@@ -626,36 +581,9 @@ function clusterAdCount(cluster, matched) {
 // Patterns, visual openers and messaging themes show their top rows until "Show all" (Top hooks keeps its own count).
 const INSIGHT_ROWS_SHOWN = 3;
 
-/** Rows that open to their ads. New look: only the top `limit` show until "Show all" (0: every row). The classic look lists them all. */
+/** Rows that open to their ads. Only the top `limit` show until "Show all" (0: every row). */
 function ExpandableClusters({ items, onOpenAd, limit = 0, noun = "rows", grid = false }) {
-  const paper = usePaperLook();
-  const [expanded, setExpanded] = useState(null);
-  if (paper) return <PaperClusters items={items} onOpenAd={onOpenAd} limit={limit} noun={noun} grid={grid} />;
-  return <div className={grid ? "grid gap-2 sm:grid-cols-2" : "space-y-2"}>{items.map((item, index) => {
-    // A row with its own `onOpen` opens a popup instead of unfolding (null: nothing to open).
-    const link = "onOpen" in item;
-    const open = !link && expanded === index;
-    return <div key={`${item.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
-      <button type="button" disabled={link && !item.onOpen} onClick={() => (link ? item.onOpen() : setExpanded(open ? null : index))} aria-expanded={link ? undefined : open} aria-haspopup={link ? "dialog" : undefined} className="flex w-full items-start gap-3 p-3 text-left">
-        {item.thumbAd !== undefined && <CreativeThumbnail ad={item.thumbAd} />}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2"><strong className="text-[15px] text-neutral-800">{item.title}</strong>{item.badge}</div>
-          {item.description && <p className="mt-1 text-[13px] leading-relaxed text-neutral-600">{item.description}</p>}
-          <MetricPills className="mt-2" items={item.pills} />
-          {item.sharePct != null && <div className="cs-intel-spend-bar mt-3"><div style={{ width: `${Math.max(Math.min(item.sharePct, 100), 2)}%` }} /></div>}
-        </div>
-        {link && !item.onOpen ? null : open ? <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400" /> : <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />}
-      </button>
-      {open && <div className="cs-intel-expanded-stack">
-        {item.details}
-        <section><h3 className="cs-intel-subsection-title">Ads</h3>
-          {item.ads.length ? <><p className="mt-1 text-xs text-neutral-500">Open an ad for its full analysis.</p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">{item.ads.map((ad) => <AdEvidenceCard key={ad.adId} ad={ad} onOpen={onOpenAd} />)}</div></>
-            : <p className="mt-1 text-[13px] text-neutral-500">No saved ads matched. Run Analysis to refresh.</p>}
-        </section>
-      </div>}
-    </div>;
-  })}</div>;
+  return <PaperClusters items={items} onOpenAd={onOpenAd} limit={limit} noun={noun} grid={grid} />;
 }
 ExpandableClusters.propTypes = { items: PropTypes.array.isRequired, onOpenAd: PropTypes.func, limit: PropTypes.number, noun: PropTypes.string, grid: PropTypes.bool };
 
@@ -669,6 +597,41 @@ const CONFIDENCE_HINT = {
 };
 
 const CONFIDENCE_TONE = { gospel: "good", tested: "accent", suspected: "warn", discredited: "hot" };
+
+const SATURATION_HINT = {
+  low: "Little used so far. There is room to make more ads this way.",
+  medium: "Used a fair amount. Keep it, but change the execution.",
+  high: "Used heavily. More of the same is likely to return less, so pair it with a new angle or format.",
+};
+
+/** The "i" beside the patterns heading: what the two labels on each pattern mean. Opens on hover or focus. */
+function PatternGuide() {
+  return (
+    <TooltipProvider delayDuration={100}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="csp-icon-btn" aria-label="What confidence and saturation risk mean"><Info className={undefined} /></button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="end" className={cn("cs-pattern-guide", "csp-scope csp-ov-tip")}>
+          <div>
+            <strong>Confidence</strong>
+            <p>How sure the audit is that the pattern works for this account.</p>
+            <dl>
+              {["gospel", "tested", "suspected", "discredited"].map((level) => <div key={level}><dt>{humanize(level)}</dt><dd>{CONFIDENCE_HINT[level]}</dd></div>)}
+            </dl>
+          </div>
+          <div>
+            <strong>Saturation risk</strong>
+            <p>How worn the pattern is: how much your ads already lean on it.</p>
+            <dl>
+              {["low", "medium", "high"].map((level) => <div key={level}><dt>{humanize(level)}</dt><dd>{SATURATION_HINT[level]}</dd></div>)}
+            </dl>
+          </div>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 export function StrategicPatterns({ patterns, ads, onOpenAd }) {
   if (!patterns.length) return null;
@@ -689,79 +652,24 @@ export function StrategicPatterns({ patterns, ads, onOpenAd }) {
       ads: matched,
     };
   });
-  return <InsightSection id="cs-in-patterns" title="Most common patterns by spend" description="The storytelling moves your ads use most, ranked by how much spend sits behind them. A pattern is how an ad makes its point, not just its topic.">
+  return <InsightSection id="cs-in-patterns" title="Most common patterns by spend" description="The storytelling moves your ads use most, ranked by how much spend sits behind them. A pattern is how an ad makes its point, not just its topic." actions={<PatternGuide />}>
     <ExpandableClusters items={items} onOpenAd={onOpenAd} limit={INSIGHT_ROWS_SHOWN} noun="patterns" />
   </InsightSection>;
 }
 StrategicPatterns.propTypes = { patterns: PropTypes.array.isRequired, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
 
-// How a top hook opens its details: the right-hand drawer (new) or inline
-// under the row (the original layout). Kept as a per-browser toggle while the
-// drawer is being tried out.
-const HOOK_VIEW_KEY = "cs-top-hooks-view";
-function readHookView() {
-  try { return localStorage.getItem(HOOK_VIEW_KEY) === "inline" ? "inline" : "drawer"; } catch { return "drawer"; }
-}
-
 export function TopHooksSection({ hooks, onOpenAd }) {
-  const paper = usePaperLook();
-  const kpi = useKpi();
-  const currency = useCurrency();
-  const [expanded, setExpanded] = useState(null);
-  const [showAll, setShowAll] = useState(false);
-  const [view, setView] = useState(readHookView);
-  const visibleHooks = showAll ? hooks : hooks.slice(0, 20);
-  const chooseView = (next) => {
-    setView(next);
-    setExpanded(null);
-    try { localStorage.setItem(HOOK_VIEW_KEY, next); } catch { /* Keep session state. */ }
-  };
   if (!hooks.length) return null;
   // Paper: a plain numbered list; every hook opens in the ad panel.
-  if (paper) {
-    return <PaperSection id="cs-in-hooks" title="Top hooks" description="The opening lines behind your spend. Similar hooks are combined; ads without usable hook text are left out."
-      actions={<span className="csp-muted">{hooks.length} distinct hook{hooks.length === 1 ? "" : "s"}</span>}>
-      <PaperHookList hooks={hooks} onOpenAd={onOpenAd} />
-    </PaperSection>;
-  }
-  return <InsightSection title="Top hooks" tone="dark" actions={<div className="flex flex-wrap items-center gap-3">
-    <span className="text-xs text-neutral-400">{visibleHooks.length < hooks.length ? `${visibleHooks.length} of ${hooks.length} distinct hooks` : `${hooks.length} distinct hooks`}</span>
-    <div className="cs-hook-view-toggle" role="group" aria-label="Open hook details">
-      {[["drawer", "Drawer"], ["inline", "Inline"]].map(([key, label]) => (
-        <button key={key} type="button" aria-pressed={view === key} onClick={() => chooseView(key)} className={view === key ? "is-active" : ""}>{label}</button>
-      ))}
-    </div>
-  </div>}>
-    <p className="mb-3 text-xs text-neutral-400">Saved hooks with usable extracted text. Similar hooks are combined; ads without usable hook text are excluded.</p>
-    <CsScrollArea viewportClassName="max-h-[720px]"><div className="cs-intel-accordion-list pr-3">{visibleHooks.map((hook, index) => {
-      const open = view === "inline" && expanded === index;
-      return <div key={`${hook.adId}-${index}`} className="cs-intel-accordion-card">
-        <button type="button" onClick={() => (view === "drawer" ? onOpenAd(hook, "hook") : setExpanded(open ? null : index))} className="cs-intel-hook-trigger">
-          <span className="cs-intel-list-index">{index + 1}</span>
-          <p className="cs-intel-hook-title">“{hook.hookText}”</p>
-          <MediaTag mediaType={hook.mediaType} />
-          <MetricPills compact items={[`${money(hook.spend, currency)} spend`, kpiPill(kpi, hook, currency)]} />
-          {open ? <ChevronDown className="h-3.5 w-3.5 text-neutral-400" /> : <ChevronRight className="h-3.5 w-3.5 text-neutral-400" />}
-        </button>
-        {open && <HookDetails hook={hook} />}
-      </div>;
-    })}</div></CsScrollArea>
-    {hooks.length > 20 && <button
-      type="button"
-      className="cs-research-details-button cs-intel-more-button"
-      aria-expanded={showAll}
-      onClick={() => {
-        if (showAll && expanded >= 20) setExpanded(null);
-        setShowAll((current) => !current);
-      }}
-    >{showAll ? <>Show fewer<ChevronDown className="h-3.5 w-3.5 rotate-180" /></> : <>Show {hooks.length - 20} more hooks<ChevronDown className="h-3.5 w-3.5" /></>}</button>}
-  </InsightSection>;
+  return <PaperSection id="cs-in-hooks" title="Top hooks" description="The opening lines behind your spend. Similar hooks are combined; ads without usable hook text are left out."
+    actions={<span className="csp-muted">{hooks.length} distinct hook{hooks.length === 1 ? "" : "s"}</span>}>
+    <PaperHookList hooks={hooks} onOpenAd={onOpenAd} />
+  </PaperSection>;
 }
 TopHooksSection.propTypes = { hooks: PropTypes.array.isRequired, onOpenAd: PropTypes.func.isRequired };
 
 function MessagingThemesSection({ themes, ads, onOpenAd }) {
-  const paper = usePaperLook();
   const kpi = useKpi();
   const currency = useCurrency();
   if (!Array.isArray(themes) || !themes.length) return null;
@@ -790,10 +698,7 @@ function MessagingThemesSection({ themes, ads, onOpenAd }) {
   return <InsightSection
     id="cs-in-themes"
     title="Messaging themes"
-    tone="orange"
-    description={paper
-      ? `The core desire or problem each ad leads with. Each ad sits in one theme; proven themes have 3+ ads, real spend and ${kpi === "roas" ? "ROAS at or above" : "CPA at or below"} your average.`
-      : `The core desire or problem each ad leads with, like "saves you time" or "finally sleep through the night". Every ad is placed in exactly one theme, so you can see where your spend is concentrated and which messages pay off. Proven themes have 3+ ads, a real share of spend and ${kpi === "roas" ? "a ROAS at or above your average" : "a CPA at or below your average"}. ${enriched.length} theme${enriched.length === 1 ? "" : "s"} detected.`}
+    description={`The core desire or problem each ad leads with. Each ad sits in one theme; proven themes have 3+ ads, real spend and ${kpi === "roas" ? "ROAS at or above" : "CPA at or below"} your average.`}
   >
     <ExpandableClusters items={items} onOpenAd={onOpenAd} limit={INSIGHT_ROWS_SHOWN} noun="themes" />
   </InsightSection>;
@@ -803,7 +708,6 @@ MessagingThemesSection.propTypes = { themes: PropTypes.any, ads: PropTypes.array
 const FUNNEL_STAGE_NAME = { TOF: "Top of funnel", MOF: "Middle of funnel", BOF: "Bottom of funnel" };
 
 function FunnelBalanceSection({ ads, onOpenAd }) {
-  const paper = usePaperLook();
   const kpi = useKpi();
   const currency = useCurrency();
   // Paper: the stage whose ads are listed under the bar.
@@ -814,37 +718,25 @@ function FunnelBalanceSection({ ads, onOpenAd }) {
   if (!total) return null;
   const activeStages = stages.filter((stage) => buckets[stage].spend > 0);
   const colors = { TOF: "is-tof", MOF: "is-mof", BOF: "is-bof", Unclassified: "is-unclassified" };
-  const note = `Estimated stages from current CPM and frequency relative to this account. ${KPI_LABEL[kpi]} is reported as performance, not used to decide audience stage. This does not measure Meta targeting. Missing or conflicting CPM/frequency signals remain unclassified; percentages include all spending ads.`;
   const shortNote = "Stages are estimated from each ad's CPM and frequency, not from Meta targeting. Ads with unclear signals stay unclassified.";
-  if (paper) {
-    // Each stage is a button; opening one lists its ads below, like the rows in the other sections.
-    const stage = openStage && buckets[openStage]?.spend > 0 ? openStage : null;
-    const stageAds = stage ? funnelStageAds(ads, stage) : [];
-    return <InsightSection id="cs-in-funnel" title="Funnel balance" card description={`${shortNote} Select a stage to see its ads.`}>
-      <div className="cs-intel-funnel-bar">{activeStages.map((name) => <div key={name} className={colors[name]} style={{ width: `${(buckets[name].spend / total) * 100}%` }} />)}</div>
-      <div className="cs-intel-funnel-breakdown">{activeStages.map((name) => {
-        const bucket = buckets[name]; const cpa = kpiFromTotals(kpi, { spend: bucket.spend, conversions: bucket.purchases, value: bucket.value });
-        const open = stage === name;
-        return <button key={name} type="button" className={cn("cs-intel-funnel-segment csp-in-funnel-seg", colors[name], open && "is-open")} style={{ width: `${(bucket.spend / total) * 100}%` }}
-          aria-expanded={open} title={`${open ? "Hide" : "Show"} ${FUNNEL_STAGE_NAME[name] || name} ads`} onClick={() => setOpenStage(open ? null : name)}>
-          <div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{name}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa, currency)} ${KPI_LABEL[kpi]}` : ""}</small></div>
-        </button>;
-      })}</div>
-      {stage && <div className="csp-in-funnel-ads">
-        <h3 className="csp-subhead">{FUNNEL_STAGE_NAME[stage] || stage} ads</h3>
-        {stageAds.length
-          ? <div className="csp-adtiles is-two">{stageAds.map((ad) => <PaperAdTile key={ad.adId} ad={ad} onOpen={onOpenAd} />)}</div>
-          : <p className="csp-muted">No saved ads in this stage.</p>}
-      </div>}
-    </InsightSection>;
-  }
-  return <InsightSection id="cs-in-funnel" title="Funnel balance" card>
-    {!paper && <p className="mb-3 text-xs text-neutral-400">{note}</p>}
-    <div className="cs-intel-funnel-bar">{activeStages.map((stage) => <div key={stage} className={colors[stage]} style={{ width: `${(buckets[stage].spend / total) * 100}%` }} />)}</div>
-    <div className="cs-intel-funnel-breakdown">{activeStages.map((stage) => {
-      const bucket = buckets[stage]; const cpa = kpiFromTotals(kpi, { spend: bucket.spend, conversions: bucket.purchases, value: bucket.value });
-      return <div key={stage} className={`cs-intel-funnel-segment ${colors[stage]}`} style={{ width: `${(bucket.spend / total) * 100}%` }}><div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{stage}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa, currency)} ${KPI_LABEL[kpi]}` : ""}</small></div></div>;
+  const stage = openStage && buckets[openStage]?.spend > 0 ? openStage : null;
+  const stageAds = stage ? funnelStageAds(ads, stage) : [];
+  return <InsightSection id="cs-in-funnel" title="Funnel balance" card description={`${shortNote} Select a stage to see its ads.`}>
+    <div className="cs-intel-funnel-bar">{activeStages.map((name) => <div key={name} className={colors[name]} style={{ width: `${(buckets[name].spend / total) * 100}%` }} />)}</div>
+    <div className="cs-intel-funnel-breakdown">{activeStages.map((name) => {
+      const bucket = buckets[name]; const cpa = kpiFromTotals(kpi, { spend: bucket.spend, conversions: bucket.purchases, value: bucket.value });
+      const open = stage === name;
+      return <button key={name} type="button" className={cn("cs-intel-funnel-segment csp-in-funnel-seg", colors[name], open && "is-open")} style={{ width: `${(bucket.spend / total) * 100}%` }}
+        aria-expanded={open} title={`${open ? "Hide" : "Show"} ${FUNNEL_STAGE_NAME[name] || name} ads`} onClick={() => setOpenStage(open ? null : name)}>
+        <div><strong>{Math.round((bucket.spend / total) * 100)}%</strong><p>{name}</p><small>{bucket.count} ads{cpa ? ` / ${formatKpi(kpi, cpa, currency)} ${KPI_LABEL[kpi]}` : ""}</small></div>
+      </button>;
     })}</div>
+    {stage && <div className="csp-in-funnel-ads">
+      <h3 className="csp-subhead">{FUNNEL_STAGE_NAME[stage] || stage} ads</h3>
+      {stageAds.length
+        ? <div className="csp-adtiles is-two">{stageAds.map((ad) => <PaperAdTile key={ad.adId} ad={ad} onOpen={onOpenAd} />)}</div>
+        : <p className="csp-muted">No saved ads in this stage.</p>}
+    </div>}
   </InsightSection>;
 }
 FunnelBalanceSection.propTypes = { ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
@@ -873,10 +765,8 @@ function mergePersonaCohorts(mappings) {
 }
 
 function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
-  const paper = usePaperLook();
   const kpi = useKpi();
   const currency = useCurrency();
-  const [expanded, setExpanded] = useState(null);
   if (!Array.isArray(mappings) || !mappings.length) return null;
   const enriched = mergePersonaCohorts(mappings).map((mapping) => {
     const matchedAds = matchInsightAds(mapping, ads);
@@ -896,65 +786,33 @@ function PersonaPerformanceSection({ mappings, ads, onOpenAd }) {
       .filter((angle) => !inUseKeys.has(String(angle).trim().toLowerCase()));
     return { inUse, untested };
   };
-  if (paper) {
-    const items = enriched.map((persona) => {
-      const { inUse, untested } = personaAngles(persona);
-      return {
-        title: persona.title,
-        tag: persona.fromResearch ? { label: "Research persona", tone: "good" } : null,
-        description: persona.cohorts.map((cohort) => cohort.persona).filter((text) => text && text !== persona.title)[0],
-        pills: [`${persona.matchedAds.length} ads`, `${money(persona.spend, currency)} spend`, persona.cpa ? `${formatKpi(kpi, persona.cpa, currency)} ${KPI_LABEL[kpi]}` : null],
-        sharePct: total > 0 ? (persona.spend / total) * 100 : 0,
-        shareLabel: "of mapped spend",
-        shift: personaShift(persona.matchedAds),
-        ads: persona.matchedAds,
-        adsTitle: "Supporting ads",
-        details: (inUse.length > 0 || untested.length > 0) && <>
-          {inUse.length > 0 && <div>
-            <h3 className="csp-subhead">Angles in use</h3>
-            <div className="csp-tagrow">{inUse.map((angle) => <span key={angle} className="csp-tag">{angle}</span>)}</div>
-          </div>}
-          {untested.length > 0 && <div>
-            <h3 className="csp-subhead">Not tested yet</h3>
-            <div className="csp-tagrow">{untested.map((angle) => <span key={angle} className="csp-tag is-outline">{angle}</span>)}</div>
-          </div>}
-        </>,
-      };
-    });
-    return <PaperSection id="cs-in-personas" title="Customer personas" description="Inferred from ad content and named after the matching Research persona when there is one. An ad can support more than one persona, so shares can add up to more than 100%.">
-      <PaperClusters items={items} onOpenAd={onOpenAd} />
-    </PaperSection>;
-  }
-  return <InsightSection title="Customer personas" tone="dark"><p className="mb-3 text-xs text-neutral-400">Personas are inferred from ad content and named after the matching Research persona when there is one. Share is of mapped ad spend; ads may support more than one persona, so shares can exceed 100% combined.</p><div className="space-y-2">{enriched.map((persona, index) => {
-    const open = expanded === index; const share = total > 0 ? (persona.spend / total) * 100 : 0;
-    const description = persona.cohorts.map((cohort) => cohort.persona).filter((text) => text && text !== persona.title)[0];
-    const anglesInUse = persona.top_angles_used || [];
-    const inUseKeys = new Set(anglesInUse.map((angle) => String(angle).trim().toLowerCase()));
-    // Angles the analysis thinks this persona would respond to that none of its ads use yet.
-    const anglesNotTested = (persona.angles_not_yet_tested?.length ? persona.angles_not_yet_tested : persona.top_unmet_angle ? [persona.top_unmet_angle] : [])
-      .filter((angle) => !inUseKeys.has(String(angle).trim().toLowerCase()));
-    return <div key={`${persona.title}-${index}`} className="overflow-hidden rounded-xl border border-neutral-200 bg-white"><button type="button" onClick={() => setExpanded(open ? null : index)} className="flex w-full gap-3 p-3 text-left">
-      <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-[15px] text-neutral-800">{persona.title}</strong>{persona.fromResearch && <Badge variant="secondary" className="text-[9px] text-emerald-700">Research persona</Badge>}</div>{description && <p className="mt-1 text-[13px] leading-relaxed text-neutral-600">{description}</p>}
-        <MetricPills className="mt-2" items={[`${persona.matchedAds.length} ads`, `${money(persona.spend, currency)} spend`, `${Math.round(share)}% share`, persona.cpa ? `${formatKpi(kpi, persona.cpa, currency)} ${KPI_LABEL[kpi]}` : null]} /><div className="cs-intel-spend-bar mt-3"><div style={{ width: `${Math.max(share, 2)}%` }} /></div>
-      </div>{open ? <ChevronDown className="h-4 w-4 text-neutral-400" /> : <ChevronRight className="h-4 w-4 text-neutral-400" />}</button>
-      {open && <div className="cs-intel-expanded-stack">
-        {(anglesInUse.length > 0 || anglesNotTested.length > 0) && <section>
-          <h3 className="cs-intel-subsection-title">Angles</h3>
-          {anglesInUse.length > 0 && <div className="cs-intel-tag-row mt-2">
-            {anglesInUse.map((angle, angleIndex) => <span key={`used-${angle}`} className={`cs-intel-attribute-pill is-tone-${angleIndex % 4}`}>{angle}</span>)}
-          </div>}
-          {anglesNotTested.length > 0 && <>
-            {anglesInUse.length > 0 && <hr className="my-3 border-neutral-200" />}
-            <h4 className="text-xs font-semibold text-neutral-500">Untested</h4>
-            <div className="cs-intel-tag-row mt-2">
-              {anglesNotTested.map((angle) => <span key={`untested-${angle}`} className="cs-intel-attribute-pill is-untested">{angle}</span>)}
-            </div>
-          </>}
-        </section>}
-        <section><h3 className="cs-intel-subsection-title">Supporting ads</h3><p className="mt-1 text-xs text-neutral-500">Open an ad for its full analysis.</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{persona.matchedAds.map((ad) => <AdEvidenceCard key={ad.adId} ad={ad} onOpen={onOpenAd} />)}</div></section>
-      </div>}
-    </div>;
-  })}</div></InsightSection>;
+  const items = enriched.map((persona) => {
+    const { inUse, untested } = personaAngles(persona);
+    return {
+      title: persona.title,
+      tag: persona.fromResearch ? { label: "Research persona", tone: "good" } : null,
+      description: persona.cohorts.map((cohort) => cohort.persona).filter((text) => text && text !== persona.title)[0],
+      pills: [`${persona.matchedAds.length} ads`, `${money(persona.spend, currency)} spend`, persona.cpa ? `${formatKpi(kpi, persona.cpa, currency)} ${KPI_LABEL[kpi]}` : null],
+      sharePct: total > 0 ? (persona.spend / total) * 100 : 0,
+      shareLabel: "of mapped spend",
+      shift: personaShift(persona.matchedAds),
+      ads: persona.matchedAds,
+      adsTitle: "Supporting ads",
+      details: (inUse.length > 0 || untested.length > 0) && <>
+        {inUse.length > 0 && <div>
+          <h3 className="csp-subhead">Angles in use</h3>
+          <div className="csp-tagrow">{inUse.map((angle) => <span key={angle} className="csp-tag">{angle}</span>)}</div>
+        </div>}
+        {untested.length > 0 && <div>
+          <h3 className="csp-subhead">Not tested yet</h3>
+          <div className="csp-tagrow">{untested.map((angle) => <span key={angle} className="csp-tag is-outline">{angle}</span>)}</div>
+        </div>}
+      </>,
+    };
+  });
+  return <PaperSection id="cs-in-personas" title="Customer personas" description="Inferred from ad content and named after the matching Research persona when there is one. An ad can support more than one persona, so shares can add up to more than 100%.">
+    <PaperClusters items={items} onOpenAd={onOpenAd} />
+  </PaperSection>;
 }
 PersonaPerformanceSection.propTypes = { mappings: PropTypes.any, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
@@ -1031,15 +889,6 @@ function PausedWinnersSection({ winners, cpaOnly, ads, onOpenAd }) {
 }
 PausedWinnersSection.propTypes = { winners: PropTypes.array.isRequired, cpaOnly: PropTypes.bool, ads: PropTypes.array.isRequired, onOpenAd: PropTypes.func };
 
-function AdEvidenceCard({ ad, onOpen }) {
-  const kpi = useKpi();
-  const currency = useCurrency();
-  const content = <><CreativeThumbnail ad={ad} /><div className="min-w-0 flex-1"><strong className="block truncate text-[13px] text-neutral-800">{ad.adName || "Unnamed"}</strong>{ad.isPromo && <PromoPill offer={ad.offer} />}<MetricPills className="mt-1.5" compact items={[`${money(ad.spend, currency)} spend`, kpiPill(kpi, ad, currency), ad.hookRate > 0 ? `${(ad.hookRate * 100).toFixed(1)}% HR` : null]} /></div><MediaTag mediaType={ad.mediaType} />{onOpen && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-400" />}</>;
-  if (!onOpen) return <div className="cs-intel-evidence-card">{content}</div>;
-  return <button type="button" onClick={() => onOpen(ad)} className="cs-intel-evidence-card is-button" aria-label={`Open details for ${ad.adName || "ad"}`}>{content}</button>;
-}
-AdEvidenceCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropTypes.func };
-
 function Block({ title, children, actions, noDivider = false }) {
   return (
     <section className={`cs-intel-panel ${noDivider ? "is-no-divider" : ""}`}>
@@ -1053,30 +902,10 @@ function Block({ title, children, actions, noDivider = false }) {
 }
 Block.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node, actions: PropTypes.node, noDivider: PropTypes.bool };
 
-function InsightSection({ id, title, description, children, actions, tone, noDivider = false, card = false }) {
-  const paper = usePaperLook();
-  if (paper) return <PaperSection id={id} title={title} description={description} actions={actions} card={card}>{children}</PaperSection>;
-  return (
-    <section id={id} className={`cs-intel-insight ${tone ? `is-persona-style is-${tone}` : ""} ${noDivider ? "is-no-divider" : ""}`}>
-      <header>
-        <div className="min-w-0">
-          <h2>{title}</h2>
-          {description && <p className="cs-intel-insight__subheader">{description}</p>}
-        </div>
-        {actions}
-      </header>
-      <div className="cs-intel-insight__body">{children}</div>
-    </section>
-  );
+function InsightSection({ id, title, description, children, actions, card = false }) {
+  return <PaperSection id={id} title={title} description={description} actions={actions} card={card}>{children}</PaperSection>;
 }
-InsightSection.propTypes = { id: PropTypes.string, card: PropTypes.bool, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, actions: PropTypes.node, tone: PropTypes.oneOf(["dark", "orange"]), noDivider: PropTypes.bool };
-
-function MetricPills({ items, className = "", compact = false }) {
-  const visible = items.filter(Boolean);
-  if (!visible.length) return null;
-  return <div className={`cs-intel-metric-pills ${compact ? "is-compact" : ""} ${className}`}>{visible.map((item, index) => <span key={`${item}-${index}`}>{item}</span>)}</div>;
-}
-MetricPills.propTypes = { items: PropTypes.array.isRequired, className: PropTypes.string, compact: PropTypes.bool };
+InsightSection.propTypes = { id: PropTypes.string, card: PropTypes.bool, title: PropTypes.string.isRequired, description: PropTypes.string, children: PropTypes.node, actions: PropTypes.node };
 
 // How each Ad angles bucket is decided (weekly/angle-inventory.ts).
 const ANGLE_STATUS_HELP = {
@@ -1113,7 +942,6 @@ const bySpend = (x, y) => (y.spend || 0) - (x.spend || 0);
  * row opens a popup of its ads instead of unfolding. An item that brings its own `onOpen` keeps it (null: nothing to open).
  */
 function PopupClusters({ items, ads, onOpenAd, noun, limit = 4 }) {
-  const paper = usePaperLook();
   const kpi = useKpi();
   const [openItem, setOpenItem] = useState(null);
   const rows = items.map((item) => ("onOpen" in item ? item : { ...item, onOpen: () => setOpenItem(item) }));
@@ -1123,7 +951,7 @@ function PopupClusters({ items, ads, onOpenAd, noun, limit = 4 }) {
   return <>
     <ExpandableClusters items={rows} onOpenAd={onOpenAd} limit={limit} noun={noun} grid />
     <Dialog open={Boolean(openItem)} onOpenChange={(open) => { if (!open) setOpenItem(null); }}>
-      <DialogContent disableSlide className={cn("max-w-5xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
+      <DialogContent disableSlide className={cn("max-w-5xl rounded-[28px] sm:rounded-[28px]", "csp-scope csp-angle-dialog bg-white")} overlayClassName="bg-black/40">
         <DialogHeader><DialogTitle>{openItem?.title}</DialogTitle><DialogDescription>{openItem?.popupDescription || "Ads in this group, highest spend first. Open an ad for its full analysis."}</DialogDescription></DialogHeader>
         <CsScrollArea viewportClassName="max-h-[70vh]"><div className="cs-angle-ads pr-3">
           {popupAds.length ? popupAds.map((ad, index) => {
@@ -1137,7 +965,7 @@ function PopupClusters({ items, ads, onOpenAd, noun, limit = 4 }) {
                 </div>}
               </PerformerCard>
             </article>;
-          }) : <p className={paper ? "csp-muted" : "text-sm text-stone-500"}>No saved ads available here. Run Analysis to refresh.</p>}
+          }) : <p className="csp-muted">No saved ads available here. Run Analysis to refresh.</p>}
         </div></CsScrollArea>
       </DialogContent>
     </Dialog>
@@ -1308,7 +1136,6 @@ function angleBriefNotes(angle, format) {
 }
 
 function AngleDetailDialog({ angle, onClose, productId, brandId }) {
-  const paper = usePaperLook();
   const { track } = useJobs();
   // The format whose brief is being started.
   const [busy, setBusy] = useState(null);
@@ -1329,14 +1156,12 @@ function AngleDetailDialog({ angle, onClose, productId, brandId }) {
   const empty = !evidence.research.length && !evidence.gaps.length && !evidence.ideas.length;
   return (
     <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", paper ? "csp-scope csp-angle-dialog bg-white" : "bg-[#fffaf5]")} overlayClassName="bg-black/40">
+      <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", "csp-scope csp-angle-dialog bg-white")} overlayClassName="bg-black/40">
         <DialogHeader>
-          <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && (paper
-            ? <span className={cn("csp-tag", angle.status === "untapped" ? "is-warn" : "is-accent")}>{humanize(angle.status)}</span>
-            : <span className="cs-intel-angle-pill">{humanize(angle.status)}</span>)}</div>
+          <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && (<span className={cn("csp-tag", angle.status === "untapped" ? "is-warn" : "is-accent")}>{humanize(angle.status)}</span>)}</div>
           <DialogDescription>{angle && ANGLE_STATUS_HELP[angle.status]?.split(". ")[0]}.</DialogDescription>
         </DialogHeader>
-        {paper ? <CsScrollArea viewportClassName="max-h-[62vh]"><div className="csp-in-angle pr-3">
+        <CsScrollArea viewportClassName="max-h-[62vh]"><div className="csp-in-angle pr-3">
           {evidence.research.length > 0 && <section>
             <h3 className="csp-subhead">Why research suggests it</h3>
             {evidence.research.map((item) => <div key={item.persona} className="csp-box csp-in-angle__card">
@@ -1375,43 +1200,7 @@ function AngleDetailDialog({ angle, onClose, productId, brandId }) {
             </div>)}
           </section>}
           {empty && <p className="csp-muted">No saved research or analysis notes mention this angle by name. Run Analysis to refresh.</p>}
-        </div></CsScrollArea> : <CsScrollArea viewportClassName="max-h-[62vh]"><div className="cs-angle-detail pr-3">
-          {evidence.research.length > 0 && <section>
-            <h3 className="cs-intel-subsection-title">Why research suggests it</h3>
-            {evidence.research.map((item) => <div key={item.persona} className="cs-angle-detail__card">
-              <p className="cs-angle-detail__persona">{item.persona}</p>
-              {item.persona_description && <p className="text-xs text-neutral-500">{item.persona_description}</p>}
-              {item.what_it_looks_like && <><p className="cs-intel-field-label mt-2">What it looks like for them</p><p className="text-[13px] leading-relaxed text-neutral-700">{item.what_it_looks_like}</p></>}
-              {item.angles_in_use?.length > 0 && <p className="mt-2 text-xs text-neutral-500"><strong className="text-neutral-600">Their ads lead with instead:</strong> {item.angles_in_use.join(", ")}</p>}
-            </div>)}
-          </section>}
-          {evidence.gaps.length > 0 && <section>
-            <h3 className="cs-intel-subsection-title">Gap found in your ads</h3>
-            {evidence.gaps.map((item, index) => <div key={`${item.persona}-${index}`} className="cs-angle-detail__card">
-              <p className="cs-angle-detail__persona">{item.persona}{item.ad_count ? <span className="ml-2 text-xs font-normal text-neutral-500">{item.ad_count} ads reach this persona</span> : null}</p>
-              <p className="text-[13px] leading-relaxed text-neutral-700">{item.reason || "The analysis lists this as an angle this persona responds to that none of their current ads use."}</p>
-              {item.angles_in_use?.length > 0 && <p className="mt-2 text-xs text-neutral-500"><strong className="text-neutral-600">Angles their ads use today:</strong> {item.angles_in_use.join(", ")}</p>}
-            </div>)}
-          </section>}
-          {evidence.ideas.length > 0 && <section>
-            <h3 className="cs-intel-subsection-title">How to test it</h3>
-            {evidence.ideas.map((idea) => <div key={idea.concept_name} className="cs-angle-detail__card">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <p className="cs-angle-detail__persona mr-1">{idea.concept_name}</p>
-                {idea.test_first && <span className="cs-intel-attribute-pill is-priority">Test first</span>}
-                {idea.format && <span className="cs-intel-attribute-pill is-tone-1">{idea.format}</span>}
-                {idea.awareness_stage && <span className="cs-intel-attribute-pill is-tone-2">{humanize(idea.awareness_stage)}</span>}
-                {idea.persona && <span className="cs-intel-attribute-pill is-tone-0">{idea.persona}</span>}
-              </div>
-              {idea.hook && <p className="mt-2 text-[13px] italic text-neutral-800">“{idea.hook}”</p>}
-              {idea.why_this_now && <p className="mt-2 text-xs text-neutral-600"><strong>Why now:</strong> {idea.why_this_now}</p>}
-              {idea.hypothesis && <p className="mt-1 text-xs text-neutral-600"><strong>Hypothesis:</strong> {idea.hypothesis}</p>}
-              {idea.proof && <p className="mt-1 text-xs text-neutral-600"><strong>Proof to use:</strong> {idea.proof}</p>}
-              {idea.success_read && <p className="mt-1 text-xs text-neutral-600"><strong>Call it a winner if:</strong> {idea.success_read}</p>}
-            </div>)}
-          </section>}
-          {empty && <p className="text-sm text-stone-500">No saved research or analysis notes mention this angle by name. Run Analysis to refresh.</p>}
-        </div></CsScrollArea>}
+        </div></CsScrollArea>
         <div className="flex gap-2">
           {[["video", "Generate video brief"], ["static", "Generate static brief"]].map(([format, label]) => (
             <button key={format} type="button" onClick={() => writeBrief(format)} disabled={!productId || busy != null} className="cs-weekly-brief-button flex-1">

@@ -4,7 +4,6 @@ import { Image as ImageIcon, Upload, Loader2, X } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBanner } from "../ui";
-import { usePaperLook } from "../theme";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -17,14 +16,7 @@ const HELP = {
   products: "Up to 4 images of your actual product, so packaging, product or UI look right in every image.",
   concepts: "A saved inspiration or uploaded ad whose layout you want to copy (never its product). Picking one makes it the layout for that variation in both modes; several rotate across variations.",
 };
-// Class names per look. The markup is shared.
-const LOOK_CLASSIC = {
-  trigger: "cs-visual-link", warn: "text-xs text-amber-800", error: "text-xs text-red-700", dialog: "cs-visual-dialog", tabs: "cs-visual-tabs", panel: "cs-visual-panel",
-  help: "text-sm text-stone-600", action: "cs-library-action", upload: "cs-visual-upload", scraper: "cs-visual-scraper", scraperRow: "cs-visual-scraper-row",
-  status: "text-xs text-stone-600", grid: "cs-visual-grid", card: "cs-visual-card", checkbox: "cs-visual-checkbox", save: "cs-library-action self-start",
-  loading: "py-8 text-center text-sm", empty: "py-8 text-center text-sm text-stone-500", name: "cs-visual-name", remove: "cs-visual-remove",
-  footer: "cs-visual-footer", done: "cs-primary-button cs-visual-done",
-};
+// Class names.
 const LOOK_PAPER = {
   trigger: "csp-btn is-outline csp-gn-wide", warn: "csp-hint csp-gn-warn", error: "csp-hint csp-gn-error", dialog: "csp-scope csp-dialog csp-gn-visual", tabs: "csp-pills csp-gn-pills", panel: "csp-gn-visual__panel",
   help: "csp-muted", action: "csp-btn is-outline self-start", upload: "csp-gn-drop", scraper: "csp-gn-scraper", scraperRow: "csp-gn-row",
@@ -41,8 +33,7 @@ const readFile = (file) => new Promise((resolve, reject) => {
 });
 
 export default function VisualInspiration({ productId, clientId, onChange }) {
-  const paper = usePaperLook();
-  const c = paper ? LOOK_PAPER : LOOK_CLASSIC;
+  const c = LOOK_PAPER;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("examples");
   const [sources, setSources] = useState({ examples: [], products: [], concepts: [] });
@@ -194,7 +185,7 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
 
   return <>
     <button type="button" className={c.trigger} onClick={() => setOpen(true)} disabled={!productId}>
-      {paper && <ImageIcon aria-hidden="true" />}
+      <ImageIcon aria-hidden="true" />
       Visual inspiration
     </button>
     {!loading && !loadError && selected.examples.length + selected.products.length + selected.concepts.length === 0 && <p className={c.warn} role="status">Select or upload at least one image to generate ads.</p>}
@@ -203,7 +194,7 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
       <DialogContent disableSlide className={c.dialog} overlayClassName="bg-black/40">
         <DialogHeader><DialogTitle>Visual inspiration</DialogTitle><DialogDescription>Choose the images your static generator will use.</DialogDescription></DialogHeader>
         <div className={c.tabs} role="tablist" aria-label="Visual sources">
-          {TABS.map(({ key, label }) => <button key={key} type="button" role="tab" id={`visual-tab-${key}`} aria-controls={`visual-panel-${key}`} aria-selected={tab === key} onClick={() => setTab(key)} className={paper ? cn("csp-pill", tab === key && "is-active") : tab === key ? "is-active" : ""}>{label} <span>{selected[key].length}</span></button>)}
+          {TABS.map(({ key, label }) => <button key={key} type="button" role="tab" id={`visual-tab-${key}`} aria-controls={`visual-panel-${key}`} aria-selected={tab === key} onClick={() => setTab(key)} className={cn("csp-pill", tab === key && "is-active")}>{label} <span>{selected[key].length}</span></button>)}
         </div>
         <div role="tabpanel" id={`visual-panel-${tab}`} aria-labelledby={`visual-tab-${tab}`} className={c.panel}>
           <p className={c.help}>{HELP[tab]}</p>
@@ -221,10 +212,10 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
             </button>
           </>
           {tab === "products" && <div className={c.scraper}>
-            <label htmlFor="visual-product-url" className={paper ? "csp-label" : undefined}>Import from a product page</label>
+            <label htmlFor="visual-product-url" className="csp-label">Import from a product page</label>
             <div className={c.scraperRow}>
-              <input id="visual-product-url" type="url" className={paper ? "csp-input" : undefined} placeholder="Paste a product-page URL" value={scrapeUrl} disabled={scrapeBusy || busy} onChange={(event) => setScrapeUrl(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); scrape(); } }} />
-              <button type="button" className={paper ? "csp-btn is-outline" : "cs-library-action"} disabled={scrapeBusy || busy || !scrapeUrl.trim()} onClick={scrape}>{scrapeBusy ? "Working…" : "Fetch images"}</button>
+              <input id="visual-product-url" type="url" className="csp-input" placeholder="Paste a product-page URL" value={scrapeUrl} disabled={scrapeBusy || busy} onChange={(event) => setScrapeUrl(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); scrape(); } }} />
+              <button type="button" className="csp-btn is-outline" disabled={scrapeBusy || busy || !scrapeUrl.trim()} onClick={scrape}>{scrapeBusy ? "Working…" : "Fetch images"}</button>
             </div>
             {scrapeMessage && <p role="status" className={c.status}>{scrapeMessage}</p>}
             {scrapedImages.length > 0 && <>

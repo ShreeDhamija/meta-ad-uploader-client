@@ -1053,65 +1053,7 @@
   line-height: 18px;
 }
 
-.csp-rs-prose:not(#_) .cs-research-competitor__body {
-  gap: 22px 36px;
-  padding: 22px 26px 26px;
-  color: var(--csp-ink-70);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
 /* What a competitor's customers say. */
-.csp-rs-prose:not(#_) .cs-comp-reviews {
-  gap: 18px;
-  padding: 20px 22px;
-  border: 0;
-  border-radius: 16px;
-  color: var(--csp-ink-70);
-  background: var(--csp-surface);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaints {
-  gap: 14px;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaints > strong {
-  color: var(--csp-ink);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint {
-  gap: 6px;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint b {
-  color: var(--csp-ink);
-  font-weight: 600;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint + .cs-comp-complaint {
-  padding-top: 14px;
-  border-top: 1px solid var(--csp-line);
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint blockquote {
-  padding-left: 14px;
-  border-left: 2px solid rgba(var(--csp-ink-rgb), 0.14);
-  color: var(--csp-ink-70);
-  font-style: normal;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint blockquote a {
-  color: var(--csp-accent);
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint__angle {
-  color: var(--csp-accent-ink);
-  font-weight: 600;
-}
 
 .csp-rs-prose:not(#_) .cs-comp-tag {
   padding: 2px 10px;
@@ -1120,11 +1062,6 @@
   background: var(--csp-tint);
   font-size: 12px;
   line-height: 18px;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-note {
-  color: var(--csp-ink-60);
-  font-size: 12.5px;
 }
 
 /* Tables (persona comparison, evidence). */
@@ -1414,174 +1351,8 @@
   letter-spacing: -0.015em;
 }
 
-.csp-rs-prose:not(#_) .cs-adc-ads {
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 12px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-ad {
-  gap: 16px;
-  padding: 16px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--csp-wash);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-ad__body {
-  gap: 8px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-ad__body h5 {
-  color: var(--csp-ink);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 18px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-ad__body > .csp-btn {
-  margin-top: 4px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-thumb {
-  width: 88px;
-  height: 110px;
-  border-radius: 12px;
-  color: var(--csp-ink-45);
-  background: rgba(var(--csp-ink-rgb), 0.07);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-platforms {
-  gap: 4px;
-  color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-platforms strong {
-  min-width: 78px;
-  color: var(--csp-ink);
-  font-weight: 600;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-dialog-head {
-  gap: 18px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-dialog-head > div:last-child {
-  gap: 8px;
-  align-content: start;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-dialog-head h2 {
-  overflow: visible;
-  color: var(--csp-ink);
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 25px;
-  letter-spacing: -0.02em;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-dialog-head h2 + p {
-  color: var(--csp-body);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
 .csp-rs-dialog__body.csp-rs-prose {
   gap: 16px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-filters {
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 0;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-filters button {
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--csp-ink);
-  background: rgba(var(--csp-shade-rgb), 0.07);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-filters button:hover {
-  background: rgba(var(--csp-shade-rgb), 0.11);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-filters button.is-active {
-  color: var(--csp-on-ink);
-  background: rgba(var(--csp-ink-rgb), 0.92);
-  font-weight: 500;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-filters button:focus-visible {
-  outline: 2px solid var(--csp-accent);
-  outline-offset: 2px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-list {
-  gap: 10px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment {
-  gap: 12px;
-  padding: 16px 18px;
-  border: 0;
-  border-radius: 16px;
-  background: var(--csp-wash);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment.is-reply {
-  margin-top: 10px;
-  padding: 12px 14px;
-  background: var(--csp-raised);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment.is-brand {
-  background: var(--csp-accent-soft);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment__main {
-  gap: 6px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment header {
-  gap: 4px 10px;
-  color: var(--csp-ink-60);
-  font-size: 12.5px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment header strong {
-  color: var(--csp-ink);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment p {
-  color: var(--csp-ink);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment a {
-  font-size: 12.5px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-avatar {
-  width: 34px;
-  height: 34px;
-  color: var(--csp-ink-70);
-  background: rgba(var(--csp-ink-rgb), 0.1);
-  font-size: 12.5px;
-  font-weight: 600;
 }
 
 /* ── 7. Clearer parts, smaller type ───────────────────────────────────────── */
@@ -1632,8 +1403,6 @@
   font-size: 13px;
   line-height: 1.5;
 }
-
-
 
 .csp-rs-dialog__body {
   gap: 20px;
@@ -1992,54 +1761,13 @@
   font-weight: 500;
 }
 
-.csp-rs-prose:not(#_) .cs-research-competitor__body {
-  gap: 14px 28px;
-  padding: 14px 18px 18px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 /* What their customers say: an inset block with bold group labels. */
-.csp-rs-prose:not(#_) .cs-comp-reviews {
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--csp-wash);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaints {
-  gap: 10px;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaints > strong {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint b {
-  font-weight: 700;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint + .cs-comp-complaint {
-  padding-top: 10px;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-complaint blockquote {
-  padding-left: 12px;
-  border-left-color: rgba(var(--csp-accent-rgb), 0.3);
-}
 
 .csp-rs-prose:not(#_) .cs-comp-tag {
   padding: 1px 9px;
   background: var(--csp-raised);
   box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.1);
   font-weight: 500;
-}
-
-.csp-rs-prose:not(#_) .cs-comp-note {
-  font-size: 12px;
 }
 
 /* Customer avatars and the persona profile. */
@@ -2112,106 +1840,8 @@
   line-height: 21px;
 }
 
-.csp-rs-prose:not(#_) .cs-adc-ads {
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 10px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-ad {
-  gap: 12px;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--csp-surface);
-  box-shadow: var(--csp-card-sh);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-ad__body {
-  gap: 6px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-ad__body h5 {
-  font-size: 13.5px;
-  font-weight: 700;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-thumb {
-  width: 76px;
-  height: 96px;
-  border-radius: 10px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-platforms {
-  font-size: 12.5px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-platforms strong {
-  font-weight: 700;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-dialog-head {
-  gap: 14px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-dialog-head h2 {
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 23px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-dialog-head h2 + p {
-  font-size: 13px;
-}
-
 .csp-rs-dialog__body.csp-rs-prose {
   gap: 12px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-filters button {
-  height: 30px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-list {
-  gap: 8px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment {
-  gap: 10px;
-  padding: 11px 14px;
-  border-radius: 14px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment.is-reply {
-  margin-top: 8px;
-  padding: 9px 12px;
-  box-shadow: var(--csp-card-ring);
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment header {
-  font-size: 12px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment header strong {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment p {
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-comment a {
-  font-size: 12px;
-}
-
-.csp-rs-prose:not(#_) .cs-adc-avatar {
-  width: 30px;
-  height: 30px;
-  font-size: 12px;
-  font-weight: 700;
 }
 
 /* ── 8. Closer to Insights ────────────────────────────────────────────────── */
@@ -2288,12 +1918,6 @@
   font-weight: 700;
   line-height: 1;
   content: counter(csp-rs-comp);
-}
-
-/* On the beige block, the inset pieces turn white. */
-.csp-rs-prose:not(#_) .cs-research-competitor .cs-comp-reviews {
-  background: var(--csp-surface);
-  box-shadow: var(--csp-card-ring);
 }
 
 /* One-column lists of items: rows of one card, split by hairlines. */
@@ -2603,7 +2227,6 @@
   }
 
   .csp-rs-prose:not(#_) .cs-research-layout,
-  .csp-rs-prose:not(#_) .cs-research-competitor__body,
   .csp-rs-prose:not(#_) .cs-persona-profile__grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2642,8 +2265,7 @@
   .csp-rs-prose:not(#_) .cs-research-tiles,
   .csp-rs-prose:not(#_) .cs-research-links,
   .csp-rs-prose:not(#_) .cs-research-lanes,
-  .csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials,
-  .csp-rs-prose:not(#_) .cs-adc-ads {
+  .csp-rs-prose:not(#_) .cs-research-quotes.is-testimonials {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -2652,8 +2274,7 @@
   }
 
   .csp-rs-prose:not(#_) .cs-research-competitor > header,
-  .csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header,
-  .csp-rs-prose:not(#_) .cs-research-competitor__body {
+  .csp-rs-prose:not(#_) .cs-research-competitor.is-orange > header {
     padding-right: 14px;
     padding-left: 14px;
   }
@@ -2740,12 +2361,6 @@
 .cs-rs-suggested__list > li > button {
   flex: none;
   white-space: nowrap;
-}
-
-.cs-rs-suggested__source {
-  color: #8a746c;
-  font-size: 11px;
-  text-transform: capitalize;
 }
 
 /* Classic look: a dashed card in the persona grid, stretched to its row. */

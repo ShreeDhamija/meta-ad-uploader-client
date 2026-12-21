@@ -114,65 +114,6 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   outline-offset: 2px;
 }
 
-/* ── 2. Look switch (shown in both sidebars) ──────────────────────────────── */
-.csp-theme {
-  position: relative;
-  display: grid;
-  width: 100%;
-  grid-template-columns: 1fr 1fr;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(var(--csp-ink-rgb), 0.07);
-}
-
-.csp-theme__thumb {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  border-radius: 999px;
-  background: var(--csp-raised);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.csp-theme[data-value="classic"] .csp-theme__thumb {
-  transform: translateX(100%);
-}
-
-.csp-theme__option {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 999px;
-  color: rgba(var(--csp-ink-rgb), 0.55);
-  background: transparent;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: color 160ms ease;
-}
-
-.csp-theme__option svg {
-  width: 14px;
-  height: 14px;
-}
-
-.csp-theme__option:hover,
-.csp-theme__option[aria-pressed="true"] {
-  color: #26211c;
-}
-
-.csp-theme__option[aria-pressed="true"] {
-  font-weight: 600;
-}
-
 /* ── 3. Navigation panel ──────────────────────────────────────────────────── */
 .csp-nav {
   position: relative;
@@ -893,10 +834,8 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 
 @media (prefers-reduced-motion: reduce) {
   .csp-skel { animation: none; }
-  .csp-nav__glider,
-  .csp-theme__thumb { transition: none; }
+  .csp-nav__glider { transition: none; }
 }
-
 
 /* ── 6. Weekly Strategy board ─────────────────────────────────────────────── */
 /* The week at a glance: review progress, run times, model choices. */
@@ -932,34 +871,6 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   border-radius: inherit;
   background: var(--csp-accent);
   transition: width 500ms var(--csp-ease);
-}
-
-.csp-week__facts {
-  display: flex;
-  gap: 36px;
-  margin: 0;
-}
-
-.csp-week__facts dt {
-  color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.csp-week__facts dd {
-  margin: 2px 0 0;
-  color: var(--csp-ink);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 20px;
-  letter-spacing: -0.01em;
-}
-
-.csp-week__facts dd small {
-  display: block;
-  color: var(--csp-ink-60);
-  font-size: 12.5px;
-  font-weight: 400;
 }
 
 .csp-week__note {
@@ -1027,25 +938,6 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   background: linear-gradient(var(--csp-canvas), transparent);
   content: "";
   pointer-events: none;
-}
-
-.csp-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
-  padding: 20px 24px;
-  animation: csp-reveal 180ms var(--csp-ease);
-}
-
-.csp-filters__foot {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--csp-ink-60);
-  font-size: 13px;
 }
 
 /* Secondary filter (concept type, section jump): quiet chips, white when selected. */
@@ -1161,82 +1053,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   letter-spacing: -0.01em;
 }
 
-/* Weekly: "Built on your ads" / "Fresh concepts to test" as tabs on the canvas. */
-.csp-wtabs {
-  margin: 8px 0 14px;
-}
-
-.csp-wtabs__list {
-  display: flex;
-  gap: 28px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--csp-line);
-  scrollbar-width: none;
-}
-
-.csp-wtabs__list::-webkit-scrollbar {
-  display: none;
-}
-
-.csp-wtabs__tab {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 0 14px;
-  border: 0;
-  color: var(--csp-ink-45);
-  background: transparent;
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 27px;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  transition: color 150ms ease;
-}
-
 /* Drawn with a pseudo-element so the app-wide button focus rule can't recolour it. */
-.csp-wtabs__tab::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: transparent;
-  content: "";
-  transition: background-color 150ms ease;
-}
-
-.csp-wtabs__tab:hover {
-  color: var(--csp-ink-70);
-}
-
-.csp-wtabs__tab.is-active {
-  color: var(--csp-ink);
-}
-
-.csp-wtabs__tab.is-active::after {
-  background: var(--csp-ink);
-}
-
-.csp-wtabs__tab > span {
-  padding: 0 10px;
-  border-radius: 999px;
-  color: var(--csp-ink-70);
-  background: rgba(var(--csp-shade-rgb), 0.07);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 22px;
-  letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.csp-wtabs__tab:not(.is-active) > span {
-  color: var(--csp-ink-45);
-  background: rgba(var(--csp-shade-rgb), 0.05);
-}
 
 .csp-wtabs__hint {
   max-width: 72ch;
@@ -1346,110 +1163,9 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
 }
 
 /* The approve control: an outlined square that fills when approved. */
-.csp-check {
-  --csp-bc: var(--csp-accent);
-  display: flex;
-  width: 22px;
-  height: 22px;
-  align-items: center;
-  justify-content: center;
-  margin-top: 1px;
-  padding: 0;
-  border: 2px solid var(--csp-bc);
-  border-radius: var(--csp-radius-sm);
-  color: transparent;
-  background: transparent;
-  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
-}
-
-.csp-check svg {
-  width: 14px;
-  height: 14px;
-}
-
-.csp-check:hover:not(:disabled) {
-  color: var(--csp-accent);
-  background: var(--csp-accent-soft);
-}
-
-.csp-check:active:not(:disabled) {
-  transform: scale(0.92);
-}
-
-.csp-check.is-checked {
-  color: var(--csp-on-accent);
-  background: var(--csp-accent);
-}
-
-.csp-check.is-checked:hover:not(:disabled) {
-  color: var(--csp-on-accent);
-  background: var(--csp-accent-hover);
-}
-
-.csp-check.is-busy {
-  color: var(--csp-accent);
-  background: transparent;
-}
-
-.csp-check:disabled {
-  cursor: default;
-}
 
 .csp-concept__body {
   min-width: 0;
-}
-
-.csp-concept__summary {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.csp-concept__title {
-  display: block;
-  color: var(--csp-ink);
-  font-size: 17px;
-  font-weight: 550;
-  line-height: 22px;
-  letter-spacing: -0.015em;
-}
-
-.csp-concept.is-dismissed .csp-concept__title {
-  color: var(--csp-ink-60);
-}
-
-.csp-concept__desc {
-  display: -webkit-box;
-  margin-top: 6px;
-  overflow: hidden;
-  color: var(--csp-body);
-  font-size: 14px;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-}
-
-.csp-concept.is-open .csp-concept__desc {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-}
-
-.csp-concept__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  margin-top: 14px;
-  color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 18px;
 }
 
 .csp-tag {
@@ -1484,142 +1200,7 @@ html body #root .creative-strategy[data-cs-theme="paper"] button.cs-compact-cont
   height: 12px;
 }
 
-.csp-flag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--csp-ink-70);
-  font-weight: 500;
-}
-
-.csp-flag svg {
-  width: 14px;
-  height: 14px;
-}
-
-.csp-flag.is-busy {
-  color: var(--csp-accent);
-}
-
-/* The one-line note under a card's facts (the ad a concept builds on). */
-.csp-concept__tip {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 7px;
-  margin-top: 10px;
-  color: var(--csp-tip);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.csp-concept__tip svg {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-}
-
-.csp-concept__tip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.csp-concept__actions {
-  display: flex;
-  align-items: center;
-  margin-top: -4px;
-}
-
-.csp-concept__chevron.is-open {
-  transform: rotate(180deg);
-}
-
-.csp-concept__detail {
-  grid-column: 1 / -1;
-  margin-top: 20px;
-  padding: 20px 8px 0 0;
-  border-top: 1px solid var(--csp-line);
-  animation: csp-reveal 200ms var(--csp-ease);
-}
-
-.csp-why {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-}
-
-.csp-why > div {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 16px;
-}
-
-.csp-why dt {
-  color: var(--csp-ink-60);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-}
-
-.csp-why dd {
-  margin: 0;
-  color: var(--csp-prose);
-  font-size: 14px;
-  line-height: 1.45;
-  letter-spacing: -0.01em;
-}
-
-/* In a narrow card the label sits above its text. */
-@container (max-width: 520px) {
-  .csp-why > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
-}
-
-.csp-concept__cta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 22px;
-}
-
-.csp-concept__cta-spacer {
-  flex: 1;
-}
-
 /* Pieces shared with the classic card, restyled inside a paper card. */
-.csp-concept .cs-weekly-anchor {
-  margin-top: 20px;
-  padding: 10px 12px;
-  border-color: var(--csp-line);
-  border-radius: 14px;
-  color: var(--csp-ink);
-}
-
-.csp-concept .cs-weekly-anchor.is-link:hover {
-  border-color: var(--csp-accent);
-  background: var(--csp-accent-soft);
-}
-
-.csp-concept .cs-weekly-anchor__thumb {
-  width: 44px;
-  height: 44px;
-  background: var(--csp-wash);
-}
-
-.csp-concept .cs-weekly-anchor__label,
-.csp-concept .cs-weekly-anchor__meta {
-  color: var(--csp-ink-60);
-  font-size: 12.5px;
-}
-
-.csp-concept .cs-weekly-anchor__name {
-  font-size: 14px;
-}
 
 .csp-concept .cs-weekly-statics {
   margin-top: 20px;
@@ -2484,27 +2065,6 @@ html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.
   font-weight: 600;
 }
 
-.creative-strategy .csp-section button.cs-weekly-filter-select,
-.creative-strategy .csp-section button.cs-weekly-filter-select.cs-top-sort {
-  width: auto;
-  height: 36px;
-  min-height: 36px;
-  gap: 8px;
-  padding: 0 14px;
-  border-color: transparent !important;
-  border-radius: 999px;
-  color: var(--csp-ink);
-  background-color: rgba(var(--csp-shade-rgb), 0.07) !important;
-  box-shadow: none;
-  font-size: 14px;
-  letter-spacing: -0.01em;
-}
-
-html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:focus,
-html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:focus-visible {
-  border-color: transparent !important;
-}
-
 .csp-section .cs-weekly-clear {
   height: 36px;
   padding: 0 12px;
@@ -2677,91 +2237,6 @@ html body #root .creative-strategy .csp-section button.cs-weekly-filter-select:f
 /* Ad angles: one white card per bucket. */
 .csp-section .cs-intel-angle-groups {
   gap: 16px;
-}
-
-.csp-section .cs-intel-angle-group {
-  padding: 24px;
-  border: 0;
-  border-radius: var(--csp-radius-lg);
-  background: var(--csp-surface);
-  box-shadow: none;
-}
-
-.csp-section .cs-intel-angle-group__header {
-  margin-bottom: 10px;
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.csp-section .cs-intel-angle-group__header h3 {
-  color: var(--csp-ink);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 23px;
-  letter-spacing: -0.015em;
-}
-
-.csp-section .cs-intel-angle-group__header span {
-  min-width: 0;
-  height: 24px;
-  padding: 0 10px;
-  color: var(--csp-ink-70);
-  background: rgba(var(--csp-shade-rgb), 0.07);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.csp-section .cs-intel-angle-group > p {
-  margin-bottom: 16px;
-  color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.csp-section .cs-intel-angle-group__pills {
-  gap: 6px;
-}
-
-.csp-section .cs-intel-angle-pill {
-  min-height: 32px;
-  padding: 5px 12px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--csp-ink);
-  background: rgba(var(--csp-ink-rgb), 0.06);
-  box-shadow: none;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.csp-section .cs-intel-angle-pill.is-openable:hover {
-  background: rgba(var(--csp-ink-rgb), 0.11);
-}
-
-.csp-section .cs-intel-angle-pill.is-proven {
-  padding: 5px 6px 5px 13px;
-  border: 0;
-  color: var(--csp-accent-deep);
-  background: rgba(var(--csp-accent-rgb), 0.12);
-  box-shadow: none;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.csp-section .cs-intel-angle-pill.is-proven:hover {
-  background: rgba(var(--csp-accent-rgb), 0.2);
-  box-shadow: none;
-  transform: none;
-}
-
-.csp-section .cs-intel-angle-pill__count {
-  color: var(--csp-accent-ink);
-  background: rgba(var(--csp-surface-rgb), 0.72);
-  font-size: 12px;
-}
-
-.csp-section .cs-intel-angle-pill__open {
-  background: var(--csp-accent);
 }
 
 /* ── 9. Ad panel ──────────────────────────────────────────────────────────── */
@@ -3427,7 +2902,6 @@ html body #root .creative-strategy button.csp-select:focus {
 .csp-is-card,
 .csp-gn-brief,
 .csp-pr-images .cs-brand-tile,
-.csp-section .cs-intel-angle-group,
 .csp-section .cs-top-card {
   box-shadow: var(--csp-card-sh);
 }
@@ -3679,20 +3153,6 @@ html body #root .creative-strategy button.csp-select:focus {
   padding-bottom: 14px;
 }
 
-.csp-section .cs-intel-angle-group {
-  padding: 18px;
-}
-
-.csp-section .cs-intel-angle-group__header h3 {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 21px;
-}
-
-.csp-section .cs-intel-angle-group > p {
-  font-size: 13px;
-}
-
 .csp-section .cs-top-card__name {
   font-weight: 700;
 }
@@ -3711,13 +3171,11 @@ html body #root .creative-strategy button.csp-select:focus {
   box-shadow: var(--csp-card-sh);
 }
 
-
 .csp-concept.csp-cc.is-approved {
   box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.07), 0 0 0 1.5px rgba(var(--csp-good-rgb), 0.45);
 }
 
 .csp-cc.is-dismissed > .csp-cc__head,
-.csp-cc.is-dismissed .csp-cc__desc,
 .csp-cc.is-dismissed .csp-cc__field,
 .csp-cc.is-dismissed .csp-cc__angle,
 .csp-cc.is-dismissed .csp-cc__why {
@@ -3780,12 +3238,6 @@ html body #root .creative-strategy button.csp-select:focus {
 
 .csp-cc__body {
   padding: 14px 18px 18px;
-}
-
-.csp-cc__desc {
-  color: var(--csp-ink-70);
-  font-size: 13.5px;
-  line-height: 1.5;
 }
 
 /* Description and "Why this ad": a bold label over the text, like Angle. */
@@ -3858,35 +3310,6 @@ html body #root .creative-strategy button.csp-select:focus {
 
 .csp-cc__tags {
   margin-top: 12px;
-}
-
-.csp-concept.csp-cc .cs-weekly-anchor {
-  margin-top: 12px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--csp-raised);
-  box-shadow: var(--csp-card-sh);
-}
-
-.csp-concept.csp-cc .cs-weekly-anchor.is-link:hover {
-  background: var(--csp-raised);
-  box-shadow: var(--csp-raise-hover);
-}
-
-html body #root .creative-strategy .csp-cc button.cs-weekly-anchor:focus {
-  border-color: transparent !important;
-  box-shadow: var(--csp-card-sh) !important;
-}
-
-.csp-concept.csp-cc .cs-weekly-anchor__name {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.csp-concept.csp-cc .cs-weekly-anchor__label,
-.csp-concept.csp-cc .cs-weekly-anchor__meta {
-  font-size: 12px;
 }
 
 .csp-cc__actions {
@@ -4068,15 +3491,12 @@ html body #root .creative-strategy .csp-cc button.cs-weekly-anchor:focus {
 .csp-icon-btn,
 .csp-pill,
 .csp-chip,
-.csp-wtabs__tab,
-.csp-check,
 .csp-item__head,
 .csp-adtile.is-button,
 .csp-hook,
 .csp-nav__item,
 .csp-nav__launcher,
-.csp-nav__square,
-.csp-theme__option {
+.csp-nav__square {
   cursor: pointer;
 }
 

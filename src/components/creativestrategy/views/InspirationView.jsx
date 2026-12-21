@@ -22,7 +22,6 @@ import { FilterChips } from "../paper/parts";
 import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON, SignalInfo, WARM_VIDEO_COUNT } from "./CompetitorAds";
 import CompetitorBrandPanel from "./CompetitorBrandPanel";
 import { MEDIA_LABEL, TIER_LABEL } from "../competitor-labels";
-import { usePaperLook } from "../theme";
 import "../paper/inspiration.css";
 
 function fileToDataUrl(file) {
@@ -37,12 +36,6 @@ function fileToDataUrl(file) {
 const PAGE_SIZE = 48;
 
 /** Placeholder cards while a grid loads, so the page keeps its shape. */
-function GridSkeleton({ count = 8 }) {
-  return <div className="cs-comp-grid" aria-hidden="true">{Array.from({ length: count }, (_, i) => <div key={i} className="cs-comp-skel is-card" />)}</div>;
-}
-GridSkeleton.propTypes = { count: PropTypes.number };
-
-/** The same placeholders in the paper look. */
 function PaperGridSkeleton({ count = 8 }) {
   return <div className="csp-is-grid" aria-hidden="true">{Array.from({ length: count }, (_, i) => <div key={i} className="csp-skel csp-is-skel-card" />)}</div>;
 }
@@ -111,9 +104,8 @@ const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest"
 const ANALYSIS_FILTERS = ["format", "hook", "awareness"];
 
 export default function InspirationView({ ctx }) {
-  const { selectedBrandId, selectedProductId, renderHeaderActions, renderHeaderStatus } = ctx;
+  const { selectedBrandId, selectedProductId, renderHeaderStatus } = ctx;
   const models = useRunModels(`${selectedBrandId}:${selectedProductId}`);
-  const paper = usePaperLook();
   const [view, setView] = useState("tracked");
   const [err, setErr] = useState(null);
   // Paper look: the model choices for the next upload open from the toolbar.
@@ -244,7 +236,7 @@ export default function InspirationView({ ctx }) {
 
   // Top right of the page: which view.
   // Paper: on the left, under the page title, like the other big switchers.
-  const headerAction = (paper ? renderHeaderStatus : renderHeaderActions)(paper ? (
+  const headerAction = (renderHeaderStatus)((
     <div className="csp-pills csp-switch is-header" role="tablist" aria-label="Competitors view">
       {VIEWS.map((v) => (
         <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => switchView(v.value)}
@@ -253,21 +245,10 @@ export default function InspirationView({ ctx }) {
         </button>
       ))}
     </div>
-  ) : (
-    <div className="flex items-center gap-3">
-      <div className="cs-weekly-switcher" role="tablist" aria-label="Inspiration view">
-        {VIEWS.map((v) => (
-          <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => switchView(v.value)}
-            className={`cs-weekly-switcher__item ${view === v.value ? "is-active" : ""}`}>
-            {v.label}
-          </button>
-        ))}
-      </div>
-    </div>
   ));
   // Swipe file only: add an image or video ad of your own.
   const uploadButton = (
-    <button type="button" className={paper ? "csp-btn is-primary" : "cs-comp-filter"} onClick={() => fileRef.current?.click()} disabled={!selectedBrandId || busy}
+    <button type="button" className="csp-btn is-primary" onClick={() => fileRef.current?.click()} disabled={!selectedBrandId || busy}
       title="Upload an image or video ad to keep as a reference. Its concept, hook, angle and awareness stage are analyzed.">
       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}{busy ? "Uploading…" : "Add reference"}
     </button>
@@ -320,7 +301,7 @@ export default function InspirationView({ ctx }) {
   };
 
   if (!selectedProductId) {
-    return <EmptyState icon={Box} title="No product selected" hint="Select a product above to see the brands you track, your swipe file and your references. What you generate from them is written for that product." className="min-h-[420px]" />;
+    return <EmptyState icon={Box} title="No product selected" hint="Select a product above to see the brands you track, your swipe file and your references. What you generate from them is written for that product." />;
   }
 
   // ── Tracked brands and swipe file views ──
@@ -381,7 +362,7 @@ export default function InspirationView({ ctx }) {
   );
   const sortSelect = (
     <Select value={sort} onValueChange={changeSort} disabled={allTimeOn}>
-      <SelectTrigger className={paper ? "csp-pick" : "cs-weekly-filter-select cs-panel-select"} aria-label="Sort ads"><SelectValue /></SelectTrigger>
+      <SelectTrigger className="csp-pick" aria-label="Sort ads"><SelectValue /></SelectTrigger>
       <SelectContent className="cs-select-content bg-white">
         {SORTS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
       </SelectContent>
@@ -419,7 +400,7 @@ export default function InspirationView({ ctx }) {
     </>
   );
 
-  if (paper && !brandsLoaded) {
+  if (!brandsLoaded) {
     return (
       <div className="csp-is" aria-busy="true">
         {headerAction}
@@ -436,105 +417,8 @@ export default function InspirationView({ ctx }) {
     );
   }
 
-  if (paper) {
-    return (
-      <div className="csp-is">
-        {headerAction}
-        <input ref={fileRef} type="file" accept="image/*,video/*" onChange={onPick} className="hidden" />
-        <ErrorBanner message={err} />
-
-        {!swipe && (
-          <CompetitorRow brands={tracked.brands} used={tracked.used} limit={tracked.limit} selectedBrandId={brandFilter} suggested={openSuggestions?.items}
-            onSelect={selectBrand} onAdd={() => openAdd()} onChanged={() => { loadBrands(); loadAds(0); }} />
-        )}
-
-        {selectedBrandRow && (
-          <CompetitorBrandPanel key={selectedBrandRow.linkId} brand={selectedBrandRow} clientId={selectedBrandId} productId={selectedProductId || null}
-            onClose={() => selectBrand(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} onOpenAd={setOpenAdId} />
-        )}
-
-        {(swipe || (hasBrands && !noAdsOnPage)) && (
-          <section className="csp-is-ads">
-            <div ref={toolbarRef} className={`csp-toolbar csp-is-toolbar ${toolbarWrapped ? "is-end-wrapped" : ""}`}>
-              {swipe && uploadButton}
-              {selectedBrandRow && (
-                <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-flame ${allTimeOn ? "is-active is-on" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
-                  title={allTimeOn && !allTime?.loading ? "Clear this and go back to the brand's current ads" : allTimeHint}>
-                  {allTime?.loading ? <Loader2 className="animate-spin" /> : <Flame fill={allTimeOn ? "currentColor" : "none"} />}<span>All-time top ads</span>
-                  {allTimeOn && !allTime?.loading && <X className="csp-is-toggle__clear" aria-hidden="true" />}
-                </button>
-              )}
-              {!swipe && (
-                <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-star ${starredOnly && !allTimeOn ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
-                  disabled={allTimeOn} title="Show only the ads in your swipe file">
-                  <Star fill={starredOnly && !allTimeOn ? "currentColor" : "none"} /><span>Starred</span>
-                </button>
-              )}
-              {sortSelect}
-              {dropdowns}
-              <div className="csp-is-toolbar__end">
-                {swipe && (
-                  <button type="button" className={`csp-btn is-quiet ${showModels ? "is-on" : ""}`} aria-expanded={showModels} onClick={() => setShowModels((v) => !v)}
-                    title="Models for the next uploaded reference">
-                    <SlidersHorizontal />Models
-                  </button>
-                )}
-                <SignalInfo />
-              </div>
-            </div>
-
-            {swipe && showModels && (
-              <div className="csp-card csp-models">
-                <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next uploaded reference" disabled={busy} />
-              </div>
-            )}
-
-            {!allTimeOn && <FilterChips chips={filterChips} onClear={clearFilters} />}
-
-            <div className="csp-is-summary">
-              <span>{summaryLine}</span>
-            </div>
-
-            {gridLoading ? <PaperGridSkeleton count={allTimeOn ? 8 : 12} /> : nothingToShow ? emptyGridState : (
-              <>
-                <AdMasonry>{cards}</AdMasonry>
-                {!allTimeOn && ads.nextOffset != null && (
-                  <div className="csp-is-more">
-                    <button type="button" className="csp-btn is-outline" disabled={adsLoading} onClick={() => loadAds(ads.nextOffset)}>{moreLabel}</button>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-        )}
-
-        {noBrandsState}
-        {popups}
-      </div>
-    );
-  }
-
-  if (!brandsLoaded) {
-    return (
-      <div className="cs-comp" aria-busy="true">
-        {headerAction}
-        <ErrorBanner message={err} />
-        <section className="cs-comp-tracked">
-          <header className="cs-comp-tracked__head"><h2>Tracked brands</h2></header>
-          <div className="cs-comp-brands" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="cs-comp-skel is-brand" />)}</div>
-        </section>
-        <section className="cs-intel-panel cs-comp-flat">
-          <div className="cs-comp">
-            <div className="cs-comp-skel is-line" style={{ maxWidth: 620 }} aria-hidden="true" />
-            <GridSkeleton count={8} />
-          </div>
-        </section>
-      </div>
-    );
-  }
-
   return (
-    <div className="cs-comp">
+    <div className="csp-is">
       {headerAction}
       <input ref={fileRef} type="file" accept="image/*,video/*" onChange={onPick} className="hidden" />
       <ErrorBanner message={err} />
@@ -549,51 +433,58 @@ export default function InspirationView({ ctx }) {
           onClose={() => selectBrand(null)} onFindAnother={() => openAdd(selectedBrandRow.name)} onOpenAd={setOpenAdId} />
       )}
 
-      {swipe && <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next uploaded reference" disabled={busy} />}
-
       {(swipe || (hasBrands && !noAdsOnPage)) && (
-        <section className="cs-intel-panel cs-comp-flat">
-          <div className="cs-comp">
-            <div className="cs-comp-toolbar">
-              {swipe && uploadButton}
-              {selectedBrandRow && (
-                <button type="button" className={`cs-comp-filter ${allTimeOn ? "is-active is-on" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
-                  title={allTimeOn && !allTime?.loading ? "Clear this and go back to the brand's current ads" : allTimeHint}>
-                  <span aria-hidden="true">🔥</span>{allTime?.loading ? "Loading…" : "All-time top ads"}
-                  {allTimeOn && !allTime?.loading && <X className="h-3.5 w-3.5" aria-hidden="true" />}
-                </button>
-              )}
-              {!swipe && (
-                <button type="button" className={`cs-comp-filter ${starredOnly && !allTimeOn ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
-                  disabled={allTimeOn} title="Show only the ads in your swipe file">
-                  <Star className="h-3.5 w-3.5" fill={starredOnly && !allTimeOn ? "currentColor" : "none"} />Starred
-                </button>
-              )}
-              {sortSelect}
-              {dropdowns}
-              <div className="cs-comp-toolbar__end flex items-center gap-1.5">
-                <SignalInfo />
-              </div>
-            </div>
-
-            <div className="cs-comp-summary">
-              <span>{summaryLine}</span>
-              {!allTimeOn && activeFilterCount > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}
-            </div>
-
-            {gridLoading ? <GridSkeleton count={allTimeOn ? 8 : 12} /> : nothingToShow ? emptyGridState : (
-              <>
-                <div className="cs-comp-grid">{cards}</div>
-                {!allTimeOn && ads.nextOffset != null && (
-                  <div className="cs-comp-more">
-                    <button type="button" className="cs-weekly-static-button" disabled={adsLoading} onClick={() => loadAds(ads.nextOffset)}>
-                      {moreLabel}
-                    </button>
-                  </div>
-                )}
-              </>
+        <section className="csp-is-ads">
+          <div ref={toolbarRef} className={`csp-toolbar csp-is-toolbar ${toolbarWrapped ? "is-end-wrapped" : ""}`}>
+            {swipe && uploadButton}
+            {selectedBrandRow && (
+              <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-flame ${allTimeOn ? "is-active is-on" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
+                title={allTimeOn && !allTime?.loading ? "Clear this and go back to the brand's current ads" : allTimeHint}>
+                {allTime?.loading ? <Loader2 className="animate-spin" /> : <Flame fill={allTimeOn ? "currentColor" : "none"} />}<span>All-time top ads</span>
+                {allTimeOn && !allTime?.loading && <X className="csp-is-toggle__clear" aria-hidden="true" />}
+              </button>
             )}
+            {!swipe && (
+              <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-star ${starredOnly && !allTimeOn ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
+                disabled={allTimeOn} title="Show only the ads in your swipe file">
+                <Star fill={starredOnly && !allTimeOn ? "currentColor" : "none"} /><span>Starred</span>
+              </button>
+            )}
+            {sortSelect}
+            {dropdowns}
+            <div className="csp-is-toolbar__end">
+              {swipe && (
+                <button type="button" className={`csp-btn is-quiet ${showModels ? "is-on" : ""}`} aria-expanded={showModels} onClick={() => setShowModels((v) => !v)}
+                  title="Models for the next uploaded reference">
+                  <SlidersHorizontal />Models
+                </button>
+              )}
+              <SignalInfo />
+            </div>
           </div>
+
+          {swipe && showModels && (
+            <div className="csp-card csp-models">
+              <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next uploaded reference" disabled={busy} />
+            </div>
+          )}
+
+          {!allTimeOn && <FilterChips chips={filterChips} onClear={clearFilters} />}
+
+          <div className="csp-is-summary">
+            <span>{summaryLine}</span>
+          </div>
+
+          {gridLoading ? <PaperGridSkeleton count={allTimeOn ? 8 : 12} /> : nothingToShow ? emptyGridState : (
+            <>
+              <AdMasonry>{cards}</AdMasonry>
+              {!allTimeOn && ads.nextOffset != null && (
+                <div className="csp-is-more">
+                  <button type="button" className="csp-btn is-outline" disabled={adsLoading} onClick={() => loadAds(ads.nextOffset)}>{moreLabel}</button>
+                </div>
+              )}
+            </>
+          )}
         </section>
       )}
 
@@ -606,7 +497,6 @@ export default function InspirationView({ ctx }) {
 /** An ad you uploaded yourself, in the swipe file. Details open in place once it is analyzed. */
 function UploadedReferenceCard({ item: it }) {
   const [open, setOpen] = useState(false);
-  const paper = usePaperLook();
   const details = (
     <>
       <Row k="Format" v={it.formatDescription} />
@@ -618,49 +508,24 @@ function UploadedReferenceCard({ item: it }) {
       {it.transcript && <p className="line-clamp-4 whitespace-pre-wrap">{plainTranscript(it.transcript)}</p>}
     </>
   );
-  if (paper) {
-    return (
-      <div className="csp-is-card">
-        <span className="csp-is-card__media">
-          {it.imageUrl ? <img src={it.imageUrl} alt={it.fileName} loading="lazy" /> : it.fileType === "video" ? "Video (not stored)" : "No preview"}
-        </span>
-        <div className="csp-is-card__body">
-          <span className="csp-tagrow">
-            <span className="csp-tag is-accent">Uploaded</span>
-            <span className={`csp-tag ${it.fileType === "video" ? "is-video" : "is-static"}`}>{it.fileType === "video" ? "Video" : "Image"}</span>
-            {it.analysisStatus !== "analyzed" && <span className={`csp-tag ${it.analysisStatus === "failed" ? "is-hot" : "is-warn"}`}>{it.analysisStatus === "failed" ? "Analysis failed" : "Analyzing"}</span>}
-            {it.conceptClassification && <span className="csp-tag">{it.conceptClassification}</span>}
-          </span>
-          {it.primaryAngle && <span className="csp-is-card__hook">{it.primaryAngle}</span>}
-          <span className="csp-is-card__source" title={it.fileName}>{it.fileName}</span>
-          {it.analysisStatus === "analyzed" && (
-            <button type="button" className="csp-is-card__link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "Details"}</button>
-          )}
-          {open && <div className="csp-is-card__details">{details}</div>}
-        </div>
-      </div>
-    );
-  }
   return (
-    <div className="cs-comp-card">
-      <span className="cs-comp-card__media">
+    <div className="csp-is-card">
+      <span className="csp-is-card__media">
         {it.imageUrl ? <img src={it.imageUrl} alt={it.fileName} loading="lazy" /> : it.fileType === "video" ? "Video (not stored)" : "No preview"}
       </span>
-      <div className="cs-comp-card__body">
-        <span className="cs-comp-card__tags">
-          <span className="cs-comp-tag">Uploaded</span>
-          <span className="cs-comp-tag">{it.fileType === "video" ? "Video" : "Image"}</span>
-          {it.analysisStatus !== "analyzed" && <span className={`cs-comp-tag ${it.analysisStatus === "failed" ? "is-bad" : "is-warn"}`}>{it.analysisStatus === "failed" ? "Analysis failed" : "Analyzing"}</span>}
-          {it.conceptClassification && <span className="cs-comp-tag">{it.conceptClassification}</span>}
+      <div className="csp-is-card__body">
+        <span className="csp-tagrow">
+          <span className="csp-tag is-accent">Uploaded</span>
+          <span className={`csp-tag ${it.fileType === "video" ? "is-video" : "is-static"}`}>{it.fileType === "video" ? "Video" : "Image"}</span>
+          {it.analysisStatus !== "analyzed" && <span className={`csp-tag ${it.analysisStatus === "failed" ? "is-hot" : "is-warn"}`}>{it.analysisStatus === "failed" ? "Analysis failed" : "Analyzing"}</span>}
+          {it.conceptClassification && <span className="csp-tag">{it.conceptClassification}</span>}
         </span>
-        <span className="cs-comp-card__source" title={it.fileName}>{it.fileName}</span>
-        {it.primaryAngle && <span className="cs-comp-card__hook">{it.primaryAngle}</span>}
+        {it.primaryAngle && <span className="csp-is-card__hook">{it.primaryAngle}</span>}
+        <span className="csp-is-card__source" title={it.fileName}>{it.fileName}</span>
         {it.analysisStatus === "analyzed" && (
-          <button type="button" className="cs-comp-card__link" onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "Details"}</button>
+          <button type="button" className="csp-is-card__link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "Details"}</button>
         )}
-        {open && (
-          <div className="cs-comp-card__details">{details}</div>
-        )}
+        {open && <div className="csp-is-card__details">{details}</div>}
       </div>
     </div>
   );

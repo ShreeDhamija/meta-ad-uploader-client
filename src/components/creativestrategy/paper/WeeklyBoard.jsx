@@ -1,6 +1,5 @@
-// Weekly Strategy in the "paper" look. Same state and actions as the classic
-// board (WeeklyView owns them and passes `board`); only the layout differs:
-// a summary strip for the week, one row of tabs and dropdowns, then every
+// The Weekly Ideas board. WeeklyView owns the state and actions and passes
+// them as `board`; this draws them: a summary strip for the week, one row of tabs and dropdowns, then every
 // concept as its own card, shown in full, in a two-column masonry grid.
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
@@ -99,9 +98,7 @@ export default function WeeklyBoard({ board }) {
   const sizingNote = run?.summary?.sizing?.reason;
   // What the newest week's concepts hold (for the product picked, when one is).
   const digest = weekDigest(latestWeekIdeas || []);
-  // The concept(s) the strategist would ship first, in its own words (runs from before this was kept have none).
-  const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
-  // Why the week's concepts lean the way they do: one sentence from the account's last-14-days read.
+  // Why the week's concepts lean the way they do: a few sentences from the account's last-14-days read (in Idea Overview).
   const why = whyTheseAdsOf(run);
   const runProblem = runProblemText(run);
   const shownSizingNote = sizingNote && !CURRENCY_NOTE.test(sizingNote) ? sizingNote : "";
@@ -148,6 +145,7 @@ export default function WeeklyBoard({ board }) {
                     briefing={board.briefing}
                     generatingStatics={board.generatingStatics}
                     leaving={Boolean(board.leaving?.has(idea.id))}
+                    focused={board.focusedId === idea.id}
                     approve={board.approve}
                     updateStatus={board.updateStatus}
                     makeBrief={board.makeBrief}
@@ -217,10 +215,9 @@ export default function WeeklyBoard({ board }) {
               </div>
               {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
               {shownSizingNote && <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>}
-              {why && <p className="csp-week__why" title={`From how the account did over the last ${why.days} days. The full read is in Idea Overview.`}><strong>Why these ads:</strong> {why.brief}</p>}
             </div>
             {/* What this week's concepts hold, counted from the concepts themselves: opens on hover (or a click). */}
-            {(digest?.rows.length > 0 || firstToShip.length > 0 || why?.paragraphs.length > 0) && (
+            {(digest?.rows.length > 0 || why) && (
               <Popover open={breakdownOpen} onOpenChange={setBreakdownOpen}>
                 <PopoverTrigger asChild>
                   <button type="button" className="csp-btn is-quiet csp-wk-breakdown" onMouseEnter={() => hoverBreakdown(true)} onMouseLeave={() => hoverBreakdown(false)}>
@@ -231,27 +228,21 @@ export default function WeeklyBoard({ board }) {
                   onOpenAutoFocus={(e) => e.preventDefault()} onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
                   <ScrollArea className="csp-wk-all__scroll">
                     <div className="csp-wk-all__body">
-                      {why?.paragraphs.length > 0 && (
-                        <div className="csp-wk-all__group">
+                      {why && (
+                        <div className="csp-wk-all__group is-why" title={`From how the account did over the last ${why.days} days`}>
                           <p className="csp-wk-all__title">Why these ads</p>
-                          {why.paragraphs.map((paragraph) => <p key={paragraph} className="csp-wk-all__bet">{paragraph}</p>)}
+                          {why.summary.map((line) => <p key={line.text} className="csp-wk-all__bet">{line.label && <strong>{line.label}: </strong>}{line.text}</p>)}
                         </div>
                       )}
                       {digest?.rows.map((row) => (
                         <div key={row.key} className={`csp-wk-all__group is-${row.key}`}>
                           <p className="csp-wk-all__title">{row.label}</p>
                           <ul>
-                            {/* A count only where more than one concept shares the value. */}
-                            {row.values.map((value) => <li key={value.label}><span>{value.label}</span>{value.count > 1 && <i title={`In ${value.count} concepts`}>×{value.count}</i>}</li>)}
+                            {/* A count only where more than one concept shares the value, right after the name. */}
+                            {row.values.map((value) => <li key={value.label}><span>{value.label}{value.count > 1 && <i title={`In ${value.count} concepts`}>×{value.count}</i>}</span></li>)}
                           </ul>
                         </div>
                       ))}
-                      {firstToShip.length > 0 && (
-                        <div className="csp-wk-all__group">
-                          <p className="csp-wk-all__title">Start with</p>
-                          {firstToShip.map((bet) => <p key={bet} className="csp-wk-all__bet">{bet}</p>)}
-                        </div>
-                      )}
                     </div>
                   </ScrollArea>
                 </PopoverContent>
@@ -376,13 +367,11 @@ export default function WeeklyBoard({ board }) {
 function ReviewGuide() {
   return (
     <PaperGuide label="How reviewing concepts works" title="How reviewing works" className="csp-wk-pick">
-      <p>Before each Monday run, the strategist reads every concept from the last 4 weeks and what you did with it.</p>
       <dl>
-        <div><dt><Star className="cs-guide-star" aria-hidden="true" />Star</dt><dd>Approves it: marks it as going into production, so it won't be suggested again. Click the filled star to take it back.</dd></div>
+        <div><dt><Star className="cs-guide-star" aria-hidden="true" />Star</dt><dd>Approves it: marks it as going into production, so it won&apos;t be suggested again. Starring doesn&apos;t ask for more concepts like it; it only stops repeats. Click the filled star to take it back.</dd></div>
         <div><dt><XCircleSolid className="cs-guide-cross" aria-hidden="true" />Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
         <div><dt>Leave it</dt><dd>It stays in To review. After 4 weeks it moves to Archived on its own, which the strategist reads as passed on, not rejected.</dd></div>
       </dl>
-      <p className="csp-guide__foot">Starring doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a dismissed or archived concept back in To review.</p>
 
       <p className="csp-guide__section">Concepts built on your ads</p>
       <p>Each of these starts from one of your ads that is already running, and names it.</p>
@@ -391,7 +380,13 @@ function ReviewGuide() {
         <div><dt>Format flip</dt><dd>Remakes a winning ad in another format with the same angle and audience: a video becomes a static, or a static becomes a video.</dd></div>
         <div><dt>Big swing</dt><dd>Rewrites most of a winning ad that has stopped improving, keeping only the one thing that made it work, such as its story arc or hook shape. Riskier, with more upside.</dd></div>
       </dl>
-      <p className="csp-guide__foot">Inspired and net-new concepts sit under Fresh concepts to test: they have no ad of yours behind them.</p>
+
+      <p className="csp-guide__section">Fresh concepts to test</p>
+      <p>These have no ad of yours behind them, so they are less certain and have more upside.</p>
+      <dl>
+        <div><dt>Inspired</dt><dd>Borrows something that works elsewhere, such as a competitor&apos;s ad, a saved reference or a format your ads haven&apos;t used, and remakes it for your product.</dd></div>
+        <div><dt>Net-new</dt><dd>A new idea built from your research and the gaps in your ads: a persona, angle or awareness stage you haven&apos;t tested yet.</dd></div>
+      </dl>
     </PaperGuide>
   );
 }

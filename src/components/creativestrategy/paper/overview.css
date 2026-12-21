@@ -32,24 +32,6 @@
 }
 
 /* Pickers size to their text instead of filling the row. */
-.creative-strategy button.csp-select.csp-ov-select {
-  width: auto;
-  min-width: 220px;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.csp-ov-notes {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 8px;
-  padding: 24px 28px;
-  animation: csp-reveal 180ms var(--csp-ease);
-}
-
-.csp-ov-notes .csp-muted {
-  max-width: 88ch;
-}
 
 .csp-ov-spin {
   width: 16px;
@@ -381,39 +363,6 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
   line-height: 25px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-}
-
-.csp-ov-potential {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
-}
-
-.csp-ov-persona {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 24px;
-}
-
-.csp-ov-persona h3 {
-  color: var(--csp-ink);
-  font-family: var(--csp-font-head);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 22px;
-  letter-spacing: -0.015em;
-}
-
-.csp-ov-persona p {
-  color: var(--csp-body);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.csp-ov-persona .csp-btn {
-  margin-top: 8px;
 }
 
 /* ── 4. Cell panel ────────────────────────────────────────────────────────── */
@@ -1319,18 +1268,6 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 }
 
 /* The line's key: a short stroke instead of a square. */
-.csp-ov-trend__linekey {
-  margin-left: 6px;
-  color: var(--csp-accent-ink) !important;
-  font-weight: 500;
-}
-
-.csp-ov-trend__linekey i {
-  width: 18px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--csp-accent);
-}
 
 .csp-ov-trend__plot .recharts-surface {
   cursor: pointer;
@@ -2152,4 +2089,47 @@ html body #root .creative-strategy button.csp-ov-cell.is-selected {
 
 .csp-ov-cellpop__more {
   justify-self: start;
+}
+
+/* An ad's spend, conversions and KPI: semi-bold, so the figures stand out from the opener above them. */
+.csp-ov-ad .csp-factline {
+  color: var(--csp-ink-70, var(--csp-ink-60));
+  font-weight: 600;
+}
+
+/* The pinned first column sits above everything that scrolls under it, the dashed
+   "not used yet" line included, and its backing also covers the rows' padding and
+   the space between rows, so that line never shows through between two personas. */
+.csp-ov-pin {
+  z-index: 3;
+}
+
+.csp-ov-pin::before {
+  position: absolute;
+  z-index: -1;
+  top: -11px;
+  right: 0;
+  bottom: -10px;
+  left: 0;
+  background: var(--csp-surface);
+  content: "";
+  pointer-events: none;
+}
+
+/* The backing lies over the hairline between rows, so it draws that line itself. */
+.csp-ov-row + .csp-ov-row .csp-ov-pin::before {
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-ov-row.is-head .csp-ov-pin::before {
+  top: 0;
+  bottom: -12px;
+}
+
+.csp-ov-row:last-child .csp-ov-pin::before {
+  bottom: 0;
+}
+
+.csp-ov-split {
+  z-index: 0;
 }

@@ -73,7 +73,7 @@ AdMediaProvider.propTypes = { productId: PropTypes.string, children: PropTypes.n
  * The URL to show for an ad's thumbnail. `src` is null while an expired URL
  * is being refreshed, or when nothing loads; show a placeholder then.
  */
-export function useAdThumb(ad, src = ad?.imageUrl || ad?.thumbnailUrl || null) {
+export function useAdThumb(ad, src = ad?.imageUrl || ad?.thumbnailUrl || null, fetchMissing = false) {
   const ctx = useContext(AdMediaContext);
   const adId = ad?.adId;
   const canRefresh = Boolean(ctx?.productId && adId);
@@ -84,7 +84,9 @@ export function useAdThumb(ad, src = ad?.imageUrl || ad?.thumbnailUrl || null) {
   const [brokenSrc, setBrokenSrc] = useState(null);
   const request = ctx?.request;
 
-  useEffect(() => { if (expired) request(adId); }, [expired, request, adId]);
+  // `fetchMissing`: an ad with no stored URL at all is asked for too (batch variants nobody analyzed).
+  const missing = fetchMissing && canRefresh && !refreshed && !src;
+  useEffect(() => { if (expired || missing) request(adId); }, [expired, missing, request, adId]);
 
   const onError = useCallback(() => {
     setBrokenSrc(current);
@@ -96,12 +98,12 @@ export function useAdThumb(ad, src = ad?.imageUrl || ad?.thumbnailUrl || null) {
 }
 
 /** <img> for an ad thumbnail that refreshes itself from Meta; `fallback` when there is nothing to show. */
-export function AdThumbImg({ ad, src, fallback = null, ...imgProps }) {
-  const thumb = useAdThumb(ad, src ?? (ad?.imageUrl || ad?.thumbnailUrl || null));
+export function AdThumbImg({ ad, src, fallback = null, fetchMissing = false, ...imgProps }) {
+  const thumb = useAdThumb(ad, src ?? (ad?.imageUrl || ad?.thumbnailUrl || null), fetchMissing);
   if (!thumb.src) return fallback;
   return <img alt="" {...imgProps} src={thumb.src} onError={thumb.onError} />;
 }
-AdThumbImg.propTypes = { ad: PropTypes.object, src: PropTypes.string, fallback: PropTypes.node };
+AdThumbImg.propTypes = { ad: PropTypes.object, src: PropTypes.string, fallback: PropTypes.node, fetchMissing: PropTypes.bool };
 
 /**
  * Drawer media: the poster, plus a play button for video ads that loads the

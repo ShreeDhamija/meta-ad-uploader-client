@@ -16,8 +16,7 @@
 }
 
 /* Row titles and card titles take the heading face; the pill beside a title keeps the body face. */
-.csp-insights .csp-item__name,
-.csp-insights .csp-section .cs-intel-angle-group__header h3 {
+.csp-insights .csp-item__name {
   font-family: var(--csp-font-head);
 }
 

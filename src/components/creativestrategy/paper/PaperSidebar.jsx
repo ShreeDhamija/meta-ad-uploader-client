@@ -3,11 +3,10 @@
 // and a soft highlight glides to whichever one the pointer is over.
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { ArrowLeft, LogOut, PanelLeftClose, PanelLeftOpen, Sparkles } from "../icons";
+import { ArrowLeft, LogOut, PanelLeftClose, PanelLeftOpen } from "../icons";
 import rocket from "@/assets/rocket2.webp";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ThemeSwitch, otherTheme, themeLabel } from "../theme";
 
 /** Tooltip to the right of an icon-only control; the plain control otherwise. */
 function Tip({ label, show, children }) {
@@ -34,7 +33,7 @@ function groupNav(nav) {
 
 export default function PaperSidebar({
   nav, activeTab, onSelect, staleTabs = {}, compact = false, canCollapse = true, collapsed = false, onToggleCollapsed,
-  onLauncher, userName, profilePicUrl, onLogout, theme, onThemeChange,
+  onLauncher, userName, profilePicUrl, onLogout,
 }) {
   // The hover highlight: one element that moves to the hovered tab. `jump`
   // places it without sliding the first time the pointer enters the list.
@@ -109,11 +108,6 @@ export default function PaperSidebar({
         <div className="csp-nav__footer">
           {compact ? (
             <>
-              <Tip label={`Switch to ${themeLabel(otherTheme(theme)).toLowerCase()}`} show>
-                <button type="button" className="csp-nav__square" onClick={() => onThemeChange(otherTheme(theme))} aria-label={`Switch to ${themeLabel(otherTheme(theme)).toLowerCase()}`}>
-                  <Sparkles />
-                </button>
-              </Tip>
               {canCollapse && collapsed && (
                 <Tip label="Expand sidebar" show>
                   <button type="button" className="csp-nav__square" onClick={onToggleCollapsed} aria-label="Expand sidebar">
@@ -129,7 +123,6 @@ export default function PaperSidebar({
             </>
           ) : (
             <>
-              <ThemeSwitch theme={theme} onChange={onThemeChange} />
               <div className="csp-nav__user">
                 <img src={profilePicUrl || "/placeholder.svg"} alt="" />
                 <span title={userName}>{userName}</span>
@@ -158,6 +151,4 @@ PaperSidebar.propTypes = {
   userName: PropTypes.string,
   profilePicUrl: PropTypes.string,
   onLogout: PropTypes.func.isRequired,
-  theme: PropTypes.string.isRequired,
-  onThemeChange: PropTypes.func.isRequired,
 };

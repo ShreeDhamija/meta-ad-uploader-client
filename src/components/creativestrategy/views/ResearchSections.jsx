@@ -14,7 +14,6 @@ import {
   Users, UserX, Video, Wrench, Zap,
 } from "../icons";
 import { humanize } from "../JsonView";
-import { usePaperLook } from "../theme";
 import { formatMoney, useCurrency } from "../currency";
 import { matchTopAds, useCompetitorAds } from "./competitor-top-ads";
 import "../paper/competitor-card.css";
@@ -439,29 +438,15 @@ function RedditTheme({ item, index }) {
 }
 RedditTheme.propTypes = { item: PropTypes.object.isRequired, index: PropTypes.number.isRequired };
 
-function redditBlocks(data, { paper } = {}) {
+function redditBlocks(data) {
   const sources = list(data.sources);
   const communities = new Set(sources.map((source) => source.subreddit).filter(Boolean));
-  const themeCards = (items) => list(items).map((item, index) => (paper ? <RedditTheme key={item.id || index} item={item} index={index} /> : (
-    <ItemCard
-      key={item.id || index}
-      title={words(item.theme || item.name || item.question || item.request || `Finding ${index + 1}`)}
-      tags={<>
-        {item.sentiment && <Tag tone={toneFor(item.sentiment)}>{words(item.sentiment)}</Tag>}
-        {item.evidence_scope && <Tag title="What the evidence is about">{words(item.evidence_scope)}</Tag>}
-        {item.supporting_threads != null && <Tag>{plural(item.supporting_threads, "thread")}</Tag>}
-      </>}
-    >
-      {evidenceQuotes(item)}
-    </ItemCard>
-  )));
+  const themeCards = (items) => list(items).map((item, index) => (<RedditTheme key={item.id || index} item={item} index={index} />));
   // Paper: the numbered boxes of Ad comments, still in two columns (a wide block lays its boxes out in two).
   const themeBlock = (id, label, icon, tone, items, options = {}) => (list(items).length > 0
     ? block(id, (
       <Block icon={icon} label={label} tone={tone}>
-        {paper
-          ? <div className={`cs-adc-themes is-inline ${options.wide ? "is-two" : ""}`}>{themeCards(items)}</div>
-          : <Items columns={options.wide ? undefined : 1}>{themeCards(items)}</Items>}
+        <div className={`cs-adc-themes is-inline ${options.wide ? "is-two" : ""}`}>{themeCards(items)}</div>
       </Block>
     ), options) : null);
   const findings = ["positive", "negative", "alternatives_mentioned", "questions", "feature_requests"]
@@ -550,30 +535,12 @@ function CommentTheme({ item, index }) {
 CommentTheme.propTypes = { item: PropTypes.object.isRequired, index: PropTypes.number.isRequired };
 
 /** Themes from the comments under the brand's own ads. Research only: no prompt reads this. */
-function adCommentBlocks(data, { paper } = {}) {
-  const themeCards = (items) => list(items).map((item, index) => (paper ? <CommentTheme key={item.id || index} item={item} index={index} /> : (
-    <ItemCard
-      key={item.id || index}
-      title={text(item.theme) || `Theme ${index + 1}`}
-      tags={<>
-        {item.supporting_comments != null && <Tag>{plural(item.supporting_comments, "comment")}</Tag>}
-        {item.supporting_ads != null && <Tag>{plural(item.supporting_ads, "ad")}</Tag>}
-        {list(item.platforms).map((platform) => <Tag key={platform}>{COMMENT_PLATFORM[platform] || words(platform)}</Tag>)}
-        {item.supporting_comments === 1 && <Tag tone="warn" title="Only one comment supports this">Seen once</Tag>}
-        {item.supporting_comments > 1 && item.supporting_ads === 1 && <Tag tone="warn" title="Every supporting comment is under the same ad">Single ad</Tag>}
-      </>}
-    >
-      {list(item.evidence).map((entry, quoteIndex) => (
-        <QuoteCard key={quoteIndex} quote={entry.quote} href={entry.url || undefined}
-          source={`${COMMENT_PLATFORM[entry.platform] || "Ad"} comment`} />
-      ))}
-      {text(item.marketing_angle) && <Callout label="Possible answer (a hypothesis)">{text(item.marketing_angle)}</Callout>}
-    </ItemCard>
-  )));
+function adCommentBlocks(data) {
+  const themeCards = (items) => list(items).map((item, index) => (<CommentTheme key={item.id || index} item={item} index={index} />));
 
   // One column of cards, closed until opened. The counts sit above them (AdCommentsSection).
   // Paper: rows of one white card (csp-rs-folds), like the expandable rows on Insights.
-  const fold = (id, label, Icon, tone, count, children, hint) => block(id, paper ? (
+  const fold = (id, label, Icon, tone, count, children, hint) => block(id, (
     <details className={`cs-adc-fold csp-rs-fold ${tone ? `is-${tone}` : ""}`}>
       <summary>
         <span className="csp-rs-fold__main">
@@ -588,19 +555,9 @@ function adCommentBlocks(data, { paper } = {}) {
       </summary>
       <div className="cs-adc-fold__body">{children}</div>
     </details>
-  ) : (
-    <details className={`cs-adc-fold ${tone ? `is-${tone}` : ""}`}>
-      <summary>
-        <Icon className="h-4 w-4" aria-hidden="true" />
-        <span>{label}</span>
-        {count != null && <small>{count}</small>}
-        <ChevronDown className="cs-adc-fold__chevron h-4 w-4" aria-hidden="true" />
-      </summary>
-      <div className="cs-adc-fold__body">{children}</div>
-    </details>
   ), { key: true, wide: true, fold: true });
   const themeBlock = (id, label, icon, tone, items, hint) => (list(items).length > 0
-    ? fold(id, label, icon, tone, list(items).length, paper ? <div className="cs-adc-themes">{themeCards(items)}</div> : <Items columns={1}>{themeCards(items)}</Items>, hint) : null);
+    ? fold(id, label, icon, tone, list(items).length, <div className="cs-adc-themes">{themeCards(items)}</div>, hint) : null);
 
   return [
     themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections, "Reasons people give for not buying, or for doubting the claims."),
@@ -749,7 +706,7 @@ function painCards(items) {
   ) : <ItemCard key={index} title={String(item)} />));
 }
 
-function languageEntryBlocks(entries, idPrefix = "language", paper = false) {
+function languageEntryBlocks(entries, idPrefix = "language", grouped = false) {
   const values = list(entries);
   const groups = new Map();
   values.forEach((entry) => {
@@ -758,7 +715,7 @@ function languageEntryBlocks(entries, idPrefix = "language", paper = false) {
     groups.get(category).push(entry);
   });
   // Paper: one numbered box per kind of language, two to a row, each phrase a ruled line.
-  if (paper && groups.size > 0) {
+  if (grouped && groups.size > 0) {
     return [block(`${idPrefix}-groups`, (
       <Block icon={Quote} label="Phrases by type">
         <div className="cs-adc-themes is-inline is-two">
@@ -833,14 +790,14 @@ function reviewMiningBlocks(data) {
   ];
 }
 
-function languageBankBlocks(data, { paper } = {}) {
+function languageBankBlocks(data) {
   const entries = list(data.entries);
   if (entries.length === 0) {
     return [block("empty", <Note>No verbatim customer language was captured in this run. Review mining found too few on-topic customer quotes.</Note>, { key: true, wide: true })];
   }
   return [
     statsBlock([{ label: "Phrases", value: entries.length }]),
-    ...languageEntryBlocks(entries, "language", paper),
+    ...languageEntryBlocks(entries, "language", true),
     ...genericBlocks(data, ["entries"]),
   ];
 }
@@ -1105,7 +1062,7 @@ export function CompetitorCard({ competitor, index, expandable = false, bare = f
 }
 
 // Nothing here hides behind "View full details": each competitor has its own "Show more".
-function competitorScanBlocks(data, { paper }) {
+function competitorScanBlocks(data) {
   const competitors = list(data.competitors);
   // The market as a whole: tiles two across, like a competitor's messaging and creative.
   const market = [
@@ -1116,7 +1073,7 @@ function competitorScanBlocks(data, { paper }) {
   ].filter(Boolean);
   return [
     // Paper leaves the long summary out: the competitors below carry it.
-    paper ? null : leadBlock(data.summary),
+    null,
     // The counts sit in the section's heading (researchSectionMeta), not in scorecards here.
     competitors.length > 0 ? block("competitors", (
       <div className="cs-research-competitors">
@@ -1165,19 +1122,11 @@ function sentimentAlignmentBlocks(data) {
   ];
 }
 
-function evidenceCards(items, titleKey) {
-  return list(items).map((item, index) => (
-    <ItemCard key={index} title={text(item[titleKey]) || String(item)}>
-      {text(item.supporting_evidence) && <Field label="Evidence"><Para value={item.supporting_evidence} /></Field>}
-    </ItemCard>
-  ));
-}
-
-function consumerReportBlocks(data, { paper } = {}) {
+function consumerReportBlocks(data) {
   const languageSummary = data.language_bank_summary && typeof data.language_bank_summary === "object" ? data.language_bank_summary : {};
   const languageGroups = Object.entries(languageSummary).filter(([, values]) => strings(values).length > 0);
   // Paper: the numbered boxes of Ad comments; the evidence is the box's paragraph.
-  const evidenceList = (items, titleKey) => (paper ? (
+  const evidenceList = (items, titleKey) => ((
     <div className="cs-adc-themes is-inline">
       {list(items).map((item, index) => (
         <ThemeBox key={index} index={index} title={text(item[titleKey]) || String(item)}>
@@ -1185,7 +1134,7 @@ function consumerReportBlocks(data, { paper } = {}) {
         </ThemeBox>
       ))}
     </div>
-  ) : <Items columns={1}>{evidenceCards(items, titleKey)}</Items>);
+  ));
   return [
     leadBlock(data.summary),
     list(data.purchase_drivers).length > 0 ? block("drivers", (
@@ -1202,37 +1151,20 @@ function consumerReportBlocks(data, { paper } = {}) {
     textBlock("landscape", "Competitive landscape", Swords, data.competitive_landscape, { wide: true }),
     languageGroups.length > 0 ? block("language", (
       <Block icon={Quote} label="Customer language">
-        {paper ? (
-          <div className="cs-adc-themes is-inline is-two">
-            {languageGroups.map(([group, values], index) => (
-              <ThemeBox key={group} index={index} title={words(group)} tags={<Tag>{plural(strings(values).length, "phrase")}</Tag>}
-                quotes={strings(values).map((value) => ({ body: value }))} />
-            ))}
-          </div>
-        ) : (
-        <div className="cs-research-lanes">
-          {languageGroups.map(([group, values]) => (
-            <div key={group} className={`cs-research-lane is-${toneFor(group === "desire" || group === "transformation" ? "positive" : group === "pain" ? "negative" : "mixed")}`}>
-              <h5>{words(group)}</h5>
-              <div className="cs-research-quotes">{strings(values).map((value, index) => <QuoteCard key={index} quote={value} />)}</div>
-            </div>
+        <div className="cs-adc-themes is-inline is-two">
+          {languageGroups.map(([group, values], index) => (
+            <ThemeBox key={group} index={index} title={words(group)} tags={<Tag>{plural(strings(values).length, "phrase")}</Tag>}
+              quotes={strings(values).map((value) => ({ body: value }))} />
           ))}
         </div>
-        )}
       </Block>
     ), { wide: true }) : null,
     list(data.review_highlights).length > 0 ? block("highlights", (
       <Block icon={Star} label="Review highlights">
-        {paper ? (
-          <div className="cs-adc-themes is-inline">
-            <ThemeBox title="Quoted from reviews" tags={<Tag>{plural(list(data.review_highlights).length, "review")}</Tag>}
-              quotes={list(data.review_highlights).map((review) => ({ body: review.text || review, url: review.source_url }))} />
-          </div>
-        ) : (
-        <div className="cs-research-quotes">
-          {list(data.review_highlights).map((review, index) => <QuoteCard key={index} quote={review.text || review} href={review.source_url} />)}
+        <div className="cs-adc-themes is-inline">
+          <ThemeBox title="Quoted from reviews" tags={<Tag>{plural(list(data.review_highlights).length, "review")}</Tag>}
+            quotes={list(data.review_highlights).map((review) => ({ body: review.text || review, url: review.source_url }))} />
         </div>
-        )}
       </Block>
     )) : null,
     list(data.data_completeness).length > 0 ? block("completeness", (
@@ -1568,10 +1500,9 @@ export function researchSectionMeta(type, data) {
  * "View Full Details" is clicked.
  */
 export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
-  const paper = usePaperLook();
   const [full, setFull] = useState(false);
   const toggleRef = useRef(null);
-  const blocks = sectionBlocks(type, data, { full, renderPersona, guidelines, paper });
+  const blocks = sectionBlocks(type, data, { full, renderPersona, guidelines });
   const hasMore = full || blocks.some((entry) => !entry.key);
   const visible = (full ? blocks : blocks.filter((entry) => entry.key)).filter((entry) => !entry.placeholder);
 
@@ -1580,7 +1511,7 @@ export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
       // Collapsing a long section would leave the reader far below it.
       // In paper the section card sits under the sticky jump row.
       const article = toggleRef.current?.closest(".cs-research-intel, .csp-rs-row");
-      if (article && article.getBoundingClientRect().top < (paper ? 150 : 0)) article.scrollIntoView({ block: "start" });
+      if (article && article.getBoundingClientRect().top < (150)) article.scrollIntoView({ block: "start" });
     }
     setFull((current) => !current);
   };
@@ -1595,29 +1526,16 @@ export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
 
   // Paper: the same blocks, restyled by the csp-rs-prose wrapper (paper/research.css).
   // Folds stack as hairline rows of one card instead of sitting on the grid.
-  if (paper) {
-    const folds = visible.length > 0 && visible.every((entry) => entry.fold);
-    return (
-      <div className="csp-rs-prose">
-        {folds ? <div className="csp-rs-folds">{visible.map((entry) => <div key={entry.id}>{entry.node}</div>)}</div> : layout}
-        {hasMore && (
-          <button ref={toggleRef} type="button" onClick={toggle} className="csp-btn is-raised csp-rs-btn csp-rs-more" aria-expanded={full}>
-            {full ? <>Hide details <ChevronUp aria-hidden="true" /></> : <>View full details <ChevronDown aria-hidden="true" /></>}
-          </button>
-        )}
-      </div>
-    );
-  }
-
+  const folds = visible.length > 0 && visible.every((entry) => entry.fold);
   return (
-    <>
-      {layout}
+    <div className="csp-rs-prose">
+      {folds ? <div className="csp-rs-folds">{visible.map((entry) => <div key={entry.id}>{entry.node}</div>)}</div> : layout}
       {hasMore && (
-        <button ref={toggleRef} type="button" onClick={toggle} className="cs-research-details-button" aria-expanded={full}>
-          {full ? <>Hide Details <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /></> : <>View Full Details <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></>}
+        <button ref={toggleRef} type="button" onClick={toggle} className="csp-btn is-raised csp-rs-btn csp-rs-more" aria-expanded={full}>
+          {full ? <>Hide details <ChevronUp aria-hidden="true" /></> : <>View full details <ChevronDown aria-hidden="true" /></>}
         </button>
       )}
-    </>
+    </div>
   );
 }
 

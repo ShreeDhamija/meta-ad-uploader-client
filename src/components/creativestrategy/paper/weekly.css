@@ -25,25 +25,6 @@
   margin-top: 7px;
 }
 
-.csp-weekly .csp-week__facts {
-  gap: 24px;
-}
-
-.csp-weekly .csp-week__facts dt {
-  font-size: 11px;
-  line-height: 15px;
-}
-
-.csp-weekly .csp-week__facts dd {
-  margin-top: 1px;
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.csp-weekly .csp-week__facts dd small {
-  font-size: 11px;
-}
-
 .csp-weekly .csp-week > .csp-btn {
   height: 30px;
   padding: 0 11px;
@@ -68,23 +49,7 @@
   margin-top: 6px;
 }
 
-.csp-weekly .csp-wk-bar .csp-wtabs__list {
-  min-width: 0;
-  flex: 1 1 auto;
-  gap: 22px;
-  border-bottom: 0;
-}
-
-.csp-weekly .csp-wk-bar .csp-wtabs__tab {
-  padding: 4px 0 8px;
-  font-size: 17px;
-  line-height: 24px;
-}
-
 /* The list scrolls sideways, so the underline sits inside the tab. */
-.csp-weekly .csp-wk-bar .csp-wtabs__tab::after {
-  bottom: 0;
-}
 
 .csp-wk-bar__end {
   display: flex;
@@ -251,103 +216,6 @@
 }
 
 /* ── What this week holds: a few lines inside the week strip ───────────────── */
-/* Inside the week strip, across its full width, under a hairline. */
-.csp-weekly .csp-wk-digest {
-  display: grid;
-  grid-column: 1 / -1;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--csp-line);
-}
-
-.csp-wk-digest h3 {
-  margin: 0;
-  color: var(--csp-ink);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
-}
-
-.csp-wk-digest__lead {
-  margin: 0;
-  color: var(--csp-ink);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-/* One line per tag: its name, then the values with how many concepts use each. */
-.csp-wk-digest__rows {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.csp-wk-digest__rows > div {
-  display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
-  gap: 12px;
-}
-
-.csp-wk-digest__rows dt {
-  color: var(--csp-ink-60);
-}
-
-.csp-wk-digest__rows dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  color: var(--csp-ink);
-}
-
-.csp-wk-digest__rows dd i {
-  color: var(--csp-ink-60);
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-
-.csp-wk-digest__rows dd .is-more {
-  color: var(--csp-ink-60);
-}
-
-.csp-wk-digest__bet {
-  display: grid;
-  gap: 2px;
-  margin-top: 2px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  color: var(--csp-ink-70);
-  background: var(--csp-wash);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.csp-wk-digest__bet strong {
-  color: var(--csp-ink);
-  font-weight: 600;
-}
-
-.csp-wk-digest__bet p {
-  margin: 0;
-}
-
-@media (max-width: 640px) {
-  .csp-wk-digest__rows > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-}
-
-/* The week's card: "Show more" opens the full summary. */
-.csp-weekly .csp-week > .csp-week__toggle svg {
-  transition: transform 150ms ease;
-}
-
-.csp-weekly .csp-week > .csp-week__toggle.is-open svg {
-  transform: rotate(180deg);
-}
 
 /* Filters popup: the fields scroll past 300px, the heading and the count stay put. */
 /* The box is drawn 4px outside the fields (10px on the scrollbar side) so their rings
@@ -388,54 +256,7 @@
   margin-top: 8px;
 }
 
-/* Beside the progress, not under it: the counts on the left, where to start on the right. */
-.csp-weekly .csp-week.is-compact .csp-wk-digest {
-  display: flex;
-  min-width: 0;
-  grid-column: auto;
-  align-items: stretch;
-  gap: 20px;
-  padding: 0 0 0 28px;
-  border-top: 0;
-  border-left: 1px solid var(--csp-line);
-}
-
-.csp-wk-digest__main {
-  display: grid;
-  min-width: 0;
-  flex: 1;
-  align-content: center;
-  gap: 4px;
-}
-
-.csp-week.is-compact .csp-wk-digest__lead {
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
 /* Two tags a line, each kept to one line (its full list is in the tooltip). */
-.csp-week.is-compact .csp-wk-digest__rows {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px 24px;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.csp-week.is-compact .csp-wk-digest__rows > div {
-  grid-template-columns: 100px minmax(0, 1fr);
-  gap: 8px;
-}
-
-.csp-week.is-compact .csp-wk-digest__rows dd {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.csp-week.is-compact .csp-wk-digest__rows dd > span + span {
-  margin-left: 12px;
-}
 
 .csp-week.is-compact .csp-week__note {
   margin: 0;
@@ -447,81 +268,18 @@
 }
 
 /* "Why these ads": one sentence under the week's progress; wraps instead of cutting off. */
-.csp-week.is-compact .csp-week__why {
-  margin: 8px 0 0;
-  max-width: 78ch;
-  color: var(--csp-ink-60);
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: normal;
-}
-
-.csp-week.is-compact .csp-week__why strong {
-  color: var(--csp-ink);
-  font-weight: 600;
-}
 
 .csp-week.is-compact .csp-week__note.is-problem {
   grid-column: 1 / -1;
   white-space: normal;
 }
 
-.csp-week.is-compact .csp-wk-digest__bet {
-  width: 300px;
-  flex: 0 0 300px;
-  align-content: center;
-  margin: 0;
-  padding: 8px 12px;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
 /* Up to four lines in all; the rest is in the tooltip. */
-.csp-week.is-compact .csp-wk-digest__bet p {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.csp-week.is-compact .csp-wk-digest__bet p:nth-of-type(n + 3) {
-  display: none;
-}
-
-@media (max-width: 1180px) {
-  .csp-week.is-compact .csp-wk-digest__bet {
-    width: 220px;
-    flex-basis: 220px;
-  }
-
-  .csp-week.is-compact .csp-wk-digest__rows {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 @media (max-width: 860px) {
   .csp-weekly .csp-week.is-compact {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .csp-weekly .csp-week.is-compact .csp-wk-digest {
-    flex-direction: column;
-    padding: 12px 0 0;
-    border-top: 1px solid var(--csp-line);
-    border-left: 0;
-  }
-
-  .csp-week.is-compact .csp-wk-digest__bet {
-    width: auto;
-    flex-basis: auto;
-  }
-}
-
-/* Inside the compact strip the sizing note is one more line of the summary, not a ruled-off footer. */
-.csp-week.is-compact .csp-wk-digest .csp-week__note {
-  padding-top: 0;
-  border-top: 0;
-  color: var(--csp-ink-60);
 }
 
 /* ── The week strip, v3: the week in words on the left, a colour-coded tag grid on the right ── */
@@ -529,13 +287,6 @@
   grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
   align-items: start;
   gap: 12px 28px;
-}
-
-.csp-week.is-compact .csp-week__progress .csp-wk-digest__lead {
-  margin: 12px 0 0;
-  color: var(--csp-ink-70);
-  font-size: 12.5px;
-  line-height: 1.5;
 }
 
 .csp-week.is-compact .csp-week__progress .csp-week__note {
@@ -551,114 +302,13 @@
   white-space: normal;
 }
 
-.csp-weekly .csp-week.is-compact .csp-wk-digest {
-  flex-direction: column;
-  align-self: stretch;
-  gap: 10px;
-}
-
 /* One cell per tag: its name in its colour, then its values straight after it. */
-.csp-wk-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
-  margin: 0;
-}
 
-.csp-wk-grid__cell {
-  --csp-read: 104, 77, 149;
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(var(--csp-read), 0.06);
-  box-shadow: inset 0 0 0 1px rgba(var(--csp-read), 0.14);
-}
-
-.csp-wk-grid__cell.is-angle, .csp-wk-all.is-angle { --csp-read: 104, 77, 149; }
-.csp-wk-grid__cell.is-persona, .csp-wk-all.is-persona { --csp-read: 22, 128, 70; }
-.csp-wk-grid__cell.is-awareness, .csp-wk-all.is-awareness { --csp-read: 37, 99, 205; }
-.csp-wk-grid__cell.is-creativeFormat, .csp-wk-all.is-creativeFormat { --csp-read: 138, 98, 18; }
-.csp-wk-grid__cell.is-hook, .csp-wk-all.is-hook { --csp-read: 201, 94, 12; }
-
-.csp-wk-grid__cell dt {
-  flex-shrink: 0;
-  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 20px;
-}
-
-.csp-wk-grid__cell dd {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin: 0;
-}
-
-/* Values wrap onto more lines in full: nothing is cut short. */
-.csp-wk-grid__value {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  color: var(--csp-ink);
-  background: var(--csp-surface);
-  box-shadow: inset 0 0 0 1px rgba(var(--csp-read), 0.2);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.csp-wk-grid__value i {
-  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
-  font-size: 11px;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.csp-wk-grid__all {
-  padding: 1px 4px;
-  border: 0;
-  border-radius: 6px;
-  color: color-mix(in srgb, rgb(var(--csp-read)) 85%, #000);
-  background: transparent;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 18px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.csp-wk-grid__all:hover {
-  background: rgba(var(--csp-read), 0.12);
-}
-
-[data-cs-dark="true"] .csp-wk-grid__cell dt,
-[data-cs-dark="true"] .csp-wk-grid__value i,
-[data-cs-dark="true"] .csp-wk-grid__all {
-  color: color-mix(in srgb, rgb(var(--csp-read)) 45%, #fff);
-}
-
-/* "Start with": in full, under the grid. */
-.csp-week.is-compact .csp-wk-digest__bet {
-  width: auto;
-  flex: 0 0 auto;
-  padding: 8px 12px;
-}
-
-.csp-week.is-compact .csp-wk-digest__bet p,
-.csp-week.is-compact .csp-wk-digest__bet p:nth-of-type(n + 3) {
-  display: block;
-  overflow: visible;
-  -webkit-line-clamp: unset;
-}
+.csp-wk-all.is-angle { --csp-read: 104, 77, 149; }
+.csp-wk-all.is-persona { --csp-read: 22, 128, 70; }
+.csp-wk-all.is-awareness { --csp-read: 37, 99, 205; }
+.csp-wk-all.is-creativeFormat { --csp-read: 138, 98, 18; }
+.csp-wk-all.is-hook { --csp-read: 201, 94, 12; }
 
 /* "View all": every value of one tag, with its count. */
 .csp-wk-all {
@@ -714,65 +364,9 @@
   font-weight: 700;
 }
 
-@media (max-width: 1180px) {
-  .csp-wk-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* ── The week's tag grid, plain: a coloured name, then its values as text. No boxes or pills. ── */
 .csp-weekly .csp-week.is-compact {
   padding: 14px 20px;
-}
-
-.csp-weekly .csp-week.is-compact .csp-wk-digest {
-  gap: 6px;
-}
-
-.csp-wk-grid {
-  gap: 2px 24px;
-}
-
-.csp-wk-grid__cell {
-  gap: 6px;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.csp-wk-grid__cell dt {
-  line-height: 18px;
-}
-
-.csp-wk-grid__cell dd {
-  gap: 0 10px;
-}
-
-.csp-wk-grid__value {
-  gap: 4px;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.csp-wk-grid__value i {
-  color: var(--csp-ink-60);
-  font-weight: 500;
-}
-
-.csp-wk-grid__all {
-  padding: 0;
-  font-size: 11px;
-}
-
-.csp-wk-grid__all:hover {
-  background: transparent;
-}
-
-[data-cs-dark="true"] .csp-wk-grid__value i {
-  color: var(--csp-ink-60);
 }
 
 /* "View all": a plain list. */
@@ -820,10 +414,6 @@
   font-weight: 600;
   line-height: 20px;
   letter-spacing: -0.01em;
-}
-
-.csp-week.is-compact .csp-week__progress .csp-wk-digest__lead {
-  margin-top: 10px;
 }
 
 .csp-wk-breakdown {
@@ -924,4 +514,60 @@ body[data-cs-dark="true"] .csp-wk-all li i {
 
 [data-cs-dark="true"] .csp-week.is-compact .csp-week__mix {
   color: var(--csp-ink-60, rgba(244, 236, 230, 0.6));
+}
+
+/* ── Idea Overview, v3: a hairline between sections, each title in a tinted pill, counts right after the name ── */
+.csp-wk-all__body {
+  gap: 0;
+}
+
+.csp-wk-all__group {
+  padding: 10px 0;
+}
+
+.csp-wk-all__group:first-child {
+  padding-top: 2px;
+}
+
+.csp-wk-all__group:last-child {
+  padding-bottom: 2px;
+}
+
+.csp-wk-all__group + .csp-wk-all__group {
+  border-top: 1px solid rgba(var(--csp-ink-rgb), 0.1);
+}
+
+.csp-wk-all__group.is-why { --csp-read: 108, 52, 3; }
+
+.csp-wk-all__group .csp-wk-all__title {
+  width: fit-content;
+  margin: 0 0 6px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: rgba(var(--csp-read), 0.12);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.csp-wk-all__group li {
+  justify-content: flex-start;
+}
+
+.csp-wk-all__group li i {
+  margin-left: 6px;
+}
+
+.csp-wk-all__bet strong {
+  font-weight: 600;
+}
+
+.csp-wk-all__bet:last-child {
+  margin-bottom: 0;
+}
+
+/* The concept another tab sent the board to (Strategy map → View full details). */
+.csp-concept.is-focused,
+.csp-concept.is-focused:hover {
+  box-shadow: inset 0 0 0 2px rgb(var(--csp-accent-rgb)), 0 10px 28px rgba(var(--csp-shadow-rgb), 0.12);
 }

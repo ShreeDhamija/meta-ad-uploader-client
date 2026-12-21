@@ -202,7 +202,6 @@
   transition: opacity 200ms ease;
 }
 
-
 .csp-lb-col.is-dimmed {
   opacity: 0.45;
 }
@@ -432,11 +431,6 @@
 }
 
 /* Approve: a solid green circle with the check cut out of it. */
-.csp-lb-card__actions .csp-btn .csp-lb-approve-icon {
-  width: 17px;
-  height: 17px;
-  color: var(--csp-good);
-}
 
 .csp-lb-card__actions .csp-lb-card__copybtn {
   width: 30px;
@@ -448,10 +442,6 @@
 .csp-lb-card__actions .csp-lb-card__copybtn svg {
   width: 16px;
   height: 16px;
-}
-
-.csp-lb-card__actions .csp-lb-card__reset {
-  margin-left: auto;
 }
 
 /* The shared fact-check note, softened to sit inside a paper card. */

@@ -12,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CsScrollArea } from "../ui";
 import { AdThumbImg } from "../meta-media";
 import PromoPill from "../PromoPill";
-import { usePaperLook } from "../theme";
 import { formatMoney, minInCurrency, useCurrency } from "../currency";
 import { PaperSection } from "../paper/parts";
 
@@ -66,18 +65,11 @@ const KPIS = {
 };
 const kpiFor = (kpi) => KPIS[kpi] || KPIS.cpa;
 
-export function Section({ id, title, actions, children, noDivider = false, card = false }) {
+export function Section({ id, title, actions, children, card = false }) {
   // In a tab laid out for the paper look the heading sits on the canvas; `card` puts the content in a white card.
-  const paper = usePaperLook();
-  if (paper) return <PaperSection id={id} title={title} actions={actions} card={card}>{children}</PaperSection>;
-  return (
-    <section id={id} className={`cs-intel-insight ${noDivider ? "is-no-divider" : ""}`}>
-      <header><h2>{title}</h2>{actions}</header>
-      <div className="cs-intel-insight__body">{children}</div>
-    </section>
-  );
+  return <PaperSection id={id} title={title} actions={actions} card={card}>{children}</PaperSection>;
 }
-Section.propTypes = { id: PropTypes.string, card: PropTypes.bool, title: PropTypes.string.isRequired, actions: PropTypes.node, children: PropTypes.node, noDivider: PropTypes.bool };
+Section.propTypes = { id: PropTypes.string, card: PropTypes.bool, title: PropTypes.string.isRequired, actions: PropTypes.node, children: PropTypes.node };
 
 // ── Spend vs CPA ─────────────────────────────────────────────────────────────
 
@@ -499,7 +491,6 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
 PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.object, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node, fields: PropTypes.instanceOf(Set), highlight: PropTypes.bool };
 
 export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd, kpi = "cpa", fatigue = null, fatigueAvailable = true }) {
-  const paper = usePaperLook();
   const metric = kpiFor(kpi);
   const currency = useCurrency();
   const minSortSpend = minInCurrency(MIN_SORT_SPEND, currency);
@@ -643,14 +634,13 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
     <Section
       id="cs-in-top"
       title={recentOnly ? `Top performers · recent launches (last ${RECENT_DAYS} days)` : trendingOnly ? "Top performers · trending" : "Top performers"}
-      noDivider
       actions={(
         <div className="flex items-center gap-2">
           <span className="cs-top-summary" title={floorNote ? `Ads under ${floorNote} are listed last for this sort` : undefined}>
             {summary}{floorNote ? ` (${floorNote})` : ""}{avgCpa ? ` · avg ${metric.label} ${metric.format(avgCpa, currency)}` : ""}
           </span>
-          <button type="button" onClick={() => scroll("left")} disabled={!canScrollLeft} aria-label="Scroll left" className={paper ? "cs-top-arrow csp-in-arrow" : "cs-top-arrow"}><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" onClick={() => scroll("right")} disabled={!canScrollRight} aria-label="Scroll right" className={paper ? "cs-top-arrow csp-in-arrow" : "cs-top-arrow"}><ChevronRight className="h-4 w-4" /></button>
+          <button type="button" onClick={() => scroll("left")} disabled={!canScrollLeft} aria-label="Scroll left" className="cs-top-arrow csp-in-arrow"><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" onClick={() => scroll("right")} disabled={!canScrollRight} aria-label="Scroll right" className="cs-top-arrow csp-in-arrow"><ChevronRight className="h-4 w-4" /></button>
         </div>
       )}
     >
@@ -686,14 +676,12 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
           </button>
         </div>
         <Select value={sortKey} onValueChange={setSortKey}>
-          {paper
-            ? <SelectTrigger className="csp-pick" aria-label="Sort ads"><span><span className="csp-pick__prefix">Sort</span><SelectValue /></span></SelectTrigger>
-            : <SelectTrigger className="cs-weekly-filter-select cs-top-sort px-3"><SelectValue /></SelectTrigger>}
+          <SelectTrigger className="csp-pick" aria-label="Sort ads"><span><span className="csp-pick__prefix">Sort</span><SelectValue /></span></SelectTrigger>
           <SelectContent className="cs-select-content bg-white">
-            {Object.keys(sorts).filter((key) => !sorts[key].trendingOnly || trendingOnly).map((key) => <SelectItem key={key} value={key}>{paper ? sorts[key].label : `Sort: ${sorts[key].label}`}</SelectItem>)}
+            {Object.keys(sorts).filter((key) => !sorts[key].trendingOnly || trendingOnly).map((key) => <SelectItem key={key} value={key}>{sorts[key].label}</SelectItem>)}
           </SelectContent>
         </Select>
-        {paper && <CardFieldsMenu fields={cardFields} onChange={setCardFields} />}
+        <CardFieldsMenu fields={cardFields} onChange={setCardFields} />
         {filtersActive && <button type="button" onClick={() => { setQuery(""); setFormat("all"); setFatiguedOnly(false); setTrendingOnly(false); setRecentOnly(false); if (sortKey === "growth" || sortKey === "newest") setSortKey("spend"); }} className="cs-weekly-clear">Clear filters</button>}
       </div>
 
@@ -719,7 +707,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
         <div className="cs-top-strip">
           {displayAds.map((ad, idx) => (
             <PerformerCard key={ad.adId || idx} ad={ad} rank={idx + 1} avgCpa={avgCpa} kpi={kpi} fatigue={fatigueOf(ad)} root={scrollRoot} onOpen={onOpenAd || setExpanded} openDetails={Boolean(onOpenAd)}
-              fields={paper ? cardFields : null} highlight={paper && Boolean(ad.trend) && !trendingOnly} />
+              fields={cardFields} highlight={Boolean(ad.trend) && !trendingOnly} />
           ))}
         </div>
       </CsScrollArea>

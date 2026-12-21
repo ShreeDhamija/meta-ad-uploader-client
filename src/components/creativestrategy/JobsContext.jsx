@@ -360,7 +360,7 @@ const KIND_LABEL = {
   generate_ad: "Static ad generation", edit_ad: "Static ad edit", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
   ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", competitor_research: "Competitor research", trending_creative: "Trending creatives", ad_comments: "Ad comments",
   monthly_review: "Monthly Review refresh", cross_account_knowledge: "Cross-account learnings",
-  generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Concept brief",
+  generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Brief",
 };
 
 /** Plain-English name of a job kind, e.g. "Ad analysis". */

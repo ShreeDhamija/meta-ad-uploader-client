@@ -18,14 +18,12 @@ import { KpiContext, useKpi } from "../kpi";
 import AdCommentsSection from "./AdCommentsSection";
 import AdDetailDrawer, { computeAccountAverages } from "./AdDetailDrawer";
 import { PersonaCard, PersonaDialog, ResearchIntelRow } from "./ResearchView";
-import { ConceptCard } from "./WeeklyView";
 import PaperConceptCard from "../paper/ConceptCard";
 import { LibraryCard } from "./LibraryView";
 import { GenerationGrid, TextResultsGrid, toTextEntries, useGenerationHistory, versionsOf } from "./GenerateView";
 import { Section, TopPerformers } from "./InsightsPerformance";
 import { StrategicPatterns, TopHooksSection, deriveHooksFromAds } from "./IntelligenceView";
 import { CompetitorAdCard, CompetitorAdDrawer } from "./CompetitorAds";
-import { usePaperLook } from "../theme";
 import { WinningOverview } from "./CreativeMetricCharts";
 import "../paper/overview.css";
 import { PaperSection, SectionNav, StatTiles } from "../paper/parts";
@@ -94,7 +92,6 @@ function useSection(load, deps) {
 
 export default function SummaryView({ ctx }) {
   const { brands, brandsLoading, selectedProductId, goTo, renderHeaderActions } = ctx;
-  const paper = usePaperLook();
   const [linkAccountsOpen, setLinkAccountsOpen] = useState(false);
   const linkAccountsButton = (
     <button type="button" onClick={() => setLinkAccountsOpen(true)} className="cs-primary-button cs-link-accounts-button">
@@ -113,11 +110,10 @@ export default function SummaryView({ ctx }) {
           icon={Layers}
           title="No accounts with products yet"
           hint="Link a Meta ad account, then add a product to it in Products."
-          action={<div className="flex flex-wrap justify-center gap-3">{linkAccountsButton}<button type="button" className={paper ? "csp-btn is-outline" : "cs-research-add-button"} onClick={() => goTo("products")}>Go to Products</button></div>}
-          className="min-h-[360px] rounded-[28px]"
+          action={<div className="flex flex-wrap justify-center gap-3">{linkAccountsButton}<button type="button" className="csp-btn is-outline" onClick={() => goTo("products")}>Go to Products</button></div>}
         />
       ) : !selectedProductId ? (
-        <EmptyState icon={Box} title="No product selected" hint="Select an account and product above to see its overview." className="min-h-[360px]" />
+        <EmptyState icon={Box} title="No product selected" hint="Select an account and product above to see its overview." />
       ) : (
         <SummaryBody key={selectedProductId} ctx={ctx} />
       )}
@@ -129,7 +125,6 @@ SummaryView.propTypes = { ctx: PropTypes.object.isRequired };
 function SummaryBody({ ctx }) {
   const { userId, selectedBrandId, selectedBrand, selectedProductId: productId, goTo } = ctx;
   const adAccountId = selectedBrand?.metaAdAccountId || null;
-  const paper = usePaperLook();
   const models = useRunModels(productId);
   const { jobs: allJobs, track } = useJobs();
 
@@ -353,7 +348,7 @@ function SummaryBody({ ctx }) {
   const untestedRows = untested ? [["Hook styles", untested.hooks], ["Formats", untested.formats]].filter(([, values]) => values.length) : [];
   const untestedEmpty = !untested || (!untested.hooks.length && !untested.formats.length);
   const untestedNote = untested ? "Every hook style and format on the list has been tried." : "Run Insights to see which hook styles and formats this product hasn't tried.";
-  const ConceptCardForLook = paper ? PaperConceptCard : ConceptCard;
+  const ConceptCardForLook = PaperConceptCard;
   // Two columns, filled left to right.
   const conceptColumns = [concepts.filter((_, i) => i % 2 === 0), concepts.filter((_, i) => i % 2 === 1)].map((column) => column.map((idea) => (
     <ConceptCardForLook
@@ -417,221 +412,137 @@ function SummaryBody({ ctx }) {
   );
 
   // Paper: a few headline numbers, a jump row, then one section per tab on the canvas.
-  if (paper) {
-    const open = (label, onOpen) => (
-      <button type="button" onClick={onOpen} className="csp-btn is-quiet is-small">{label} <ArrowRight aria-hidden="true" /></button>
-    );
-    const figure = (loading, value) => (loading && !value ? <span className="csp-skel csp-sm-figure" aria-label="Loading" /> : value);
-    return (
-      <AdMediaProvider productId={productId}>
-      <KpiContext.Provider value={kpi}>
-      <div className="csp-sm">
-        {/* What the ads say is working, with the ads themselves beside it. */}
-        {map.data?.map && (
-          <WinningOverview
-            map={map.data.map} media={map.data.media || {}}
-            onOpenAd={(adId) => openAnchor(adId, adId)} openingAd={openingAnchor}
-            actions={open("Open Insights", () => goTo("intelligence"))}
-          />
-        )}
-        <StatTiles items={[
-          ["Validated personas", figure(research.loading, validated.length)],
-          ["Concepts to review", figure(weekly.loading, pendingCount)],
-          ["Untested hooks and formats", figure(map.loading, untested ? untested.hooks.length + untested.formats.length : 0)],
-          ["Copy suggestions", figure(library.loading, copyCount)],
-          ["Ads analyzed", figure(insights.loading, ads.length)],
-        ]} />
-
-        <div className="csp-toolbar">
-          <SectionNav items={PAPER_SECTIONS} label="Summary sections" />
-        </div>
-
-        <div className="csp-sections">
-          <PaperSection
-            id="csp-sm-personas"
-            title="Personas validated by ads"
-            description="Research personas your live ads already speak to."
-            actions={<>
-              {validated.length > 0 && <span className="csp-muted">{validated.length} persona{validated.length === 1 ? "" : "s"}</span>}
-              {open("Open Research", () => goTo("research"))}
-            </>}
-          >
-            <SectionState loading={research.loading} empty={!validated.length} note="No persona is validated by ads yet. Run Insights, then Research: personas whose ads are live get this tag.">
-              <div className="csp-sm-personas">{personaCards}</div>
-            </SectionState>
-          </PaperSection>
-
-          <PaperSection
-            id="csp-sm-voice"
-            title="What customers say"
-            description="Reddit sentiment and the comments under your own ads. Open a row to read it."
-            actions={open("Open Research", () => goTo("research"))}
-          >
-            <div className="csp-sm-rows">
-              {redditRow}
-              <AdCommentsSection productId={productId} />
-            </div>
-          </PaperSection>
-
-          <PaperSection
-            id="csp-sm-untested"
-            title="Untested hooks and formats"
-            description="Preset hook styles and formats this product has never run."
-            actions={open("Open Monthly Review", () => goTo("monthly"))}
-          >
-            <SectionState loading={map.loading} empty={untestedEmpty} note={untestedNote}>
-              <div className="csp-card csp-sm-untested">
-                {untestedRows.map(([label, values]) => (
-                  <div key={label}>
-                    <h3 className="csp-subhead">{label} <span>{values.length}</span></h3>
-                    <div className="csp-tagrow">{values.map((value) => <span key={value} className="csp-tag">{capitalize(value)}</span>)}</div>
-                  </div>
-                ))}
-              </div>
-            </SectionState>
-          </PaperSection>
-
-          <PaperSection
-            id="csp-sm-concepts"
-            title="Weekly ideas"
-            description="Waiting for your review. Approve or dismiss a concept, or turn it into a brief."
-            actions={<>
-              {concepts.length > 0 && <span className="csp-muted">{concepts.length} of {Math.max(pendingCount, concepts.length)} to review</span>}
-              {open("Open Weekly Ideas", () => goTo("weekly"))}
-            </>}
-          >
-            <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Ideas.">
-              <div className="csp-masonry csp-sm-concepts">
-                {conceptColumns.map((column, columnIndex) => <div key={columnIndex} className="csp-masonry__col">{column}</div>)}
-              </div>
-            </SectionState>
-          </PaperSection>
-
-          <PaperSection
-            id="csp-sm-copy"
-            title="Suggested headlines and primary text"
-            description="Approved copy first, then the newest. Use the arrows to flip through."
-            actions={open("Open Library", () => goTo("library"))}
-          >
-            <SectionState loading={library.loading} empty={!copy.headline.length && !copy.primary_text.length} note="No headlines or primary text yet. Generate them in the Library.">
-              <div className="csp-sm-copy">{copyColumns}</div>
-            </SectionState>
-          </PaperSection>
-
-          <PaperSection
-            id="csp-sm-statics"
-            title="Generated statics"
-            description="The latest statics for this product. Open one to see it full size, rate it or ask for an edit."
-            actions={open("Open Generate", () => openGenerate("statics"))}
-          >
-            <SectionState loading={statics.loading} empty={!staticItems.length} note="No statics generated for this product yet.">
-              {staticsGrid}
-            </SectionState>
-          </PaperSection>
-
-          <PaperSection
-            id="csp-sm-briefs"
-            title="Briefs and scripts"
-            description="The latest briefs and scripts. Open one to read it in full."
-            actions={open("Open Generate", () => openGenerate("briefs"))}
-          >
-            <SectionState loading={briefs.loading && !briefs.batches.length} empty={!briefEntries.length} note="No briefs or scripts for this product yet.">
-              {briefsGrid}
-            </SectionState>
-          </PaperSection>
-
-          <PaperSection
-            id="csp-sm-insights"
-            title="From your ads and competitors"
-            description="Your top ads, the strongest competitor ads, the hooks behind your spend and the patterns you use most."
-            actions={open("Open Insights", () => goTo("intelligence"))}
-          >
-            <div className="csp-sm-sub">{insightsParts}</div>
-          </PaperSection>
-        </div>
-
-        {overlays}
-      </div>
-      </KpiContext.Provider>
-      </AdMediaProvider>
-    );
-  }
-
+  const open = (label, onOpen) => (
+    <button type="button" onClick={onOpen} className="csp-btn is-quiet is-small">{label} <ArrowRight aria-hidden="true" /></button>
+  );
+  const figure = (loading, value) => (loading && !value ? <span className="csp-skel csp-sm-figure" aria-label="Loading" /> : value);
   return (
     <AdMediaProvider productId={productId}>
     <KpiContext.Provider value={kpi}>
-    <div className="cs-summary space-y-9">
-      <section>
-        <SummaryHeading title="Personas validated by ads" count={validated.length || null} openLabel="Open Research" onOpen={() => goTo("research")} />
-        <SectionState loading={research.loading} empty={!validated.length} note="No persona is validated by ads yet. Run Insights, then Research: personas whose ads are live get this tag.">
-          <div className="cs-persona-grid is-three">
-            {personaCards}
+    <div className="csp-sm">
+      {/* What the ads say is working, with the ads themselves beside it. */}
+      {map.data?.map && (
+        <WinningOverview
+          map={map.data.map} media={map.data.media || {}}
+          onOpenAd={(adId) => openAnchor(adId, adId)} openingAd={openingAnchor}
+          actions={open("Open Insights", () => goTo("intelligence"))}
+        />
+      )}
+      <StatTiles items={[
+        ["Validated personas", figure(research.loading, validated.length)],
+        ["Concepts to review", figure(weekly.loading, pendingCount)],
+        ["Untested hooks and formats", figure(map.loading, untested ? untested.hooks.length + untested.formats.length : 0)],
+        ["Copy suggestions", figure(library.loading, copyCount)],
+        ["Ads analyzed", figure(insights.loading, ads.length)],
+      ]} />
+
+      <div className="csp-toolbar">
+        <SectionNav items={PAPER_SECTIONS} label="Summary sections" />
+      </div>
+
+      <div className="csp-sections">
+        <PaperSection
+          id="csp-sm-personas"
+          title="Personas validated by ads"
+          description="Research personas your live ads already speak to."
+          actions={<>
+            {validated.length > 0 && <span className="csp-muted">{validated.length} persona{validated.length === 1 ? "" : "s"}</span>}
+            {open("Open Research", () => goTo("research"))}
+          </>}
+        >
+          <SectionState loading={research.loading} empty={!validated.length} note="No persona is validated by ads yet. Run Insights, then Research: personas whose ads are live get this tag.">
+            <div className="csp-sm-personas">{personaCards}</div>
+          </SectionState>
+        </PaperSection>
+
+        <PaperSection
+          id="csp-sm-voice"
+          title="What customers say"
+          description="Reddit sentiment and the comments under your own ads. Open a row to read it."
+          actions={open("Open Research", () => goTo("research"))}
+        >
+          <div className="csp-sm-rows">
+            {redditRow}
+            <AdCommentsSection productId={productId} />
           </div>
-        </SectionState>
-      </section>
+        </PaperSection>
 
-      <section>
-        <SummaryHeading title="What customers say" openLabel="Open Research" onOpen={() => goTo("research")} />
-        <div className="cs-research-intel-list">
-          {redditRow}
-          <AdCommentsSection productId={productId} />
-        </div>
-      </section>
+        <PaperSection
+          id="csp-sm-untested"
+          title="Untested hooks and formats"
+          description="Preset hook styles and formats this product has never run."
+          actions={open("Open Monthly Review", () => goTo("monthly"))}
+        >
+          <SectionState loading={map.loading} empty={untestedEmpty} note={untestedNote}>
+            <div className="csp-card csp-sm-untested">
+              {untestedRows.map(([label, values]) => (
+                <div key={label}>
+                  <h3 className="csp-subhead">{label} <span>{values.length}</span></h3>
+                  <div className="csp-tagrow">{values.map((value) => <span key={value} className="csp-tag">{capitalize(value)}</span>)}</div>
+                </div>
+              ))}
+            </div>
+          </SectionState>
+        </PaperSection>
 
-      <section>
-        <SummaryHeading title="Untested hooks and formats" openLabel="Open Monthly Review" onOpen={() => goTo("monthly")} />
-        <SectionState loading={map.loading} empty={untestedEmpty} note={untestedNote}>
-          <div className="cs-ov-untested">
-            {untestedRows.map(([label, values]) => (
-              <div key={label} className="cs-ov-untested__row">
-                <h3>{label} <span>{values.length}</span></h3>
-                <div className="flex flex-wrap gap-2">{values.map((value) => <span key={value} className="cs-weekly-pill">{capitalize(value)}</span>)}</div>
-              </div>
-            ))}
-          </div>
-        </SectionState>
-      </section>
+        <PaperSection
+          id="csp-sm-concepts"
+          title="Weekly ideas"
+          description="Waiting for your review. Approve or dismiss a concept, or turn it into a brief."
+          actions={<>
+            {concepts.length > 0 && <span className="csp-muted">{concepts.length} of {Math.max(pendingCount, concepts.length)} to review</span>}
+            {open("Open Weekly Ideas", () => goTo("weekly"))}
+          </>}
+        >
+          <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Ideas.">
+            <div className="csp-masonry csp-sm-concepts">
+              {conceptColumns.map((column, columnIndex) => <div key={columnIndex} className="csp-masonry__col">{column}</div>)}
+            </div>
+          </SectionState>
+        </PaperSection>
 
-      <section>
-        <SummaryHeading title="Weekly ideas" count={concepts.length || null} openLabel="Open Weekly Ideas" onOpen={() => goTo("weekly")} />
-        <SectionState loading={weekly.loading} empty={!concepts.length} note="No concepts waiting for review. A fresh set lands every Monday, or run it from Weekly Ideas.">
-          <div className="cs-weekly-grid">
-            {conceptColumns.map((column, columnIndex) => (
-              <div key={columnIndex} className="cs-weekly-grid__column">
-                {column}
-              </div>
-            ))}
-          </div>
-        </SectionState>
-      </section>
+        <PaperSection
+          id="csp-sm-copy"
+          title="Suggested headlines and primary text"
+          description="Approved copy first, then the newest. Use the arrows to flip through."
+          actions={open("Open Library", () => goTo("library"))}
+        >
+          <SectionState loading={library.loading} empty={!copy.headline.length && !copy.primary_text.length} note="No headlines or primary text yet. Generate them in the Library.">
+            <div className="csp-sm-copy">{copyColumns}</div>
+          </SectionState>
+        </PaperSection>
 
-      <section>
-        <SummaryHeading title="Suggested headlines and primary text" openLabel="Open Library" onOpen={() => goTo("library")} />
-        <SectionState loading={library.loading} empty={!copy.headline.length && !copy.primary_text.length} note="No headlines or primary text yet. Generate them in the Library.">
-          <div className="grid gap-5 md:grid-cols-2">
-            {copyColumns}
-          </div>
-        </SectionState>
-      </section>
+        <PaperSection
+          id="csp-sm-statics"
+          title="Generated statics"
+          description="The latest statics for this product. Open one to see it full size, rate it or ask for an edit."
+          actions={open("Open Generate", () => openGenerate("statics"))}
+        >
+          <SectionState loading={statics.loading} empty={!staticItems.length} note="No statics generated for this product yet.">
+            {staticsGrid}
+          </SectionState>
+        </PaperSection>
 
-      <section>
-        <SummaryHeading title="Generated statics" openLabel="Open Generate" onOpen={() => openGenerate("statics")} />
-        <SectionState loading={statics.loading} empty={!staticItems.length} note="No statics generated for this product yet.">
-          {staticsGrid}
-        </SectionState>
-      </section>
+        <PaperSection
+          id="csp-sm-briefs"
+          title="Briefs and scripts"
+          description="The latest briefs and scripts. Open one to read it in full."
+          actions={open("Open Generate", () => openGenerate("briefs"))}
+        >
+          <SectionState loading={briefs.loading && !briefs.batches.length} empty={!briefEntries.length} note="No briefs or scripts for this product yet.">
+            {briefsGrid}
+          </SectionState>
+        </PaperSection>
 
-      <section>
-        <SummaryHeading title="Briefs and scripts" openLabel="Open Generate" onOpen={() => openGenerate("briefs")} />
-        <SectionState loading={briefs.loading && !briefs.batches.length} empty={!briefEntries.length} note="No briefs or scripts for this product yet.">
-          {briefsGrid}
-        </SectionState>
-      </section>
-
-      <section className="space-y-5">
-        <SummaryHeading title="From your ads and competitors" openLabel="Open Insights" onOpen={() => goTo("intelligence")} />
-        {insightsParts}
-      </section>
+        <PaperSection
+          id="csp-sm-insights"
+          title="From your ads and competitors"
+          description="Your top ads, the strongest competitor ads, the hooks behind your spend and the patterns you use most."
+          actions={open("Open Insights", () => goTo("intelligence"))}
+        >
+          <div className="csp-sm-sub">{insightsParts}</div>
+        </PaperSection>
+      </div>
 
       {overlays}
     </div>
@@ -641,39 +552,18 @@ function SummaryBody({ ctx }) {
 }
 SummaryBody.propTypes = { ctx: PropTypes.object.isRequired };
 
-/** A section's title (with an optional count) and the button to its full tab. */
-function SummaryHeading({ title, count = null, openLabel, onOpen }) {
-  return (
-    <div className="cs-research-section-heading">
-      <div className="flex items-center gap-2">
-        <h2>{title}</h2>
-        {count != null && <span>{count}</span>}
-      </div>
-      <button type="button" onClick={onOpen} className="cs-research-add-button">{openLabel} <ArrowRight className="h-3.5 w-3.5" /></button>
-    </div>
-  );
-}
-SummaryHeading.propTypes = { title: PropTypes.string.isRequired, count: PropTypes.number, openLabel: PropTypes.string.isRequired, onOpen: PropTypes.func.isRequired };
-
 /** Spinner while the section loads, a short note when it has nothing, else the section. */
 function SectionState({ loading, empty, note, children = null }) {
-  const paper = usePaperLook();
-  if (paper) {
-    // Paper: quiet placeholder lines while loading, a soft note when there is nothing.
-    if (loading && empty) {
-      return (
-        <div className="csp-sm-loading" role="status" aria-busy="true" aria-label="Loading">
-          <span className="csp-skel" style={{ width: "36%", height: 18 }} />
-          <span className="csp-skel" style={{ width: "82%", height: 13 }} />
-          <span className="csp-skel" style={{ width: "58%", height: 13 }} />
-        </div>
-      );
-    }
-    if (empty) return <p className="csp-sm-note">{note}</p>;
-    return children;
+  if (loading && empty) {
+    return (
+      <div className="csp-sm-loading" role="status" aria-busy="true" aria-label="Loading">
+        <span className="csp-skel" style={{ width: "36%", height: 18 }} />
+        <span className="csp-skel" style={{ width: "82%", height: 13 }} />
+        <span className="csp-skel" style={{ width: "58%", height: 13 }} />
+      </div>
+    );
   }
-  if (loading && empty) return <ViewLoading className="cs-ov-empty py-8" />;
-  if (empty) return <p className="cs-ov-empty">{note}</p>;
+  if (empty) return <p className="csp-sm-note">{note}</p>;
   return children;
 }
 SectionState.propTypes = { loading: PropTypes.bool, empty: PropTypes.bool, note: PropTypes.string.isRequired, children: PropTypes.node };
@@ -685,46 +575,24 @@ function CopySwitcher({ title, items, updating, setStatus, personaLabels }) {
   const shown = count ? Math.min(index, count - 1) : 0;
   const item = items[shown];
   const step = (direction) => setIndex((shown + direction + count) % count);
-  const paper = usePaperLook();
   const card = item && (
     <LibraryCard key={item.id} item={item} updating={updating} setStatus={setStatus} personaLabels={personaLabels}
       selectable={false} picked={false} pickDisabled={false} onTogglePick={() => {}} />
   );
   // Paper: the title and arrows sit on the canvas above one white card.
-  if (paper) {
-    return (
-      <section className="csp-sm-copy__col" aria-label={title}>
-        <header className="csp-sm-copy__head">
-          <h3>{sentenceCase(title)}</h3>
-          {count > 0 && <span className="csp-muted" aria-live="polite">{shown + 1} of {count}</span>}
-          {count > 1 && (
-            <div className="csp-sm-copy__arrows">
-              <button type="button" onClick={() => step(-1)} aria-label={`Previous ${title.toLowerCase()}`} className="cs-top-arrow"><ChevronLeft className="h-4 w-4" /></button>
-              <button type="button" onClick={() => step(1)} aria-label={`Next ${title.toLowerCase()}`} className="cs-top-arrow"><ChevronRight className="h-4 w-4" /></button>
-            </div>
-          )}
-        </header>
-        {card || <p className="csp-sm-note">No {title.toLowerCase()} yet.</p>}
-      </section>
-    );
-  }
   return (
-    <section className="cs-library-column cs-ov-copy">
-      <div className="cs-library-column__header cs-ov-copy__header">
-        <div className="flex items-center gap-2">
-          <h2 className="text-base font-semibold text-[#3b170b]">{title}</h2>
-          {count > 0 && <span className="cs-library-count">{shown + 1} / {count}</span>}
-        </div>
+    <section className="csp-sm-copy__col" aria-label={title}>
+      <header className="csp-sm-copy__head">
+        <h3>{sentenceCase(title)}</h3>
+        {count > 0 && <span className="csp-muted" aria-live="polite">{shown + 1} of {count}</span>}
         {count > 1 && (
-          <div className="flex items-center gap-2">
+          <div className="csp-sm-copy__arrows">
             <button type="button" onClick={() => step(-1)} aria-label={`Previous ${title.toLowerCase()}`} className="cs-top-arrow"><ChevronLeft className="h-4 w-4" /></button>
             <button type="button" onClick={() => step(1)} aria-label={`Next ${title.toLowerCase()}`} className="cs-top-arrow"><ChevronRight className="h-4 w-4" /></button>
           </div>
         )}
-      </div>
-      <div className="cs-library-column__body">
-        {item ? card : <p className="cs-ov-empty">No {title.toLowerCase()} yet.</p>}
-      </div>
+      </header>
+      {card || <p className="csp-sm-note">No {title.toLowerCase()} yet.</p>}
     </section>
   );
 }
@@ -732,7 +600,6 @@ CopySwitcher.propTypes = { title: PropTypes.string.isRequired, items: PropTypes.
 
 /** Tracked brands' strongest ads, in the same scrolling strip as Top performers (no filters). */
 function CompetitorStrip({ ads, clientId, productId, onOpen, onAll }) {
-  const paper = usePaperLook();
   const stripRef = useRef(null);
   const [edges, setEdges] = useState({ left: false, right: false });
   const update = useCallback(() => {
@@ -752,10 +619,9 @@ function CompetitorStrip({ ads, clientId, productId, onOpen, onAll }) {
   return (
     <Section
       title="Competitor ads"
-      noDivider
       actions={(
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onAll} className={paper ? "csp-btn is-quiet is-small" : "cs-top-summary underline-offset-2 hover:underline"}>Strongest {ads.length} · see all in Competitors</button>
+          <button type="button" onClick={onAll} className="csp-btn is-quiet is-small">Strongest {ads.length} · see all in Competitors</button>
           <button type="button" onClick={() => scroll(-1)} disabled={!edges.left} aria-label="Scroll left" className="cs-top-arrow"><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" onClick={() => scroll(1)} disabled={!edges.right} aria-label="Scroll right" className="cs-top-arrow"><ChevronRight className="h-4 w-4" /></button>
         </div>
@@ -764,7 +630,7 @@ function CompetitorStrip({ ads, clientId, productId, onOpen, onAll }) {
       <CsScrollArea axis="x" viewportClassName="cs-top-strip-viewport" viewportRef={stripRef} viewportProps={{ onScroll: update }}>
         <div className="cs-top-strip">
           {ads.map((ad) => (
-            <div key={ad.id} className={paper ? "csp-sm-comp" : "cs-ov-comp-item"}>
+            <div key={ad.id} className="csp-sm-comp">
               <CompetitorAdCard ad={ad} onOpen={(item) => onOpen(item.id)} clientId={clientId} productId={productId} />
             </div>
           ))}

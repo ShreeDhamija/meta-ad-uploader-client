@@ -841,20 +841,9 @@ button.csp-is-research:hover {
   height: 14px;
 }
 
-.csp-is-adp-loading {
-  display: grid;
-  place-items: center;
-  padding: 64px 0;
-  color: var(--csp-ink-45);
-}
-
 .csp-is-adp-error {
   color: var(--csp-bad-ink);
   font-size: 14px;
-}
-
-.csp-adp__facts.csp-is-adp-facts {
-  margin-bottom: 20px;
 }
 
 .csp-is-pending {
@@ -1037,13 +1026,6 @@ button.csp-is-research:hover {
   border-bottom: 1px solid var(--csp-line);
 }
 
-.csp-is-research-dialog__scroll {
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .csp-is-research-dialog__body {
   display: grid;
   gap: 20px;
@@ -1208,14 +1190,12 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
   gap: 7px;
 }
 
-.csp-is-add__logos,
-.cs-comp-add__logos {
+.csp-is-add__logos {
   display: inline-flex;
   padding-left: 6px;
 }
 
-.csp-is-add__logos .cs-comp-logo,
-.cs-comp-add__logos .cs-comp-logo {
+.csp-is-add__logos .cs-comp-logo {
   margin-left: -6px;
   border: 0;
   border-radius: 999px;
@@ -1396,12 +1376,6 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
   height: 28px;
   padding: 0 11px;
   font-size: 12.5px;
-}
-
-.cs-weekly-static-button.cs-sugg__track {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 11.5px;
 }
 
 .cs-sugg__skel {
@@ -1763,8 +1737,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
 }
 
 /* ── 14. A video buffering ahead of a hover: in place, paused, unseen ────── */
-.csp-is-card__media video.is-warming,
-.cs-comp-card__preview.is-warming {
+.csp-is-card__media video.is-warming {
   opacity: 0;
   pointer-events: none;
 }
@@ -1777,8 +1750,7 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
 }
 
 /* While a hovered preview is being fetched, the play badge is a spinner above the video. */
-.csp-is-card__play.is-loading,
-.cs-comp-card__play.is-loading {
+.csp-is-card__play.is-loading {
   z-index: 2;
 }
 

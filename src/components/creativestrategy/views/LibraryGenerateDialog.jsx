@@ -10,7 +10,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CsScrollArea } from "../ui";
-import { usePaperTheme } from "../theme";
 import { cn } from "@/lib/utils";
 import "../paper/generate.css";
 
@@ -34,7 +33,6 @@ const LENGTHS = [
  * writes (null = all three). onConfirm gets { personas?, brief? }.
  */
 export default function LibraryGenerateDialog({ request, personas, onClose, onConfirm }) {
-  const paper = usePaperTheme();
   const open = Boolean(request);
   const writesPrimaryText = !request?.types || request.types.includes("primary_text");
   const [picked, setPicked] = useState([]);
@@ -67,21 +65,21 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
     });
   };
 
-  const field = paper ? "csp-field" : "cs-gen-inputs__field";
-  const label = paper ? "csp-label" : "text-sm font-medium text-[#3b170b]";
-  const note = paper ? "csp-hint" : "cs-comp-note";
+  const field = "csp-field";
+  const label = "csp-label";
+  const note = "csp-hint";
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="cs-ad-drawer-overlay" style={{ zIndex: 60 }} />
-        <DialogPrimitive.Content className={cn("cs-comp-addmodal cs-lb-gen", paper && "csp-scope csp-gn-ask")} style={{ zIndex: 61 }} aria-describedby={undefined}>
-          <header className={paper ? "csp-gn-ask__head" : "cs-comp-addmodal__head"}>
+        <DialogPrimitive.Content className={cn("cs-comp-addmodal cs-lb-gen", "csp-scope csp-gn-ask")} style={{ zIndex: 61 }} aria-describedby={undefined}>
+          <header className="csp-gn-ask__head">
             <div className="min-w-0">
-              <DialogPrimitive.Title className={paper ? undefined : "cs-ad-drawer__title"}>{request?.title || "Generate"}</DialogPrimitive.Title>
-              <p className={paper ? "csp-hint" : "cs-comp-note mt-1"}>All optional. Leave them and it writes the usual mix.</p>
+              <DialogPrimitive.Title className={undefined}>{request?.title || "Generate"}</DialogPrimitive.Title>
+              <p className="csp-hint">All optional. Leave them and it writes the usual mix.</p>
             </div>
-            <DialogPrimitive.Close className={paper ? "csp-icon-btn" : "cs-ad-drawer__close"} aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
+            <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
           </header>
           <CsScrollArea viewportClassName="cs-lb-gen__scroll">
             <form id="cs-lb-gen-form" onSubmit={submit} className="cs-lb-gen__form">
@@ -91,12 +89,12 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
                   {/* A checkbox dropdown, so a long persona list doesn't stretch the popup. */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button type="button" className={cn("cs-lb-gen__pick", paper ? "csp-pick" : "cs-weekly-filter-select")}>
+                      <button type="button" className={cn("cs-lb-gen__pick", "csp-pick")}>
                         <span className="cs-lb-gen__pick-text">{allPicked ? "All personas" : picked.length === 0 ? "No personas" : picked.length === 1 ? picked[0] : `${picked.length} of ${personas.length} personas`}</span>
                         <ChevronDown className="cs-lb-gen__chevron" aria-hidden="true" />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className={cn("cs-select-content cs-comp-options cs-lb-gen__menu bg-white", paper && "csp-is-menu")} style={{ zIndex: 70 }}>
+                    <DropdownMenuContent align="start" className={cn("cs-select-content cs-comp-options cs-lb-gen__menu bg-white", "csp-is-menu")} style={{ zIndex: 70 }}>
                       <DropdownMenuItem className="cs-comp-option" onSelect={(e) => { e.preventDefault(); setPicked(allPicked ? [] : personas); }}>
                         <Checkbox checked={allPicked} aria-hidden="true" tabIndex={-1} className="pointer-events-none" />
                         <span className="flex-1">All personas</span>
@@ -124,7 +122,7 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
                   maxLength={1000}
                   value={direction}
                   onChange={(event) => setDirection(event.target.value)}
-                  className={paper ? "csp-textarea" : "cs-generate-textarea w-full"}
+                  className="csp-textarea"
                   placeholder="e.g. Push the holiday bundle, answer the 'too expensive' objection, keep it playful"
                 />
               </label>
@@ -135,7 +133,7 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
                   value={angle}
                   maxLength={120}
                   onChange={(event) => setAngle(event.target.value)}
-                  className={paper ? "csp-input" : "cs-library-template-input"}
+                  className="csp-input"
                   placeholder="e.g. Saves time in the morning"
                 />
                 <span className={note}>Every line is written on this one promise. Leave empty to spread across angles.</span>
@@ -145,7 +143,7 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
                 <span className={label} id="cs-lb-gen-awareness">Awareness stage</span>
                 {/* The app's own dropdown; "auto" stands for no stage (Radix Select can't hold ""). */}
                 <Select value={awareness || "auto"} onValueChange={(value) => setAwareness(value === "auto" ? "" : value)}>
-                  <SelectTrigger aria-labelledby="cs-lb-gen-awareness" className={cn("cs-lb-gen__pick", paper ? "csp-pick" : "cs-weekly-filter-select")}>
+                  <SelectTrigger aria-labelledby="cs-lb-gen-awareness" className={cn("cs-lb-gen__pick", "csp-pick")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="cs-select-content bg-white" style={{ zIndex: 70 }}>
@@ -157,14 +155,14 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
               {writesPrimaryText && (
                 <div className={field}>
                   <span className={label}>Primary text length</span>
-                  <div className={paper ? "csp-pills" : "cs-weekly-switcher"} role="group" aria-label="Primary text length">
+                  <div className="csp-pills" role="group" aria-label="Primary text length">
                     {LENGTHS.map((item) => (
                       <button
                         key={item.value}
                         type="button"
                         aria-pressed={length === item.value}
                         onClick={() => setLength(item.value)}
-                        className={paper ? cn("csp-pill", length === item.value && "is-active") : cn("cs-weekly-switcher__item", length === item.value && "is-active")}
+                        className={cn("csp-pill", length === item.value && "is-active")}
                       >
                         {item.label}
                       </button>
@@ -175,8 +173,8 @@ export default function LibraryGenerateDialog({ request, personas, onClose, onCo
               )}
             </form>
           </CsScrollArea>
-          <div className={cn(paper ? "csp-dialog__actions" : "cs-gen-inputs__actions", "cs-lb-gen__actions")}>
-            <button type="button" className={paper ? "csp-btn is-quiet" : "cs-weekly-static-button"} onClick={onClose}>Cancel</button>
+          <div className={cn("csp-dialog__actions", "cs-lb-gen__actions")}>
+            <button type="button" className="csp-btn is-quiet" onClick={onClose}>Cancel</button>
             <button type="submit" form="cs-lb-gen-form" className="cs-primary-button" disabled={!canRun}><Sparkles className="h-4 w-4" />Generate</button>
           </div>
         </DialogPrimitive.Content>
