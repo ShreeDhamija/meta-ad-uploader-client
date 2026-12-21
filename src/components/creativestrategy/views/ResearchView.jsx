@@ -471,10 +471,11 @@ function personaName(persona, index) {
 function personaBadges(persona) {
   const badges = [];
   if (!persona.source || persona.source === "research") badges.push({ label: "From research", title: "Written by the Research run from reviews, Reddit and the brand’s own pages" });
-  if (persona.source === "ad_derived") badges.push({ label: "From ads", title: "Found in this brand's live ads by the Insights audit; no research persona matched it" });
   if (persona.source === "custom") badges.push({ label: "Added by you", title: "Added by your team with Add persona" });
   if (persona.source === "client") badges.push({ label: "From client", title: "Described by the client" });
-  if (persona.source !== "ad_derived" && persona.ad_evidence) badges.push({ label: "Validated by ads", title: "The latest Insights audit found live ads reaching this persona", check: true });
+  // One pill for "live ads reach this persona", whether Research proposed it first or the audit found it in the ads.
+  if (persona.source === "ad_derived") badges.push({ label: "Validated by ads", title: "The Insights audit found this audience in the brand's live ads; Research had not proposed it", check: true });
+  else if (persona.ad_evidence) badges.push({ label: "Validated by ads", title: "The latest Insights audit found live ads reaching this persona", check: true });
   if (persona.human_edited) badges.push({ label: "Edited", title: "Edited by a person; research re-runs keep this version" });
   return badges;
 }

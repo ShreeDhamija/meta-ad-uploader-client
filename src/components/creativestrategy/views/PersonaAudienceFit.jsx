@@ -48,7 +48,8 @@ export function AudienceFitChip({ fit, persona }) {
   const status = STATUS[row.status] ?? STATUS.tested;
   return (
     <span className="csp-rs-fitchip">
-      <span title={status.title} className={`csp-tag ${status.tag}`}>{status.label}</span>
+      {/* A persona with a real test and current spend gets no status pill: its share of spend says it. */}
+      {row.status !== "active" && <span title={status.title} className={`csp-tag ${status.tag}`}>{status.label}</span>}
       {row.ads > 0 && <span className="csp-tag is-plain" title={WINDOW_HINT[fit.window] || WINDOW_HINT["6mo"]}>{pct(row.spendShare)} of ad spend {windowTag(fit)}</span>}
     </span>
   );
@@ -94,7 +95,7 @@ export function AudienceFitBlock({ fit, persona }) {
           <h5 className="csp-rs-fit__label">Share of ad spend</h5>
           <p className="csp-rs-fit__value">{pct(row.spendShare)}</p>
           <p className="csp-muted">{row.ads} ad{row.ads === 1 ? "" : "s"} · {money(row.spend, currency)} of {money(fit.totalSpend, currency)} {windowTag(fit)}</p>
-          <p className="csp-rs-fit__status"><span title={status.title} className={`csp-tag ${status.tag}`}>{status.label}</span></p>
+          {row.status !== "active" && <p className="csp-rs-fit__status"><span title={status.title} className={`csp-tag ${status.tag}`}>{status.label}</span></p>}
           <p className="csp-hint">A real test is at least {money(fit.floor, currency)} of spend. {WINDOW_HINT[fit.window] || WINDOW_HINT["6mo"]}.</p>
         </div>
         <div>
