@@ -1529,6 +1529,11 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg > div > p {
   margin-top: 12px;
 }
 
+.csp-navrow {
+  min-width: 0;
+  flex: 1;
+}
+
 .csp-chips.is-nav {
   min-width: 0;
   flex: 1;

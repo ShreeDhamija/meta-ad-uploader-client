@@ -4,7 +4,7 @@
 // "tier" is a signal (rank by impressions, days running, variants), never
 // performance. Styles: the "Inspiration" block in creative-strategy.css.
 import TimedTranscript, { timedLines } from "./TimedTranscript";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { BadgeCheck, Check, Info, EyeOff, ChevronDown, ExternalLink, GalleryHorizontal, Image as ImageIcon, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, ShoppingBag, Sparkles, Star, Trash2, Video, X } from "../icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -14,6 +14,7 @@ import GenerateInputsDialog from "../GenerateInputsDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CsScrollArea } from "../ui";
+import { usePageBleed } from "../paper/parts";
 import { humanize } from "../JsonView";
 import { useJobs } from "../JobsContext";
 import { MEDIA_LABEL, RESTRICTED_NOTE, TIER_HINT, TIER_LABEL, adHook, adLibraryPageUrl, isRestricted } from "../competitor-labels";
@@ -95,25 +96,7 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
   };
   const full = used >= limit;
   // Paper: the row runs past the page's padding to the edge of the window.
-  // `bleed` is how far that edge is from the row's own right side.
-  const rowRef = useRef(null);
-  const [bleed, setBleed] = useState(0);
-  useLayoutEffect(() => {
-    const el = rowRef.current;
-    if (!el) return undefined;
-    const measure = () => {
-      // The edge of what scrolls the page (its scrollbar left out), else the window's.
-      let scroller = el.parentElement;
-      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-      const edge = scroller ? scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth : document.documentElement.clientWidth;
-      setBleed(Math.max(0, Math.round(edge - el.getBoundingClientRect().right)));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    window.addEventListener("resize", measure);
-    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
-  }, []);
+  const [rowRef, bleed] = usePageBleed();
   const fullTitle = full ? `You track ${limit} brands, the most allowed. Remove one to track another.` : undefined;
   // Under "Track a brand": a few suggested brands' logos, or why no more can be added.
   const addFoot = (noteClass, logosClass) => (full
