@@ -1,6 +1,5 @@
-// The paper look's small tools popup in the top bar: the main button colour and
-// the tinted background. Every choice is per
-// browser, applies at once, and never touches the classic look.
+// The small tools popup in the top bar: the main button colour and the tinted
+// background. Every choice is per browser and applies at once.
 import { useCallback, useLayoutEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Palette, RotateCcw } from "../icons";
@@ -35,10 +34,10 @@ const textOn = (hex) => {
 
 /**
  * The look tools' button colour, applied to <body> as CSS variables and data
- * attributes so popups rendered outside the app root follow too. Only applied
- * while the look is paper. `button` is "" for the original black button.
+ * attributes so popups rendered outside the app root follow too. `button` is
+ * "" for the original black button.
  */
-export function useLookTools(theme) {
+export function useLookTools() {
   const [button, setButtonState] = useState(() => (HEX.test(read(BUTTON_KEY)) ? read(BUTTON_KEY) : ""));
 
   const setButton = useCallback((next) => {
@@ -47,9 +46,7 @@ export function useLookTools(theme) {
     write(BUTTON_KEY, value);
   }, []);
 
-  const paper = theme === "paper";
   useLayoutEffect(() => {
-    if (!paper) return undefined;
     const { style, dataset } = document.body;
     if (!button) return undefined;
     dataset.csBtn = "custom";
@@ -60,7 +57,7 @@ export function useLookTools(theme) {
       style.removeProperty("--cs-btn-on");
       delete dataset.csBtn;
     };
-  }, [paper, button]);
+  }, [button]);
 
   return { button, setButton };
 }

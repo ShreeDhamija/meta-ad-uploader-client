@@ -1,7 +1,7 @@
 // Building blocks shared by tabs laid out for the "paper" look: a section
 // (heading on the canvas, content under it), stat tiles, a jump row that
 // follows the scroll position, a one-line list of facts, and the empty state.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { cn } from "@/lib/utils";
 import { X } from "../icons";
@@ -69,10 +69,37 @@ export function PaperMediaTag({ mediaType }) {
 PaperMediaTag.propTypes = { mediaType: PropTypes.string };
 
 /**
+ * [ref, bleed]: how far the page's right edge is from the right side of the
+ * element, for a row that runs past the page's padding to the window's edge.
+ */
+export function usePageBleed() {
+  const ref = useRef(null);
+  const [bleed, setBleed] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const measure = () => {
+      // The edge of what scrolls the page (its scrollbar left out), else the window's.
+      let scroller = el.parentElement;
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      const edge = scroller ? scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth : document.documentElement.clientWidth;
+      setBleed(Math.max(0, Math.round(edge - el.getBoundingClientRect().right)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, []);
+  return [ref, bleed];
+}
+
+/**
  * Jump links to the sections of a long page: [{ id, label }]. The link for the
  * section currently at the top of the page is highlighted as you scroll.
  */
 export function SectionNav({ items, label = "Sections" }) {
+  const [bleedRef, bleed] = usePageBleed();
   const ref = useRef(null);
   const [active, setActive] = useState(items[0]?.id ?? null);
   // Each section's dot colour (dark mode), so its chip can show the same one.
@@ -107,6 +134,22 @@ export function SectionNav({ items, label = "Sections" }) {
     };
   }, [ids]);
 
+  // Keep the highlighted link in view when the row of links is wider than the page.
+  useEffect(() => {
+    const nav = ref.current;
+    const chip = nav?.querySelector(".csp-chip.is-active");
+    if (!chip) return;
+    // The row itself scrolls sideways, or a wrapper close above it does.
+    let scroller = nav;
+    for (let hops = 0; scroller && hops < 3 && scroller.scrollWidth <= scroller.clientWidth + 1; hops += 1) scroller = scroller.parentElement;
+    if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const box = scroller.getBoundingClientRect();
+    const at = chip.getBoundingClientRect();
+    const pad = 24;
+    if (at.left < box.left + pad) scroller.scrollBy({ left: at.left - box.left - pad, behavior: "smooth" });
+    else if (at.right > box.right - pad) scroller.scrollBy({ left: at.right - box.right + pad, behavior: "smooth" });
+  }, [active, ids]);
+
   const jump = (id) => {
     setActive(id);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -114,13 +157,16 @@ export function SectionNav({ items, label = "Sections" }) {
 
   const dotList = dots.split("|");
   return (
-    <nav ref={ref} className="csp-chips is-nav" aria-label={label}>
+    <div ref={bleedRef} className="csp-navrow">
+    {/* The links run to the edge of the window, under the page's scrollbar; the last one stops in line with the page. */}
+    <nav ref={ref} className="csp-chips is-nav" style={{ marginRight: -bleed, paddingRight: bleed + 4 }} aria-label={label}>
       {items.map((item) => (
         <button key={item.id} type="button" className={cn("csp-chip", active === item.id && "is-active")} style={dotList[items.indexOf(item)] ? { "--csp-dot": dotList[items.indexOf(item)] } : undefined} aria-current={active === item.id ? "true" : undefined} onClick={() => jump(item.id)}>
           {item.label}
         </button>
       ))}
     </nav>
+    </div>
   );
 }
 SectionNav.propTypes = { items: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isRequired, label: PropTypes.string.isRequired })).isRequired, label: PropTypes.string };

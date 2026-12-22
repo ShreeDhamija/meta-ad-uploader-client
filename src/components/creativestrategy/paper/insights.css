@@ -16,8 +16,7 @@
 }
 
 /* Row titles and card titles take the heading face; the pill beside a title keeps the body face. */
-.csp-insights .csp-item__name,
-.csp-insights .csp-section .cs-intel-angle-group__header h3 {
+.csp-insights .csp-item__name {
   font-family: var(--csp-font-head);
 }
 
@@ -614,4 +613,50 @@
 
 .csp-insights .csp-ov-map.is-embedded > .csp-sections {
   margin-top: 20px;
+}
+
+/* Top performers: each kind of creative read has its own colour, on the card and in the Card details menu. */
+.is-read-angle { --csp-read: 104, 77, 149; }
+.is-read-hookStyle { --csp-read: 201, 94, 12; }
+.is-read-emotion { --csp-read: 196, 48, 96; }
+.is-read-desires { --csp-read: 22, 128, 70; }
+.is-read-awareness { --csp-read: 37, 99, 205; }
+.is-read-bucket { --csp-read: 138, 98, 18; }
+.is-read-funnel { --csp-read: 71, 85, 105; }
+
+.cs-top-card__reads .csp-tag.is-read {
+  color: color-mix(in srgb, rgb(var(--csp-read)) 82%, #000);
+  background: rgba(var(--csp-read), 0.1);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-read), 0.2);
+  font-weight: 600;
+}
+
+.cs-top-card__reads .csp-tag.is-read b {
+  color: inherit;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+[data-cs-dark="true"] .cs-top-card__reads .csp-tag.is-read {
+  color: color-mix(in srgb, rgb(var(--csp-read)) 45%, #fff);
+  background: rgba(var(--csp-read), 0.24);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-read), 0.4);
+}
+
+.csp-top-fields__dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgb(var(--csp-read));
+}
+
+/* Card details menu: the options scroll in a scroll area, Reset stays below them. */
+.csp-top-fields__menu {
+  overflow: hidden;
+}
+
+.csp-top-fields__scroll [data-radix-scroll-area-viewport] {
+  overflow-y: scroll !important;
+  overscroll-behavior: contain;
 }

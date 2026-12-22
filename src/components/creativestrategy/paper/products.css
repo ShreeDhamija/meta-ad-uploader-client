@@ -490,8 +490,7 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   flex: 1;
 }
 
-.csp-pr-ctx__head,
-.csp-pr-palette__head {
+.csp-pr-ctx__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1078,11 +1077,6 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   color: var(--csp-accent);
 }
 
-.csp-pr-native {
-  padding-right: 10px;
-  cursor: pointer;
-}
-
 .csp-pr-switch[data-state="checked"] {
   background-color: var(--csp-accent);
 }
@@ -1237,44 +1231,10 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   font-size: 12.5px;
 }
 
-.csp-pr-colors {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: 12px;
-}
-
-.csp-pr-palette {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 16px;
-  background: var(--csp-wash);
-}
-
-.csp-pr-palette__head {
-  margin-bottom: 6px;
-}
-
-.csp-pr-palette__head .csp-subhead {
-  margin-bottom: 2px;
-}
-
 .csp-pr-none {
   padding: 16px 0;
   color: var(--csp-ink-45);
   font-size: 13px;
-}
-
-.csp-pr-color {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 92px auto;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 6px 8px 8px;
-  border-radius: 14px;
-  background: var(--csp-field);
-  box-shadow: var(--csp-card-ring);
 }
 
 .csp-pr-swatch {
@@ -1292,12 +1252,6 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
 .csp-pr-swatch::-webkit-color-swatch-wrapper { padding: 0; }
 .csp-pr-swatch::-webkit-color-swatch { border: 0; border-radius: 14px; }
 .csp-pr-swatch::-moz-color-swatch { border: 0; border-radius: 14px; }
-
-.csp-pr-color__text {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
 
 /* Text typed straight onto the row, with no box around it. */
 .csp-pr-bare {
@@ -1400,28 +1354,6 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   line-height: 25px;
 }
 
-/* The unsaved-changes bar that floats over the page. */
-.cs-floating-save.csp-pr-savebar {
-  gap: 8px;
-  padding: 10px 10px 10px 20px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--csp-pop);
-  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.2), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
-  backdrop-filter: none;
-  animation: csp-fade 160ms ease;
-}
-
-.csp-pr-savebar .cs-floating-save__text {
-  margin-right: 8px;
-  color: var(--csp-ink);
-  font-size: 14px;
-}
-
-.csp-pr-savebar .cs-floating-save__text.is-saved {
-  color: var(--csp-good-ink);
-}
-
 /* ── 6. Image library ─────────────────────────────────────────────────────── */
 .csp-pr-images {
   display: grid;
@@ -1496,21 +1428,6 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
 
 .csp-pr-drop span {
   font-size: 13px;
-}
-
-.csp-pr-inlineform {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.csp-pr-inlineform .csp-input {
-  min-width: 220px;
-  flex: 1;
-}
-
-.csp-pr-inlineform .csp-btn {
-  height: 44px;
 }
 
 .csp-pr-choices {
@@ -1661,8 +1578,7 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
 
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
 @media (max-width: 1100px) {
-  .csp-pr-guides,
-  .csp-pr-colors {
+  .csp-pr-guides {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1704,9 +1620,6 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cs-floating-save.csp-pr-savebar {
-    animation: none;
-  }
 
   .csp-pr-go,
   .csp-pr-go svg,
@@ -2068,4 +1981,11 @@ div.csp-pv-tile {
 
 .csp-pr-drop.is-dashed:hover:not(.is-busy) {
   border-color: rgba(var(--csp-ink-rgb, 38, 33, 28), 0.5);
+}
+
+/* ── Popup fields (Add product, account setup): a little rounder, with the same shadow as the account selector at the top of the page. ── */
+.csp-pr-dialog :is(.csp-input, .csp-textarea, .csp-select) {
+  border-radius: 16px;
+  /* The selector's drop shadow (--csp-card-sh) without its 1px ring: these fields already have a border. */
+  box-shadow: 0 1px 2px rgba(var(--csp-shadow-rgb), 0.07) !important;
 }

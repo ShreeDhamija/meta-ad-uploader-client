@@ -16,7 +16,6 @@ import FacebookReauthDialog from "@/components/FacebookReauthDialog";
 import { cn } from "@/lib/utils";
 import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "./AddProductForm";
 import { CsScrollArea, ViewLoading } from "./ui";
-import { usePaperLook } from "./theme";
 import "./paper/onboarding.css";
 
 const RUN_TIME_ZONE = "Australia/Sydney";
@@ -269,7 +268,6 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
   const [linkAccountsOpen, setLinkAccountsOpen] = useState(false);
   const dialogRef = useRef(null);
   const nextRef = useRef(null);
-  const paper = usePaperLook();
   const total = screens.length;
   const current = Math.min(index, total - 1);
   const screen = screens[current];
@@ -394,7 +392,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
             </div>
           ) : (
             /* Body: text left, image right (stacked on small screens) */
-            <div key={screen.id} className={cn("cs-onboarding__swap grid items-center gap-8 md:min-h-[420px]", paper && !screen.image ? "cs-onboarding__text-only" : "md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]")}>
+            <div key={screen.id} className={cn("cs-onboarding__swap grid items-center gap-8 md:min-h-[420px]", !screen.image ? "cs-onboarding__text-only" : "md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]")}>
               <div className="min-w-0 max-md:order-2">
                 <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
                   {screen.title}
@@ -409,7 +407,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
                         onMouseLeave={() => setHoveredItem(null)}
                         className={cn("cs-onboarding__item flex gap-2.5 text-[14px] leading-snug text-neutral-700", item.tabs && "cs-onboarding__linked-item")}
                       >
-                        <span className="cs-onboarding__bullet mt-[7px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[var(--cs-orange-ink)]" aria-hidden="true">{paper ? i + 1 : null}</span>
+                        <span className="cs-onboarding__bullet mt-[7px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[var(--cs-orange-ink)]" aria-hidden="true">{i + 1}</span>
                         <span>
                           {item.label && <span className="cs-onboarding__label font-semibold text-[var(--cs-ink)]">{item.label}. </span>}
                           {item.text}
@@ -422,7 +420,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
               </div>
 
               {/* Fixed 4:3 image frame — set `image` on the screen to fill it. Paper shows it only when there is an image. */}
-              {(!paper || screen.image) && (
+              {(screen.image) && (
                 <div className="cs-onboarding__media aspect-[4/3] w-full max-md:order-1" data-screen={screen.id}>
                   {screen.image && <img src={screen.image} alt="" className="h-full w-full object-cover" />}
                 </div>

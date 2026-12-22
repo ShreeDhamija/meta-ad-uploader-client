@@ -1,26 +1,23 @@
-// Weekly Strategy in the "paper" look. Same state and actions as the classic
-// board (WeeklyView owns them and passes `board`); only the layout differs:
-// a summary strip for the week, one row of tabs and dropdowns, then every
+// The Weekly Ideas board. WeeklyView owns the state and actions and passes
+// them as `board`; this draws them: a summary strip for the week, one row of tabs and dropdowns, then every
 // concept as its own card, shown in full, in a two-column masonry grid.
 import { useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  Cpu, Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, Star,
+  Inbox, Loader2, MousePointerClick, PartyPopper, RotateCcw, SlidersHorizontal, Star,
 } from "../icons";
 import { XCircleSolid } from "@mynaui/icons-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import RunBy from "../run-by";
-import RunModelControls from "../RunModelControls";
 import { runProblemText } from "../weekly-run-status";
-import { RUN_OPERATIONS } from "../run-model-operations";
 import { FilterChips, PaperEmpty } from "./parts";
 import { FilterDropdown } from "../views/CompetitorAds";
 import "./inspiration.css";
 import PaperConceptCard from "./ConceptCard";
 import PaperGuide from "./Guide";
-import { IDEA_TAGS, PRODUCTION_NOTES, STATUSES, UGC_FILTER, tagLabel, weekDigest } from "../views/weekly-parts";
+import { IDEA_TAGS, PRODUCTION_NOTES, STATUSES, UGC_FILTER, tagLabel, weekDigest, whyTheseAdsOf } from "../views/weekly-parts";
 import "./weekly.css";
 
 const STATUS_LABELS = { pending: "To review" };
@@ -34,8 +31,6 @@ const FILTERS = [
   ...IDEA_TAGS.map((tag) => [tag.key, tag.label]),
 ];
 const TAG_FILTERS = new Set(IDEA_TAGS.map((tag) => tag.key));
-/** Values named on each line of the week's summary; the rest are a count. */
-const DIGEST_VALUES = 4;
 const readable = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 // Not shown: the run's sizing note when it only says the account's currency is unknown.
 const CURRENCY_NOTE = /currency is not known/i;
@@ -67,18 +62,18 @@ function intoColumns(items, count) {
 
 export default function WeeklyBoard({ board }) {
   const {
-    selectedBrandId, renderHeaderActions, models,
+    selectedBrandId, renderHeaderActions,
     ideas, inProduct, shown, weeks, latestWeek, latestWeekIdeas, loading, err, jobActive,
     conceptTabs, activeGroup, setGroup, groupTiers,
     status, setStatus, statusCounts, tier, setTier, tierCounts,
     filters, setFilters, pageOptions, pageProducts, filtersActive, clearFilters,
     showProductFilter, activeProduct, setProductFilter, unassigned,
-    run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
-    runStrategy, startingBrief, startingStatic,
+    run, schedule, nextRunAt, nextRunLabel,
+    runStrategy,
   } = board;
   const rootRef = useRef(null);
   const columnCount = useColumnCount(rootRef);
-  const [showModels, setShowModels] = useState(false);
+  // The week's card opens small (progress, runs and a one-line summary); the button opens the rest.
 
   const hasIdeas = ideas.length > 0;
   const total = inProduct.length;
@@ -102,9 +97,19 @@ export default function WeeklyBoard({ board }) {
   const sizingNote = run?.summary?.sizing?.reason;
   // What the newest week's concepts hold (for the product picked, when one is).
   const digest = weekDigest(latestWeekIdeas || []);
-  // The concept(s) the strategist would ship first, in its own words (runs from before this was kept have none).
-  const firstToShip = (run?.summary?.first_to_ship || []).filter(Boolean);
+  // Why the week's concepts lean the way they do: a few sentences from the account's last-14-days read (in Idea Overview).
+  const why = whyTheseAdsOf(run);
   const runProblem = runProblemText(run);
+  const shownSizingNote = sizingNote && !CURRENCY_NOTE.test(sizingNote) ? sizingNote : "";
+  // "11 built on your ads (…) and 9 fresh (…). 7 video and 13 static": the digest's lead without its "20 concepts:" opening.
+  const weekMix = digest ? digest.lead.join(" ").replace(/^\d+ concepts?:\s*/i, "").replace(/\.$/, "") : "";
+  // The week's breakdown popup: opens on hover, stays while the pointer is on it or its button.
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const breakdownTimer = useRef(null);
+  const hoverBreakdown = (over) => {
+    window.clearTimeout(breakdownTimer.current);
+    breakdownTimer.current = window.setTimeout(() => setBreakdownOpen(over), over ? 80 : 180);
+  };
   const statusLabel = (key) => STATUS_LABELS[key] || STATUSES.find((item) => item.key === key)?.label || key;
 
   const runButton = (
@@ -127,6 +132,7 @@ export default function WeeklyBoard({ board }) {
             {week.date && <span>{week.date}</span>}
             <span className="csp-wweek__count" title={`${week.items.length} concept${week.items.length === 1 ? "" : "s"}`}>{week.items.length}</span>
             <i aria-hidden="true" />
+            <DismissAll week={week} onDismiss={board.dismissAll} />
           </div>
           <div className="csp-masonry" style={{ "--csp-cols": columnCount }}>
             {intoColumns(week.items, columnCount).map((column, index) => (
@@ -139,6 +145,7 @@ export default function WeeklyBoard({ board }) {
                     briefing={board.briefing}
                     generatingStatics={board.generatingStatics}
                     leaving={Boolean(board.leaving?.has(idea.id))}
+                    focused={board.focusedId === idea.id}
                     approve={board.approve}
                     updateStatus={board.updateStatus}
                     makeBrief={board.makeBrief}
@@ -168,7 +175,18 @@ export default function WeeklyBoard({ board }) {
 
   return (
     <div className="csp-weekly" ref={rootRef}>
-      {renderHeaderActions(runButton)}
+      {/* The next run sits under the button, in the user's own time zone. */}
+      {renderHeaderActions(
+        <div className="flex flex-col items-end gap-2">
+          {runButton}
+          {selectedBrandId && (
+            <p className="text-[11px] text-neutral-500">
+              Next Run: {nextRunAt ? <time dateTime={nextRunAt}>{nextRunLabel}</time>
+                : loading ? "Loading…" : schedule?.enabled === false ? "not scheduled" : "unavailable"}
+            </p>
+          )}
+        </div>,
+      )}
       {err && <div className="csp-banner is-error" role="alert">{err}</div>}
       {jobActive && hasIdeas && (
         <div className="csp-banner is-info" role="status">
@@ -181,77 +199,55 @@ export default function WeeklyBoard({ board }) {
         <PaperEmpty icon={MousePointerClick} title="No account selected" hint="Select an account above to see this week's concepts." />
       ) : (
         <>
-          {/* The week at a glance: review progress, last and next run, model choices. */}
-          <section className="csp-card csp-week" aria-label="This week">
+          {/* The week at a glance, all of it in one short strip: review progress, what the concepts hold, where to start. */}
+          <section className="csp-card csp-week is-compact" aria-label="This week">
             <div className="csp-week__progress">
               <p className="csp-eyebrow csp-head-font">{latestWeek.total ? latestWeek.label : "This week"}</p>
-              <p className="csp-week__count">{latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : loading ? "Loading…" : "No concepts yet"}</p>
+              <p className="csp-week__count">
+                {latestWeek.total ? `${latestWeek.reviewed} out of ${latestWeek.total} reviewed` : loading ? "Loading…" : "No concepts yet"}
+                {/* What the concepts are, in brackets: the total is already in the count. */}
+                {latestWeek.total > 0 && weekMix && <span className="csp-week__mix"> ({weekMix})</span>}
+              </p>
               <div className="csp-progress__bar" role="progressbar" aria-label="Concepts reviewed" aria-valuemin={0} aria-valuemax={latestWeek.total} aria-valuenow={latestWeek.reviewed}>
                 <span style={{ width: `${percent}%` }} />
               </div>
+              {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
+              {shownSizingNote && <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{shownSizingNote}</p>}
             </div>
-            <dl className="csp-week__facts">
-              <div>
-                <dt>Last run</dt>
-                <dd>
-                  {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}
-                  {lastRunAt && run?.by && <small><RunBy uid={run.by.uid} auto={run.by.auto} /></small>}
-                </dd>
-              </div>
-              <div>
-                <dt>Next run</dt>
-                <dd>
-                  {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time><small>Sydney time</small></>
-                    : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}
-                </dd>
-              </div>
-            </dl>
-            <button type="button" className={cn("csp-btn is-quiet", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
-              <Cpu />
-              AI models
-            </button>
-            {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
-            {sizingNote && !CURRENCY_NOTE.test(sizingNote) && (
-              <p className="csp-week__note" title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{sizingNote}</p>
+            {/* What this week's concepts hold, counted from the concepts themselves: opens on hover (or a click). */}
+            {(digest?.rows.length > 0 || why) && (
+              <Popover open={breakdownOpen} onOpenChange={setBreakdownOpen}>
+                <PopoverTrigger asChild>
+                  <button type="button" className="csp-btn is-quiet csp-wk-breakdown" onMouseEnter={() => hoverBreakdown(true)} onMouseLeave={() => hoverBreakdown(false)}>
+                    Idea Overview
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-all" onMouseEnter={() => hoverBreakdown(true)} onMouseLeave={() => hoverBreakdown(false)}
+                  onOpenAutoFocus={(e) => e.preventDefault()} onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
+                  <ScrollArea className="csp-wk-all__scroll">
+                    <div className="csp-wk-all__body">
+                      {why && (
+                        <div className="csp-wk-all__group is-why" title={`From how the account did over the last ${why.days} days`}>
+                          <p className="csp-wk-all__title">Why these ads</p>
+                          {why.summary.map((line) => <p key={line.text} className="csp-wk-all__bet">{line.label && <strong>{line.label}: </strong>}{line.text}</p>)}
+                        </div>
+                      )}
+                      {digest?.rows.map((row) => (
+                        <div key={row.key} className={`csp-wk-all__group is-${row.key}`}>
+                          <p className="csp-wk-all__title">{row.label}</p>
+                          <ul>
+                            {/* A count only where more than one concept shares the value, right after the name. */}
+                            {row.values.map((value) => <li key={value.label}><span>{value.label}{value.count > 1 && <i title={`In ${value.count} concepts`}>×{value.count}</i>}</span></li>)}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </PopoverContent>
+              </Popover>
             )}
-            {runProblem && <p className="csp-week__note" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
-            {/* What this week's concepts hold, counted from the concepts themselves. */}
-            {digest && (
-              <div className="csp-wk-digest">
-                <h3 className="csp-head-font">What this week holds</h3>
-                <p className="csp-wk-digest__lead">{digest.lead.join(" ")}</p>
-                {digest.rows.length > 0 && (
-                  <dl className="csp-wk-digest__rows">
-                    {digest.rows.map((row) => (
-                      <div key={row.key}>
-                        <dt>{row.label}</dt>
-                        <dd>
-                          {row.values.slice(0, DIGEST_VALUES).map((value) => <span key={value.label}>{value.label} <i>{value.count}</i></span>)}
-                          {row.values.length > DIGEST_VALUES && (
-                            <span className="is-more" title={row.values.slice(DIGEST_VALUES).map((value) => `${value.label} ${value.count}`).join(", ")}>+{row.values.length - DIGEST_VALUES} more</span>
-                          )}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {firstToShip.length > 0 && (
-                  <div className="csp-wk-digest__bet">
-                    <strong>Start with</strong>
-                    {firstToShip.map((bet) => <p key={bet}>{bet}</p>)}
-                  </div>
-                )}
-              </div>
-            )}
+            {runProblem && <p className="csp-week__note is-problem" role="status" style={{ color: "#b42318" }}>{runProblem}</p>}
           </section>
-
-          {showModels && (
-            <div className="csp-card csp-models">
-              <RunModelControls models={models} operations={RUN_OPERATIONS.weekly} title="This strategy run" disabled={jobActive} />
-              {hasIdeas && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyBrief} title="Next brief or script" disabled={Boolean(startingBrief)} />}
-              {ideas.some((idea) => idea.format === "static") && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyStatic} title="Next static" disabled={Boolean(startingStatic)} />}
-            </div>
-          )}
 
           {/* One pinned row: the two concept tabs, then status, type and the filter popup. */}
           {hasIdeas && (
@@ -304,11 +300,12 @@ export default function WeeklyBoard({ board }) {
                       {activeFilterCount > 0 && <span className="csp-btn__count">{activeFilterCount}</span>}
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-pop">
+                  <PopoverContent align="end" sideOffset={8} className="csp-scope csp-wk-pop" onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}>
                     <div className="csp-wk-pop__head">
                       <p className="csp-subhead">Filters</p>
                       <button type="button" className="csp-wk-pop__clear" onClick={clearFilters} disabled={!filtersActive}>Clear</button>
                     </div>
+                    <ScrollArea className="csp-wk-pop__scroll cs-scroll-block">
                     {showProductFilter && pageProducts.length > 0 && (
                       <div className="csp-wk-field" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
                         <span>Product</span>
@@ -328,6 +325,7 @@ export default function WeeklyBoard({ board }) {
                           selected={pickedOf(filters[key])} onChange={(list) => setFilters((current) => ({ ...current, [key]: list.length ? list : "all" }))} />
                       </div>
                     ))}
+                    </ScrollArea>
                     <p className="csp-wk-pop__foot">{shown.length} concept{shown.length === 1 ? "" : "s"} shown</p>
                   </PopoverContent>
                 </Popover>
@@ -364,16 +362,31 @@ export default function WeeklyBoard({ board }) {
  * last 4 weeks of concepts with their status before each run (the server's
  * recent-concepts block), so a review is feedback, not just sorting.
  */
+/** At the end of a past week's line: dismisses every concept of that week that is still to review. */
+function DismissAll({ week, onDismiss }) {
+  const [busy, setBusy] = useState(false);
+  const pending = week.items.filter((idea) => (idea.status ?? "pending") === "pending");
+  if (week.label === "This week" || pending.length === 0 || !onDismiss) return null;
+  const run = async () => {
+    setBusy(true);
+    try { await onDismiss(pending.map((idea) => idea.id)); } finally { setBusy(false); }
+  };
+  return (
+    <button type="button" className="csp-btn is-quiet csp-wweek__dismiss" disabled={busy} onClick={run}
+      title={`Dismiss the ${pending.length} concept${pending.length === 1 ? "" : "s"} still to review from this week. You can restore them from Dismissed.`}>
+      Dismiss all
+    </button>
+  );
+}
+
 function ReviewGuide() {
   return (
     <PaperGuide label="How reviewing concepts works" title="How reviewing works" className="csp-wk-pick">
-      <p>Before each Monday run, the strategist reads every concept from the last 4 weeks and what you did with it.</p>
       <dl>
-        <div><dt><Star className="cs-guide-star" aria-hidden="true" />Star</dt><dd>Approves it: marks it as going into production, so it won't be suggested again. Click the filled star to take it back.</dd></div>
+        <div><dt><Star className="cs-guide-star" aria-hidden="true" />Star</dt><dd>Approves it: marks it as going into production, so it won&apos;t be suggested again. Starring doesn&apos;t ask for more concepts like it; it only stops repeats. Click the filled star to take it back.</dd></div>
         <div><dt><XCircleSolid className="cs-guide-cross" aria-hidden="true" />Dismiss</dt><dd>Tells the strategist not to return to that direction.</dd></div>
         <div><dt>Leave it</dt><dd>It stays in To review. After 4 weeks it moves to Archived on its own, which the strategist reads as passed on, not rejected.</dd></div>
       </dl>
-      <p className="csp-guide__foot">Starring doesn't ask for more concepts like it; it only stops repeats. Reset or Restore puts a dismissed or archived concept back in To review.</p>
 
       <p className="csp-guide__section">Concepts built on your ads</p>
       <p>Each of these starts from one of your ads that is already running, and names it.</p>
@@ -382,7 +395,13 @@ function ReviewGuide() {
         <div><dt>Format flip</dt><dd>Remakes a winning ad in another format with the same angle and audience: a video becomes a static, or a static becomes a video.</dd></div>
         <div><dt>Big swing</dt><dd>Rewrites most of a winning ad that has stopped improving, keeping only the one thing that made it work, such as its story arc or hook shape. Riskier, with more upside.</dd></div>
       </dl>
-      <p className="csp-guide__foot">Inspired and net-new concepts sit under Fresh concepts to test: they have no ad of yours behind them.</p>
+
+      <p className="csp-guide__section">Fresh concepts to test</p>
+      <p>These have no ad of yours behind them, so they are less certain and have more upside.</p>
+      <dl>
+        <div><dt>Inspired</dt><dd>Borrows something that works elsewhere, such as a competitor&apos;s ad, a saved reference or a format your ads haven&apos;t used, and remakes it for your product.</dd></div>
+        <div><dt>Net-new</dt><dd>A new idea built from your research and the gaps in your ads: a persona, angle or awareness stage you haven&apos;t tested yet.</dd></div>
+      </dl>
     </PaperGuide>
   );
 }
@@ -414,4 +433,5 @@ function BoardSkeleton({ label, columnCount }) {
 }
 
 WeeklyBoard.propTypes = { board: PropTypes.object.isRequired };
+DismissAll.propTypes = { week: PropTypes.object.isRequired, onDismiss: PropTypes.func };
 BoardSkeleton.propTypes = { label: PropTypes.string.isRequired, columnCount: PropTypes.number.isRequired };

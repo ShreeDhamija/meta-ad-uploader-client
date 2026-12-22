@@ -16,7 +16,6 @@ import { useEffect, useMemo, useState } from "react";
 import { creativeApi } from "@/lib/creativeApi";
 import { Check, Upload, X } from "./icons";
 import { CsScrollArea } from "./ui";
-import { usePaperLook } from "./theme";
 import { BrandFontUpload, PaperTextarea } from "./views/BrandingEditor";
 import "./paper/products.css";
 
@@ -59,7 +58,6 @@ export async function saveProductVisuals(productId, visuals) {
 }
 
 export default function ProductVisualsFields({ brandId, value, onChange, disabled = false }) {
-  const paper = usePaperLook();
   const set = (patch) => onChange({ ...value, ...patch });
   const [photoError, setPhotoError] = useState(null);
   // The account's other products' images, for reuse.
@@ -97,10 +95,10 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
 
   const packagingPlaceholder = "e.g. White squeeze tube with a matte black flip cap. Logo in dark green. Label reads: “Daily Barrier Cream”, “50 ml”.";
   const reuse = brandAssets?.length ? (
-    <div className={paper ? "csp-field" : "space-y-2"}>
-      <span className={paper ? "csp-label" : "text-sm font-medium text-gray-700"}>Reuse images from your other products</span>
-      <span className={paper ? "csp-hint" : "block text-xs leading-relaxed text-gray-400"}>Pick any that show this product too, or the logo. They&apos;re copied to this product.</span>
-      <CsScrollArea className={paper ? "csp-pv-reuse" : "rounded-2xl border border-gray-200"} viewportClassName="max-h-[228px]">
+    <div className="csp-field">
+      <span className="csp-label">Reuse images from your other products</span>
+      <span className="csp-hint">Pick any that show this product too, or the logo. They&apos;re copied to this product.</span>
+      <CsScrollArea className="csp-pv-reuse" viewportClassName="max-h-[228px]">
         <div className="csp-pv-grid">
           {brandAssets.map((asset) => {
             const picked = value.reuseIds.includes(asset.id);
@@ -119,13 +117,13 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
   ) : null;
 
   const photos = (
-    <div className={paper ? "csp-field" : "space-y-2"}>
-      <span className={paper ? "csp-label" : "text-sm font-medium text-gray-700"}>Packaging photos <span className={paper ? "csp-pr-soft" : "font-normal text-gray-400"}>(optional)</span></span>
-      <span className={paper ? "csp-hint" : "block text-xs leading-relaxed text-gray-400"}>A clear shot of the product or its pack, ideally on a plain background. Static ads reproduce it exactly.</span>
+    <div className="csp-field">
+      <span className="csp-label">Packaging photos <span className="csp-pr-soft">(optional)</span></span>
+      <span className="csp-hint">A clear shot of the product or its pack, ideally on a plain background. Static ads reproduce it exactly.</span>
       {value.files.length < MAX_PHOTOS && (
-        <label className={paper ? "csp-pr-drop is-dashed" : "flex cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed border-gray-300 px-5 py-6 text-center text-sm text-gray-500 hover:bg-gray-50"}>
-          <Upload aria-hidden="true" className={paper ? undefined : "h-5 w-5 text-gray-400"} />
-          <strong className={paper ? undefined : "font-medium text-gray-800"}>Choose photos</strong>
+        <label className="csp-pr-drop is-dashed">
+          <Upload aria-hidden="true" className={undefined} />
+          <strong className={undefined}>Choose photos</strong>
           <span>PNG, JPG or WebP, up to {MAX_PHOTOS}</span>
           <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="sr-only" disabled={disabled} />
         </label>
@@ -140,31 +138,28 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
           ))}
         </div>
       )}
-      {photoError && <span className={paper ? "csp-hint csp-pr-error" : "block text-xs text-red-600"}>{photoError}</span>}
+      {photoError && <span className="csp-hint csp-pr-error">{photoError}</span>}
     </div>
   );
 
   const packaging = (
-    <label className={paper ? "csp-field" : "block space-y-2"}>
-      <span className={paper ? "csp-label" : "block text-sm font-medium text-gray-700"}>Packaging description <span className={paper ? "csp-pr-soft" : "font-normal text-gray-400"}>(optional)</span></span>
-      <span className={paper ? "csp-hint" : "block text-xs leading-relaxed text-gray-400"}>The pack in words: its colour, the cap, the logo colour and the exact lines printed on the label. Keeps the label text right.</span>
-      {paper
-        ? <PaperTextarea minRows={3} maxHeight={180} value={value.packaging} maxLength={PACKAGING_MAX} disabled={disabled} onChange={(e) => set({ packaging: e.target.value })} placeholder={packagingPlaceholder} />
-        : <textarea rows={3} value={value.packaging} maxLength={PACKAGING_MAX} disabled={disabled} onChange={(e) => set({ packaging: e.target.value })} placeholder={packagingPlaceholder}
-            className="block w-full resize-y rounded-2xl border border-gray-300 bg-white px-3 py-2.5 text-sm leading-relaxed shadow placeholder:text-gray-400 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" />}
+    <label className="csp-field">
+      <span className="csp-label">Packaging description <span className="csp-pr-soft">(optional)</span></span>
+      <span className="csp-hint">The pack in words: its colour, the cap, the logo colour and the exact lines printed on the label. Keeps the label text right.</span>
+      <PaperTextarea minRows={3} maxHeight={180} value={value.packaging} maxLength={PACKAGING_MAX} disabled={disabled} onChange={(e) => set({ packaging: e.target.value })} placeholder={packagingPlaceholder} />
     </label>
   );
 
   return (
-    <div className={paper ? "csp-pr-setup" : "space-y-4"}>
-      <section className={paper ? "csp-pr-group" : "space-y-4 rounded-2xl border border-gray-200 px-5 py-4"}>
+    <div className="csp-pr-setup">
+      <section className="csp-pr-group">
         {photos}
         {reuse}
       </section>
-      <section className={paper ? "csp-pr-group" : "rounded-2xl border border-gray-200 px-5 py-4"}>{packaging}</section>
-      <section className={paper ? "csp-pr-group" : "rounded-2xl border border-gray-200 px-5 py-4"}>
+      <section className="csp-pr-group">{packaging}</section>
+      <section className="csp-pr-group">
         <BrandFontUpload clientId={brandId} font={font} onChange={setFont} />
-        <span className={paper ? "csp-hint" : "mt-2 block text-xs leading-relaxed text-gray-400"}>Optional. The font is shared by every product in this account.</span>
+        <span className="csp-hint">Optional. The font is shared by every product in this account.</span>
       </section>
     </div>
   );

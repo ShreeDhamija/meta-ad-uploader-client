@@ -1,30 +1,23 @@
-// Weekly Strategy — generate, filter, review, and brief strategist concepts.
-// The existing weekly APIs are retained behind the shared Creative Strategy UI.
+// Weekly Ideas: the state and actions behind the board (paper/WeeklyBoard draws it).
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { ClipboardList, ImagePlus, Loader2, MousePointerClick } from "../icons";
 import { toast } from "@/components/ui/toast";
 import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
 import WeeklyBoard from "../paper/WeeklyBoard";
 import {
-  AnchorAdRow, Brief, CONCEPT_GROUPS, ConceptDecision, ConceptStatics, IDEA_TAGS, PRODUCTION_NOTES, STATUSES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
-  conceptGroupOf, formatTier, groupByWeek, isAnalysisIdea, isUgcShoot, productionKey, tagKey, tierGroupOf, weekStartOf,
+  CONCEPT_GROUPS, IDEA_TAGS, PRODUCTION_NOTES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
+  conceptGroupOf, groupByWeek, isUgcShoot, productionKey, tagKey, tierGroupOf, weekStartOf,
 } from "./weekly-parts";
-import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { CARD_LEAVE_MS, EmptyState, ErrorBanner, PartialResultsNotice, ProgressiveSection } from "../ui";
+import { CARD_LEAVE_MS } from "../ui";
 import { useJobRunner, useJobs } from "../JobsContext";
-import RunBy from "../run-by";
-import { FactWarnings } from "../FactWarnings";
-import { runProblemText } from "../weekly-run-status";
 
 const isActive = (job) => job.status == null || job.status === "queued" || job.status === "running";
 
-// A filter is "all", one value (classic look) or a list of values (paper look).
+// A filter is "all" or a list of values.
 const pickedOf = (value) => (Array.isArray(value) ? value : value === "all" || value == null ? [] : [value]);
 const ALL_FILTERS = { persona: "all", angle: "all", format: "all", awareness: "all", production: "all", ...Object.fromEntries(IDEA_TAGS.map((tag) => [tag.key, "all"])) };
 const IDEA_PAGE = 200;
@@ -85,11 +78,14 @@ export default function WeeklyView({ ctx }) {
 
   // The newest read whose answer is on screen.
   const shownRequest = useRef(0);
+  // Stars and dismissals being saved right now: idea id → the status it was given.
+  const deciding = useRef(new Map());
   const load = useCallback(async (brandId, { silent = false } = {}) => {
     const request = ++loadRequest.current;
     if (!brandId) { setIdeas([]); setRun(null); return; }
     const apply = (response) => {
-      setIdeas(response.ideas || []);
+      // A star or dismiss still being saved wins over what the server last had.
+      setIdeas((response.ideas || []).map((item) => (deciding.current.has(item.id) ? { ...item, status: deciding.current.get(item.id) } : item)));
       setHasMore(Boolean(response.hasMore));
       setProducts(response.products || []);
       setRun(response.latestRun || null);
@@ -175,6 +171,42 @@ export default function WeeklyView({ ctx }) {
     }
   };
 
+  // A concept another tab asked for (the Strategy map's "View full details"):
+  // the board moves to the tab and status that hold it, scrolls to its card and
+  // outlines it for a few seconds.
+  const [focusId, setFocusId] = useState(() => ctx.peekFocusIdea?.() || null);
+  useEffect(() => { ctx.clearFocusIdea?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [focusedId, setFocusedId] = useState(null);
+  const focusTries = useRef(0);
+  useEffect(() => {
+    if (!focusId || !selectedBrandId || loadedFor !== selectedBrandId || loadingMore) return;
+    const idea = ideas.find((item) => item.id === focusId);
+    if (!idea) {
+      // Not among the concepts loaded so far: look a few pages back before giving up.
+      if (hasMore && focusTries.current < 3) { focusTries.current += 1; loadOlder(); return; }
+      setFocusId(null);
+      toast.error("That concept is no longer in Weekly Ideas");
+      return;
+    }
+    const ideaStatus = idea.status ?? "pending";
+    setStatusFilter(ideaStatus === "sent_to_inspo" ? "approved" : ideaStatus);
+    setFilters(ALL_FILTERS);
+    setProductFilter("all");
+    setGroup(conceptGroupOf(idea));
+    setTier("all");
+    setFocusedId(idea.id);
+    setFocusId(null);
+  }, [focusId, ideas, loadedFor, selectedBrandId, hasMore, loadingMore]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!focusedId) return undefined;
+    // After the board has drawn the tab the card is on.
+    const scroll = window.setTimeout(() => {
+      document.querySelector(`[data-idea-id="${window.CSS?.escape ? window.CSS.escape(focusedId) : focusedId}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 120);
+    const clear = window.setTimeout(() => setFocusedId(null), 6000);
+    return () => { window.clearTimeout(scroll); window.clearTimeout(clear); };
+  }, [focusedId]);
+
   // Starring and dismissing change the card at once: it animates out of the
   // status view it no longer belongs to, the save runs behind it, and a failed
   // save puts the card back.
@@ -194,15 +226,48 @@ export default function WeeklyView({ ctx }) {
       markLeaving(id, true);
       await new Promise((resolve) => { window.setTimeout(resolve, CARD_LEAVE_MS); });
     }
+    // One source for the count and the cards: from here until the save has
+    // landed, no answer from the server may put the old status back. Without
+    // this a read that was already on its way (the one after the previous
+    // card's save, say) flipped the "reviewed" count back and forth.
+    deciding.current.set(id, nextStatus);
     setIdeas((current) => current.map((item) => (item.id === id ? { ...item, status: nextStatus } : item)));
     if (leavesView) markLeaving(id, false);
     try {
       await save();
+      // Reads asked before the save finished are out of date: drop their answers.
+      shownRequest.current = loadRequest.current;
+      if (deciding.current.get(id) === nextStatus) deciding.current.delete(id);
       load(selectedBrandId, { silent: true });
     } catch (error) {
+      if (deciding.current.get(id) === nextStatus) deciding.current.delete(id);
       setIdeas((current) => current.map((item) => (item.id === id ? { ...item, status: before } : item)));
       setErr(error.message);
     }
+  };
+  // Dismisses every concept of a past week that is still to review, in one go.
+  const dismissAll = async (ids) => {
+    const wanted = new Set(ids);
+    const targets = ideas.filter((item) => wanted.has(item.id) && (item.status ?? "pending") === "pending");
+    if (targets.length === 0) return;
+    const targetIds = new Set(targets.map((item) => item.id));
+    setErr(null);
+    if (targets.some((item) => !inStatus({ ...item, status: "rejected" }))) {
+      setLeaving((current) => new Set([...current, ...targetIds]));
+      await new Promise((resolve) => { window.setTimeout(resolve, CARD_LEAVE_MS); });
+    }
+    targets.forEach((item) => deciding.current.set(item.id, "rejected"));
+    setIdeas((current) => current.map((item) => (targetIds.has(item.id) ? { ...item, status: "rejected" } : item)));
+    setLeaving((current) => new Set([...current].filter((id) => !targetIds.has(id))));
+    const results = await Promise.allSettled(targets.map((item) => creativeApi.setIdeaStatus(item.id, "rejected")));
+    shownRequest.current = loadRequest.current;
+    targets.forEach((item) => { if (deciding.current.get(item.id) === "rejected") deciding.current.delete(item.id); });
+    const failed = new Map(targets.filter((_, index) => results[index].status === "rejected").map((item) => [item.id, item.status]));
+    if (failed.size > 0) {
+      setIdeas((current) => current.map((item) => (failed.has(item.id) ? { ...item, status: failed.get(item.id) } : item)));
+      setErr(`${failed.size} concept${failed.size === 1 ? "" : "s"} could not be dismissed. Try again.`);
+    }
+    load(selectedBrandId, { silent: true });
   };
   const approve = (id) => decide(id, "approved", () => creativeApi.approveIdea(id));
   const updateStatus = (id, nextStatus) => decide(id, nextStatus, () => creativeApi.setIdeaStatus(id, nextStatus));
@@ -270,12 +335,6 @@ export default function WeeklyView({ ctx }) {
         : idea.status === status
   );
   const byStatus = inProduct.filter(inStatus);
-  const statusCounts = {
-    pending: inProduct.filter((idea) => (idea.status ?? "pending") === "pending").length,
-    approved: inProduct.filter((idea) => idea.status === "approved" || idea.status === "sent_to_inspo").length,
-    rejected: inProduct.filter((idea) => idea.status === "rejected").length,
-    archived: inProduct.filter((idea) => idea.status === "archived").length,
-  };
   const unique = (key) => [...new Set(inProduct.map((idea) => idea[key]).filter(Boolean))];
   const options = {
     persona: unique("targetPersona"),
@@ -310,8 +369,8 @@ export default function WeeklyView({ ctx }) {
   }, {});
   const shown = inGroup.filter((idea) => activeTier === "all" || idea.tier === activeTier);
   const pickGroup = (key) => { setGroup(key); setTier("all"); };
-  // Paper: the status dropdown counts the open tab with the filters on, the same
-  // concepts "All types" counts, so the two agree. (Classic keeps whole-brand counts.)
+  // The status dropdown counts the open tab with the filters on, the same
+  // concepts "All types" counts, so the two agree.
   const inTab = inProduct.filter((idea) => conceptGroupOf(idea) === activeGroup && passesFilters(idea));
   const tabStatusCounts = {
     pending: inTab.filter((idea) => (idea.status ?? "pending") === "pending").length,
@@ -361,199 +420,31 @@ export default function WeeklyView({ ctx }) {
     total: latestWeekIdeas.length,
     reviewed: latestWeekIdeas.filter((idea) => (idea.status ?? "pending") !== "pending").length,
   };
-  const lastRunAt = run?.startedAt || run?.completedAt;
-  const runProblem = runProblemText(run);
-  const lastRunDate = lastRunAt ? new Date(lastRunAt) : null;
-  const lastRunLabel = lastRunDate && !Number.isNaN(lastRunDate.getTime()) ? lastRunDate.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not run yet";
   const nextRunAt = schedule?.nextRunAt;
-  const nextRunLabel = nextRunAt ? new Date(nextRunAt).toLocaleString("en-AU", {
-    timeZone: schedule.timeZone, dateStyle: "medium", timeStyle: "short",
+  // On the user's own clock, e.g. "Dec 28, 9:00 AM".
+  const nextRunLabel = nextRunAt ? new Date(nextRunAt).toLocaleString(undefined, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   }) : null;
   const filtersActive = Object.values(filters).some((value) => pickedOf(value).length > 0) || Boolean(activeProduct);
   const clearFilters = () => { setFilters(ALL_FILTERS); setProductFilter("all"); };
   const unassigned = showProductFilter ? ideas.filter((idea) => !(idea.productIds || []).length).length : 0;
   const weeklyPhase = weeklyJob?.progress?.phase;
 
-  // The paper look draws the same board from the same state, in its own layout.
-  if (ctx.theme === "paper") {
-    return (
-      <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
-        <WeeklyBoard board={{
-          selectedBrandId, selectedProductId, adAccountId, renderHeaderActions, models,
-          ideas, inProduct, shown, weeks, latestWeek, latestWeekIdeas, loading: loading || (Boolean(selectedBrandId) && loadedFor !== selectedBrandId), err, jobActive: Boolean(jobActive), weeklyPhase,
-          conceptTabs, activeGroup, setGroup: pickGroup, groupTiers, hasMore, loadingMore, loadOlder,
-          status, setStatus: setStatusFilter, statusCounts: tabStatusCounts, tier: activeTier, setTier, tierCounts,
-          filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,
-          products, showProductFilter, activeProduct, setProductFilter, unassigned,
-          run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
-          runStrategy, approve, updateStatus, makeBrief, makeStatic,
-          briefing, generatingStatics, leaving, startingBrief, startingStatic,
-          openAnchor: selectedProductId ? openAnchor : null, openingAnchor,
-        }} />
-        <AdDetailDrawer
-          ad={anchorDrawerAd}
-          onClose={() => setAnchorDrawerAd(null)}
-          productId={selectedProductId}
-          sourceAd={anchorDrawerAd}
-          adAccountId={adAccountId}
-        />
-      </AdMediaProvider>
-    );
-  }
-
+  // The board draws everything from this state (paper/WeeklyBoard).
   return (
     <AdMediaProvider key={selectedProductId || "none"} productId={selectedProductId}>
-    <div className="space-y-5">
-      {renderHeaderActions(
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-col items-end gap-2">
-          <button type="button" onClick={runStrategy} disabled={!selectedBrandId || jobActive} className="cs-primary-button">
-            {jobActive && <Loader2 className="h-4 w-4 animate-spin" />}
-            {jobActive ? "Running Strategy…" : "Run Strategy"}
-          </button>
-          {selectedBrandId && <div className="space-y-1 text-right text-[11px] text-neutral-500">
-            <p>Last run: {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}{lastRunAt && run?.by && <>{" "}<RunBy uid={run.by.uid} auto={run.by.auto} /></>}</p>
-            {/* How many concepts this brand's run produced and why (20 to 40, by spend and launch pace). */}
-            {run?.summary?.sizing?.reason && <p title="Most brands get 20 concepts a week. Larger accounts that also launch more new ads get up to 40.">{run.summary.sizing.reason}</p>}
-            {runProblem && <p className="text-red-600">{runProblem}</p>}
-            <p>Next run: {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time> (Sydney time)</> : loading ? "Loading…" : schedule?.enabled === false ? "Not scheduled" : "Unavailable"}</p>
-          </div>}
-          </div>
-        </div>
-      )}
-      {ideas.length === 0 && !loading && !jobActive && !err && <p className="text-xs font-normal text-neutral-400">Needs analyzed ads and completed research</p>}
-
-      {selectedBrandId && <RunModelControls models={models} operations={RUN_OPERATIONS.weekly} disabled={Boolean(jobActive)} />}
-      {ideas.length > 0 && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyBrief} title="Models for the next idea brief" disabled={Boolean(startingBrief)} />}
-      {ideas.some((idea) => idea.format === "static") && <RunModelControls models={models} operations={RUN_OPERATIONS.weeklyStatic} title="Models for the next static" disabled={Boolean(startingStatic)} />}
-      <ErrorBanner message={err} />
-      <PartialResultsNotice active={Boolean(jobActive)} completed={0} total={1} label="concept board" />
-
-      {!selectedBrandId ? (
-        <EmptyState icon={MousePointerClick} title="No account selected" hint="Select an account above to run the weekly strategist." className="min-h-[420px]" />
-      ) : (
-        <>
-          {ideas.length === 0 ? (
-            <ProgressiveSection
-              title="Concept board"
-              description={jobActive ? "Concepts will appear here as soon as the strategist finishes computing them." : "Run Strategy to generate concepts from analyzed ads and research."}
-              active={loading || weeklyPhase === "running_strategist" || weeklyPhase === "saving_concepts"}
-              cards={6}
-            />
-          ) : (
-            <div className="space-y-4">
-              <div className="cs-weekly-filters">
-                <div className="cs-weekly-switchers-row">
-                  <SegmentedFilter items={STATUSES} value={status} onChange={setStatusFilter} counts={statusCounts} />
-                </div>
-                <div className={`cs-weekly-dropdown-row ${showProductFilter ? "has-product" : ""}`}>
-                  {showProductFilter && (
-                    <Select value={activeProduct || "all"} onValueChange={setProductFilter}>
-                      <SelectTrigger className="cs-weekly-filter-select w-full px-3" title={unassigned ? `${unassigned} concept${unassigned === 1 ? "" : "s"} could not be matched to one product and show only under All` : undefined}>
-                        <SelectValue placeholder="Product" />
-                      </SelectTrigger>
-                      <SelectContent className="cs-select-content bg-white">
-                        <SelectItem value="all">Product: All</SelectItem>
-                        {products.map((product) => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  {[
-                    ["persona", "Persona", options.persona],
-                    ["angle", "Angle", options.angle],
-                    ["format", "Format", options.format],
-                    ["awareness", "Awareness", options.awareness],
-                    ["production", "Production", options.production],
-                  ].map(([key, label, values]) => (
-                    <Select key={key} value={pickedOf(filters[key])[0] ?? "all"} onValueChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}>
-                      <SelectTrigger className="cs-weekly-filter-select w-full px-3">
-                        <SelectValue placeholder={label} />
-                      </SelectTrigger>
-                      <SelectContent className="cs-select-content bg-white">
-                        <SelectItem value="all">{label}: All</SelectItem>
-                        {values.map((value) => <SelectItem key={value} value={value}>{key === "production" ? (value === UGC_FILTER ? "UGC (creator shoot)" : PRODUCTION_NOTES[value]?.label ?? value) : value}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  ))}
-                  {filtersActive && (
-                    <button type="button" onClick={clearFilters} className="cs-weekly-clear">Clear filters</button>
-                  )}
-                </div>
-              </div>
-
-              {/* Built on your ads / Fresh concepts, then the concept types inside the tab. */}
-              <div className="cs-weekly-tabbar">
-              <div className="cs-weekly-tabs" role="tablist" aria-label="Concept source">
-                {conceptTabs.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeGroup === item.key}
-                    onClick={() => pickGroup(item.key)}
-                    className={`cs-weekly-tabs__item ${activeGroup === item.key ? "is-active" : ""}`}
-                  >
-                    {item.title} <span>{item.count}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="cs-weekly-tabs__hint">{conceptTabs.find((item) => item.key === activeGroup)?.hint}</p>
-              <SegmentedFilter items={groupTiers} value={activeTier} onChange={setTier} counts={tierCounts} compact />
-              </div>
-
-              {shown.length === 0 ? (
-                <EmptyState
-                  icon={MousePointerClick}
-                  title="Nothing here"
-                  hint={filtersActive ? "No concepts match these filters."
-                    : inGroup.length ? `No ${STATUSES.find((item) => item.key === status)?.label.toLowerCase()} concepts of this type.`
-                      : `No ${STATUSES.find((item) => item.key === status)?.label.toLowerCase()} concepts in this tab.`}
-                />
-              ) : <div className="cs-weekly-weeks">{weeks.map((week) => (
-                <section key={week.key} className="cs-weekly-week" aria-label={week.date ? `${week.label}, ${week.date}` : week.label}>
-                  <div className="cs-weekly-week__divider">
-                    <h3>{week.label}</h3>
-                    {week.date && <span className="cs-weekly-week__date">{week.date}</span>}
-                    <span className="cs-weekly-week__count">{week.items.length}</span>
-                    <i aria-hidden="true" />
-                  </div>
-                  <div className="cs-weekly-grid">
-                    {[week.items.filter((_, index) => index % 2 === 0), week.items.filter((_, index) => index % 2 === 1)].map((column, columnIndex) => (
-                      <div key={columnIndex} className="cs-weekly-grid__column">
-                        {column.map((idea) => (
-                          <ConceptCard
-                            key={idea.id}
-                            idea={idea}
-                            brief={idea.sourceEvidence?.brief_copy}
-                            briefing={briefing}
-                            generatingStatics={generatingStatics}
-                            leaving={leaving.has(idea.id)}
-                            approve={approve}
-                            updateStatus={updateStatus}
-                            makeBrief={makeBrief}
-                            makeStatic={makeStatic}
-                            openAnchor={selectedProductId ? openAnchor : null}
-                            openingAnchor={openingAnchor}
-                            adAccountId={adAccountId}
-                          />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ))}</div>}
-              {hasMore && (
-                <div className="cs-weekly-more">
-                  <button type="button" onClick={loadOlder} disabled={loadingMore} className="cs-weekly-more__button">
-                    {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {loadingMore ? "Loading…" : "Load older concepts"}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </>
-      )}
+      <WeeklyBoard board={{
+        selectedBrandId, selectedProductId, adAccountId, renderHeaderActions, models,
+        ideas, inProduct, shown, weeks, latestWeek, latestWeekIdeas, loading: loading || (Boolean(selectedBrandId) && loadedFor !== selectedBrandId), err, jobActive: Boolean(jobActive), weeklyPhase,
+        conceptTabs, activeGroup, setGroup: pickGroup, groupTiers, hasMore, loadingMore, loadOlder,
+        status, setStatus: setStatusFilter, statusCounts: tabStatusCounts, tier: activeTier, setTier, tierCounts,
+        filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,
+        products, showProductFilter, activeProduct, setProductFilter, unassigned,
+        run, schedule, nextRunAt, nextRunLabel,
+        runStrategy, approve, updateStatus, dismissAll, makeBrief, makeStatic,
+        briefing, generatingStatics, leaving, startingBrief, startingStatic, focusedId,
+        openAnchor: selectedProductId ? openAnchor : null, openingAnchor,
+      }} />
       <AdDetailDrawer
         ad={anchorDrawerAd}
         onClose={() => setAnchorDrawerAd(null)}
@@ -561,104 +452,8 @@ export default function WeeklyView({ ctx }) {
         sourceAd={anchorDrawerAd}
         adAccountId={adAccountId}
       />
-    </div>
     </AdMediaProvider>
   );
 }
 
-function SegmentedFilter({ items, value, onChange, counts, compact = false }) {
-  return (
-    <div className={`cs-weekly-switcher ${compact ? "is-compact" : ""}`}>
-      {items.map((item) => (
-        <button key={item.key} type="button" title={item.hint} onClick={() => onChange(item.key)} className={`cs-weekly-switcher__item ${value === item.key ? "is-active" : ""}`}>
-          {item.label} <span>{counts[item.key] || 0}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function ConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null, leaving = false }) {
-  const writing = briefing.has(idea.id);
-  const isStatic = idea.format === "static";
-  const statics = idea.statics || [];
-  const generatingStatic = generatingStatics.has(idea.id);
-  const approved = idea.status === "approved" || idea.status === "sent_to_inspo";
-  const rejected = idea.status === "rejected";
-  const archived = idea.status === "archived";
-
-  return (
-    <article className={`cs-weekly-card${leaving ? " cs-card-leaving" : ""}`}>
-      <header className="cs-weekly-card__header">
-        <h3>{idea.title}</h3>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className={`cs-weekly-pill is-tier tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
-          {isAnalysisIdea(idea) && <span className="cs-weekly-pill" title={`Developed from the ad analysis idea "${String(idea.referenceSource).replace(/^seed:\s*/i, "")}"`}>From ad analysis gap</span>}
-          {approved && <span className="cs-weekly-pill is-status is-approved">Starred</span>}
-          {rejected && <span className="cs-weekly-pill is-status">Dismissed</span>}
-          {archived && <span className="cs-weekly-pill is-status" title="Left pending for 4 weeks">Archived</span>}
-        </div>
-      </header>
-
-      <div className="cs-weekly-card__body">
-        <p className="text-sm font-normal leading-6 text-[#5f524c]">{idea.conceptDescription}</p>
-        {idea.suggestedAngle && <p className="mt-4 text-sm text-[#3b2c26]"><strong>Angle:</strong> <span className="underline decoration-[#6c3403]/35 underline-offset-4">{idea.suggestedAngle}</span></p>}
-        {idea.hypothesis && <p className="mt-3 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Hypothesis:</strong> {idea.hypothesis}</p>}
-        {idea.whyNow && <p className="mt-2 text-xs font-normal leading-5 text-[#6d605a]"><strong className="text-[#4f4039]">Why now:</strong> {idea.whyNow}</p>}
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {idea.format && <span className="cs-weekly-pill">{idea.format}</span>}
-          {idea.awarenessStage && <span className="cs-weekly-pill">{idea.awarenessStage}</span>}
-          {idea.targetPersona && <span className="cs-weekly-pill">{idea.targetPersona}</span>}
-          {PRODUCTION_NOTES[productionKey(idea.productionNote)] && (
-            <span className={`cs-weekly-pill is-production is-${productionKey(idea.productionNote)}`} title={PRODUCTION_NOTES[productionKey(idea.productionNote)].hint}>
-              {PRODUCTION_NOTES[productionKey(idea.productionNote)].label}
-            </span>
-          )}
-        </div>
-
-        {/* The ad this concept builds on sits just above the actions. */}
-        <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId} />
-
-        <div className={`${idea.anchorAdId ? "mt-3" : "mt-5"} flex flex-wrap items-center gap-3`}>
-          {isStatic && (
-            <button type="button" onClick={() => makeStatic(idea.id)} disabled={generatingStatic} className="cs-weekly-static-button">
-              {generatingStatic ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-              {generatingStatic ? "Generating…" : statics.length ? "New Static" : "Generate Static"}
-            </button>
-          )}
-          <button type="button" onClick={() => makeBrief(idea.id)} disabled={writing} className="cs-weekly-brief-button">
-            {writing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardList className="h-4 w-4" />}
-            {writing ? "Writing…" : idea.format === "static" ? (brief ? "Regenerate Brief" : "Generate Brief") : (brief ? "Regenerate Script" : "Generate Script")}
-          </button>
-          <span className="flex-1" />
-          {/* Kept together: when they don't fit beside the generate buttons
-              they wrap as a pair to the start of the next row. */}
-          <ConceptDecision idea={idea} updating={updating} approve={approve} updateStatus={updateStatus} />
-        </div>
-
-        {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
-        {brief && <FactWarnings brief={brief} className="mb-2" />}
-        {brief && <Brief brief={brief} />}
-      </div>
-    </article>
-  );
-}
-
 WeeklyView.propTypes = { ctx: PropTypes.object.isRequired };
-SegmentedFilter.propTypes = { items: PropTypes.array.isRequired, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, counts: PropTypes.object.isRequired, compact: PropTypes.bool };
-ConceptCard.propTypes = {
-  idea: PropTypes.object.isRequired,
-  brief: PropTypes.object,
-  briefing: PropTypes.instanceOf(Set).isRequired,
-  generatingStatics: PropTypes.instanceOf(Set).isRequired,
-  updating: PropTypes.string,
-  approve: PropTypes.func.isRequired,
-  updateStatus: PropTypes.func.isRequired,
-  leaving: PropTypes.bool,
-  makeBrief: PropTypes.func.isRequired,
-  makeStatic: PropTypes.func.isRequired,
-  openAnchor: PropTypes.func,
-  openingAnchor: PropTypes.string,
-  adAccountId: PropTypes.string,
-};

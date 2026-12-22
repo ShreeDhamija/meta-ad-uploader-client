@@ -315,15 +315,6 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
   box-shadow: none;
 }
 
-[data-cs-dark="true"] .csp-theme__thumb {
-  box-shadow: 0 0 0 1px rgba(245, 239, 230, 0.12);
-}
-
-[data-cs-dark="true"] .csp-theme__option:hover,
-[data-cs-dark="true"] .csp-theme__option[aria-pressed="true"] {
-  color: var(--csp-ink);
-}
-
 [data-cs-dark="true"] .csp-nav__tag {
   background: rgba(236, 138, 124, 0.16);
 }
@@ -368,8 +359,9 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
 }
 
 [data-cs-dark="true"] .csp-root #cs-job-history .cs-job-run__icon {
-  color: #e3a877;
-  background: rgba(227, 168, 119, 0.16);
+  color: #c4a8f5;
+  background: rgba(160, 120, 240, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(196, 168, 245, 0.32);
 }
 
 [data-cs-dark="true"] .csp-root #cs-job-history .cs-job-run__icon.is-weekly,
@@ -499,7 +491,6 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
   color: var(--csp-ink-60);
 }
 
-[data-cs-dark="true"] .csp-section .cs-intel-angle-pill__open,
 [data-cs-dark="true"] .csp-pr-images .cs-brand-tile.is-picked .cs-brand-check {
   color: var(--csp-on-accent);
 }
@@ -512,19 +503,6 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
 [data-cs-dark="true"] .csp-section .cs-intel-funnel-segment strong { color: var(--csp-ink); }
 [data-cs-dark="true"] .csp-section .cs-intel-funnel-segment p { color: var(--csp-ink-70); }
 [data-cs-dark="true"] .csp-section .cs-intel-funnel-segment small { color: var(--csp-ink-60); }
-
-/* Weekly concept cards. */
-[data-cs-dark="true"] .csp-concept .cs-weekly-anchor__external {
-  color: #e3a877;
-}
-
-[data-cs-dark="true"] .csp-concept .cs-weekly-anchor__external:hover {
-  background: var(--csp-tint);
-}
-
-[data-cs-dark="true"] .csp-concept .cs-weekly-anchor__thumb.is-empty {
-  color: var(--csp-ink-45);
-}
 
 /* The model picker's opened body (models.css) inside a paper box. */
 [data-cs-dark="true"] :is(.csp-models, .csp-settings, .csp-pr-models) .cs-run-models {
@@ -1057,12 +1035,6 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
   color: #e3a877;
 }
 
-[data-cs-dark="true"] .csp-angle-dialog .cs-angle-detail__card {
-  border-color: var(--csp-line);
-  background: var(--csp-surface);
-}
-
-[data-cs-dark="true"] .csp-angle-dialog .cs-intel-angle-pill,
 [data-cs-dark="true"] .csp-angle-dialog .cs-intel-attribute-pill.is-tone-0 {
   border-color: rgba(227, 168, 119, 0.35);
   color: #e3a877;
@@ -1183,19 +1155,6 @@ body[data-cs-dark="true"] [data-sonner-toaster][data-sonner-theme] [data-sonner-
   background: var(--csp-bad-bg);
 }
 
-[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-comp-reviews {
-  border-color: var(--csp-line);
-  background: rgba(245, 239, 230, 0.05);
-}
-
-[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-comp-complaint + .cs-comp-complaint {
-  border-top-color: var(--csp-line);
-}
-
-[data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-comp-complaint blockquote {
-  border-left-color: rgba(227, 168, 119, 0.4);
-}
-
 [data-cs-dark="true"] .csp-is-research-dialog .cs-research-competitor .cs-comp-tag:not([data-tier]) {
   border-color: rgba(245, 239, 230, 0.16);
   color: var(--csp-ink-70);
@@ -1213,11 +1172,6 @@ body[data-cs-dark="true"] [data-sonner-toaster][data-sonner-theme] [data-sonner-
   border-color: rgba(240, 150, 106, 0.4) !important;
   color: var(--csp-danger-ink) !important;
   background: rgba(240, 150, 106, 0.14) !important;
-}
-
-/* The logo box's checkerboard (inline style) in two dark greys. */
-[data-cs-dark="true"] .csp-root .cs-logo-checker {
-  background: repeating-conic-gradient(#35312d 0% 25%, #26231f 0% 50%) 0 0 / 16px 16px !important;
 }
 
 /* Fact-check warning over the full-size image preview (a popup on a black scrim). */

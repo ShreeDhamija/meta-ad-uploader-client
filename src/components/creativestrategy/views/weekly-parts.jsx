@@ -1,10 +1,11 @@
-// Pieces of a weekly concept shared by the classic card (WeeklyView) and the
+// Pieces of a weekly concept shared by the Weekly Ideas state (WeeklyView) and the
 // paper board (paper/WeeklyBoard): labels, filters, the ad a concept builds on,
 // its generated statics and its brief.
 import PropTypes from "prop-types";
-import { ChevronRight, ExternalLink, Loader2, RotateCcw, Star, X, Zap } from "../icons";
+import { ExternalLink, Loader2, Play, RotateCcw, Star, X, Zap } from "../icons";
 import { StarSolid } from "@mynaui/icons-react";
 import { kpiPill, useKpi } from "../kpi";
+import { formatMoney, useCurrency } from "../currency";
 import { AdThumbImg } from "../meta-media";
 import { adsManagerAdUrl } from "./AdDetailDrawer";
 
@@ -32,6 +33,43 @@ export const TIERS = [
 /** Fresh concepts developed from an ad-analysis gap idea cite "seed:<name>". */
 export const isAnalysisIdea = (idea) => /^seed:/i.test(String(idea.referenceSource ?? ""));
 
+/**
+ * A fresh concept built on something tracked brands run and this brand does not
+ * (a format, hook style or angle). Returns the pill's hover text, or null.
+ */
+export const competitorGapOf = (idea) => {
+  const evidence = idea.sourceEvidence || {};
+  if (!evidence.competitor_gap) return null;
+  const what = evidence.competitor_gap_label || String(evidence.competitor_gap).replace(/^gap:(format|hook|angle)=/i, (_, kind) => `${kind === "hook" ? "Hook style" : kind[0].toUpperCase() + kind.slice(1)}: `);
+  return `Built on something the brands you track run and your ads do not. ${what}`;
+};
+
+const firstSentence = (text) => (/^.*?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text).trim();
+/** The opening sentence of one titled paragraph of the read ("What happened. …"), without its title. */
+const leadOf = (paragraphs, title) => {
+  const start = new RegExp(`^${title}[.:]?\\s+`, "i");
+  const paragraph = paragraphs.find((p) => start.test(p));
+  return paragraph ? firstSentence(paragraph.replace(start, "")) : "";
+};
+
+/**
+ * "Why these ads": the account read this week's concepts were written from
+ * (null on runs from before it was kept). `summary` is the short version Idea
+ * Overview shows: the one-line brief, then the headline change and the reason
+ * for it, each the opening sentence of its paragraph in the full read.
+ */
+export const whyTheseAdsOf = (run) => {
+  const why = run?.summary?.why_these_ads;
+  if (!why?.brief) return null;
+  const paragraphs = String(why.detail || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const summary = [
+    { label: "", text: why.brief },
+    { label: "What changed", text: leadOf(paragraphs, "What happened") },
+    { label: "Why", text: leadOf(paragraphs, "Why this happened") },
+  ].filter((line, index, all) => line.text && all.findIndex((other) => other.text === line.text) === index);
+  return { brief: why.brief, paragraphs, summary, days: why.window_days || 14 };
+};
+
 // The tags a concept shares with ads (the ones the Strategy map groups ads by),
 // in the order the card lists them. `key` is the filter's name, `field` the
 // concept's property. Concepts written before the tags existed have none.
@@ -41,7 +79,6 @@ export const IDEA_TAGS = [
   { key: "emotion", field: "emotionalTrigger", label: "Emotion" },
   { key: "theme", field: "messagingTheme", label: "Messaging theme" },
   { key: "visual", field: "visualStyle", label: "Visual style" },
-  { key: "benefit", field: "benefitType", label: "Benefit type" },
 ];
 /** A tag as written, for matching: "Social Proof" and "social proof" are one value. */
 export const tagKey = (value) => String(value ?? "").trim().toLowerCase();
@@ -126,44 +163,52 @@ export function groupByWeek(items, timeZone = WEEK_TIME_ZONE, now = new Date()) 
     .sort(([a], [b]) => (a === b ? 0 : !a ? 1 : !b ? -1 : b.localeCompare(a)))
     .map(([key, list]) => ({ key: key || "earlier", items: list, ...weekLabel(key, thisWeek) }));
 }
-const anchorMoney = (n) => `$${Math.round(Number(n) || 0).toLocaleString()}`;
+const anchorMoney = (n, currency) => formatMoney(n, currency);
 
 /**
- * The ad an anchored concept builds on, by its real Meta ad name. Opens that
- * ad's full analysis in the Insights drawer; an ad no longer in Insights
- * keeps its saved name and links to Ads Manager instead.
+ * The ad an anchored concept builds on, shown large at the top of the card:
+ * its creative on the left, then its name and results with the concept's own
+ * text (`children`) beside it. The creative opens the ad's full analysis.
  */
-export function AnchorAdRow({ idea, onOpen = null, opening = false, disabled = false, adAccountId = null }) {
-  // The account's main metric: ROAS for a ROAS account, else CPA.
+export function AnchorAdLead({ idea, onOpen = null, opening = false, disabled = false, adAccountId = null, children = null }) {
   const kpi = useKpi();
-  if (!idea.anchorAdId) return null;
+  const currency = useCurrency();
   const ad = idea.anchorAd;
   const name = ad?.adName || idea.anchorAdName || "Unnamed ad";
   const label = ANCHOR_LABELS[idea.tier] || "Built on";
   const managerUrl = adsManagerAdUrl(adAccountId, idea.anchorAdId);
+  const isVideo = String(ad?.mediaType || "").toLowerCase() === "video";
   const stats = ad ? [
-    Number(ad.spend) > 0 && `${anchorMoney(ad.spend)} spend`,
-    kpiPill(kpi, ad),
+    Number(ad.spend) > 0 && `${anchorMoney(ad.spend, currency)} spend`,
+    kpiPill(kpi, ad, currency),
   ].filter(Boolean) : [];
-  const thumb = <AdThumbImg ad={ad} className="cs-weekly-anchor__thumb" fallback={<span className="cs-weekly-anchor__thumb is-empty"><Zap className="h-4 w-4" /></span>} />;
-  const text = <span className="min-w-0 flex-1">
-    <span className="cs-weekly-anchor__label">{label}</span>
-    <span className="cs-weekly-anchor__name" title={name}>{name}</span>
-    {ad ? stats.length > 0 && <span className="cs-weekly-anchor__meta">{stats.join(" · ")}</span>
-      : <span className="cs-weekly-anchor__meta">No longer in Insights</span>}
-  </span>;
+  const empty = <span className="cs-anchor-lead__empty"><Zap className="h-5 w-5" /></span>;
+  const picture = <>
+    <AdThumbImg ad={ad} fallback={empty} />
+    {isVideo && <span className="cs-anchor-lead__play" aria-hidden="true"><Play className="h-4 w-4 fill-white" /></span>}
+    <span className="cs-anchor-lead__ref">{opening && <Loader2 className="h-3 w-3 animate-spin" />}Reference ad</span>
+  </>;
+  const canOpen = Boolean(ad && onOpen);
 
-  if (ad && onOpen) {
-    return <button type="button" className="cs-weekly-anchor is-link" onClick={() => onOpen(idea.anchorAdId, idea.id)} disabled={opening || disabled} title="Open this ad's analysis">
-      {thumb}{text}
-      {opening ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
-    </button>;
-  }
-  return <div className="cs-weekly-anchor">
-    {ad ? thumb : <span className="cs-weekly-anchor__thumb is-empty"><Zap className="h-4 w-4" /></span>}{text}
-    {managerUrl && <a href={managerUrl} target="_blank" rel="noopener noreferrer" className="cs-weekly-anchor__external" title="Open in Ads Manager">
-      <ExternalLink className="h-4 w-4" />
-    </a>}
+  return <div className="cs-anchor-lead">
+    {canOpen
+      ? <button type="button" className="cs-anchor-lead__media is-link" onClick={() => onOpen(idea.anchorAdId, idea.id)} disabled={opening || disabled} title="Open this ad's analysis" aria-label={`Open the analysis of ${name}`}>
+        {picture}
+      </button>
+      : <span className="cs-anchor-lead__media">{ad ? picture : <>{empty}<span className="cs-anchor-lead__ref">Reference ad</span></>}</span>}
+    <div className="cs-anchor-lead__text">
+      <div className="cs-anchor-lead__ad">
+        <span className="cs-anchor-lead__label">{label}</span>
+        <span className="cs-anchor-lead__name" title={name}>
+          {name}
+          {managerUrl && <a href={managerUrl} target="_blank" rel="noopener noreferrer" title="Open in Ads Manager" aria-label="Open in Ads Manager"><ExternalLink className="h-3.5 w-3.5" /></a>}
+        </span>
+        {ad
+          ? stats.length > 0 && <span className="cs-anchor-lead__stats">{stats.map((stat) => <span key={stat}>{stat}</span>)}</span>
+          : <span className="cs-anchor-lead__stats"><span>No longer in Insights</span></span>}
+      </div>
+      {children}
+    </div>
   </div>;
 }
 
@@ -264,7 +309,7 @@ export function formatTier(value) {
   return TIERS.find((tier) => tier.key === value)?.label || value || "Concept";
 }
 
-AnchorAdRow.propTypes = { idea: PropTypes.object.isRequired, onOpen: PropTypes.func, opening: PropTypes.bool, disabled: PropTypes.bool, adAccountId: PropTypes.string };
+AnchorAdLead.propTypes = { idea: PropTypes.object.isRequired, onOpen: PropTypes.func, opening: PropTypes.bool, disabled: PropTypes.bool, adAccountId: PropTypes.string, children: PropTypes.node };
 ConceptStatics.propTypes = { statics: PropTypes.array.isRequired, generating: PropTypes.bool.isRequired };
 Brief.propTypes = { brief: PropTypes.object.isRequired };
 BriefSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };

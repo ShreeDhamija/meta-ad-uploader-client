@@ -69,7 +69,6 @@
 [data-cs-dark="true"] .csp-cc__head h3::before,
 [data-cs-dark="true"] .csp-lb-col__title::before,
 [data-cs-dark="true"] .csp-stat dt::before,
-[data-cs-dark="true"] .csp-wtabs__tab.is-active::before,
 [data-cs-dark="true"] .csp-pill.is-active::before {
   display: inline-block;
   width: 8px;
@@ -85,7 +84,6 @@
 
 /* These sit in a row that already has a gap. */
 [data-cs-dark="true"] .csp-lb-col__title::before,
-[data-cs-dark="true"] .csp-wtabs__tab.is-active::before,
 [data-cs-dark="true"] .csp-pill.is-active::before {
   margin-right: 0;
   transform: none;

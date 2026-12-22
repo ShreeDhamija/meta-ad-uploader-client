@@ -250,38 +250,6 @@
   border-radius: 999px;
 }
 
-/* Direction / notes: one line that grows with what is typed. */
-.csp-gn-direction {
-  min-width: 200px;
-  max-width: 520px;
-  min-height: 36px;
-  max-height: 108px;
-  flex: 1 1 260px;
-  padding: 8px 15px;
-  resize: none;
-  border: 0;
-  border-radius: 18px;
-  color: var(--csp-ink);
-  background: rgba(var(--csp-surface-rgb), 0.78);
-  box-shadow: var(--csp-card-sh);
-  font-size: 13px;
-  line-height: 20px;
-  letter-spacing: -0.01em;
-  outline: none;
-  field-sizing: content;
-  transition: background-color 150ms ease, box-shadow 150ms ease;
-}
-
-.csp-gn-direction:hover,
-.csp-gn-direction:focus {
-  background: var(--csp-raised);
-  box-shadow: var(--csp-raise);
-}
-
-.csp-gn-direction::placeholder {
-  color: var(--csp-ink-45);
-}
-
 /* The chosen reference ad, as a pill. */
 .csp-gn-refpill {
   max-width: 440px;

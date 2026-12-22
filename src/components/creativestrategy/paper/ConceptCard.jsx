@@ -7,14 +7,14 @@ import { CircleCheck, ClipboardList, FileText, ImagePlus, Loader2 } from "../ico
 import { ConceptDecision } from "../views/weekly-parts";
 import { cn } from "@/lib/utils";
 import { FactWarnings } from "../FactWarnings";
-import { AnchorAdRow, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, ideaTags, isAnalysisIdea, isScaleTest, productionKey, scaleTestOf, tagLabel } from "../views/weekly-parts";
+import { AnchorAdLead, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, ideaTags, competitorGapOf, isAnalysisIdea, isScaleTest, productionKey, scaleTestOf, tagLabel } from "../views/weekly-parts";
 // The card's own additions live in the Weekly stylesheet; Summary shows the card too.
 import "./weekly.css";
 
 const PRODUCTION_TONE = { edit_only: "is-good", partial_reshoot: "is-video", new_shoot: "is-warn" };
 const label = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 
-export default function PaperConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null, leaving = false }) {
+export default function PaperConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null, leaving = false, focused = false }) {
   const writing = briefing.has(idea.id);
   const isStatic = idea.format === "static";
   const statics = idea.statics || [];
@@ -26,18 +26,22 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
   const production = PRODUCTION_NOTES[productionId];
   const seedName = isAnalysisIdea(idea) ? String(idea.referenceSource).replace(/^seed:\s*/i, "") : null;
   const scaleTest = isScaleTest(idea);
+  const competitorGap = competitorGapOf(idea);
   const scaleTestHint = scaleTestOf(idea)
     ? `Scale test of ${scaleTestOf(idea)}. It beat its funnel stage on a small share of spend, so this gives it more to run on.`
     : "Built on an ad that beat its funnel stage on a small share of spend. This gives it more to run on.";
   const tags = ideaTags(idea);
+  // What the concept is: beside the reference ad's creative when it builds on one.
+  const description = idea.conceptDescription && <div className="csp-cc__field"><strong>Description</strong><p>{idea.conceptDescription}</p></div>;
 
   return (
-    <article className={cn("csp-concept csp-cc", `tier-${idea.tier}`, approved && "is-approved", (rejected || archived) && "is-dismissed", leaving && "cs-card-leaving")}>
+    <article data-idea-id={idea.id} className={cn("csp-concept csp-cc", `tier-${idea.tier}`, approved && "is-approved", (rejected || archived) && "is-dismissed", leaving && "cs-card-leaving", focused && "is-focused")}>
       <header className="csp-cc__head">
         <h3>{idea.title}</h3>
         <div className="csp-tagrow">
           <span className={`csp-tag tier-${idea.tier}`}>{formatTier(idea.tier)}</span>
           {seedName && <span className="csp-tag is-plain" title={`Developed from the ad analysis idea "${seedName}"`}>From ad analysis gap</span>}
+          {competitorGap && <span className="csp-tag is-plain" title={competitorGap}>From competitor gap</span>}
           {scaleTest && <span className="csp-tag is-plain" title={scaleTestHint}>Scale test</span>}
           {approved && <span className="csp-tag is-good"><CircleCheck />Starred</span>}
           {rejected && <span className="csp-tag is-plain">Dismissed</span>}
@@ -46,7 +50,10 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
       </header>
 
       <div className="csp-cc__body">
-        {idea.conceptDescription && <div className="csp-cc__field"><strong>Description</strong><p>{idea.conceptDescription}</p></div>}
+        {idea.anchorAdId
+          ? <AnchorAdLead idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId}>{description}</AnchorAdLead>
+          : description}
+        {/* Full width, under the reference ad. */}
         {idea.hypothesis && (
           <dl className="csp-cc__why">
             <div><dt>Why this ad</dt><dd>{idea.hypothesis}</dd></div>
@@ -71,8 +78,6 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
           {idea.targetPersona && <span className="csp-tag is-plain">{idea.targetPersona}</span>}
           {production && <span className={cn("csp-tag", PRODUCTION_TONE[productionId] || "is-plain")} title={production.hint}>{production.label}</span>}
         </div>
-
-        <AnchorAdRow idea={idea} onOpen={openAnchor} opening={openingAnchor === idea.id} disabled={Boolean(openingAnchor)} adAccountId={adAccountId} />
 
         <div className="csp-cc__actions">
           {isStatic && (
@@ -112,6 +117,7 @@ PaperConceptCard.propTypes = {
   approve: PropTypes.func.isRequired,
   updateStatus: PropTypes.func.isRequired,
   leaving: PropTypes.bool,
+  focused: PropTypes.bool,
   makeBrief: PropTypes.func.isRequired,
   makeStatic: PropTypes.func.isRequired,
   openAnchor: PropTypes.func,

@@ -77,7 +77,12 @@ export function JobsProvider({ children, userId }) {
   // A job the user cancelled is not news: it never lights up the tracker.
   const unreadResults = Object.values(jobs).filter((job) =>
     isVisible(job) && jobOutcome(job) && jobOutcome(job) !== "cancelled" && Math.max(job.finishedAt || 0, job.startedAt || 0) > clearedAt && isCurrentSessionResult(job, sessionStartedAt.current, sessionJobs.current) && !readResults.has(resultKey(job)));
-  const unreadStatus = unreadResults.some((job) => jobOutcome(job) === "failed") ? "failed" : unreadResults.length ? "completed" : null;
+  // A finished step of a product setup or weekly run that is still going is not
+  // a result yet: the tracker turns green once the whole run is done. Another
+  // run or a one-off job finishing meanwhile still counts, and so does a failure.
+  const activeRuns = new Set(Object.values(jobs).filter((job) => ACTIVE(job.status) && job.run?.id).map((job) => job.run.id));
+  const unreadSuccess = unreadResults.some((job) => jobOutcome(job) === "completed" && !(job.run?.id && activeRuns.has(job.run.id)));
+  const unreadStatus = unreadResults.some((job) => jobOutcome(job) === "failed") ? "failed" : unreadSuccess ? "completed" : null;
   // The tracker registers how a result opens ({ resultTabFor, onOpenResult }), for the toast's View button.
   const resultOpener = useRef(null);
   const setResultOpener = useCallback((opener) => { resultOpener.current = opener; }, []);
@@ -157,6 +162,8 @@ export function JobsProvider({ children, userId }) {
       : { ...extra, id, status: "queued", progress: {}, meta, startedAt: Date.now() } }));
   }, []);
 
+  const refreshRef = useRef(null);
+  refreshRef.current = refreshHistory;
   useEffect(() => {
     refreshHistory();
     const interval = setInterval(refreshHistory, 10000);
@@ -185,6 +192,10 @@ export function JobsProvider({ children, userId }) {
             const { job } = await creativeApi.getJob(current.id);
             if (cancelled || !job) return;
             mergeJobs([job]);
+            // A run's step can queue more steps itself (winner analysis, a
+            // competitor's ads, the starter brief): fetch them now, not on the
+            // next 10s refresh, so the run never looks finished in between.
+            if (!ACTIVE(job.status) && job.run?.id) refreshRef.current?.();
             for (const next of Array.isArray(job.progress?.nextJobs) ? job.progress.nextJobs : []) {
               track(next.jobId, { kind: next.type, brandId: next.clientId || current.meta?.brandId, productId: next.productId || current.meta?.productId },
                 current.run ? { run: current.run } : {});
@@ -320,19 +331,26 @@ const RESEARCH_PHASES = [
 const PHASE_LABELS = {
   // analyze_ads
   ingest: "Fetching your ads from Meta", fetching_meta: "Fetching your ads from Meta", metrics: "Updating ad results",
-  analyze: "Analyzing ads", audit: "Writing the strategy audit", audit_wave_1: "Writing the strategy audit",
-  audit_wave_2: "Finishing the strategy audit", trending: "Finding trending creatives", curating_hooks: "Saving your best hooks",
+  analyze: "Reading each ad's video, copy and hook", audit: "Comparing your ads to find what they share",
+  audit_wave_1: "Grouping ads into patterns, themes and personas",
+  audit_wave_2: "Finding the gaps and new concept ideas", assigning_personas: "Placing past ads under your personas",
+  trending: "Finding trending creatives", curating_hooks: "Saving your best hooks",
   // generate_ad / scripts / briefs
   gathering_context: "Gathering brand context", planning_concepts: "Planning ad concepts", generating: "Creating images",
   picking_concept: "Picking a concept", writing_brief: "Writing the brief", writing_hooks: "Writing hooks",
   writing_script: "Writing the script", saving: "Saving", editing: "Applying your edit",
   // weekly strategy
   refreshing_knowledge: "Updating cross-account patterns", building_briefing: "Reviewing your account", running_strategist: "Writing this week's concepts", saving_concepts: "Saving concepts",
+  // copy library
+  writing_copy: "Writing hooks, headlines and primary text",
+  // competitors
+  syncing: "Fetching ads from the Meta Ad Library", researching_brand: "Researching the brand",
   // research / ingestion / inspiration
-  mining_reddit: "Reading Reddit discussions", scraping_and_extracting: "Reading your website",
+  mining_reddit: "Reading Reddit discussions", scraping_and_extracting: "Reading your website for features, pricing and reviews",
+  collecting_brand_style: "Saving screenshots and brand images from your website",
   analyzing: "Analyzing the reference", analyzing_batch: "Analyzing references",
   // monthly review / cross-account
-  reading_analysis: "Reading saved analysis", learning_naming: "Learning your ad naming", writing_summaries: "Writing monthly summaries",
+  reading_analysis: "Matching ads to their saved analysis", learning_naming: "Learning how your ads are named", writing_summaries: "Writing the month-by-month summaries",
   synthesizing_knowledge: "Finding patterns across accounts",
   // ad comments
   selecting_ads: "Choosing ads to read", reading_comments: "Reading comments from Meta", analyzing_comments: "Finding themes in the comments",
@@ -342,22 +360,68 @@ const KIND_LABEL = {
   generate_ad: "Static ad generation", edit_ad: "Static ad edit", generate_library: "Copy library generation", weekly_strategy: "Weekly strategy",
   ingest_context: "Reading your website", inspo_analyze: "Reference analysis", competitor_sync: "Competitor ads", competitor_analyze: "Competitor ad analysis", competitor_research: "Competitor research", trending_creative: "Trending creatives", ad_comments: "Ad comments",
   monthly_review: "Monthly Review refresh", cross_account_knowledge: "Cross-account learnings",
-  generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Concept brief",
+  generate_scripts: "Video scripts", generate_brief: "Briefs", weekly_brief: "Brief",
 };
 
 /** Plain-English name of a job kind, e.g. "Ad analysis". */
+// Steps of one kind that do different work, told apart by job.only:
+//   analyze_ads  "winners" = analyze the Monthly Review's winning ads (often paused ones)
+//                "audit"   = no new ad reads; match the analyzed ads to the personas research just wrote
+//   monthly_review "winner_tags" = rebuild the review so the analyzed winners show tags and thumbnails
+// (result.auditOnly covers audit steps saved before they carried the name.)
+const isPersonaMatch = (job) => job?.only === "audit" || job?.result?.auditOnly === true;
 export function jobTitle(job) {
   const type = job?.type || job?.meta?.kind;
   if (type === "research" && job?.only === "cross_map") return "Persona mapping";
   if (type === "analyze_ads" && job?.only === "winners") return "Analyzing Monthly Review winners";
+  if (type === "analyze_ads" && isPersonaMatch(job)) return "Matching ads to personas";
+  if (type === "monthly_review" && job?.only === "winner_tags") return "Adding winners to Monthly Review";
+  if (type === "competitor_sync" && job?.brandName) return `Competitor ads · ${job.brandName}`;
   if (type === "generate_ad" && (job?.ideaId || job?.meta?.ideaId)) return "Concept static";
+  if (type === "generate_brief" && job?.only === "script") return "Video script";
   if (type === "generate_brief" && job?.meta?.label) return job.meta.label;
   return KIND_LABEL[type] || job?.meta?.label || "Background task";
+}
+
+/** A shorter name for the tracker's one-line status in the top bar. */
+export function jobShortTitle(job) {
+  const type = job?.type || job?.meta?.kind;
+  if (type === "analyze_ads" && job?.only === "winners") return "Winner analysis";
+  if (type === "analyze_ads" && isPersonaMatch(job)) return "Persona matching";
+  if (type === "monthly_review") return job?.only === "winner_tags" ? "Monthly Review update" : "Monthly Review";
+  if (type === "competitor_sync") return "Competitor ads";
+  if (type === "generate_library") return "Copy library";
+  return jobTitle(job);
 }
 
 /** The visible steps that start after this job (its chain), in order. */
 export function dependentSteps(job) {
   return (Array.isArray(job?.upcoming) ? job.upcoming : []).filter((step) => !BACKGROUND_KINDS.has(step.type)).map((step) => jobTitle(step));
+}
+
+/** What a running job is doing right now, as specifically as its progress allows. */
+function runningDetail(job, type, p) {
+  const of = (done, total) => ` · ${done ?? 0} of ${total}`;
+  const brand = job.brandName || "the competitor";
+  if (type === "analyze_ads") {
+    if (p.phase === "metrics" && p.total) return `Updating results for ${p.total} ads`;
+    if (p.phase === "analyze" && p.total) return `${PHASE_LABELS.analyze}${of(p.done, p.total)}`;
+  }
+  if (type === "competitor_sync") {
+    const which = p.brands > 1 ? ` (brand ${p.brand} of ${p.brands})` : "";
+    if (p.phase === "syncing") return `Fetching ${job.brandName ? `${job.brandName}'s` : "competitor"} ads from the Meta Ad Library${which}`;
+    if (p.phase === "analyzing") return `Analyzing ${brand}'s top ads${p.total ? of(p.done, p.total) : ""}${which}`;
+  }
+  if (type === "competitor_analyze" && p.phase === "analyzing") return "Analyzing competitor ads";
+  if (type === "generate_library") {
+    if (p.phase === "writing_copy" && p.total) return `${PHASE_LABELS.writing_copy} for ${p.personas} persona${p.personas === 1 ? "" : "s"}${of(p.done, p.total)} done`;
+    return PHASE_LABELS.writing_copy;
+  }
+  if (type === "weekly_strategy" && p.phase === "saving_concepts" && p.conceptsReady) return `Saving ${p.conceptsReady} concepts`;
+  if (type === "monthly_review" && p.phase === "fetching_meta") return "Fetching your ad history from Meta";
+  if (type === "ad_comments" && p.phase === "reading_comments" && p.ads) return `Reading comments on ${p.ads} ads`;
+  const count = (type === "generate_scripts" || type === "generate_brief") && p.total > 1 ? of(p.done, p.total) : "";
+  return `${PHASE_LABELS[p.phase] || "Working on it"}${count}`;
 }
 
 // Returns { title, detail, pct } for a job record. pct is best-effort (null when unknown).
@@ -371,7 +435,13 @@ export function describeJob(job) {
   if (job.status === "queued" || job.status == null) return { title, detail: "Queued · starting soon", pct: 0, eta: timing.label };
   if (job.status === "completed") {
     const result = job.result || {};
-    const detail = type === "analyze_ads" ? `Completed · ${result.analyzed ?? 0} ads analyzed${result.reused ? ` · ${result.reused} matched an analyzed ad` : ""}${result.failed ? ` · ${result.failed} couldn't be analyzed` : ""}${result.deferred ? ` · ${result.deferred} left for the next run` : ""}`
+    const detail = type === "analyze_ads" && isPersonaMatch(job) ? "Completed · your analyzed ads are matched to the research personas"
+      : type === "analyze_ads" && job.only === "winners" ? `Completed · ${result.analyzed ?? 0} winners analyzed${result.reused ? ` · ${result.reused} matched an analyzed ad` : ""}${result.failed ? ` · ${result.failed} couldn't be analyzed` : ""}${result.personasAssigned ? ` · ${result.personasAssigned} placed under a persona` : ""}`
+      : type === "monthly_review" && job.only === "winner_tags" && result.status === "ok" ? "Completed · winners now show their tags and thumbnails"
+      : type === "competitor_sync" && result.adsNew != null ? `Completed · ${result.adsNew} ads saved${result.adsQueued ? ` · top ${result.adsQueued} analyzed` : ""}`
+      : type === "generate_library" && result.items_generated ? `Completed · ${result.items_generated.hook ?? 0} hooks, ${result.items_generated.headline ?? 0} headlines, ${result.items_generated.primary_text ?? 0} primary texts`
+      : type === "ingest_context" && Array.isArray(result.saved) ? `Completed · ${result.saved.length} sections saved from your website`
+      : type === "analyze_ads" ? `Completed · ${result.analyzed ?? 0} ads analyzed${result.reused ? ` · ${result.reused} matched an analyzed ad` : ""}${result.failed ? ` · ${result.failed} couldn't be analyzed` : ""}${result.deferred ? ` · ${result.deferred} left for the next run` : ""}`
       : type === "generate_ad" && result.ideaId ? "Completed · static added to the concept card and Generate → Statics"
       : type === "generate_ad" ? `Completed · ${result.saved ?? 0} ads saved`
       : type === "edit_ad" ? `Completed · saved as version ${result.version ?? 2} of the ad`
@@ -407,10 +477,7 @@ export function describeJob(job) {
     const of = p.total ? ` · ${p.done ?? 0}/${p.total} variations` : "";
     return { title, detail: `${PHASE_LABELS[p.phase] || "Generating"}${of} · ${p.saved ?? 0} saved`, pct, eta: timing.label };
   }
-  const phaseLabel = PHASE_LABELS[p.phase] || "Working on it";
-  const count = ((type === "generate_scripts" || type === "generate_brief") && p.total > 1) || (type === "analyze_ads" && p.phase === "analyze" && p.total)
-    ? ` · ${p.done ?? 0} of ${p.total}` : "";
-  return { title, detail: `${phaseLabel}${count}`, pct, eta: timing.label };
+  return { title, detail: runningDetail(job, type, p), pct, eta: timing.label };
 }
 
 // ── Inline badge (used next to a view's Run button) ───────────────────────────

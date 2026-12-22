@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  AlertTriangle, BadgeCheck, Box, Compass, FileSearch, Flame, Heart, Loader2, Plus, Settings2, Smile, Sparkles,
+  AlertTriangle, BadgeCheck, Box, Clock, Compass, FileSearch, Flame, Heart, Loader2, Plus, Settings2, Smile, Sparkles,
   Star, Target, TrendingUp, Trophy, UserRound, Zap,
 } from "../icons";
 import { creativeApi, peekCached } from "@/lib/creativeApi";
@@ -19,9 +19,10 @@ import { useJobRunner } from "../JobsContext";
 import redditIcon from "@/assets/icons/signup/reddit.svg";
 import RunBy from "../run-by";
 import AdCommentsSection from "./AdCommentsSection";
-import { AudienceFitBlock, AudienceFitChip } from "./PersonaAudienceFit";
+import { CompetitorAdsContext } from "./competitor-top-ads";
+import { AudienceFitBlock, AudienceFitChip, personaSpendFact } from "./PersonaAudienceFit";
 import { cn } from "@/lib/utils";
-import { usePaperLook } from "../theme";
+import { formatMoney, useCurrency } from "../currency";
 import { PaperSection, SectionNav } from "../paper/parts";
 import { ResearchRow } from "../paper/research-parts";
 import "../paper/research.css";
@@ -78,11 +79,13 @@ const PERSONA_SUMMARY_FIELDS = [
 
 const daysSince = (at) => Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000));
 
+// Hidden for now: the "Models" button beside Run Research. Its panel is untouched; true brings it back.
+const SHOW_MODELS_BUTTON = false;
+
 export default function ResearchView({ ctx }) {
   const {
     selectedProduct, selectedProductId, renderHeaderActions,
   } = ctx;
-  const paper = usePaperLook();
   // Paper keeps the model choices behind a button in the page header.
   const [showModels, setShowModels] = useState(false);
   // Brand guidelines from product ingestion (colors, fonts) for the Branding section.
@@ -258,7 +261,7 @@ export default function ResearchView({ ctx }) {
     <div className="cs-rs-run">
     <div className="flex items-center gap-3">
     {/* Paper: the model choices open from here, so the pinned section row holds only the pills. */}
-    {paper && selectedProductId && (
+    {SHOW_MODELS_BUTTON && selectedProductId && (
       <button type="button" className={cn("csp-btn is-quiet csp-rs-btn", showModels && "is-on")} aria-expanded={showModels} onClick={() => setShowModels((value) => !value)}>
         <Settings2 />
         Models
@@ -270,7 +273,7 @@ export default function ResearchView({ ctx }) {
     </button>
     </div>
     {/* Right under the Run Research button. */}
-    {selectedProductId && <p className={cn("cs-rs-run__note", paper ? "csp-muted" : "text-xs font-normal text-neutral-400")}>Complete research usually takes 5–10 minutes</p>}
+    {selectedProductId && <p className={cn("cs-rs-run__note", "csp-muted")}><Clock aria-hidden="true" />ETA 5-10 min</p>}
     </div>
   );
 
@@ -325,24 +328,22 @@ export default function ResearchView({ ctx }) {
   );
   // Research sections in reading order; ones still being worked out show a placeholder.
   const intelRows = (
-    <>
+    <CompetitorAdsContext.Provider value={ctx.selectedBrandId || null}>
       {PROGRESSIVE_RESEARCH_SECTIONS.flatMap((section) => [researchIntel[section.type]
         ? <ResearchIntelRow key={section.type} type={section.type} title={section.title} icon={section.icon} starred={section.starred} data={researchIntel[section.type]} runBy={lastRunBy} />
-        : paper ? (
+        : (
           <div key={section.type} id={`rs-${section.type}`} className="csp-rs-anchor">
             <ProgressiveSection title={section.title} active={stageActive(section.phase)} lines={2} />
           </div>
-        ) : (
-          <div key={section.type} className="relative">
-            {section.icon && <img src={section.icon} alt="" aria-hidden="true" className="absolute left-4 top-4 z-10 h-5 w-5" />}
-            <ProgressiveSection title={section.title} active={stageActive(section.phase)} lines={2} className={`rounded-[20px] ${section.icon ? "[&_h3]:pl-7" : ""}`} />
-          </div>
         ),
-        // Ad comments sit right below review mining: both are what customers say.
-        section.type === "review_mining" ? <AdCommentsSection key={`ad_comments:${selectedProductId}`} productId={selectedProductId} /> : null,
+        // Ad comments sit right below the competitor scan, then a hairline sets the brand's own sections apart.
+        ...(section.type === "competitor_scan" ? [
+          <AdCommentsSection key={`ad_comments:${selectedProductId}`} productId={selectedProductId} />,
+          <hr key="divider" className="cs-research-divider" />,
+        ] : []),
       ])}
       {extraSectionTypes.map((type) => <ResearchIntelRow key={type} type={type} title={humanize(type)} data={intel[type]} guidelines={guidelines} runBy={lastRunBy} />)}
-    </>
+    </CompetitorAdsContext.Provider>
   );
   const crossMapNote = "Persona cross-map compares research personas with audiences found in your ads. Run ad analysis, then Research, to build it. The persona summary table above works from research alone.";
   const personaDialog = (
@@ -358,120 +359,36 @@ export default function ResearchView({ ctx }) {
   );
 
   // Paper: a sticky jump row, then personas and research sections as white cards on the canvas.
-  if (paper) {
-    const navItems = selectedProductId ? [
-      { id: "rs-personas", label: "Personas" },
-      ...PROGRESSIVE_RESEARCH_SECTIONS.flatMap((section) => [
-        { id: `rs-${section.type}`, label: section.title },
-        ...(section.type === "review_mining" ? [{ id: "rs-ad_comments", label: "Ad comments" }] : []),
-      ]),
-      ...extraSectionTypes.map((type) => ({ id: `rs-${type}`, label: humanize(type) })),
-    ] : [];
-    return (
-      <div className="csp-rs-view">
-        {headerActions}
-
-        {selectedProductId && (
-          <div className="csp-toolbar">
-            <SectionNav items={navItems} label="Research sections" />
-          </div>
-        )}
-        {selectedProductId && showModels && (
-          <div className="csp-card csp-settings">
-            <div>
-              <h3 className="csp-subhead">AI models</h3>
-              <RunModelControls models={models} operations={RUN_OPERATIONS.research} disabled={Boolean(researchActive)} />
-            </div>
-          </div>
-        )}
-
-        <ErrorBanner message={err} />
-        {staleMessage && (
-          <div className="csp-rs-stale" role="status">
-            <AlertTriangle aria-hidden="true" />
-            {staleMessage}
-            <button type="button" onClick={run} className="cs-primary-button shrink-0">Re-run Research</button>
-          </div>
-        )}
-        <PartialResultsNotice active={researchActive} completed={readyCount} total={PROGRESSIVE_RESEARCH_SECTIONS.length + 1} label="research sections" />
-
-        {!selectedProductId ? (
-          <EmptyState icon={Box} title="No product selected" hint="Select a product above to run the research agent." />
-        ) : (
-          <div className="csp-sections">
-            {hasPersonas ? (
-              <PaperSection
-                id="rs-personas"
-                title="Personas"
-                description={`${personas.length} customer ${personas.length === 1 ? "profile" : "profiles"} built from the research. Open one to read it in full.`}
-                actions={(
-                  <button type="button" onClick={toggleAddForm} className={cn("csp-btn csp-rs-btn", addForm ? "is-quiet is-on" : "is-outline")} aria-expanded={Boolean(addForm)}>
-                    {addForm ? "Cancel" : <><Plus /> Add persona</>}
-                  </button>
-                )}
-              >
-                {addForm && (
-                  <div className="csp-card csp-rs-form">
-                    <h3 className="csp-subhead">New persona</h3>
-                    <label className="csp-field">
-                      <span className="csp-label">Name</span>
-                      <input
-                        value={addForm.name}
-                        onChange={(event) => setAddForm({ ...addForm, name: event.target.value })}
-                        placeholder="Persona name"
-                        className="csp-input"
-                      />
-                    </label>
-                    <label className="csp-field">
-                      <span className="csp-label">Description</span>
-                      <textarea
-                        value={addForm.description}
-                        onChange={(event) => setAddForm({ ...addForm, description: event.target.value })}
-                        placeholder="Who they are and what they want (minimum 20 characters)"
-                        rows={3}
-                        className="csp-textarea"
-                      />
-                    </label>
-                    <div className="csp-models csp-rs-models">
-                      <RunModelControls models={models} operations={RUN_OPERATIONS.persona} title="Model for this persona" disabled={personaBusy === "add"} />
-                    </div>
-                    <button type="button" onClick={addPersona} disabled={personaBusy === "add"} className="cs-primary-button self-start">
-                      {personaBusy === "add" && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {personaBusy === "add" ? "Building…" : "Build Persona"}
-                    </button>
-                  </div>
-                )}
-                <div className="csp-rs-personas">{personaCards}{suggestedCard}</div>
-              </PaperSection>
-            ) : (
-              <section id="rs-personas" className="csp-section">{personasPending}</section>
-            )}
-
-            <PaperSection
-              id="rs-intel"
-              title="Research intel"
-              description={`${readyCount} ${readyCount === 1 ? "section" : "sections"} ready. Open one to read it; a star marks the best places to start.`}
-            >
-              <div className="csp-rs-rows">{intelRows}</div>
-              {!intel.persona_cross_map && <p className="csp-caption csp-rs-measure">{crossMapNote}</p>}
-            </PaperSection>
-          </div>
-        )}
-
-        {personaDialog}
-      </div>
-    );
-  }
-
+  const navItems = selectedProductId ? [
+    { id: "rs-personas", label: "Personas" },
+    ...PROGRESSIVE_RESEARCH_SECTIONS.flatMap((section) => [
+      { id: `rs-${section.type}`, label: section.title },
+      ...(section.type === "competitor_scan" ? [{ id: "rs-ad_comments", label: "Ad comments" }] : []),
+    ]),
+    ...extraSectionTypes.map((type) => ({ id: `rs-${type}`, label: humanize(type) })),
+  ] : [];
   return (
-    <div className="space-y-5">
+    <div className="csp-rs-view">
       {headerActions}
 
-      {selectedProductId && <RunModelControls models={models} operations={RUN_OPERATIONS.research} disabled={Boolean(researchActive)} />}
+      {selectedProductId && (
+        <div className="csp-toolbar">
+          <SectionNav items={navItems} label="Research sections" />
+        </div>
+      )}
+      {selectedProductId && showModels && (
+        <div className="csp-card csp-settings">
+          <div>
+            <h3 className="csp-subhead">AI models</h3>
+            <RunModelControls models={models} operations={RUN_OPERATIONS.research} disabled={Boolean(researchActive)} />
+          </div>
+        </div>
+      )}
+
       <ErrorBanner message={err} />
       {staleMessage && (
-        <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 max-md:flex-wrap">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+        <div className="csp-rs-stale" role="status">
+          <AlertTriangle aria-hidden="true" />
           {staleMessage}
           <button type="button" onClick={run} className="cs-primary-button shrink-0">Re-run Research</button>
         </div>
@@ -481,63 +398,63 @@ export default function ResearchView({ ctx }) {
       {!selectedProductId ? (
         <EmptyState icon={Box} title="No product selected" hint="Select a product above to run the research agent." />
       ) : (
-        <div className="space-y-7">
-          <section>
-            {hasPersonas ? (
-              <>
-              <div className="cs-research-section-heading">
-                <div className="flex items-center gap-2">
-                  <h2>Personas</h2>
-                  <span>{personas.length}</span>
-                </div>
-                <button type="button" onClick={toggleAddForm} className="cs-research-add-button">
-                  {addForm ? "Cancel" : <><Plus className="h-3.5 w-3.5" /> Add Persona</>}
+        <div className="csp-sections">
+          {hasPersonas ? (
+            <PaperSection
+              id="rs-personas"
+              title="Personas"
+              description={`${personas.length} customer ${personas.length === 1 ? "profile" : "profiles"} built from the research. Open one to read it in full.`}
+              actions={(
+                <button type="button" onClick={toggleAddForm} className={cn("csp-btn csp-rs-btn", addForm ? "is-quiet is-on" : "is-outline")} aria-expanded={Boolean(addForm)}>
+                  {addForm ? "Cancel" : <><Plus /> Add persona</>}
                 </button>
-              </div>
-
+              )}
+            >
               {addForm && (
-                <div className="cs-research-add-form">
-                  <input
-                    value={addForm.name}
-                    onChange={(event) => setAddForm({ ...addForm, name: event.target.value })}
-                    placeholder="Persona name"
-                    className="cs-research-input"
-                  />
-                  <textarea
-                    value={addForm.description}
-                    onChange={(event) => setAddForm({ ...addForm, description: event.target.value })}
-                    placeholder="Who they are and what they want (minimum 20 characters)"
-                    rows={3}
-                    className="cs-research-input"
-                  />
-                  <RunModelControls models={models} operations={RUN_OPERATIONS.persona} title="Model for this persona" disabled={personaBusy === "add"} />
+                <div className="csp-card csp-rs-form">
+                  <h3 className="csp-subhead">New persona</h3>
+                  <label className="csp-field">
+                    <span className="csp-label">Name</span>
+                    <input
+                      value={addForm.name}
+                      onChange={(event) => setAddForm({ ...addForm, name: event.target.value })}
+                      placeholder="Persona name"
+                      className="csp-input"
+                    />
+                  </label>
+                  <label className="csp-field">
+                    <span className="csp-label">Description</span>
+                    <textarea
+                      value={addForm.description}
+                      onChange={(event) => setAddForm({ ...addForm, description: event.target.value })}
+                      placeholder="Who they are and what they want (minimum 20 characters)"
+                      rows={3}
+                      className="csp-textarea"
+                    />
+                  </label>
+                  <div className="csp-models csp-rs-models">
+                    <RunModelControls models={models} operations={RUN_OPERATIONS.persona} title="Model for this persona" disabled={personaBusy === "add"} />
+                  </div>
                   <button type="button" onClick={addPersona} disabled={personaBusy === "add"} className="cs-primary-button self-start">
                     {personaBusy === "add" && <Loader2 className="h-4 w-4 animate-spin" />}
                     {personaBusy === "add" ? "Building…" : "Build Persona"}
                   </button>
                 </div>
               )}
+              <div className="csp-rs-personas">{personaCards}{suggestedCard}</div>
+            </PaperSection>
+          ) : (
+            <section id="rs-personas" className="csp-section">{personasPending}</section>
+          )}
 
-              <div className="cs-persona-grid">
-                {personaCards}
-                {suggestedCard}
-              </div>
-              </>
-            ) : personasPending}
-          </section>
-
-          <section>
-              <div className="cs-research-section-heading">
-                <div className="flex items-center gap-2">
-                  <h2>Research Intel</h2>
-                  <span>{readyCount}</span>
-                </div>
-              </div>
-              <div className="cs-research-intel-list">
-                {intelRows}
-              </div>
-              {!intel.persona_cross_map && <p className="mt-3 text-xs text-neutral-500">{crossMapNote}</p>}
-          </section>
+          <PaperSection
+            id="rs-intel"
+            title="Research intel"
+            description={`${readyCount} ${readyCount === 1 ? "section" : "sections"} ready. Open one to read it; a star marks the best places to start.`}
+          >
+            <div className="csp-rs-rows">{intelRows}</div>
+            {!intel.persona_cross_map && <p className="csp-caption csp-rs-measure">{crossMapNote}</p>}
+          </PaperSection>
         </div>
       )}
 
@@ -553,26 +470,26 @@ function personaName(persona, index) {
 /** Source and validation tags, as on the source app's persona cards. */
 function personaBadges(persona) {
   const badges = [];
-  if (persona.source === "ad_derived") badges.push({ label: "From ads", title: "Found in this brand's live ads by the Insights audit; no research persona matched it" });
-  if (persona.source === "custom") badges.push({ label: "Custom", title: "Added by your team" });
+  if (!persona.source || persona.source === "research") badges.push({ label: "From research", title: "Written by the Research run from reviews, Reddit and the brand’s own pages" });
+  if (persona.source === "custom") badges.push({ label: "Added by you", title: "Added by your team with Add persona" });
   if (persona.source === "client") badges.push({ label: "From client", title: "Described by the client" });
-  if (persona.source !== "ad_derived" && persona.ad_evidence) badges.push({ label: "Validated by ads", title: "The latest Insights audit found live ads reaching this persona", check: true });
+  // One pill for "live ads reach this persona", whether Research proposed it first or the audit found it in the ads.
+  if (persona.source === "ad_derived") badges.push({ label: "Validated by ads", title: "The Insights audit found this audience in the brand's live ads; Research had not proposed it", check: true });
+  else if (persona.ad_evidence) badges.push({ label: "Validated by ads", title: "The latest Insights audit found live ads reaching this persona", check: true });
   if (persona.human_edited) badges.push({ label: "Edited", title: "Edited by a person; research re-runs keep this version" });
   return badges;
 }
 
 /** What the ad audit saw of a persona, one short fact each. */
-function adEvidenceParts(evidence) {
-  if (!evidence) return [];
+/** `spendFact` is the persona's spend as the Strategy map counts it ("$7,320 spend (6mo)"); it replaces the audit's own figure. */
+function adEvidenceParts(evidence, currency, spendFact = null) {
+  if (!evidence) return spendFact ? [spendFact] : [];
   const count = evidence.ad_count ?? evidence.ad_names?.length ?? 0;
   const parts = [`Seen in ${count} ad${count === 1 ? "" : "s"}`];
-  if (evidence.total_spend) parts.push(`$${Math.round(evidence.total_spend).toLocaleString()} spend`);
+  if (spendFact) parts.push(spendFact);
+  else if (evidence.total_spend) parts.push(`${formatMoney(evidence.total_spend, currency)} spend`);
   if (evidence.last_seen_at) parts.push(`last audit ${new Date(evidence.last_seen_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`);
   return parts;
-}
-
-function adEvidenceLine(evidence) {
-  return evidence ? adEvidenceParts(evidence).join(" · ") : null;
 }
 
 const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
@@ -583,137 +500,93 @@ const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
  * scrolls inside; each audience can be built into a full persona from here.
  */
 function SuggestedPersonasCard({ signals, busy, onBuild, orange = false }) {
-  const paper = usePaperLook();
   const rows = signals.map((signal) => {
     const building = busy === `suggested|${signal.label}`;
     return (
       <li key={signal.label}>
         <div className="cs-rs-suggested__text">
           <strong>{signal.label}</strong>
-          {signal.source && <span className={paper ? "csp-tag is-plain" : "cs-rs-suggested__source"}>Signal from the {signal.source}</span>}
+          {signal.source && <span className="csp-tag is-plain">Signal from the {signal.source}</span>}
           {(signal.direction || signal.why) && <p>{signal.direction || signal.why}</p>}
         </div>
-        <button type="button" className={paper ? "csp-btn is-outline is-small" : "cs-weekly-static-button"} disabled={busy != null} onClick={() => onBuild(signal)}>
+        <button type="button" className="csp-btn is-outline is-small" disabled={busy != null} onClick={() => onBuild(signal)}>
           {building ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}{building ? "Building…" : "Build persona"}
         </button>
       </li>
     );
   });
   const note = "Audiences research saw signs of, without enough evidence yet to call a persona.";
-  if (paper) {
-    return (
-      <article className={cn("csp-rs-persona cs-rs-suggested", orange && "is-alt")}>
-        <header className="csp-rs-persona__head">
-          <h3 className="csp-head-font">Suggested personas</h3>
-          <div className="csp-tagrow"><span className="csp-tag is-plain">{signals.length} {signals.length === 1 ? "audience" : "audiences"}</span></div>
-        </header>
-        <div className="csp-rs-persona__body">
-          <p className="csp-rs-persona__summary">{note}</p>
-          <CsScrollArea className="cs-rs-suggested__scroll" viewportClassName="!absolute inset-0"><ul className="cs-rs-suggested__list">{rows}</ul></CsScrollArea>
-        </div>
-      </article>
-    );
-  }
   return (
-    <article className="cs-rs-suggested is-classic">
-      <header><h3>Suggested personas</h3><p>{note}</p></header>
-      <CsScrollArea className="cs-rs-suggested__scroll" viewportClassName="!absolute inset-0"><ul className="cs-rs-suggested__list">{rows}</ul></CsScrollArea>
+    <article className={cn("csp-rs-persona cs-rs-suggested", orange && "is-alt")}>
+      <header className="csp-rs-persona__head">
+        <h3 className="csp-head-font">Suggested personas</h3>
+        <div className="csp-tagrow"><span className="csp-tag is-plain">{signals.length} {signals.length === 1 ? "audience" : "audiences"}</span></div>
+      </header>
+      <div className="csp-rs-persona__body">
+        <p className="csp-rs-persona__summary">{note}</p>
+        <CsScrollArea className="cs-rs-suggested__scroll" viewportClassName="!absolute inset-0"><ul className="cs-rs-suggested__list">{rows}</ul></CsScrollArea>
+      </div>
     </article>
   );
 }
 SuggestedPersonasCard.propTypes = { signals: PropTypes.array.isRequired, busy: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), onBuild: PropTypes.func.isRequired, orange: PropTypes.bool };
 
 export function PersonaCard({ persona, index, orange, fit, onOpen, chips = false }) {
-  const paper = usePaperLook();
+  const currency = useCurrency();
   const angles = toDisplayList(findValue(persona, ["angles", "angle"]));
   const name = personaName(persona, index);
   const summary = typeof persona.description === "string" ? persona.description.trim() : "";
-  const evidence = adEvidenceLine(persona.ad_evidence);
 
   // Paper: a tinted heading band, then labelled parts; works on any canvas (Research and Summary).
-  if (paper) {
-    const badges = personaBadges(persona);
-    const facts = adEvidenceParts(persona.ad_evidence);
-    return (
-      <article className={cn("csp-rs-persona", orange && "is-alt")}>
-        <header className="csp-rs-persona__head">
-          <h3 className="csp-head-font">{name}</h3>
-          <div className="csp-tagrow">
-            {index != null && <span className="csp-tag is-plain">Persona {index + 1}</span>}
-            {badges.map((badge) => (
-              <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check ? "is-good" : "is-plain")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
-            ))}
-            <AudienceFitChip fit={fit} persona={persona} />
-          </div>
-        </header>
-        <div className="csp-rs-persona__body">
-          {(summary || facts.length > 0) && (
-            <section className="csp-rs-persona__part">
-              <h4>Summary</h4>
-              {summary && <p className="csp-rs-persona__summary">{summary}</p>}
-              {facts.length > 0 && (
-                <div className="csp-tagrow">
-                  {facts.map((fact) => <span key={fact} className="csp-tag is-plain">{capitalize(fact)}</span>)}
-                </div>
-              )}
-            </section>
-          )}
-          <section className="csp-rs-persona__part csp-rs-persona__inset">
-            <h4>Angles{angles.length > 0 && <span>{angles.length}</span>}</h4>
-            {angles.length > 0 ? (
-              chips
-                ? <div className="csp-tagrow">{angles.map((angle, angleIndex) => <span key={angleIndex} className="csp-tag is-plain">{angle}</span>)}</div>
-                : <ul className="csp-rs-persona__angles">{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
-            ) : (
-              <p className="csp-muted">No angles captured for this persona yet.</p>
-            )}
-          </section>
-          <div className="csp-rs-persona__actions csp-rs-persona__open">
-            <button type="button" onClick={onOpen} className="csp-btn is-raised csp-rs-btn"><UserRound aria-hidden="true" />View full persona</button>
-          </div>
-        </div>
-      </article>
-    );
-  }
-
+  const badges = personaBadges(persona);
+  const facts = adEvidenceParts(persona.ad_evidence, currency, personaSpendFact(fit, persona, currency));
   return (
-    <article className={`cs-persona-card ${orange ? "is-orange" : ""}`}>
-      <header className="cs-persona-card__header">
-        <h3>{name}</h3>
-        <div className="cs-persona-card__badges">
-          {personaBadges(persona).map((badge) => <span key={badge.label} title={badge.title}>{badge.label}</span>)}
+    <article className={cn("csp-rs-persona", orange && "is-alt")}>
+      <header className="csp-rs-persona__head">
+        <h3 className="csp-head-font">{name}</h3>
+        <div className="csp-tagrow">
+          {badges.map((badge) => (
+            <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check ? "is-good" : "is-plain")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
+          ))}
+          <AudienceFitChip fit={fit} persona={persona} />
         </div>
       </header>
-      <div className="cs-persona-card__body">
-        {(summary || evidence || fit?.mapped) && (
-          <div className="cs-persona-card__summary">
+      <div className="csp-rs-persona__body">
+        {(summary || facts.length > 0) && (
+          <section className="csp-rs-persona__part">
             <h4>Summary</h4>
-            {summary && <p>{summary}</p>}
-            {evidence && <small>{evidence}</small>}
-            <AudienceFitChip fit={fit} persona={persona} />
-          </div>
+            {summary && <p className="csp-rs-persona__summary">{summary}</p>}
+            {facts.length > 0 && (
+              <div className="csp-tagrow">
+                {facts.map((fact) => <span key={fact} className="csp-tag is-plain">{capitalize(fact)}</span>)}
+              </div>
+            )}
+          </section>
         )}
-        <h4>Angles</h4>
-        {angles.length > 0 ? (
-          chips
-            ? <div className="cs-persona-chips">{angles.map((angle, angleIndex) => <span key={angleIndex}>{angle}</span>)}</div>
-            : <ul>{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
-        ) : (
-          <p className="cs-research-muted">No angles captured for this persona yet.</p>
-        )}
-        <button type="button" onClick={onOpen} className="cs-persona-full-button">View Full Persona</button>
+        <section className="csp-rs-persona__part csp-rs-persona__inset">
+          <h4>Angles{angles.length > 0 && <span>{angles.length}</span>}</h4>
+          {angles.length > 0 ? (
+            chips
+              ? <div className="csp-tagrow">{angles.map((angle, angleIndex) => <span key={angleIndex} className="csp-tag is-plain">{angle}</span>)}</div>
+              : <ul className="csp-rs-persona__angles">{angles.map((angle, angleIndex) => <li key={angleIndex}>{angle}</li>)}</ul>
+          ) : (
+            <p className="csp-muted">No angles captured for this persona yet.</p>
+          )}
+        </section>
+        <div className="csp-rs-persona__actions csp-rs-persona__open">
+          <button type="button" onClick={onOpen} className="csp-btn is-raised csp-rs-btn"><UserRound aria-hidden="true" />View full persona</button>
+        </div>
       </div>
     </article>
   );
 }
 
 export function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, models, fit }) {
-  const paper = usePaperLook();
+  const currency = useCurrency();
   const [refining, setRefining] = useState(false);
   const [instructions, setInstructions] = useState("");
   const name = personaName(persona, index);
   const description = typeof persona?.description === "string" ? persona.description.trim() : "";
-  const evidence = adEvidenceLine(persona?.ad_evidence);
 
   useEffect(() => {
     setRefining(false);
@@ -721,107 +594,50 @@ export function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, mo
   }, [index]);
 
   // Paper: a white dialog (fade only) with the profile as open, readable blocks.
-  if (paper) {
-    const badges = persona ? personaBadges(persona) : [];
-    const facts = adEvidenceParts(persona?.ad_evidence);
-    return (
-      <Dialog open={Boolean(persona)} onOpenChange={onOpenChange}>
-        <DialogContent disableSlide overlayClassName="bg-black/35 backdrop-blur-[1px]" className="csp-scope csp-dialog csp-rs-dialog sm:max-w-[920px]">
-          <DialogHeader className="csp-rs-dialog__head">
-            {(index != null || badges.length > 0) && (
-              <div className="csp-tagrow">
-                {index != null && <span className="csp-tag is-accent">Persona {index + 1}</span>}
-                {badges.map((badge) => (
-                  <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check ? "is-good" : "is-plain")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
-                ))}
-              </div>
-            )}
-            <DialogTitle>{name}</DialogTitle>
-            <DialogDescription className="csp-rs-dialog__lede">{description || "Complete persona research profile"}</DialogDescription>
-            {facts.length > 0 && (
-              <div className="csp-tagrow">
-                {facts.map((fact) => <span key={fact} className="csp-tag is-plain">{capitalize(fact)}</span>)}
-              </div>
-            )}
-          </DialogHeader>
-          {persona && (
-            <div className="csp-rs-dialog__body">
-              <AudienceFitBlock fit={fit} persona={persona} />
-              <PersonaProfile persona={persona} />
-              <div className="csp-rs-refine">
-                <button type="button" onClick={() => setRefining((current) => !current)} className={cn("csp-btn csp-rs-btn", refining ? "is-quiet is-on" : "is-raised")} aria-expanded={refining}>
-                  {refining ? "Cancel refine" : <><Sparkles aria-hidden="true" />Refine persona</>}
-                </button>
-                {refining && (
-                  <div className="csp-rs-refine__form">
-                    <textarea
-                      value={instructions}
-                      onChange={(event) => setInstructions(event.target.value)}
-                      placeholder="Optional direction, such as emphasizing price sensitivity or speed"
-                      rows={3}
-                      className="csp-textarea"
-                      aria-label="Direction for the refinement"
-                    />
-                    <div className="csp-models csp-rs-models">
-                      <RunModelControls models={models} operations={RUN_OPERATIONS.persona} title="Model for this refinement" disabled={busy} />
-                    </div>
-                    <button type="button" onClick={() => onRefine(instructions)} disabled={busy} className="cs-primary-button self-start">
-                      {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {busy ? "Refining…" : "Refine Persona"}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
+  const badges = persona ? personaBadges(persona) : [];
+  const facts = adEvidenceParts(persona?.ad_evidence, currency, personaSpendFact(fit, persona, currency));
   return (
     <Dialog open={Boolean(persona)} onOpenChange={onOpenChange}>
-      <DialogContent
-        disableSlide
-        overlayClassName="bg-black/35 backdrop-blur-[1px]"
-        className="cs-research-modal sm:max-w-[900px]"
-      >
-        <DialogHeader className="cs-research-modal__header cs-persona-modal__header">
-          <div className="cs-persona-modal__title">
-            {index != null && <span className="cs-persona-modal__number">P{index + 1}</span>}
-            <DialogTitle>{name}</DialogTitle>
-          </div>
-          {persona && personaBadges(persona).length > 0 && (
-            <div className="cs-persona-modal__badges">
-              {personaBadges(persona).map((badge) => (
-                <span key={badge.label} title={badge.title}>{badge.check && <BadgeCheck className="h-3 w-3" />}{badge.label}</span>
+      <DialogContent disableSlide overlayClassName="bg-black/35 backdrop-blur-[1px]" className="csp-scope csp-dialog csp-rs-dialog sm:max-w-[920px]">
+        <DialogHeader className="csp-rs-dialog__head">
+          {(index != null || badges.length > 0) && (
+            <div className="csp-tagrow">
+              {index != null && <span className="csp-tag is-accent">Persona {index + 1}</span>}
+              {badges.map((badge) => (
+                <span key={badge.label} title={badge.title} className={cn("csp-tag", badge.check ? "is-good" : "is-plain")}>{badge.check && <BadgeCheck aria-hidden="true" />}{badge.label}</span>
               ))}
             </div>
           )}
-          <DialogDescription className={description ? "cs-persona-modal__summary" : undefined}>
-            {description || "Complete persona research profile"}
-          </DialogDescription>
-          {evidence && <p className="cs-persona-modal__evidence">{evidence}</p>}
+          <DialogTitle>{name}</DialogTitle>
+          <DialogDescription className="csp-rs-dialog__lede">{description || "Complete persona research profile"}</DialogDescription>
+          {facts.length > 0 && (
+            <div className="csp-tagrow">
+              {facts.map((fact) => <span key={fact} className="csp-tag is-plain">{capitalize(fact)}</span>)}
+            </div>
+          )}
         </DialogHeader>
         {persona && (
-          <div className="cs-research-modal__scroll">
+          <div className="csp-rs-dialog__body">
             <AudienceFitBlock fit={fit} persona={persona} />
             <PersonaProfile persona={persona} />
-            <div className="cs-persona-refine">
-              <button type="button" onClick={() => setRefining((current) => !current)} className="cs-research-add-button">
-                {refining ? "Cancel Refine" : "Refine Persona"}
+            <div className="csp-rs-refine">
+              <button type="button" onClick={() => setRefining((current) => !current)} className={cn("csp-btn csp-rs-btn", refining ? "is-quiet is-on" : "is-raised")} aria-expanded={refining}>
+                {refining ? "Cancel refine" : <><Sparkles aria-hidden="true" />Refine persona</>}
               </button>
               {refining && (
-                <div className="mt-3 space-y-3">
+                <div className="csp-rs-refine__form">
                   <textarea
                     value={instructions}
                     onChange={(event) => setInstructions(event.target.value)}
                     placeholder="Optional direction, such as emphasizing price sensitivity or speed"
                     rows={3}
-                    className="cs-research-input"
+                    className="csp-textarea"
+                    aria-label="Direction for the refinement"
                   />
-                  <RunModelControls models={models} operations={RUN_OPERATIONS.persona} title="Model for this refinement" disabled={busy} />
-                  <button type="button" onClick={() => onRefine(instructions)} disabled={busy} className="cs-primary-button">
+                  <div className="csp-models csp-rs-models">
+                    <RunModelControls models={models} operations={RUN_OPERATIONS.persona} title="Model for this refinement" disabled={busy} />
+                  </div>
+                  <button type="button" onClick={() => onRefine(instructions)} disabled={busy} className="cs-primary-button self-start">
                     {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                     {busy ? "Refining…" : "Refine Persona"}
                   </button>
@@ -837,7 +653,6 @@ export function PersonaDialog({ persona, index, busy, onOpenChange, onRefine, mo
 
 /** The full persona, laid out like the source app's expanded PersonaCards. */
 function PersonaProfile({ persona }) {
-  const paper = usePaperLook();
   const pairs = (Array.isArray(persona.problems_solutions) ? persona.problems_solutions : [])
     .map((item) => typeof item === "string" ? { problem: item, solution: "" } : { problem: item?.problem ?? "", solution: item?.solution ?? "" })
     .filter((item) => item.problem || item.solution);
@@ -893,7 +708,7 @@ function PersonaProfile({ persona }) {
     </div>
   );
   // Paper restyles the same blocks through the csp-rs-prose wrapper.
-  return paper ? <div className="csp-rs-prose">{profile}</div> : profile;
+  return <div className="csp-rs-prose">{profile}</div>;
 }
 
 /** Full persona profile inside the customer avatars research section. */
@@ -929,86 +744,31 @@ function PersonaListSection({ icon, label, items }) {
 }
 
 export function ResearchIntelRow({ type, title, data, icon, starred = false, guidelines, runBy }) {
-  const paper = usePaperLook();
   // Sections start closed, so the page reads as a list; a star marks the ones most worth opening.
   const [open, setOpen] = useState(false);
-  const [headerStuck, setHeaderStuck] = useState(false);
-  const stickySentinelRef = useRef(null);
   const descriptors = researchSectionMeta(type, data);
   const lastRun = findValue(data, ["last_run", "lastRun", "generated_at", "generatedAt", "updated_at", "updatedAt"]);
 
   const toggle = () => setOpen((current) => !current);
 
-  useEffect(() => {
-    if (!open || !stickySentinelRef.current) {
-      setHeaderStuck(false);
-      return undefined;
-    }
-
-    const sentinel = stickySentinelRef.current;
-    const root = findScrollParent(sentinel);
-    const scrollTarget = root || window;
-    let frame = null;
-    const update = () => {
-      frame = null;
-      const rootTop = root ? root.getBoundingClientRect().top : 0;
-      setHeaderStuck(sentinel.getBoundingClientRect().top <= rootTop);
-    };
-    const scheduleUpdate = () => {
-      if (frame == null) frame = window.requestAnimationFrame(update);
-    };
-
-    update();
-    scrollTarget.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
-    return () => {
-      scrollTarget.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-      if (frame != null) window.cancelAnimationFrame(frame);
-    };
-  }, [open]);
-
   // Paper: a white card; the heading opens the long-form body.
-  if (paper) {
-    return (
-      <ResearchRow
-        id={`rs-${type}`}
-        open={open}
-        onToggle={toggle}
-        icon={icon ? <img src={icon} alt="" /> : null}
-        title={title}
-        mark={starred && <Star className="csp-rs-row__star" fill="currentColor" aria-label="Recommended" />}
-        facts={(descriptors.length > 0 || lastRun) && (
-          <span className="csp-rs-row__facts">
-            {descriptors.map((item, itemIndex) => <span className="csp-tag is-plain" key={`${item}-${itemIndex}`}>{item}</span>)}
-            {lastRun && <span className="csp-rs-row__when">Last run {formatDate(lastRun)}{runBy && <>{" "}<RunBy uid={runBy.uid} auto={runBy.auto} /></>}</span>}
-          </span>
-        )}
-      >
-        <ResearchSectionBody type={type} data={data} renderPersona={renderAvatarProfile} guidelines={guidelines} />
-      </ResearchRow>
-    );
-  }
-
   return (
-    <article className={`cs-research-intel ${open ? "is-open" : ""} ${headerStuck ? "is-stuck" : ""}`}>
-      <span ref={stickySentinelRef} className="cs-research-sticky-sentinel" aria-hidden="true" />
-      <button type="button" onClick={toggle} className="cs-research-intel__header" aria-expanded={open}>
-        <div>
-          <h3 className="flex items-center gap-2">{icon && <img src={icon} alt="" aria-hidden="true" className="h-5 w-5 shrink-0" />}{title}{starred && <Star className="h-4 w-4 shrink-0" style={{ color: "#d98a12" }} fill="currentColor" aria-label="Recommended" />}</h3>
-          <p>
-            {descriptors.length > 0 && <span>{descriptors.join(" · ")}</span>}
-            {lastRun && <span>Last Run: {formatDate(lastRun)}{runBy && <>{" "}<RunBy uid={runBy.uid} auto={runBy.auto} /></>}</span>}
-          </p>
-        </div>
-        <span className="cs-research-intel__toggle"><Plus className="h-5 w-5" /></span>
-      </button>
-      {open && (
-        <div className="cs-research-intel__body">
-          <ResearchSectionBody type={type} data={data} renderPersona={renderAvatarProfile} guidelines={guidelines} />
-        </div>
+    <ResearchRow
+      id={`rs-${type}`}
+      open={open}
+      onToggle={toggle}
+      icon={icon ? <img src={icon} alt="" /> : null}
+      title={title}
+      mark={starred && <Star className="csp-rs-row__star" fill="currentColor" aria-label="Recommended" />}
+      facts={(descriptors.length > 0 || lastRun) && (
+        <span className="csp-rs-row__facts">
+          {descriptors.map((item, itemIndex) => <span className="csp-tag is-plain" key={`${item}-${itemIndex}`}>{item}</span>)}
+          {lastRun && <span className="csp-rs-row__when">Last run {formatDate(lastRun)}{runBy && <>{" "}<RunBy uid={runBy.uid} auto={runBy.auto} /></>}</span>}
+        </span>
       )}
-    </article>
+    >
+      <ResearchSectionBody type={type} data={data} renderPersona={renderAvatarProfile} guidelines={guidelines} />
+    </ResearchRow>
   );
 }
 
@@ -1085,16 +845,6 @@ function formatDate(value) {
 
 function isActiveJob(job) {
   return Boolean(job && (job.status == null || job.status === "queued" || job.status === "running"));
-}
-
-function findScrollParent(node) {
-  let parent = node.parentElement;
-  while (parent) {
-    const { overflowY } = window.getComputedStyle(parent);
-    if (/(auto|scroll|overlay)/.test(overflowY)) return parent;
-    parent = parent.parentElement;
-  }
-  return null;
 }
 
 ResearchView.propTypes = { ctx: PropTypes.object.isRequired };

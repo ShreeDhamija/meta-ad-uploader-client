@@ -1,45 +1,16 @@
-// Creative Strategy look: "paper" (the new beige, card-based design) or
-// "classic" (the original). The choice is per browser and switches instantly;
-// nothing about the data or the tabs depends on it.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
+// Creative Strategy's look: the <body> tag its styles hang off, dark mode and
+// the tinted backdrop. Dark mode and the backdrop are per browser.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Moon, Sparkles, Sun } from "./icons";
+import { creativeApi } from "@/lib/creativeApi";
+import { Moon, Sun } from "./icons";
 
-export const CS_THEMES = [
-  { key: "paper", label: "New look" },
-  { key: "classic", label: "Classic" },
-];
-
-const STORAGE_KEY = "cs-theme";
-
-/**
- * The look around the current view: `theme` is the chosen look and `native`
- * is true when the open tab has been redesigned for paper (so it lays itself
- * out on the canvas). The layout provides it; portaled content still reads it.
- */
-export const CsLookContext = createContext({ theme: "classic", native: false });
-/** True inside a tab that is laid out for the paper look. */
-export const usePaperLook = () => { const look = useContext(CsLookContext); return look.theme === "paper" && look.native; };
-/** True whenever the paper look is on, redesigned tab or not (for shared panels such as the ad drawer). */
-export const usePaperTheme = () => useContext(CsLookContext).theme === "paper";
-
-const readTheme = () => {
-  try { return localStorage.getItem(STORAGE_KEY) === "paper" ? "paper" : "classic"; } catch { return "classic"; }
-};
-
-/** [theme, setTheme]. Also tags <body> so the page behind the app matches the canvas. */
-export function useCsTheme() {
-  const [theme, setThemeState] = useState(readTheme);
-  const setTheme = useCallback((next) => {
-    const value = next === "classic" ? "classic" : "paper";
-    setThemeState(value);
-    try { localStorage.setItem(STORAGE_KEY, value); } catch { /* Keep it for this visit. */ }
-  }, []);
+/** Tags <body> while Creative Strategy is open, so the page behind the app and popups rendered outside it match the canvas. */
+export function useCsLook() {
   useEffect(() => {
-    document.body.dataset.csTheme = theme;
+    document.body.dataset.csTheme = "paper";
     return () => { delete document.body.dataset.csTheme; };
-  }, [theme]);
-  return [theme, setTheme];
+  }, []);
 }
 
 // Dark mode follows the clock: on from 6pm to 6am (the browser's local time).
@@ -66,12 +37,11 @@ const readOverride = () => {
 };
 
 /**
- * [dark, setDark] for the paper look's dark mode. It switches on by itself
- * at 6pm and off at 6am; a manual switch holds until the next of those times.
- * `dark` is only ever true while the look is paper. Tags <body> too, so
- * popups rendered outside the app root match.
+ * [dark, setDark] for dark mode. It switches on by itself at 6pm and off at
+ * 6am; a manual switch holds until the next of those times. Tags <body> too,
+ * so popups rendered outside the app root match.
  */
-export function useCsDark(theme) {
+export function useCsDark() {
   const [override, setOverride] = useState(readOverride);
   const [night, setNight] = useState(() => isNight());
   // Wake at the next switch time: follow the clock again and drop a lapsed manual choice.
@@ -96,8 +66,7 @@ export function useCsDark(theme) {
       else localStorage.setItem(DARK_KEY, JSON.stringify({ dark: value, until: nextSwitch() }));
     } catch { /* Keep it for this visit. */ }
   }, []);
-  const wanted = override ?? night;
-  const dark = wanted && theme === "paper";
+  const dark = override ?? night;
   useLayoutEffect(() => {
     if (!dark) return undefined;
     document.body.dataset.csDark = "true";
@@ -122,7 +91,7 @@ const readTint = () => {
   try { return localStorage.getItem(BACKDROP_KEY) !== "flat"; } catch { return true; }
 };
 
-/** [tint, setTint]: the paper look's faint tinted gradient behind the page. On until switched off, per browser. */
+/** [tint, setTint]: the faint tinted gradient behind the page. On until switched off, per browser. */
 export function useCsBackdrop() {
   const [tint, setTintState] = useState(readTint);
   const setTint = useCallback((next) => {
@@ -135,22 +104,57 @@ export function useCsBackdrop() {
   return [tint, setTint];
 }
 
-/** Two-option switch with a sliding thumb. Works in either sidebar. */
-export function ThemeSwitch({ theme, onChange, className = "" }) {
-  return (
-    <div className={`csp-theme ${className}`} data-value={theme} role="group" aria-label="Creative Strategy look">
-      <span className="csp-theme__thumb" aria-hidden="true" />
-      {CS_THEMES.map(({ key, label }) => (
-        <button key={key} type="button" className="csp-theme__option" aria-pressed={theme === key} onClick={() => onChange(key)}>
-          {key === "paper" && <Sparkles aria-hidden="true" />}
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-ThemeSwitch.propTypes = { theme: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, className: PropTypes.string };
+/**
+ * The first primary color with a visible hue, as "h, s%, l%" for the glow.
+ * Lightness is fixed so a dark brand color stays a soft glow. Black, white and
+ * greys give null: they have no hue to tint with.
+ */
+const glowOf = (primaryColors) => {
+  for (const row of Array.isArray(primaryColors) ? primaryColors : []) {
+    const value = typeof row === "string" ? row : row?.hex || row?.hex_code || row?.color;
+    const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value || "").trim());
+    if (!match) continue;
+    const hex = match[1].length === 3 ? match[1].replace(/./g, "$&$&") : match[1];
+    const [r, g, b] = [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const chroma = max - min;
+    if (chroma < 0.12) continue;
+    const hue = 60 * (max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4);
+    const saturation = chroma / (1 - Math.abs(max + min - 1));
+    return `${hue.toFixed(1)}, ${(saturation * 100).toFixed(1)}%, 70%`;
+  }
+  return null;
+};
 
-/** The look the switch would move to, for the icon-only sidebar's single button. */
-export const otherTheme = (theme) => (theme === "paper" ? "classic" : "paper");
-export const themeLabel = (theme) => CS_THEMES.find((item) => item.key === theme)?.label || theme;
+const BRAND_COLORS_EVENT = "cs-brand-colors";
+/** The brand editor reports the colors it loaded or saved, so the glow follows without a reload. */
+export const announceBrandColors = (clientId, primaryColors) =>
+  window.dispatchEvent(new CustomEvent(BRAND_COLORS_EVENT, { detail: { clientId, primaryColors } }));
+
+/** The selected product's primary brand color for the backdrop glow, or null for the default (colors are saved per account).
+ * Switching accounts keeps the last glow until the new one is known (`settling`: its products are
+ * still loading, so one may be about to be selected), so it never flashes the default in between. */
+export function useCsGlow(clientId, productId, settling) {
+  const [glow, setGlow] = useState(null);
+  const waiting = settling && !productId;
+  const current = useRef(null);
+  current.current = productId ? clientId : null;
+  useEffect(() => {
+    if (!clientId || !productId) {
+      if (!clientId || !waiting) setGlow(null);
+      return undefined;
+    }
+    let stale = false;
+    creativeApi.getBranding(clientId)
+      .then((r) => { if (!stale) setGlow(glowOf(r.guidelines?.primaryColors)); })
+      .catch(() => { if (!stale) setGlow(null); });
+    return () => { stale = true; };
+  }, [clientId, productId, waiting]);
+  useEffect(() => {
+    const onColors = ({ detail }) => { if (detail.clientId === current.current) setGlow(glowOf(detail.primaryColors)); };
+    window.addEventListener(BRAND_COLORS_EVENT, onColors);
+    return () => window.removeEventListener(BRAND_COLORS_EVENT, onColors);
+  }, []);
+  return glow;
+}

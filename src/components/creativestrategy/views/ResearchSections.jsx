@@ -8,16 +8,17 @@ import { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
   AlertTriangle, Ban, BadgeCheck, ChevronDown, ChevronUp, CircleCheck, ClipboardList, Clapperboard, Compass,
-  DollarSign, ExternalLink, Eye, FileSearch, Flame, Gauge, HelpCircle, Info, Layers, Lightbulb, ListChecks,
-  Map as MapIcon, Megaphone, MessageCircle, Mic, Package, Palette, Puzzle, Quote, Repeat, Scale, Search, ShieldAlert,
-  ShieldCheck, ShieldX, Sparkles, Star, Swords, Target, ThumbsDown, ThumbsUp, TrendingUp, Type, UserCheck,
-  Users, UserX, Wrench, Zap,
+  DollarSign, ExternalLink, Eye, FileSearch, Flame, GalleryHorizontal, Gauge, HelpCircle, Image as ImageIcon, Info, Layers, Lightbulb, ListChecks,
+  Map as MapIcon, Megaphone, MessageCircle, Mic, Package, Palette, Play, Puzzle, Quote, Repeat, Scale, Search, ShieldAlert,
+  ShieldCheck, ShieldX, Sparkles, Star, Swords, Target, ThumbsDown, ThumbsUp, TrendingUp, Trophy, Type, UserCheck,
+  Users, UserX, Video, Wrench, Zap,
 } from "../icons";
 import { humanize } from "../JsonView";
-import { usePaperLook } from "../theme";
+import { formatMoney, useCurrency } from "../currency";
+import { matchTopAds, useCompetitorAds } from "./competitor-top-ads";
+import "../paper/competitor-card.css";
 import InstagramIcon from "@/assets/icons/signup/instagram.svg";
 import FacebookIcon from "@/assets/icons/signup/facebook.svg";
-import RedditIcon from "@/assets/icons/signup/reddit.svg";
 
 // ── Small value helpers ─────────────────────────────────────────────────────
 
@@ -35,7 +36,12 @@ const words = (value) => {
   const raw = String(value ?? "").replace(/[_-]+/g, " ").trim();
   return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "";
 };
-const money = (value) => (typeof value === "number" && Number.isFinite(value) ? `$${Math.round(value).toLocaleString()}` : text(value));
+const money = (value, currency) => (typeof value === "number" && Number.isFinite(value) ? formatMoney(value, currency) : text(value));
+/** An amount of the account's own ad spend, in the account's currency. */
+function Money({ value }) {
+  return money(value, useCurrency());
+}
+Money.propTypes = { value: PropTypes.any };
 const percent = (value) => (typeof value === "number" && Number.isFinite(value) ? `${Math.round(value)}%` : text(value));
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -65,10 +71,16 @@ const SOPHISTICATION_HINT = "Schwartz scale: 1 = a new claim works on its own, 5
 
 // ── Primitives ──────────────────────────────────────────────────────────────
 
-function Block({ icon: Icon, label, tone, children }) {
+/** An icon in a filled circle, white on a colour (green, red, blue, yellow, orange). */
+function IconDot({ icon: Icon, color }) {
+  return <i className={`cs-ic is-${color}`} aria-hidden="true"><Icon /></i>;
+}
+IconDot.propTypes = { icon: PropTypes.elementType.isRequired, color: PropTypes.string.isRequired };
+
+function Block({ icon: Icon, label, tone, dot, children }) {
   return (
     <section className={`cs-persona-block cs-research-block ${tone ? `is-${tone}` : ""}`}>
-      {label && <h4>{Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}{label}</h4>}
+      {label && <h4>{Icon && (dot ? <IconDot icon={Icon} color={dot} /> : <Icon className="h-3.5 w-3.5" aria-hidden="true" />)}{label}</h4>}
       {children}
     </section>
   );
@@ -195,7 +207,7 @@ function ItemCard({ title, subtitle, tags, children }) {
 }
 
 function Items({ children, columns }) {
-  return <div className={`cs-research-items ${columns === 1 ? "is-single" : ""}`}>{children}</div>;
+  return <div className={`cs-research-items ${columns === 1 ? "is-single" : columns === 2 ? "is-two" : ""}`}>{children}</div>;
 }
 
 function Field({ label, children }) {
@@ -415,7 +427,6 @@ function RedditTheme({ item, index }) {
         <ul className="cs-adc-theme__quotes">
           {quotes.map((entry, quoteIndex) => (
             <li key={quoteIndex}>
-              <img className="cs-adc-theme__platform" src={RedditIcon} alt="Reddit" title="Reddit comment" />
               <blockquote>“{entry.body}”</blockquote>
               {entry.url && (
                 <a className="cs-adc-theme__link" href={entry.url} target="_blank" rel="noopener noreferrer" title="Open this Reddit thread" aria-label="Open this Reddit thread">
@@ -431,42 +442,20 @@ function RedditTheme({ item, index }) {
 }
 RedditTheme.propTypes = { item: PropTypes.object.isRequired, index: PropTypes.number.isRequired };
 
-function redditBlocks(data, { paper } = {}) {
+function redditBlocks(data) {
   const sources = list(data.sources);
-  const communities = new Set(sources.map((source) => source.subreddit).filter(Boolean));
-  const themeCards = (items) => list(items).map((item, index) => (paper ? <RedditTheme key={item.id || index} item={item} index={index} /> : (
-    <ItemCard
-      key={item.id || index}
-      title={words(item.theme || item.name || item.question || item.request || `Finding ${index + 1}`)}
-      tags={<>
-        {item.sentiment && <Tag tone={toneFor(item.sentiment)}>{words(item.sentiment)}</Tag>}
-        {item.evidence_scope && <Tag title="What the evidence is about">{words(item.evidence_scope)}</Tag>}
-        {item.supporting_threads != null && <Tag>{plural(item.supporting_threads, "thread")}</Tag>}
-      </>}
-    >
-      {evidenceQuotes(item)}
-    </ItemCard>
-  )));
+  const themeCards = (items) => list(items).map((item, index) => (<RedditTheme key={item.id || index} item={item} index={index} />));
   // Paper: the numbered boxes of Ad comments, still in two columns (a wide block lays its boxes out in two).
   const themeBlock = (id, label, icon, tone, items, options = {}) => (list(items).length > 0
     ? block(id, (
-      <Block icon={icon} label={label} tone={tone}>
-        {paper
-          ? <div className={`cs-adc-themes is-inline ${options.wide ? "is-two" : ""}`}>{themeCards(items)}</div>
-          : <Items columns={options.wide ? undefined : 1}>{themeCards(items)}</Items>}
+      <Block icon={icon} label={label} tone={tone} dot={options.dot}>
+        <div className={`cs-adc-themes is-inline ${options.wide ? "is-two" : ""}`}>{themeCards(items)}</div>
       </Block>
     ), options) : null);
-  const findings = ["positive", "negative", "alternatives_mentioned", "questions", "feature_requests"]
-    .reduce((sum, key) => sum + list(data[key]).length, 0);
-
+  // The counts (threads, communities, findings) sit in the section's heading (researchSectionMeta).
   return [
-    statsBlock([
-      { label: "Threads analyzed", value: data.threads_analyzed ?? (sources.length || null) },
-      { label: "Communities", value: communities.size || null },
-      { label: "Findings", value: findings || null },
-    ]),
-    themeBlock("positive", "What people like", ThumbsUp, "good", data.positive, { key: true }),
-    themeBlock("negative", "What puts people off", ThumbsDown, "bad", data.negative, { key: true }),
+    themeBlock("positive", "What people like", ThumbsUp, "good", data.positive, { key: true, dot: "green" }),
+    themeBlock("negative", "What puts people off", ThumbsDown, "bad", data.negative, { key: true, dot: "red" }),
     themeBlock("alternatives", "Alternatives mentioned", Swords, null, data.alternatives_mentioned, { wide: true }),
     themeBlock("questions", "Questions people ask", HelpCircle, null, data.questions),
     themeBlock("requests", "Feature requests", Wrench, null, data.feature_requests),
@@ -532,7 +521,7 @@ function CommentTheme({ item, index }) {
       )}
       {answer && (
         <div className="cs-adc-theme__answer">
-          <span><Lightbulb aria-hidden="true" />Possible answer (a hypothesis)</span>
+          <span><IconDot icon={Lightbulb} color="yellow" />Possible answer (a hypothesis)</span>
           <p>{answer}</p>
         </div>
       )}
@@ -542,35 +531,17 @@ function CommentTheme({ item, index }) {
 CommentTheme.propTypes = { item: PropTypes.object.isRequired, index: PropTypes.number.isRequired };
 
 /** Themes from the comments under the brand's own ads. Research only: no prompt reads this. */
-function adCommentBlocks(data, { paper } = {}) {
-  const themeCards = (items) => list(items).map((item, index) => (paper ? <CommentTheme key={item.id || index} item={item} index={index} /> : (
-    <ItemCard
-      key={item.id || index}
-      title={text(item.theme) || `Theme ${index + 1}`}
-      tags={<>
-        {item.supporting_comments != null && <Tag>{plural(item.supporting_comments, "comment")}</Tag>}
-        {item.supporting_ads != null && <Tag>{plural(item.supporting_ads, "ad")}</Tag>}
-        {list(item.platforms).map((platform) => <Tag key={platform}>{COMMENT_PLATFORM[platform] || words(platform)}</Tag>)}
-        {item.supporting_comments === 1 && <Tag tone="warn" title="Only one comment supports this">Seen once</Tag>}
-        {item.supporting_comments > 1 && item.supporting_ads === 1 && <Tag tone="warn" title="Every supporting comment is under the same ad">Single ad</Tag>}
-      </>}
-    >
-      {list(item.evidence).map((entry, quoteIndex) => (
-        <QuoteCard key={quoteIndex} quote={entry.quote} href={entry.url || undefined}
-          source={`${COMMENT_PLATFORM[entry.platform] || "Ad"} comment`} />
-      ))}
-      {text(item.marketing_angle) && <Callout label="Possible answer (a hypothesis)">{text(item.marketing_angle)}</Callout>}
-    </ItemCard>
-  )));
+function adCommentBlocks(data) {
+  const themeCards = (items) => list(items).map((item, index) => (<CommentTheme key={item.id || index} item={item} index={index} />));
 
   // One column of cards, closed until opened. The counts sit above them (AdCommentsSection).
   // Paper: rows of one white card (csp-rs-folds), like the expandable rows on Insights.
-  const fold = (id, label, Icon, tone, count, children, hint) => block(id, paper ? (
-    <details className={`cs-adc-fold csp-rs-fold ${tone ? `is-${tone}` : ""}`}>
+  const fold = (id, label, Icon, dot, count, children, hint) => block(id, (
+    <details className="cs-adc-fold csp-rs-fold">
       <summary>
         <span className="csp-rs-fold__main">
           <span className="csp-rs-fold__title">
-            <Icon aria-hidden="true" />
+            <IconDot icon={Icon} color={dot} />
             <span className="csp-head-font">{label}</span>
             {count != null && <span className="csp-tag is-plain">{plural(count, "theme")}</span>}
           </span>
@@ -580,28 +551,18 @@ function adCommentBlocks(data, { paper } = {}) {
       </summary>
       <div className="cs-adc-fold__body">{children}</div>
     </details>
-  ) : (
-    <details className={`cs-adc-fold ${tone ? `is-${tone}` : ""}`}>
-      <summary>
-        <Icon className="h-4 w-4" aria-hidden="true" />
-        <span>{label}</span>
-        {count != null && <small>{count}</small>}
-        <ChevronDown className="cs-adc-fold__chevron h-4 w-4" aria-hidden="true" />
-      </summary>
-      <div className="cs-adc-fold__body">{children}</div>
-    </details>
   ), { key: true, wide: true, fold: true });
-  const themeBlock = (id, label, icon, tone, items, hint) => (list(items).length > 0
-    ? fold(id, label, icon, tone, list(items).length, paper ? <div className="cs-adc-themes">{themeCards(items)}</div> : <Items columns={1}>{themeCards(items)}</Items>, hint) : null);
+  const themeBlock = (id, label, icon, dot, items, hint) => (list(items).length > 0
+    ? fold(id, label, icon, dot, list(items).length, <div className="cs-adc-themes">{themeCards(items)}</div>, hint) : null);
 
   return [
-    themeBlock("objections", "Objections and doubts", ShieldAlert, "bad", data.objections, "Reasons people give for not buying, or for doubting the claims."),
-    themeBlock("questions", "Questions people ask", HelpCircle, null, data.questions, "What people want answered before they buy."),
-    themeBlock("praise", "What people like", ThumbsUp, "good", data.praise, "What people say they like about the product."),
-    themeBlock("complaints", "Complaints from customers", ThumbsDown, "bad", data.complaints, "Problems raised by people who already bought."),
-    themeBlock("requests", "What people say is missing", Wrench, null, data.feature_requests, "Things people wish the product had or did."),
-    themeBlock("alternatives", "Alternatives mentioned", Swords, null, data.alternatives_mentioned, "Other brands and products people bring up."),
-    themeBlock("reactions", "Reactions to the ads", Clapperboard, null, data.creative_reactions, "What people say about the ad itself."),
+    themeBlock("objections", "Objections and doubts", ShieldAlert, "orange", data.objections, "Reasons people give for not buying, or for doubting the claims."),
+    themeBlock("questions", "Questions people ask", HelpCircle, "blue", data.questions, "What people want answered before they buy."),
+    themeBlock("praise", "What people like", ThumbsUp, "green", data.praise, "What people say they like about the product."),
+    themeBlock("complaints", "Complaints from customers", ThumbsDown, "red", data.complaints, "Problems raised by people who already bought."),
+    themeBlock("requests", "What people say is missing", Wrench, "yellow", data.feature_requests, "Things people wish the product had or did."),
+    themeBlock("alternatives", "Alternatives mentioned", Swords, "blue", data.alternatives_mentioned, "Other brands and products people bring up."),
+    themeBlock("reactions", "Reactions to the ads", Clapperboard, "orange", data.creative_reactions, "What people say about the ad itself."),
   ];
 }
 
@@ -610,10 +571,8 @@ function pricingContent(pricing) {
   const tiers = list(pricing.tiers);
   return (
     <div className="cs-research-stack">
-      <Stats items={[
-        { label: "Starts at", value: text(pricing.starts_at) },
-        { label: "Subscription", value: text(pricing.subscription) },
-      ]} />
+      {text(pricing.starts_at) && <Field label="Starts at"><Para value={pricing.starts_at} /></Field>}
+      {text(pricing.subscription) && <Field label="Subscription"><Para value={pricing.subscription} /></Field>}
       {text(pricing.summary) && <Para value={pricing.summary} />}
       {tiers.length > 0 && (
         <Items>
@@ -641,14 +600,14 @@ function marketBlocks(data, options = {}) {
   const level = data.sophistication_level ?? data.market_sophistication;
   const keyed = (extra) => ({ ...options, ...extra });
   return [
+    text(data.competitive_positioning) ? block("positioning", (
+      <Callout icon={Target} label="Competitive positioning">{text(data.competitive_positioning)}</Callout>
+    ), keyed({ wide: true })) : null,
     statsBlock([
       { label: "Sophistication", value: level != null && level !== "" ? `Stage ${level} of 5` : null, hint: SOPHISTICATION_HINT },
       { label: "Competition", value: words(data.competitive_density) },
     ], { id: "market-stats", ...options }),
     textBlock("landscape", "Market landscape", MapIcon, data.market_landscape, keyed({ wide: true })),
-    text(data.competitive_positioning) ? block("positioning", (
-      <Callout icon={Target} label="Competitive positioning">{text(data.competitive_positioning)}</Callout>
-    ), keyed()) : null,
     textBlock("demographics", "Who buys", Users, data.customer_demographics, keyed()),
     listBlock("trends", "Key trends", TrendingUp, data.key_trends, { ...options, key: false }),
     listBlock("opportunities", "Market opportunities", Lightbulb, data.market_based_opportunities, { ...options, key: false, tone: "good" }),
@@ -694,8 +653,10 @@ function brandDeepDiveBlocks(data, { full }) {
       <Block icon={Mic} label="Brand voice">
         <div className="cs-research-stack">
           <Chips items={voice.tone_descriptors} />
-          <Field label="Sounds like"><Bullets items={voice.operates_in} /></Field>
-          <Field label="Avoids"><Bullets items={voice.avoids} /></Field>
+          <div className="cs-research-pair">
+            {strings(voice.operates_in).length > 0 && <Field label="Sounds like"><Bullets items={voice.operates_in} /></Field>}
+            {strings(voice.avoids).length > 0 && <Field label="Avoids"><Bullets items={voice.avoids} /></Field>}
+          </div>
         </div>
       </Block>
     ), { key: true, wide: true }) : null,
@@ -741,7 +702,7 @@ function painCards(items) {
   ) : <ItemCard key={index} title={String(item)} />));
 }
 
-function languageEntryBlocks(entries, idPrefix = "language", paper = false) {
+function languageEntryBlocks(entries, idPrefix = "language", grouped = false) {
   const values = list(entries);
   const groups = new Map();
   values.forEach((entry) => {
@@ -750,7 +711,7 @@ function languageEntryBlocks(entries, idPrefix = "language", paper = false) {
     groups.get(category).push(entry);
   });
   // Paper: one numbered box per kind of language, two to a row, each phrase a ruled line.
-  if (paper && groups.size > 0) {
+  if (grouped && groups.size > 0) {
     return [block(`${idPrefix}-groups`, (
       <Block icon={Quote} label="Phrases by type">
         <div className="cs-adc-themes is-inline is-two">
@@ -788,12 +749,6 @@ function reviewMiningBlocks(data) {
   const pains = list(data.pain_points);
   return [
     leadBlock(data.summary, data.partial_retrieval ? <Tag tone="warn" title="Some sources could not be retrieved">Partial data</Tag> : null),
-    statsBlock([
-      { label: "Reviews analyzed", value: data.reviews_analyzed_count_estimate, hint: "estimate" },
-      { label: "Pain points", value: pains.length || null },
-      { label: "Objections", value: list(data.objections).length || null },
-      { label: "Trigger points", value: list(data.trigger_points).length || null },
-    ]),
     pains.length > 0 ? block("pains", <Block icon={Zap} label="Pain points"><Items>{painCards(pains)}</Items></Block>, { key: true, wide: true }) : null,
     listBlock("objections", "Objections", ShieldAlert, data.objections, { key: true }),
     listBlock("triggers", "Trigger points", Flame, data.trigger_points, { key: true }),
@@ -825,14 +780,13 @@ function reviewMiningBlocks(data) {
   ];
 }
 
-function languageBankBlocks(data, { paper } = {}) {
+function languageBankBlocks(data) {
   const entries = list(data.entries);
   if (entries.length === 0) {
     return [block("empty", <Note>No verbatim customer language was captured in this run. Review mining found too few on-topic customer quotes.</Note>, { key: true, wide: true })];
   }
   return [
-    statsBlock([{ label: "Phrases", value: entries.length }]),
-    ...languageEntryBlocks(entries, "language", paper),
+    ...languageEntryBlocks(entries, "language", true),
     ...genericBlocks(data, ["entries"]),
   ];
 }
@@ -840,10 +794,65 @@ function languageBankBlocks(data, { paper } = {}) {
 const COMPETITOR_HANDLED = new Set([
   "name", "domain", "category", "positioning", "music", "angles", "top_ads", "creators", "emotions", "text_hooks",
   "visual_hooks", "copy_patterns", "editing_style", "creative_types", "creative_velocity", "patterns_and_takeaways",
-  "active_ads_count_estimate", "awareness_stages_targeted", "offers", "strengths", "weaknesses", "customer_reviews",
+  "active_ads_count_estimate", "awareness_stages_targeted", "offers", "strengths", "weaknesses", "customer_reviews", "researched_at",
 ]);
 const HOW_COMMON = { repeated: "Came up repeatedly", a_few: "Came up a few times", once: "Came up once" };
 const SOURCE_KIND = { trustpilot: "Trustpilot", reddit: "Reddit", web: "Review site" };
+
+const HOW_COMMON_RANK = { repeated: 0, a_few: 1, once: 2 };
+// Themes shown before "Show more": the most common ones.
+const REVIEWS_SHOWN = 3;
+
+/** A white box inside a competitor's card: a heading that closes and reopens it, then its content. Starts open. */
+function CardBox({ title, count, note, icon, dot, children }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className={`cs-cbox ${open ? "is-open" : ""}`}>
+      <button type="button" className="cs-cbox__head" onClick={() => setOpen((current) => !current)} aria-expanded={open}>
+        <span className="cs-cbox__title">{icon && <IconDot icon={icon} color={dot} />}{title}{count != null && <span>{count}</span>}{note && <small>{note}</small>}</span>
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {open && children}
+    </section>
+  );
+}
+
+/** One side of the reviews (complaints or praise): the most common themes first, three before "Show more". */
+function ReviewGroup({ title, rows, icon, dot }) {
+  const [all, setAll] = useState(false);
+  if (rows.length === 0) return null;
+  const how = (row) => (HOW_COMMON[row.how_common] ? row.how_common : "once");
+  const sorted = [...rows].sort((a, b) => HOW_COMMON_RANK[how(a)] - HOW_COMMON_RANK[how(b)]);
+  const hidden = sorted.length - REVIEWS_SHOWN;
+  return (
+    <CardBox title={title} count={rows.length} icon={icon} dot={dot}>
+      <ul className="cs-cr-list">
+        {(all ? sorted : sorted.slice(0, REVIEWS_SHOWN)).map((row) => (
+          <li key={row.theme} className="cs-cr">
+            <div className="cs-cr__head">
+              <strong>{row.theme}</strong>
+              <span className={`cs-cr__freq is-${how(row)}`}>{HOW_COMMON[how(row)]}</span>
+            </div>
+            {text(row.detail) && <p className="cs-cr__detail">{row.detail}</p>}
+            {row.quotes.map((q) => (
+              <blockquote key={q.quote} className="cs-cr__quote">
+                “{q.quote}” <a href={q.url} target="_blank" rel="noopener noreferrer">{SOURCE_KIND[q.kind] || "Source"} <ExternalLink className="inline h-3 w-3" aria-hidden="true" /></a>
+              </blockquote>
+            ))}
+            {text(row.our_angle) && (
+              <p className="cs-cr__angle"><Lightbulb aria-hidden="true" /><span><b>Possible opening for your ads:</b> {row.our_angle}</span></p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <button type="button" className="cs-cbox__more" onClick={() => setAll((current) => !current)} aria-expanded={all}>
+          {all ? <>Show fewer <ChevronUp aria-hidden="true" /></> : <>Show {hidden} more <ChevronDown aria-hidden="true" /></>}
+        </button>
+      )}
+    </CardBox>
+  );
+}
 
 /** What a competitor's customers complain about and praise, from public reviews. Quotes link to the page
  *  they were found on and are checked word for word on the server. */
@@ -851,30 +860,15 @@ function CustomerReviews({ reviews }) {
   const usable = (rows) => list(rows).filter((row) => row?.theme && Array.isArray(row.quotes));
   const complaints = usable(reviews?.items);
   const praise = usable(reviews?.praise);
-  const group = (label, rows) => rows.length > 0 && (
-    <div className="cs-comp-complaints">
-      <strong>{label}</strong>
-      {rows.map((row) => (
-        <div key={row.theme} className="cs-comp-complaint">
-          <p><b>{row.theme}</b> <span className="cs-comp-tag">{HOW_COMMON[row.how_common] || HOW_COMMON.once}</span></p>
-          {text(row.detail) && <p>{row.detail}</p>}
-          {row.quotes.map((q) => (
-            <blockquote key={q.quote}>
-              “{q.quote}” <a href={q.url} target="_blank" rel="noopener noreferrer">{SOURCE_KIND[q.kind] || "Source"} <ExternalLink className="inline h-3 w-3" aria-hidden="true" /></a>
-            </blockquote>
-          ))}
-          {text(row.our_angle) && <p className="cs-comp-complaint__angle">Possible opening for your ads: {row.our_angle}</p>}
-        </div>
-      ))}
-    </div>
-  );
+  if (complaints.length === 0 && praise.length === 0) {
+    return <p className="cs-cbox-note">No customer reviews of this brand were found in the public review pages and Reddit threads we could read.</p>;
+  }
   return (
-    <div className="cs-comp-reviews is-wide">
-      {complaints.length === 0 && praise.length === 0
-        ? <p>No customer reviews of this brand were found in the public review pages and Reddit threads we could read.</p>
-        : <>{group("What their customers complain about", complaints)}{group("What their customers praise", praise)}</>}
-      <p className="cs-comp-note">A sample of public posts, not a survey.</p>
-    </div>
+    <>
+      <ReviewGroup title="What their customers complain about" rows={complaints} icon={ThumbsDown} dot="red" />
+      <ReviewGroup title="What their customers praise" rows={praise} icon={ThumbsUp} dot="green" />
+      <p className="cs-cbox-note">A sample of public posts, not a survey.</p>
+    </>
   );
 }
 CustomerReviews.propTypes = { reviews: PropTypes.object };
@@ -886,7 +880,76 @@ const observed = (value) => {
   return body && !NOT_OBSERVED.test(body) && !(STALE_SOURCE.test(body) && body.length < 160) ? body : "";
 };
 
-export function CompetitorCard({ competitor, index, full }) {
+const TOP_AD_ICON = { video: Video, image: ImageIcon, carousel: GalleryHorizontal };
+const TOP_AD_HANDLED = new Set([
+  "format", "running_days", "creative_type", "visual_hook", "text_hook", "angle", "awareness_stage", "emotions",
+  "copy_excerpt", "transcript_excerpt", "why_it_works", "source_ad", "ad_archive_id", "thumbnail_key", "thumbnail_url",
+]);
+
+/** One of a competitor's top ads: its picture with the hook and angle beside it, the rest of the breakdown below.
+ *  The picture is the one saved with the research (`thumbnail_url`), else the matched stored ad's. It opens the ad
+ *  in the app when `match` (the stored ad, competitor-top-ads.js) can be opened here, else in Meta's Ad Library. */
+function TopAd({ ad, match, onOpenAd }) {
+  const format = text(ad.format).toLowerCase();
+  const Icon = TOP_AD_ICON[format] || ImageIcon;
+  const hook = text(ad.text_hook).replace(/^["“]+|["”]+$/g, "");
+  const tags = [
+    words(format), words(ad.creative_type),
+    typeof ad.running_days === "number" && ad.running_days > 0 ? `Running ${ad.running_days}d` : "",
+    words(ad.awareness_stage),
+  ].filter(Boolean);
+  const rest = [
+    ["Visual hook", text(ad.visual_hook)],
+    ["Emotions", strings(ad.emotions).join(", ")],
+    ["Copy", text(ad.copy_excerpt)],
+    ["Transcript", text(ad.transcript_excerpt)],
+    ["Why it works", text(ad.why_it_works)],
+    ...Object.entries(ad).filter(([key, value]) => !TOP_AD_HANDLED.has(key) && typeof value !== "object" && isFilled(value)).map(([key, value]) => [words(key), String(value)]),
+  ].filter(([, value]) => value);
+  const thumbnail = text(ad.thumbnail_url) || match?.thumbnailUrl;
+  const archiveId = text(ad.ad_archive_id) || match?.adArchiveId;
+  const picture = thumbnail
+    ? <><img src={thumbnail} alt="" loading="lazy" />{(format === "video" || match?.mediaType === "video") && <span className="cs-tad__play"><Play aria-hidden="true" /></span>}</>
+    : <span className="cs-tad__blank"><Icon aria-hidden="true" /></span>;
+  const media = match && onOpenAd
+    ? <button type="button" className="cs-tad__media" onClick={() => onOpenAd(match.id)} title="Open this ad">{picture}</button>
+    : archiveId
+      ? <a className="cs-tad__media" href={`https://www.facebook.com/ads/library/?id=${encodeURIComponent(archiveId)}`} target="_blank" rel="noopener noreferrer" title="Open in Meta's Ad Library">{picture}</a>
+      : <span className="cs-tad__media">{picture}</span>;
+  return (
+    <article className="cs-tad">
+      <div className="cs-tad__top">
+        {media}
+        <div className="cs-tad__main">
+          {tags.length > 0 && <div className="cs-tad__tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+          {hook && <p className="cs-tad__hook">“{hook}”</p>}
+          {text(ad.angle) && <p className="cs-tad__angle"><b>Angle:</b> {text(ad.angle)}</p>}
+          {archiveId && (
+            <a className="cs-tad__link" href={`https://www.facebook.com/ads/library/?id=${encodeURIComponent(archiveId)}`} target="_blank" rel="noopener noreferrer">
+              View in Ad Library <ExternalLink aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      </div>
+      {rest.length > 0 && (
+        <dl className="cs-tad__rest">
+          {rest.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+      )}
+    </article>
+  );
+}
+
+/**
+ * One competitor: a heading band, its main takeaways and what its customers say, then its top ads and its
+ * messaging and creative, each in its own box. `expandable` keeps those last two behind "Show more" (the
+ * Research page's list); `bare` drops the heading and the card around it (the brand report popup, which has
+ * its own), and `showTopAds` off leaves the top ads out there, since the report lists the brand's ads itself.
+ * `ads` are the brand's stored ads when the caller already has them; otherwise they are looked up by domain.
+ */
+export function CompetitorCard({ competitor, index, expandable = false, bare = false, showTopAds = true, ads = null, onOpenAd = null }) {
+  const [more, setMore] = useState(!expandable);
+  const cardRef = useRef(null);
   const angles = strings(competitor.angles);
   const extras = Object.entries(competitor).filter(([key, value]) => !COMPETITOR_HANDLED.has(key) && isFilled(value));
   const copy = competitor.copy_patterns && typeof competitor.copy_patterns === "object"
@@ -897,90 +960,117 @@ export function CompetitorCard({ competitor, index, full }) {
     ["Creators", observed(competitor.creators)],
     ["Music", observed(competitor.music)],
   ].filter(([, value]) => value);
-  const topAds = list(competitor.top_ads);
+  const topAds = showTopAds ? list(competitor.top_ads).filter((ad) => ad && typeof ad === "object") : [];
   const domain = text(competitor.domain);
+  const reviews = competitor.customer_reviews && typeof competitor.customer_reviews === "object" ? competitor.customer_reviews : null;
+  // The ads as they stood when the research ran, so the box says when that was.
+  const researched = competitor.researched_at ? new Date(competitor.researched_at) : null;
+  const researchedOn = researched && !Number.isNaN(researched.getTime()) ? researched.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+  const found = useCompetitorAds(domain, more && !ads && topAds.length > 0);
+  const matches = matchTopAds(topAds, ads || found);
+  const messaging = [
+    strings(competitor.offers).length > 0 && <Field key="offers" label="Offers"><SmartList items={competitor.offers} /></Field>,
+    angles.length > 0 && <Field key="angles" label="Angles"><Bullets items={angles} /></Field>,
+    strings(competitor.strengths).length > 0 && <Field key="strengths" label="Strengths"><SmartList items={competitor.strengths} tone="good" /></Field>,
+    strings(competitor.weaknesses).length > 0 && <Field key="weaknesses" label="Weaknesses"><SmartList items={competitor.weaknesses} tone="bad" /></Field>,
+    strings(competitor.text_hooks).length > 0 && <Field key="text_hooks" label="Text hooks"><Bullets items={competitor.text_hooks} /></Field>,
+    strings(competitor.visual_hooks).length > 0 && <Field key="visual_hooks" label="Visual hooks"><Bullets items={competitor.visual_hooks} /></Field>,
+    strings(competitor.emotions).length > 0 && <Field key="emotions" label="Emotions"><Chips items={competitor.emotions} /></Field>,
+    copy.length > 0 && (
+      <Field key="copy" label="Copy patterns">
+        <div className="cs-research-fields">
+          {copy.map(([key, value]) => <p key={key}><strong>{key === "ctas" ? "CTAs" : words(key)}:</strong> {text(value)}</p>)}
+        </div>
+      </Field>
+    ),
+    creative.length > 0 && (
+      <Field key="creative" label="Creative">
+        <div className="cs-research-fields">{creative.map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}</div>
+      </Field>
+    ),
+    ...extras.map(([key, value]) => <Field key={key} label={words(key)}><SmartValue value={value} /></Field>),
+  ].filter(Boolean);
+
+  const name = competitor.name || `Competitor ${index + 1}`;
+  const behindMore = [topAds.length > 0 && "top ads", messaging.length > 0 && "messaging and creative"].filter(Boolean);
+  const toggleMore = () => {
+    // Closing a long card from its foot: bring its heading back into view instead of landing further down the page.
+    if (more && cardRef.current?.getBoundingClientRect().top < 0) requestAnimationFrame(() => cardRef.current?.scrollIntoView({ block: "start" }));
+    setMore((current) => !current);
+  };
 
   return (
-    <article className={`cs-research-competitor ${index % 2 === 1 ? "is-orange" : ""}`}>
-      <header>
-        <div className="cs-research-competitor__title">
-          <h5>{competitor.name || `Competitor ${index + 1}`}</h5>
-          {domain && (
-            <a href={/^https?:/i.test(domain) ? domain : `https://${domain}`} target="_blank" rel="noopener noreferrer">
-              {domain.replace(/^https?:\/\/(www\.)?/i, "")}<ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-          )}
-        </div>
-        {(text(competitor.positioning) || text(competitor.category)) && <p>{text(competitor.positioning) || text(competitor.category)}</p>}
-        <div className="cs-research-competitor__tags">
-          {text(competitor.positioning) && text(competitor.category) && <span>{text(competitor.category)}</span>}
-          {competitor.active_ads_count_estimate != null && <span>~{competitor.active_ads_count_estimate} active ads</span>}
-          {text(competitor.creative_velocity) && <span>{words(competitor.creative_velocity)} velocity</span>}
-          {strings(competitor.awareness_stages_targeted).map((stage) => <span key={stage}>{words(stage)}</span>)}
-        </div>
-      </header>
-      <div className="cs-research-competitor__body">
+    <article ref={cardRef} className={`cs-research-competitor cs-cc ${index % 2 === 1 ? "is-orange" : ""} ${bare ? "is-bare" : ""}`}>
+      {!bare && (
+        <header>
+          <div className="cs-research-competitor__title">
+            <h5>{name}</h5>
+            {domain && (
+              <a href={/^https?:/i.test(domain) ? domain : `https://${domain}`} target="_blank" rel="noopener noreferrer">
+                {domain.replace(/^https?:\/\/(www\.)?/i, "")}<ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+          {(text(competitor.positioning) || text(competitor.category)) && <p>{text(competitor.positioning) || text(competitor.category)}</p>}
+          <div className="cs-research-competitor__tags">
+            {text(competitor.positioning) && text(competitor.category) && <span>{text(competitor.category)}</span>}
+            {competitor.active_ads_count_estimate != null && <span>~{competitor.active_ads_count_estimate} active ads</span>}
+            {text(competitor.creative_velocity) && <span>{words(competitor.creative_velocity)} velocity</span>}
+            {strings(competitor.awareness_stages_targeted).map((stage) => <span key={stage}>{words(stage)}</span>)}
+          </div>
+        </header>
+      )}
+      <div className="cs-cc__body">
         {text(competitor.patterns_and_takeaways) && (
-          <div className="is-wide"><Callout icon={Lightbulb} label="Takeaways">{text(competitor.patterns_and_takeaways)}</Callout></div>
+          <div className="cs-research-callout cs-cc__takeaways">
+            <span><Trophy aria-hidden="true" />Main takeaways</span>
+            <div>{text(competitor.patterns_and_takeaways)}</div>
+          </div>
         )}
-        {competitor.customer_reviews && typeof competitor.customer_reviews === "object" && <CustomerReviews reviews={competitor.customer_reviews} />}
-        {strings(competitor.offers).length > 0 && <Field label="Offers"><SmartList items={competitor.offers} /></Field>}
-        {angles.length > 0 && <Field label="Angles"><Bullets items={angles} limit={full ? undefined : 3} /></Field>}
-        {strings(competitor.strengths).length > 0 && <Field label="Strengths"><SmartList items={competitor.strengths} tone="good" /></Field>}
-        {strings(competitor.weaknesses).length > 0 && <Field label="Weaknesses"><SmartList items={competitor.weaknesses} tone="bad" /></Field>}
-        {full && (
-          <>
-            {strings(competitor.text_hooks).length > 0 && <Field label="Text hooks"><Bullets items={competitor.text_hooks} /></Field>}
-            {strings(competitor.visual_hooks).length > 0 && <Field label="Visual hooks"><Bullets items={competitor.visual_hooks} /></Field>}
-            {strings(competitor.emotions).length > 0 && <Field label="Emotions"><Chips items={competitor.emotions} /></Field>}
-            {copy.length > 0 && (
-              <Field label="Copy patterns">
-                <div className="cs-research-fields">
-                  {copy.map(([key, value]) => (
-                    <p key={key}><strong>{key === "ctas" ? "CTAs" : words(key)}:</strong> {text(value)}</p>
-                  ))}
-                </div>
-              </Field>
-            )}
-            {creative.length > 0 && (
-              <Field label="Creative">
-                <div className="cs-research-fields">{creative.map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}</div>
-              </Field>
-            )}
-            {topAds.length > 0 && (
-              <div className="is-wide">
-                <Field label={`Top ads (${topAds.length})`}><Items>{topAds.map((ad, adIndex) => <GenericCard key={adIndex} item={ad} />)}</Items></Field>
-              </div>
-            )}
-            {extras.map(([key, value]) => <Field key={key} label={words(key)}><SmartValue value={value} /></Field>)}
-          </>
+        {reviews && <CustomerReviews reviews={reviews} />}
+        {more && topAds.length > 0 && (
+          <CardBox title="Top ads at time of research" count={topAds.length} note={researchedOn}>
+            <div className="cs-tads">{topAds.map((ad, adIndex) => <TopAd key={adIndex} ad={ad} match={matches[adIndex]} onOpenAd={onOpenAd} />)}</div>
+          </CardBox>
+        )}
+        {more && messaging.length > 0 && (
+          <CardBox title="Messaging and creative">
+            <div className="cs-cgrid">{messaging}</div>
+          </CardBox>
+        )}
+        {expandable && behindMore.length > 0 && (
+          // The Insights "Show all hooks" button: quiet when closed; open, it floats at the foot of the page so the card can be closed from anywhere in it.
+          <button type="button" className={`csp-btn csp-more cs-cc__more ${more ? "is-raised is-sticky" : "is-quiet"}`} aria-expanded={more} onClick={toggleMore}>
+            {more ? "Show less" : `Show ${behindMore.join(", ")}`}
+            <ChevronDown className={more ? "rotate-180" : undefined} aria-hidden="true" />
+          </button>
         )}
       </div>
     </article>
   );
 }
 
-function competitorScanBlocks(data, { full, paper }) {
+// Nothing here hides behind "View full details": each competitor has its own "Show more".
+function competitorScanBlocks(data) {
   const competitors = list(data.competitors);
+  // The market as a whole: tiles two across, like a competitor's messaging and creative.
+  const market = [
+    strings(data.untapped_angles).length > 0 && <Field key="untapped" label="Untapped angles"><Bullets items={data.untapped_angles} /></Field>,
+    strings(data.market_cliches).length > 0 && <Field key="cliches" label="Market clichés to avoid"><Bullets items={data.market_cliches} /></Field>,
+    strings(data.awareness_stage_coverage_gaps).length > 0 && <Field key="gaps" label="Awareness stage gaps"><Bullets items={data.awareness_stage_coverage_gaps} /></Field>,
+    text(data.market_format_patterns) && <Field key="formats" label="Format patterns in the market"><Para value={data.market_format_patterns} /></Field>,
+  ].filter(Boolean);
   return [
     // Paper leaves the long summary out: the competitors below carry it.
-    paper ? null : leadBlock(data.summary),
-    statsBlock([
-      { label: "Competitors", value: competitors.length || null },
-      { label: "Untapped angles", value: list(data.untapped_angles).length || null },
-      { label: "Market clichés", value: list(data.market_cliches).length || null },
-      { label: "Awareness gaps", value: list(data.awareness_stage_coverage_gaps).length || null },
-    ]),
+    null,
+    // The counts sit in the section's heading (researchSectionMeta), not in scorecards here.
     competitors.length > 0 ? block("competitors", (
       <div className="cs-research-competitors">
-        {competitors.map((competitor, index) => <CompetitorCard key={competitor.name || index} competitor={competitor} index={index} full={full} />)}
+        {competitors.map((competitor, index) => <CompetitorCard key={competitor.name || index} competitor={competitor} index={index} expandable />)}
       </div>
     ), { key: true, wide: true }) : null,
-    listBlock("untapped", "Untapped angles", Lightbulb, data.untapped_angles, { key: true, tone: "good", limit: full ? undefined : 4 }),
-    listBlock("cliches", "Market clichés to avoid", Ban, data.market_cliches, { key: true, tone: "bad", limit: full ? undefined : 4 }),
-    listBlock("awareness-gaps", "Awareness stage gaps", Eye, data.awareness_stage_coverage_gaps, { wide: true }),
-    textBlock("formats", "Format patterns in the market", Clapperboard, data.market_format_patterns, { wide: true }),
-    ...genericBlocks(data, ["summary", "competitors", "market_cliches", "untapped_angles", "market_format_patterns", "awareness_stage_coverage_gaps"]),
+    market.length > 0 ? block("market", <div className="cs-cgrid">{market}</div>, { key: true, wide: true }) : null,
+    ...genericBlocks(data, ["summary", "competitors", "market_cliches", "untapped_angles", "market_format_patterns", "awareness_stage_coverage_gaps"], { key: true }),
   ];
 }
 
@@ -1021,19 +1111,11 @@ function sentimentAlignmentBlocks(data) {
   ];
 }
 
-function evidenceCards(items, titleKey) {
-  return list(items).map((item, index) => (
-    <ItemCard key={index} title={text(item[titleKey]) || String(item)}>
-      {text(item.supporting_evidence) && <Field label="Evidence"><Para value={item.supporting_evidence} /></Field>}
-    </ItemCard>
-  ));
-}
-
-function consumerReportBlocks(data, { paper } = {}) {
+function consumerReportBlocks(data) {
   const languageSummary = data.language_bank_summary && typeof data.language_bank_summary === "object" ? data.language_bank_summary : {};
   const languageGroups = Object.entries(languageSummary).filter(([, values]) => strings(values).length > 0);
   // Paper: the numbered boxes of Ad comments; the evidence is the box's paragraph.
-  const evidenceList = (items, titleKey) => (paper ? (
+  const evidenceList = (items, titleKey) => ((
     <div className="cs-adc-themes is-inline">
       {list(items).map((item, index) => (
         <ThemeBox key={index} index={index} title={text(item[titleKey]) || String(item)}>
@@ -1041,54 +1123,38 @@ function consumerReportBlocks(data, { paper } = {}) {
         </ThemeBox>
       ))}
     </div>
-  ) : <Items columns={1}>{evidenceCards(items, titleKey)}</Items>);
+  ));
   return [
     leadBlock(data.summary),
-    list(data.purchase_drivers).length > 0 ? block("drivers", (
-      <Block icon={ThumbsUp} label="Why they buy" tone="good">{evidenceList(data.purchase_drivers, "driver")}</Block>
-    ), { key: true }) : null,
-    list(data.common_objections).length > 0 ? block("objections", (
-      <Block icon={ShieldAlert} label="Why they hesitate" tone="bad">{evidenceList(data.common_objections, "objection")}</Block>
-    ), { key: true }) : null,
     text(data.opportunities_summary) ? block("opportunities", (
       <Callout icon={Compass} label="Where to play" tone="dark">{text(data.opportunities_summary)}</Callout>
     ), { key: true, wide: true }) : null,
-    textBlock("profile", "Customer profile", Users, data.customer_profile_summary),
-    textBlock("market", "Market overview", MapIcon, data.market_overview),
+    list(data.purchase_drivers).length > 0 ? block("drivers", (
+      <Block icon={ThumbsUp} label="Why they buy" tone="good" dot="green">{evidenceList(data.purchase_drivers, "driver")}</Block>
+    ), { key: true }) : null,
+    list(data.common_objections).length > 0 ? block("objections", (
+      <Block icon={ShieldAlert} label="Why they hesitate" tone="bad" dot="red">{evidenceList(data.common_objections, "objection")}</Block>
+    ), { key: true }) : null,
+    // Two to a row, however long the text is; the third takes the row under them.
+    textBlock("profile", "Customer profile", Users, data.customer_profile_summary, { wide: false }),
+    textBlock("market", "Market overview", MapIcon, data.market_overview, { wide: false }),
     textBlock("landscape", "Competitive landscape", Swords, data.competitive_landscape, { wide: true }),
     languageGroups.length > 0 ? block("language", (
       <Block icon={Quote} label="Customer language">
-        {paper ? (
-          <div className="cs-adc-themes is-inline is-two">
-            {languageGroups.map(([group, values], index) => (
-              <ThemeBox key={group} index={index} title={words(group)} tags={<Tag>{plural(strings(values).length, "phrase")}</Tag>}
-                quotes={strings(values).map((value) => ({ body: value }))} />
-            ))}
-          </div>
-        ) : (
-        <div className="cs-research-lanes">
-          {languageGroups.map(([group, values]) => (
-            <div key={group} className={`cs-research-lane is-${toneFor(group === "desire" || group === "transformation" ? "positive" : group === "pain" ? "negative" : "mixed")}`}>
-              <h5>{words(group)}</h5>
-              <div className="cs-research-quotes">{strings(values).map((value, index) => <QuoteCard key={index} quote={value} />)}</div>
-            </div>
+        <div className="cs-adc-themes is-inline is-two">
+          {languageGroups.map(([group, values], index) => (
+            <ThemeBox key={group} index={index} title={words(group)} tags={<Tag>{plural(strings(values).length, "phrase")}</Tag>}
+              quotes={strings(values).map((value) => ({ body: value }))} />
           ))}
         </div>
-        )}
       </Block>
     ), { wide: true }) : null,
     list(data.review_highlights).length > 0 ? block("highlights", (
       <Block icon={Star} label="Review highlights">
-        {paper ? (
-          <div className="cs-adc-themes is-inline">
-            <ThemeBox title="Quoted from reviews" tags={<Tag>{plural(list(data.review_highlights).length, "review")}</Tag>}
-              quotes={list(data.review_highlights).map((review) => ({ body: review.text || review, url: review.source_url }))} />
-          </div>
-        ) : (
-        <div className="cs-research-quotes">
-          {list(data.review_highlights).map((review, index) => <QuoteCard key={index} quote={review.text || review} href={review.source_url} />)}
+        <div className="cs-adc-themes is-inline">
+          <ThemeBox title="Quoted from reviews" tags={<Tag>{plural(list(data.review_highlights).length, "review")}</Tag>}
+            quotes={list(data.review_highlights).map((review) => ({ body: review.text || review, url: review.source_url }))} />
         </div>
-        )}
       </Block>
     )) : null,
     list(data.data_completeness).length > 0 ? block("completeness", (
@@ -1229,10 +1295,6 @@ function brandingBlocks(data, { guidelines } = {}) {
   const tones = typeof data.tone_of_voice === "string" ? data.tone_of_voice.split(/\s*,\s*/).filter(Boolean) : strings(data.tone_of_voice);
   return [
     kit,
-    statsBlock([
-      { label: "Market", value: text(data.detected_market) },
-      { label: "Sophistication", value: data.market_sophistication != null && data.market_sophistication !== "" ? `Stage ${data.market_sophistication} of 5` : null, hint: SOPHISTICATION_HINT },
-    ]),
     tones.length > 0 || text(data.writing_style) ? block("voice", (
       <Block icon={Mic} label="Voice">
         <div className="cs-research-stack">
@@ -1254,16 +1316,10 @@ function crossMapBlocks(data) {
   const unmatched = list(data.unmatched_ad_personas);
   const unreached = list(data.unreached_research_personas);
   return [
-    statsBlock([
-      { label: "Coverage", value: summary.coverage_percentage != null ? percent(summary.coverage_percentage) : null, hint: "research personas reached by ads" },
-      { label: "Matched", value: summary.matched_count ?? (matched.length || null) },
-      { label: "Ad audiences not in research", value: summary.unmatched_ad_count ?? unmatched.length },
-      { label: "Research personas not reached", value: summary.unreached_research_count ?? unreached.length },
-    ]),
     text(summary.top_opportunity) ? block("opportunity", <Callout icon={Target} label="Top opportunity" tone="dark">{text(summary.top_opportunity)}</Callout>, { key: true, wide: true }) : null,
     matched.length > 0 ? block("matched", (
       <Block icon={UserCheck} label="Matched personas">
-        <Items>
+        <Items columns={2}>
           {matched.map((match, index) => (
             <ItemCard
               key={index}
@@ -1272,7 +1328,7 @@ function crossMapBlocks(data) {
               tags={<>
                 {match.confidence && <Tag tone={match.confidence === "high" ? "good" : match.confidence === "low" ? "warn" : "neutral"}>{words(match.confidence)} confidence</Tag>}
                 {match.ad_count != null && <Tag>{plural(match.ad_count, "ad")}</Tag>}
-                {match.total_spend != null && <Tag tone="brand">{money(match.total_spend)}</Tag>}
+                {match.total_spend != null && <Tag tone="brand"><Money value={match.total_spend} /></Tag>}
               </>}
             >
               <Para value={match.overlap_summary} />
@@ -1284,10 +1340,10 @@ function crossMapBlocks(data) {
       </Block>
     ), { key: true, wide: true }) : null,
     unmatched.length > 0 ? block("unmatched", (
-      <Block icon={UserX} label="Ad audiences research didn't predict"><Items>{unmatched.map((item, index) => <GenericCard key={index} item={item} />)}</Items></Block>
+      <Block icon={UserX} label="Ad audiences research didn't predict"><Items columns={2}>{unmatched.map((item, index) => <GenericCard key={index} item={item} />)}</Items></Block>
     ), { wide: true }) : null,
     unreached.length > 0 ? block("unreached", (
-      <Block icon={Users} label="Research personas no ads reach"><Items>{unreached.map((item, index) => <GenericCard key={index} item={item} />)}</Items></Block>
+      <Block icon={Users} label="Research personas no ads reach"><Items columns={2}>{unreached.map((item, index) => <GenericCard key={index} item={item} />)}</Items></Block>
     ), { wide: true }) : null,
     ...genericBlocks(data, ["coverage_summary", "matched_personas", "unmatched_ad_personas", "unreached_research_personas"]),
   ];
@@ -1396,21 +1452,46 @@ export function researchSectionMeta(type, data) {
   const metas = {
     reddit_sentiment: () => [
       data.threads_analyzed != null ? plural(data.threads_analyzed, "thread") : null,
-      (() => { const size = new Set(list(data.sources).map((source) => source.subreddit)).size; return size ? plural(size, "community", "communities") : null; })(),
+      (() => { const size = new Set(list(data.sources).map((source) => source.subreddit).filter(Boolean)).size; return size ? plural(size, "community", "communities") : null; })(),
+      (() => {
+        const findings = ["positive", "negative", "alternatives_mentioned", "questions", "feature_requests"].reduce((sum, key) => sum + list(data[key]).length, 0);
+        return findings ? plural(findings, "finding") : null;
+      })(),
     ],
     brand_deep_dive: () => [count(data.usps, "USP"), count(data.claims, "claim"), count(data.benefits, "benefit")],
-    review_mining: () => [count(data.pain_points, "pain point"), count(data.objections, "objection")],
+    review_mining: () => [
+      data.reviews_analyzed_count_estimate != null && data.reviews_analyzed_count_estimate !== "" ? `~${data.reviews_analyzed_count_estimate} reviews analyzed` : null,
+      count(data.pain_points, "pain point"), count(data.objections, "objection"), count(data.trigger_points, "trigger point"),
+    ],
     language_bank: () => [list(data.entries).length ? count(data.entries, "phrase") : "No phrases captured"],
-    competitor_scan: () => [count(data.competitors, "competitor"), count(data.untapped_angles, "untapped angle")],
+    competitor_scan: () => [
+      count(data.competitors, "competitor"), count(data.untapped_angles, "untapped angle"),
+      count(data.market_cliches, "market cliché"), count(data.awareness_stage_coverage_gaps, "awareness gap"),
+    ],
     sentiment_alignment: () => ["What copy can and can't say for this brand", count(data.brand_avoids, "tone to avoid", "tones to avoid")],
     consumer_research_report: () => [count(data.purchase_drivers, "purchase driver"), count(data.common_objections, "objection")],
     persona_summary_table: () => [count(data.columns, "persona"), count(data.rows, "field")],
-    persona_cross_map: () => [data.coverage_summary?.coverage_percentage != null ? `${percent(data.coverage_summary.coverage_percentage)} coverage` : null, count(data.matched_personas, "match", "matches")],
+    persona_cross_map: () => {
+      const summary = data.coverage_summary || {};
+      const matched = summary.matched_count ?? list(data.matched_personas).length;
+      const unmatched = summary.unmatched_ad_count ?? list(data.unmatched_ad_personas).length;
+      const unreached = summary.unreached_research_count ?? list(data.unreached_research_personas).length;
+      return [
+        summary.coverage_percentage != null ? `${percent(summary.coverage_percentage)} of research personas reached by ads` : null,
+        matched ? `${matched} matched` : null,
+        `${plural(unmatched, "ad audience")} not in research`,
+        `${plural(unreached, "research persona")} not reached`,
+      ];
+    },
     secondary_audience_signals: () => ["Audiences with some evidence, not enough for a full persona", count(data.items, "audience")],
     customer_avatars: () => [count(data.personas, "persona")],
     market_analysis: () => [data.sophistication_level != null ? `Stage ${data.sophistication_level} sophistication` : null, words(data.competitive_density)],
     pricing: () => [text(data.starts_at) && text(data.starts_at).length <= 40 ? `From ${text(data.starts_at)}` : null, count(data.tiers, "tier")],
-    branding: () => [text(data.tone_of_voice), count(data.usps, "USP")],
+    branding: () => [
+      text(data.tone_of_voice), count(data.usps, "USP"),
+      text(data.detected_market) && text(data.detected_market).length <= 40 ? `Market: ${text(data.detected_market)}` : null,
+      data.market_sophistication != null && data.market_sophistication !== "" ? `Stage ${data.market_sophistication} of 5 sophistication` : null,
+    ],
   };
   const items = metas[type] ? metas[type]() : [count(data.items, "item")];
   return items.filter(Boolean);
@@ -1421,10 +1502,9 @@ export function researchSectionMeta(type, data) {
  * "View Full Details" is clicked.
  */
 export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
-  const paper = usePaperLook();
   const [full, setFull] = useState(false);
   const toggleRef = useRef(null);
-  const blocks = sectionBlocks(type, data, { full, renderPersona, guidelines, paper });
+  const blocks = sectionBlocks(type, data, { full, renderPersona, guidelines });
   const hasMore = full || blocks.some((entry) => !entry.key);
   const visible = (full ? blocks : blocks.filter((entry) => entry.key)).filter((entry) => !entry.placeholder);
 
@@ -1433,13 +1513,13 @@ export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
       // Collapsing a long section would leave the reader far below it.
       // In paper the section card sits under the sticky jump row.
       const article = toggleRef.current?.closest(".cs-research-intel, .csp-rs-row");
-      if (article && article.getBoundingClientRect().top < (paper ? 150 : 0)) article.scrollIntoView({ block: "start" });
+      if (article && article.getBoundingClientRect().top < (150)) article.scrollIntoView({ block: "start" });
     }
     setFull((current) => !current);
   };
 
   const layout = (
-    <div className="cs-research-layout">
+    <div className={`cs-research-layout ${type === "brand_deep_dive" ? "is-cards" : ""}`}>
       {visible.map((entry) => (
         <div key={entry.id} className={`cs-research-layout__cell ${entry.wide ? "is-wide" : ""}`}>{entry.node}</div>
       ))}
@@ -1448,34 +1528,22 @@ export function ResearchSectionBody({ type, data, renderPersona, guidelines }) {
 
   // Paper: the same blocks, restyled by the csp-rs-prose wrapper (paper/research.css).
   // Folds stack as hairline rows of one card instead of sitting on the grid.
-  if (paper) {
-    const folds = visible.length > 0 && visible.every((entry) => entry.fold);
-    return (
-      <div className="csp-rs-prose">
-        {folds ? <div className="csp-rs-folds">{visible.map((entry) => <div key={entry.id}>{entry.node}</div>)}</div> : layout}
-        {hasMore && (
-          <button ref={toggleRef} type="button" onClick={toggle} className="csp-btn is-raised csp-rs-btn csp-rs-more" aria-expanded={full}>
-            {full ? <>Hide details <ChevronUp aria-hidden="true" /></> : <>View full details <ChevronDown aria-hidden="true" /></>}
-          </button>
-        )}
-      </div>
-    );
-  }
-
+  const folds = visible.length > 0 && visible.every((entry) => entry.fold);
   return (
-    <>
-      {layout}
+    <div className="csp-rs-prose">
+      {folds ? <div className="csp-rs-folds">{visible.map((entry) => <div key={entry.id}>{entry.node}</div>)}</div> : layout}
       {hasMore && (
-        <button ref={toggleRef} type="button" onClick={toggle} className="cs-research-details-button" aria-expanded={full}>
-          {full ? <>Hide Details <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /></> : <>View Full Details <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></>}
+        // Open, the button floats at the foot of the page, so the section can be closed from anywhere in it (like a competitor's "Show less").
+        <button ref={toggleRef} type="button" onClick={toggle} className={`csp-btn is-raised csp-rs-btn csp-rs-more ${full ? "cs-cc__more is-sticky" : ""}`} aria-expanded={full}>
+          {full ? <>Show less <ChevronUp aria-hidden="true" /></> : <>View full details <ChevronDown aria-hidden="true" /></>}
         </button>
       )}
-    </>
+    </div>
   );
 }
 
 const node = PropTypes.node;
-Block.propTypes = { icon: PropTypes.elementType, label: PropTypes.string, tone: PropTypes.string, children: node };
+Block.propTypes = { icon: PropTypes.elementType, label: PropTypes.string, tone: PropTypes.string, dot: PropTypes.string, children: node };
 Lead.propTypes = { children: node, tags: node };
 Stats.propTypes = { items: PropTypes.array.isRequired };
 Callout.propTypes = { icon: PropTypes.elementType, label: PropTypes.string, tone: PropTypes.string, children: node };
@@ -1492,6 +1560,12 @@ Para.propTypes = { value: PropTypes.any };
 Note.propTypes = { children: node, icon: PropTypes.elementType };
 SmartValue.propTypes = { value: PropTypes.any };
 GenericCard.propTypes = { item: PropTypes.any };
-CompetitorCard.propTypes = { competitor: PropTypes.object.isRequired, index: PropTypes.number.isRequired, full: PropTypes.bool };
+CompetitorCard.propTypes = {
+  competitor: PropTypes.object.isRequired, index: PropTypes.number.isRequired, expandable: PropTypes.bool, bare: PropTypes.bool,
+  showTopAds: PropTypes.bool, ads: PropTypes.array, onOpenAd: PropTypes.func,
+};
+CardBox.propTypes = { title: PropTypes.string.isRequired, count: PropTypes.number, note: PropTypes.string, icon: PropTypes.elementType, dot: PropTypes.string, children: node };
+ReviewGroup.propTypes = { title: PropTypes.string.isRequired, rows: PropTypes.array.isRequired, icon: PropTypes.elementType, dot: PropTypes.string };
+TopAd.propTypes = { ad: PropTypes.object.isRequired, match: PropTypes.object, onOpenAd: PropTypes.func };
 SummaryCell.propTypes = { value: PropTypes.any };
 ResearchSectionBody.propTypes = { type: PropTypes.string.isRequired, data: PropTypes.any, renderPersona: PropTypes.func, guidelines: PropTypes.object };

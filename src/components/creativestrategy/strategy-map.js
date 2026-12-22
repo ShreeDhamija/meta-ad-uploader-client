@@ -2,6 +2,7 @@
 // Takes the map payload from GET /monthly-review/map and turns it into the
 // coverage grid and a persona's angle lane. No React here.
 import { shareShift } from "./insight-metrics";
+import { formatMoney } from "./currency";
 
 export const STAGE_LABELS = {
   problem_unaware: "Unaware",
@@ -35,30 +36,66 @@ export const ANGLE_ROW_LIMIT = 10;
 /** Angle rows are one dedicated view, angle × format: the columns are always formats. */
 export const columnAxisFor = (axis, rowBy) => (rowBy === "angle" ? "format" : axis);
 
-/** Verdict wording for a ROAS account (ROAS is better when higher). */
-export const ROAS_VERDICT_HINTS = {
-  work: "ROAS at or above the map's average",
-  mixed: "ROAS up to 20% below the average",
-  bad: "ROAS more than 20% below the average, or spend with no revenue",
-  running: "No revenue tracked on this map, so no verdict",
-};
+// ── Verdicts ────────────────────────────────────────────────────────────────
+// A verdict says how far a group has been tested and whether spend followed,
+// not how its CPA or ROAS compares with the average. Two things decide it:
+//
+//   ads tested — the creatives in the group
+//   spend index — the group's spend per ad ÷ the map's spend per ad (the same
+//                 as its share of spend ÷ its share of ads). 1.0 means its ads
+//                 draw an average ad's spend; the account kept paying for them.
+//
+// The spend floor (about three conversions' worth, see verdictRules) still
+// says whether there is enough spend to read at all.
+//
+//   (An ad counts toward MIN_ADS_TESTED once it has been live MIN_AGE_DAYS_TESTED days.)
+//   Barely tested — fewer than MIN_ADS_TESTED ads, and under the floor or an index under MIXED_INDEX
+//   Working       — past the floor, index WORKING_INDEX or more
+//   Mixed         — past the floor, index MIXED_INDEX up to WORKING_INDEX
+//   Not working   — MIN_ADS_TESTED or more ads, and under the floor or an index under MIXED_INDEX
+//
+// CPA / ROAS is one exception, for clear outliers past the floor only:
+// OUTLIER_MIXED times worse than the map's average turns Working into Mixed;
+// OUTLIER_BAD times worse, or no conversions (revenue) at all, is Not working.
+
 /** A verdict's hint for the account's main metric. */
 export const verdictHint = (verdict, kpi = "cpa") => (kpi === "roas" && ROAS_VERDICT_HINTS[verdict]) || VERDICTS[verdict]?.hint;
 
 export const VERDICTS = {
-  work: { label: "Working", hint: "CPA at or below the map's average" },
-  mixed: { label: "Mixed", hint: "CPA up to 25% above the average" },
-  bad: { label: "Not working", hint: "CPA more than 25% above the average, or spend with no conversions" },
-  thin: { label: "Barely tested", hint: "Not enough spend to call" },
-  running: { label: "Running", hint: "No conversions tracked on this map, so no verdict" },
+  work: { label: "Working", hint: "Enough spend to read, and its ads draw at least an average ad's spend" },
+  mixed: { label: "Mixed", hint: "Its ads draw half to all of an average ad's spend, or spend is strong but CPA is 50% or more above the average" },
+  bad: { label: "Not working", hint: "3 or more ads live a week or more and spend never followed; or CPA is twice the average, or there are no conversions" },
+  thin: { label: "Barely tested", hint: "Fewer than 3 ads live a week or more, and too little spend to call" },
+  // No longer given: a map with no conversions tracked is still read on ads and spend.
+  running: { label: "Running", hint: "No conversions tracked on this map" },
   idea: { label: "Idea queued", hint: "No ads yet, but Weekly Ideas has a concept for it" },
   none: { label: "Never touched", hint: "No ads and no ideas" },
 };
+/** Verdict wording for a ROAS account (ROAS is better when higher). */
+export const ROAS_VERDICT_HINTS = {
+  mixed: "Its ads draw half to all of an average ad's spend, or spend is strong but ROAS is a third or more below the average",
+  bad: "3 or more ads live a week or more and spend never followed; or ROAS is half the average or less, or there is no revenue",
+  running: "No revenue tracked on this map",
+};
 
-/** Up to this far above the average CPA still counts as "mixed". */
-export const MIXED_CEILING = 1.25;
-/** A cell needs spend worth about this many average conversions before it gets a verdict. */
+/** A group needs this many ads before low spend counts against it. */
+export const MIN_ADS_TESTED = 3;
+/** An ad counts as tested once it has been live this many days: a new ad has not had time to draw spend. */
+export const MIN_AGE_DAYS_TESTED = 7;
+/** Live long enough to count as tested. An unknown launch date counts. */
+const isSettled = (creative, now = Date.now()) => {
+  const launched = creative.launchedAt ? new Date(creative.launchedAt).getTime() : NaN;
+  return Number.isNaN(launched) || launched <= now - MIN_AGE_DAYS_TESTED * 86400000;
+};
+/** Spend per ad against the map's: at or above this is working, down to MIXED_INDEX is mixed. */
+export const WORKING_INDEX = 1;
+export const MIXED_INDEX = 0.5;
+/** The CPA / ROAS exception: this many times worse than the map's average. */
+export const OUTLIER_MIXED = 1.5;
+export const OUTLIER_BAD = 2;
+/** A group needs spend worth about this many average conversions before it is read. */
 export const FLOOR_CONVERSIONS = 3;
+/** The floor's minimum, in US dollars; the service sends it in the account's currency (map.floorMin). */
 export const FLOOR_MIN_SPEND = 300;
 
 const NO_PERSONA = "__none";
@@ -66,7 +103,11 @@ const NO_VALUE = "__none";
 /** The Angle axis ends with one column of what Research suggests for each persona. */
 export const SUGGESTED = "__suggested";
 
-export const money = (v) => (v >= 10000 ? `$${Math.round(v / 1000)}K` : v >= 1000 ? `$${(v / 1000).toFixed(1)}K` : `$${Math.round(v || 0)}`);
+/** Short spend for the map: "$850", "$1.2K", "$12K", with the account's currency symbol ("$" when none is given). */
+export const money = (v, currency) => formatMoney(v, currency, { compact: true });
+
+/** The currency the map's amounts are in: the one the service sends with the map, else the selected account's. */
+export const mapCurrency = (map, accountCurrency) => map?.currency || accountCurrency || null;
 
 /** Lowercase, drop a leading article and punctuation: how two angle names are compared. */
 export const angleKey = (s) => String(s ?? "").toLowerCase().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -81,35 +122,54 @@ export function summarize(creatives, kpi = "cpa") {
   const value = creatives.reduce((s, c) => s + (c.value || 0), 0);
   const cpa = conversions > 0 ? spend / conversions : null;
   const roas = spend > 0 && value > 0 ? value / spend : null;
-  return { count: creatives.length, spend, conversions, value, cpa, roas, kpi, metric: kpi === "roas" ? roas : cpa };
+  // `settled`: the ads live long enough to count as tested (see MIN_AGE_DAYS_TESTED).
+  return { count: creatives.length, settled: creatives.filter((c) => isSettled(c)).length, spend, conversions, value, cpa, roas, kpi, metric: kpi === "roas" ? roas : cpa };
 }
 
 /**
- * The yardstick for one map: the average CPA across everything on it, and the
- * spend a group needs before it gets a verdict. Both scale with the account,
- * so a $200-CPA brand and a $600-CPA brand are judged the same way.
+ * The yardsticks for one map, all from the account's own numbers:
+ *   spendPerAd — the map's spend ÷ its creatives, what a group's ads are measured against
+ *   floor      — spend a group needs before it is read (about three conversions' worth)
+ *   baseline   — the map's average CPA (ROAS), used only for the outlier exception
+ * `floorMin` is the floor's minimum in the account's currency (map.floorMin).
  */
-export function verdictRules(totals, kpi = "cpa") {
+export function verdictRules(totals, kpi = "cpa", floorMin = FLOOR_MIN_SPEND) {
   // The spend floor is always sized from CPA (about three conversions' worth).
   const cpa = totals?.cpa > 0 ? totals.cpa : null;
-  const floor = cpa ? Math.max(FLOOR_MIN_SPEND, cpa * FLOOR_CONVERSIONS) : FLOOR_MIN_SPEND;
-  if (kpi === "roas") return { kpi, baseline: totals?.roas > 0 ? totals.roas : null, floor };
-  return { kpi: "cpa", baseline: cpa, floor };
+  const min = floorMin > 0 ? floorMin : FLOOR_MIN_SPEND;
+  const floor = cpa ? Math.max(min, cpa * FLOOR_CONVERSIONS) : min;
+  const spendPerAd = totals?.creatives > 0 && totals?.spend > 0 ? totals.spend / totals.creatives : null;
+  const baseline = kpi === "roas" ? (totals?.roas > 0 ? totals.roas : null) : cpa;
+  return { kpi: kpi === "roas" ? "roas" : "cpa", baseline, floor, spendPerAd };
+}
+
+/** A group's spend per ad ÷ the map's spend per ad; null when the map has no spend. */
+export function spendIndex(stats, rules) {
+  return stats.count > 0 && rules.spendPerAd ? stats.spend / stats.count / rules.spendPerAd : null;
+}
+
+/** How many times worse than the map's average the group's CPA (ROAS) is; Infinity with no result, null when it can't be read. */
+function timesWorse(stats, rules) {
+  if (!rules.baseline) return null;
+  if (rules.kpi === "roas") return stats.roas == null ? Infinity : rules.baseline / stats.roas;
+  return stats.cpa == null ? Infinity : stats.cpa / rules.baseline;
 }
 
 export function verdictOf(stats, rules) {
   if (!stats.count) return "none";
-  if (!rules.baseline) return "running";
-  if (stats.spend < rules.floor) return "thin";
-  if (rules.kpi === "roas") {
-    // Higher is better: at or above average works; within 1/1.25 (20% below) is mixed.
-    if (stats.roas == null) return "bad";
-    if (stats.roas >= rules.baseline) return "work";
-    return stats.roas >= rules.baseline / MIXED_CEILING ? "mixed" : "bad";
-  }
-  if (stats.cpa == null) return "bad";
-  if (stats.cpa <= rules.baseline) return "work";
-  return stats.cpa <= rules.baseline * MIXED_CEILING ? "mixed" : "bad";
+  const pastFloor = stats.spend >= rules.floor;
+  // Ads under a week old are not counted: with little spend they read Barely tested, not Not working.
+  const tested = (stats.settled ?? stats.count) >= MIN_ADS_TESTED;
+  const index = spendIndex(stats, rules);
+  // Low spend counts against a group only once enough ads have been tried in it.
+  const unfunded = tested ? "bad" : "thin";
+  if (!pastFloor) return unfunded;
+  const bySpend = index == null || index >= WORKING_INDEX ? "work" : index >= MIXED_INDEX ? "mixed" : unfunded;
+  // The one exception: a CPA or ROAS far from the map's average.
+  const worse = timesWorse(stats, rules);
+  if (worse != null && worse >= OUTLIER_BAD) return "bad";
+  if (worse != null && worse >= OUTLIER_MIXED && bySpend === "work") return "mixed";
+  return bySpend;
 }
 
 /** "12% above" / "at average" / "8% below", against the map's average CPA. */
@@ -215,10 +275,10 @@ function angleRows(creatives) {
 const sleepersOf = (map, kpi) => map.sleepers?.[kpi === "roas" ? "roas" : "cpa"] || { columns: {}, pairs: [] };
 
 /** "Sleeper: 2 ads on 4% of the last 30 days' spend, earning 1.6× …" */
-export function sleeperHint(sleeper, kpi = "cpa") {
+export function sleeperHint(sleeper, kpi = "cpa", currency) {
   if (!sleeper) return "";
   const share = sleeper.share < 0.01 ? "under 1%" : `${Math.round(sleeper.share * 100)}%`;
-  return `${sleeper.ads} ads on ${share} of the last 30 days' spend (${money(sleeper.spend)}), bringing in ${sleeper.index.toFixed(1)}× the ${kpi === "roas" ? "revenue" : "conversions"} that spend earns on average at the same funnel stage. Sale ads and ads under a week old are left out.`;
+  return `${sleeper.ads} ads on ${share} of the last 30 days' spend (${money(sleeper.spend, currency)}), bringing in ${sleeper.index.toFixed(1)}× the ${kpi === "roas" ? "revenue" : "conversions"} that spend earns on average at the same funnel stage. Sale ads and ads under a week old are left out.`;
 }
 
 // The column a queued idea sits in, on the axes where ideas carry the ads' own
@@ -248,7 +308,7 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
   const byAngle = rowBy === "angle";
   const axis = columnAxisFor(wanted, rowBy);
   const creatives = inMonth(map, month);
-  const rules = verdictRules(map.totals, kpi);
+  const rules = verdictRules(map.totals, kpi, map.floorMin);
   const kept = keptValues(creatives, axis);
   // Sleepers come from every ad's last 30 days, whichever launch month is shown.
   const sleepers = sleepersOf(map, kpi);
@@ -258,7 +318,7 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
   const onStage = axis === "stage";
   const tagged = Boolean(IDEA_AXIS_FIELDS[axis]);
   const rowDefs = byAngle ? angleRows(creatives) : map.personas.map((p) => ({ ...p, isPersona: true }));
-  if (!byAngle && creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads the latest audit didn't group.", angles: [], isPersona: false });
+  if (!byAngle && creatives.some((c) => !c.personaKey)) rowDefs.push({ key: NO_PERSONA, name: "No persona yet", source: "none", description: "Analyzed ads that don't clearly speak to any persona on the list.", angles: [], isPersona: false });
 
   const rows = rowDefs.map((persona) => {
     const mine = byAngle ? creatives.filter(persona.match) : creatives.filter((c) => (c.personaKey || NO_PERSONA) === persona.key);
@@ -313,7 +373,7 @@ export function buildGrid(map, { axis: wanted = DEFAULT_AXIS, month = null, kpi 
  */
 export function buildLane(map, personaKey, { month = null, kpi = "cpa" } = {}) {
   const persona = map.personas.find((p) => p.key === personaKey);
-  const rules = verdictRules(map.totals, kpi);
+  const rules = verdictRules(map.totals, kpi, map.floorMin);
   const mine = inMonth(map, month).filter((c) => c.personaKey === personaKey);
   const ideas = map.ideas.filter((i) => i.personaKey === personaKey);
   const used = new Set();
@@ -422,7 +482,7 @@ function chartLabel(map, axis, key) {
  */
 export function buildMetricGroups(map, { axis = DEFAULT_CHART_AXIS, month = null, kpi = "cpa" } = {}) {
   const creatives = inMonth(map, month);
-  const rules = verdictRules(map.totals, kpi);
+  const rules = verdictRules(map.totals, kpi, map.floorMin);
   const valuesOf = axis === "persona"
     ? (c) => [c.personaKey || NO_PERSONA]
     : (() => { const kept = keptValues(creatives, axis); return (c) => columnValues(c, axis, kept); })();
