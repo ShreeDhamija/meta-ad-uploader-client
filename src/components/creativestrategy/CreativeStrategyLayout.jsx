@@ -23,7 +23,7 @@ import "./paper/dark-neon.css";
 import "./paper/tools.css";
 import LookTools, { useLookTools } from "./paper/LookTools";
 import PaperSidebar from "./paper/PaperSidebar";
-import { DarkToggle, useCsBackdrop, useCsDark, useCsLook } from "./theme";
+import { DarkToggle, useCsBackdrop, useCsDark, useCsGlow, useCsLook } from "./theme";
 import { JobsProvider } from "./JobsContext";
 import JobsIndicator from "./JobsIndicator";
 import ComingSoon from "./views/ComingSoon";
@@ -384,6 +384,8 @@ export default function CreativeStrategyLayout() {
 
   const selectedBrand = brands.find((b) => b.id === selectedBrandId) || null;
   const selectedProduct = products.find((p) => p.id === selectedProductId) || null;
+  // The backdrop's top right glow takes the selected product's primary brand color.
+  const glow = useCsGlow(selectedBrandId, selectedProduct?.id || null);
   // Products lists every connected account (that's where an account gets its
   // first product); other tabs only list accounts with products.
   const showAllAccounts = activeTab === "products";
@@ -532,7 +534,7 @@ export default function CreativeStrategyLayout() {
   return (
     <JobsProvider key={userId} userId={userId}>
       <Toaster position="top-center" />
-      <div className="creative-strategy csp-root flex min-h-screen" data-cs-theme="paper" data-cs-dark={dark ? "true" : undefined} data-cs-backdrop={tint ? "tint" : undefined} data-cs-tab={activeTab}>
+      <div className="creative-strategy csp-root flex min-h-screen" data-cs-theme="paper" data-cs-dark={dark ? "true" : undefined} data-cs-backdrop={tint ? "tint" : undefined} data-cs-tab={activeTab} style={glow ? { "--csp-glow": glow } : undefined}>
         {/* The first-run product setup sits outside the view, so it gets the account's currency here. */}
         {showOnboarding && <CurrencyContext.Provider value={currencyOfBrand(selectedBrand)}><CreativeStrategyOnboarding onFinish={finishOnboarding} productSetup={{
           brands, brandsLoading, brandsReady: brandsLoaded && !brandsLoading, selectedBrandId, setSelectedBrandId, setSelectedProductId,

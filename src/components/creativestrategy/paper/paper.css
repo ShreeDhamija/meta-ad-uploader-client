@@ -2844,17 +2844,18 @@ html body #root .creative-strategy button.csp-select:focus {
 }
 
 /*
- * Tinted backdrop: a faint warm glow from the top right and a trace of lilac
+ * Tinted backdrop: a faint glow from the top right (the brand's primary color
+ * while a product is selected, see useCsGlow; else warm) and a trace of lilac
  * from the bottom left, over the plain canvas. Sticky bars repeat it, fixed to
  * the window, so they stay seamless. Off = the plain canvas.
  */
 .creative-strategy[data-cs-theme="paper"] {
-  --csp-tint-a: rgba(255, 170, 110, 0.26);
+  --csp-tint-a: hsla(var(--csp-glow, 24.8, 100%, 71.6%), 0.26);
   --csp-tint-b: rgba(140, 110, 200, 0.1);
 }
 
 .creative-strategy[data-cs-theme="paper"][data-cs-dark="true"] {
-  --csp-tint-a: rgba(255, 160, 100, 0.1);
+  --csp-tint-a: hsla(var(--csp-glow, 23.2, 100%, 69.6%), 0.1);
   --csp-tint-b: rgba(150, 120, 210, 0.08);
 }
 

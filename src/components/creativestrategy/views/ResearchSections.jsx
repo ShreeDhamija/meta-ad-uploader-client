@@ -19,7 +19,6 @@ import { matchTopAds, useCompetitorAds } from "./competitor-top-ads";
 import "../paper/competitor-card.css";
 import InstagramIcon from "@/assets/icons/signup/instagram.svg";
 import FacebookIcon from "@/assets/icons/signup/facebook.svg";
-import RedditIcon from "@/assets/icons/signup/reddit.svg";
 
 // ── Small value helpers ─────────────────────────────────────────────────────
 
@@ -428,7 +427,6 @@ function RedditTheme({ item, index }) {
         <ul className="cs-adc-theme__quotes">
           {quotes.map((entry, quoteIndex) => (
             <li key={quoteIndex}>
-              <img className="cs-adc-theme__platform" src={RedditIcon} alt="Reddit" title="Reddit comment" />
               <blockquote>“{entry.body}”</blockquote>
               {entry.url && (
                 <a className="cs-adc-theme__link" href={entry.url} target="_blank" rel="noopener noreferrer" title="Open this Reddit thread" aria-label="Open this Reddit thread">

@@ -4,6 +4,7 @@ import { creativeApi } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { useJobRunner } from "../JobsContext";
+import { announceBrandColors } from "../theme";
 import TextareaAutosize from "react-textarea-autosize";
 import { CsScrollArea, ViewLoading, ErrorBanner, EmptyState } from "../ui";
 import { PaperEmpty, PaperSection } from "../paper/parts";
@@ -122,6 +123,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       if (gd.logoUrl && r.logoPreviewUrl) setLogoPreviews((current) => ({ ...current, [gd.logoUrl]: r.logoPreviewUrl }));
       setG(next);
       setLoadedGuidelines(next);
+      announceBrandColors(clientId, next.primaryColors);
       tellParent.current?.({ clientId, sourceNotes: next.copyDocText });
       setRefreshPending(false);
       setIsHumanEdited(Boolean(gd.isHumanEdited));
@@ -162,6 +164,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       await creativeApi.saveBranding({ clientId, ...g });
       setIsHumanEdited(true);
       setLoadedGuidelines(g);
+      announceBrandColors(clientId, g.primaryColors);
       tellParent.current?.({ clientId, sourceNotes: g.copyDocText });
       setJustSaved(true);
     } catch (e) { setErr(e.message); } finally { setSaving(false); }

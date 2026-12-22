@@ -2,6 +2,7 @@
 // the tinted backdrop. Dark mode and the backdrop are per browser.
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import PropTypes from "prop-types";
+import { creativeApi } from "@/lib/creativeApi";
 import { Moon, Sun } from "./icons";
 
 /** Tags <body> while Creative Strategy is open, so the page behind the app and popups rendered outside it match the canvas. */
@@ -101,4 +102,51 @@ export function useCsBackdrop() {
     } catch { /* Keep it for this visit. */ }
   }, []);
   return [tint, setTint];
+}
+
+/**
+ * The first primary color with a visible hue, as "h, s%, l%" for the glow.
+ * Lightness is fixed so a dark brand color stays a soft glow. Black, white and
+ * greys give null: they have no hue to tint with.
+ */
+const glowOf = (primaryColors) => {
+  for (const row of Array.isArray(primaryColors) ? primaryColors : []) {
+    const value = typeof row === "string" ? row : row?.hex || row?.hex_code || row?.color;
+    const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value || "").trim());
+    if (!match) continue;
+    const hex = match[1].length === 3 ? match[1].replace(/./g, "$&$&") : match[1];
+    const [r, g, b] = [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const chroma = max - min;
+    if (chroma < 0.12) continue;
+    const hue = 60 * (max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4);
+    const saturation = chroma / (1 - Math.abs(max + min - 1));
+    return `${hue.toFixed(1)}, ${(saturation * 100).toFixed(1)}%, 70%`;
+  }
+  return null;
+};
+
+const BRAND_COLORS_EVENT = "cs-brand-colors";
+/** The brand editor reports the colors it loaded or saved, so the glow follows without a reload. */
+export const announceBrandColors = (clientId, primaryColors) =>
+  window.dispatchEvent(new CustomEvent(BRAND_COLORS_EVENT, { detail: { clientId, primaryColors } }));
+
+/** The selected product's primary brand color for the backdrop glow, or null to keep the default (colors are saved per account). */
+export function useCsGlow(clientId, productId) {
+  const [glow, setGlow] = useState({ clientId: null, value: null });
+  useEffect(() => {
+    if (!clientId || !productId) return undefined;
+    let stale = false;
+    creativeApi.getBranding(clientId)
+      .then((r) => { if (!stale) setGlow({ clientId, value: glowOf(r.guidelines?.primaryColors) }); })
+      .catch(() => { /* Keep the default glow. */ });
+    return () => { stale = true; };
+  }, [clientId, productId]);
+  useEffect(() => {
+    const onColors = ({ detail }) => setGlow({ clientId: detail.clientId, value: glowOf(detail.primaryColors) });
+    window.addEventListener(BRAND_COLORS_EVENT, onColors);
+    return () => window.removeEventListener(BRAND_COLORS_EVENT, onColors);
+  }, []);
+  return productId && glow.clientId === clientId ? glow.value : null;
 }
