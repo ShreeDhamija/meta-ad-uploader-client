@@ -423,6 +423,11 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   flex-direction: column;
 }
 
+/* The page's scrollbar stays above the pinned rows, whose band reaches the page's edge. */
+.csp-stage > div > [data-orientation="vertical"] {
+  z-index: 7;
+}
+
 .csp-page {
   width: 100%;
   padding: 0 40px 72px 28px;

@@ -385,7 +385,7 @@ export default function CreativeStrategyLayout() {
   const selectedBrand = brands.find((b) => b.id === selectedBrandId) || null;
   const selectedProduct = products.find((p) => p.id === selectedProductId) || null;
   // The backdrop's top right glow takes the selected product's primary brand color.
-  const glow = useCsGlow(selectedBrandId, selectedProduct?.id || null);
+  const glow = useCsGlow(selectedBrandId, selectedProduct?.id || null, productsLoading);
   // Products lists every connected account (that's where an account gets its
   // first product); other tabs only list accounts with products.
   const showAllAccounts = activeTab === "products";

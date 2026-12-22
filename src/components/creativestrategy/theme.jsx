@@ -1,6 +1,6 @@
 // Creative Strategy's look: the <body> tag its styles hang off, dark mode and
 // the tinted backdrop. Dark mode and the backdrop are per browser.
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { creativeApi } from "@/lib/creativeApi";
 import { Moon, Sun } from "./icons";
@@ -132,21 +132,29 @@ const BRAND_COLORS_EVENT = "cs-brand-colors";
 export const announceBrandColors = (clientId, primaryColors) =>
   window.dispatchEvent(new CustomEvent(BRAND_COLORS_EVENT, { detail: { clientId, primaryColors } }));
 
-/** The selected product's primary brand color for the backdrop glow, or null to keep the default (colors are saved per account). */
-export function useCsGlow(clientId, productId) {
-  const [glow, setGlow] = useState({ clientId: null, value: null });
+/** The selected product's primary brand color for the backdrop glow, or null for the default (colors are saved per account).
+ * Switching accounts keeps the last glow until the new one is known (`settling`: its products are
+ * still loading, so one may be about to be selected), so it never flashes the default in between. */
+export function useCsGlow(clientId, productId, settling) {
+  const [glow, setGlow] = useState(null);
+  const waiting = settling && !productId;
+  const current = useRef(null);
+  current.current = productId ? clientId : null;
   useEffect(() => {
-    if (!clientId || !productId) return undefined;
+    if (!clientId || !productId) {
+      if (!clientId || !waiting) setGlow(null);
+      return undefined;
+    }
     let stale = false;
     creativeApi.getBranding(clientId)
-      .then((r) => { if (!stale) setGlow({ clientId, value: glowOf(r.guidelines?.primaryColors) }); })
-      .catch(() => { /* Keep the default glow. */ });
+      .then((r) => { if (!stale) setGlow(glowOf(r.guidelines?.primaryColors)); })
+      .catch(() => { if (!stale) setGlow(null); });
     return () => { stale = true; };
-  }, [clientId, productId]);
+  }, [clientId, productId, waiting]);
   useEffect(() => {
-    const onColors = ({ detail }) => setGlow({ clientId: detail.clientId, value: glowOf(detail.primaryColors) });
+    const onColors = ({ detail }) => { if (detail.clientId === current.current) setGlow(glowOf(detail.primaryColors)); };
     window.addEventListener(BRAND_COLORS_EVENT, onColors);
     return () => window.removeEventListener(BRAND_COLORS_EVENT, onColors);
   }, []);
-  return productId && glow.clientId === clientId ? glow.value : null;
+  return glow;
 }
