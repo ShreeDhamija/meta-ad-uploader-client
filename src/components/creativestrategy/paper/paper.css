@@ -500,7 +500,7 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
 
 .csp-header.is-fixed .csp-lede {
   max-width: 820px;
-  margin-top: 6px;
+  margin-top: 3px;
   font-size: 14px;
 }
 
@@ -3978,7 +3978,7 @@ button.csp-pick .csp-btn__count {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 8px 28px;
+  gap: 4px 28px;
 }
 
 .creative-strategy:not([data-cs-tab="generate"]) .csp-header > div:first-child {
@@ -4000,8 +4000,25 @@ button.csp-pick .csp-btn__count {
   margin-top: 0;
 }
 
+/* With room, the button and its note sit beside both the title and the description,
+   so a note under the button does not push the description down. */
+@media (min-width: 1024px) {
+  .creative-strategy:not([data-cs-tab="generate"]) .csp-header {
+    grid-template-rows: auto 1fr;
+  }
+
+  .creative-strategy:not([data-cs-tab="generate"]) .csp-header > .csp-header__actions {
+    grid-row: 1 / span 2;
+  }
+
+  .creative-strategy:not([data-cs-tab="generate"]) .csp-header .csp-lede {
+    grid-area: 2 / 1;
+  }
+}
+
 .creative-strategy:not([data-cs-tab="generate"]) .csp-header > div:first-child > div {
   grid-column: 1 / -1;
+  margin-top: 4px;
 }
 
 .creative-strategy:not([data-cs-tab="generate"]) .csp-header > div:first-child > div:empty {

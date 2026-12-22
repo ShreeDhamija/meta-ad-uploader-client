@@ -2227,8 +2227,17 @@
 }
 
 .cs-rs-run__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin: 0;
   white-space: nowrap;
+}
+
+.cs-rs-run__note svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
 }
 
 /* One card for every audience research saw signs of. It is as tall as the

@@ -11,7 +11,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import RunBy from "../run-by";
 import { runProblemText } from "../weekly-run-status";
 import { FilterChips, PaperEmpty } from "./parts";
 import { FilterDropdown } from "../views/CompetitorAds";
@@ -69,7 +68,7 @@ export default function WeeklyBoard({ board }) {
     status, setStatus, statusCounts, tier, setTier, tierCounts,
     filters, setFilters, pageOptions, pageProducts, filtersActive, clearFilters,
     showProductFilter, activeProduct, setProductFilter, unassigned,
-    run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
+    run, schedule, nextRunAt, nextRunLabel,
     runStrategy,
   } = board;
   const rootRef = useRef(null);
@@ -176,15 +175,13 @@ export default function WeeklyBoard({ board }) {
 
   return (
     <div className="csp-weekly" ref={rootRef}>
-      {/* Last and next run sit under the button, as Insights shows when it was updated. */}
+      {/* The next run sits under the button, in the user's own time zone. */}
       {renderHeaderActions(
         <div className="flex flex-col items-end gap-2">
           {runButton}
           {selectedBrandId && (
             <p className="text-[11px] text-neutral-500">
-              Last run: {lastRunAt ? <time dateTime={lastRunAt}>{lastRunLabel}</time> : lastRunLabel}
-              {lastRunAt && run?.by && <>{" "}<RunBy uid={run.by.uid} auto={run.by.auto} /></>}
-              {" · "}Next run: {nextRunAt ? <><time dateTime={nextRunAt}>{nextRunLabel}</time>, Sydney time</>
+              Next Run: {nextRunAt ? <time dateTime={nextRunAt}>{nextRunLabel}</time>
                 : loading ? "Loading…" : schedule?.enabled === false ? "not scheduled" : "unavailable"}
             </p>
           )}

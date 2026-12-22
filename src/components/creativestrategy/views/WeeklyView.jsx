@@ -420,12 +420,10 @@ export default function WeeklyView({ ctx }) {
     total: latestWeekIdeas.length,
     reviewed: latestWeekIdeas.filter((idea) => (idea.status ?? "pending") !== "pending").length,
   };
-  const lastRunAt = run?.startedAt || run?.completedAt;
-  const lastRunDate = lastRunAt ? new Date(lastRunAt) : null;
-  const lastRunLabel = lastRunDate && !Number.isNaN(lastRunDate.getTime()) ? lastRunDate.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not run yet";
   const nextRunAt = schedule?.nextRunAt;
-  const nextRunLabel = nextRunAt ? new Date(nextRunAt).toLocaleString("en-AU", {
-    timeZone: schedule.timeZone, dateStyle: "medium", timeStyle: "short",
+  // On the user's own clock, e.g. "Dec 28, 9:00 AM".
+  const nextRunLabel = nextRunAt ? new Date(nextRunAt).toLocaleString(undefined, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   }) : null;
   const filtersActive = Object.values(filters).some((value) => pickedOf(value).length > 0) || Boolean(activeProduct);
   const clearFilters = () => { setFilters(ALL_FILTERS); setProductFilter("all"); };
@@ -442,7 +440,7 @@ export default function WeeklyView({ ctx }) {
         status, setStatus: setStatusFilter, statusCounts: tabStatusCounts, tier: activeTier, setTier, tierCounts,
         filters, setFilters, options, pageOptions, pageProducts, filtersActive, clearFilters,
         products, showProductFilter, activeProduct, setProductFilter, unassigned,
-        run, schedule, lastRunAt, lastRunLabel, nextRunAt, nextRunLabel,
+        run, schedule, nextRunAt, nextRunLabel,
         runStrategy, approve, updateStatus, dismissAll, makeBrief, makeStatic,
         briefing, generatingStatics, leaving, startingBrief, startingStatic, focusedId,
         openAnchor: selectedProductId ? openAnchor : null, openingAnchor,

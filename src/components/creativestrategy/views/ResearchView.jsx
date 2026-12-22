@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
-  AlertTriangle, BadgeCheck, Box, Compass, FileSearch, Flame, Heart, Loader2, Plus, Settings2, Smile, Sparkles,
+  AlertTriangle, BadgeCheck, Box, Clock, Compass, FileSearch, Flame, Heart, Loader2, Plus, Settings2, Smile, Sparkles,
   Star, Target, TrendingUp, Trophy, UserRound, Zap,
 } from "../icons";
 import { creativeApi, peekCached } from "@/lib/creativeApi";
@@ -273,7 +273,7 @@ export default function ResearchView({ ctx }) {
     </button>
     </div>
     {/* Right under the Run Research button. */}
-    {selectedProductId && <p className={cn("cs-rs-run__note", "csp-muted")}>Complete research usually takes 5–10 minutes</p>}
+    {selectedProductId && <p className={cn("cs-rs-run__note", "csp-muted")}><Clock aria-hidden="true" />ETA 5-10 min</p>}
     </div>
   );
 
