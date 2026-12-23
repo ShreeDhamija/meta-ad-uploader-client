@@ -24,6 +24,8 @@ import { AdScopeControl } from "../AdScopeFields";
 import { KpiContext, KPI_LABEL, formatKpi, kpiFromTotals, useKpi } from "../kpi";
 import AdDetailDrawer, { computeAccountAverages } from "./AdDetailDrawer";
 import { useGenerateFromOwnAd } from "../useGenerateFromOwnAd";
+import GenerateInputsDialog from "../GenerateInputsDialog";
+import { setOnly } from "../brief-inputs";
 import { cn } from "@/lib/utils";
 import { formatMoney, useCurrency } from "../currency";
 import { PaperEmpty, PaperSection, SectionNav, StatTiles } from "../paper/parts";
@@ -1111,7 +1113,8 @@ AdTagSection.propTypes = { section: PropTypes.object.isRequired, ads: PropTypes.
 /**
  * Why an angle is In research / Untapped, from saved research and the ad
  * analysis (insights /angles `evidence`), plus ideas for using it. The
- * buttons at the foot write a brief on the angle straight away.
+ * buttons at the foot open the same popup as every other brief (persona,
+ * format, length, offer, must say, notes), then write a brief on the angle.
  */
 
 /** The Research persona a brief on this angle is written for; none when Research names nobody for it. */
@@ -1147,11 +1150,18 @@ function AngleDetailDialog({ angle, onClose, productId, brandId }) {
   const { track } = useJobs();
   // The format whose brief is being started.
   const [busy, setBusy] = useState(null);
-  const writeBrief = async (format) => {
+  // The format the popup is open for, until it is confirmed or closed.
+  const [asking, setAsking] = useState(null);
+  const writeBrief = async (format, inputs = {}) => {
     if (!angle || !productId || busy) return;
     setBusy(format);
     try {
-      const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, source: "insights", persona: anglePersona(angle), notes: angleBriefNotes(angle, format) });
+      // The angle's own notes lead; what was typed in the popup follows.
+      const notes = [angleBriefNotes(angle, format), inputs.notes].filter(Boolean).join("\n\n");
+      const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, source: "insights", ...setOnly({
+        persona: inputs.persona, notes, style: inputs.style, lengthSeconds: inputs.lengthSeconds, offer: inputs.offer,
+        mustSay: inputs.mustSay, neverSay: inputs.neverSay,
+      }) });
       track(jobId, { kind: "generate_brief", brandId, productId, label: `${format === "video" ? "Video" : "Static"} brief · ${angle.name}` });
       toast.success(`Writing a ${format} brief on this angle. It'll be in Generate → Briefs.`);
     } catch (error) {
@@ -1162,8 +1172,8 @@ function AngleDetailDialog({ angle, onClose, productId, brandId }) {
   };
   const evidence = angle?.evidence || { research: [], gaps: [], ideas: [] };
   const empty = !evidence.research.length && !evidence.gaps.length && !evidence.ideas.length;
-  return (
-    <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) onClose(); }}>
+  return (<>
+    <Dialog open={Boolean(angle)} onOpenChange={(open) => { if (!open) { setAsking(null); onClose(); } }}>
       <DialogContent disableSlide className={cn("max-w-xl rounded-[28px] sm:rounded-[28px]", "csp-scope csp-angle-dialog bg-white")} overlayClassName="bg-black/40">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2"><DialogTitle>{angle?.name}</DialogTitle>{angle && (<span className={cn("csp-tag", angle.status === "untapped" ? "is-warn" : "is-accent")}>{humanize(angle.status)}</span>)}</div>
@@ -1211,14 +1221,20 @@ function AngleDetailDialog({ angle, onClose, productId, brandId }) {
         </div></CsScrollArea>
         <div className="flex gap-2">
           {[["video", "Generate video brief"], ["static", "Generate static brief"]].map(([format, label]) => (
-            <button key={format} type="button" onClick={() => writeBrief(format)} disabled={!productId || busy != null} className="cs-weekly-brief-button flex-1">
+            <button key={format} type="button" onClick={() => setAsking(format)} disabled={!productId || busy != null} className="cs-weekly-brief-button flex-1">
               {busy === format && <Loader2 className="h-4 w-4 animate-spin" />}{label}
             </button>
           ))}
         </div>
       </DialogContent>
     </Dialog>
-  );
+    <GenerateInputsDialog
+      request={angle && asking ? { title: asking === "video" ? "New video brief" : "New static brief", kind: asking, basedOn: `Angle: ${angle.name}`, lockPersona: anglePersona(angle) } : null}
+      productId={productId}
+      onClose={() => setAsking(null)}
+      onConfirm={(inputs) => { const format = asking; setAsking(null); writeBrief(format, inputs); }}
+    />
+  </>);
 }
 AngleDetailDialog.propTypes = { angle: PropTypes.object, onClose: PropTypes.func.isRequired, productId: PropTypes.string, brandId: PropTypes.string };
 
