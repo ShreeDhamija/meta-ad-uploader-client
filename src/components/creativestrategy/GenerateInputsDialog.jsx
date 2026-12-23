@@ -17,7 +17,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { creativeApi } from "@/lib/creativeApi";
 import {
   AUTO, EMPTY_DEFAULTS, FIELD_LABELS, MUST_SAY_HELP, MUST_SAY_PLACEHOLDER, NEVER_SAY_HELP, NEVER_SAY_PLACEHOLDER, NO_SOURCE, OFFER_MAX, OFFER_PLACEHOLDER,
-  SILENT_STYLE_HINT, STYLE_OPTIONS, goalHint, goalOptions, lengthOptions, linesOf, loadBriefDefaults, remakeHint, remakeOptions, startingRemake,
+  SILENT_STYLE_HINT, STYLE_OPTIONS, autoLengthLabel, goalHint, goalOptions, lengthOptions, linesOf, offerHint, loadBriefDefaults, remakeHint, remakeOptions, startingRemake,
 } from "./brief-inputs";
 import "./paper/generate.css";
 
@@ -37,6 +37,7 @@ const STATIC_FIELDS = new Set(["basedOn", "persona", "rules", "notes"]);
  *   basedOn          the "Based on" line, when the caller words it itself
  *   sourcePersona    the persona saved on the source ad; preselected when it is one of the product's
  *   lockPersona      a persona name to preselect (still changeable), listed even when Research doesn't have it
+ *   planned          true when the idea carries its own plan, so Auto length follows that
  *   hide             field keys to leave out: "basedOn", "persona", "style", "length", "goal", "remake", "offer", "rules", "notes"
  *   evidence         passed straight through to onConfirm
  * onConfirm gets { persona, notes, style, lengthSeconds, goal, remake, offer,
@@ -228,7 +229,7 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
                   {shows("length") && (
                     <label className="csp-field">
                       <span className="csp-label">{FIELD_LABELS.length}</span>
-                      {select(length, edit("length", setLength), lengthOptions(found.lengthSeconds))}
+                      {select(length, edit("length", setLength), lengthOptions(found.lengthSeconds, autoLengthLabel(showGoal ? goal : null, Boolean(request?.planned))))}
                     </label>
                   )}
                   {shows("style") && silentSource && <span className="csp-hint is-wide">{SILENT_STYLE_HINT}</span>}
@@ -254,6 +255,7 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
                 <label className="csp-field">
                   <span className="csp-label">{FIELD_LABELS.offer}</span>
                   <input type="text" className="csp-input" maxLength={OFFER_MAX} value={offer} onChange={edit("offer", setOffer)} placeholder={OFFER_PLACEHOLDER} />
+                  {offerHint(found) && <span className="csp-hint">{offerHint(found)}</span>}
                 </label>
               )}
 
@@ -297,7 +299,7 @@ const requestShape = PropTypes.shape({
   title: PropTypes.string, kind: PropTypes.oneOf(["video", "script", "static"]), isStatic: PropTypes.bool,
   referenceAdId: idType, referenceFileId: idType, competitorAdId: idType,
   basedOn: PropTypes.string, sourcePersona: PropTypes.string, lockPersona: PropTypes.string,
-  hide: PropTypes.arrayOf(PropTypes.string), evidence: PropTypes.string,
+  hide: PropTypes.arrayOf(PropTypes.string), evidence: PropTypes.string, planned: PropTypes.bool,
 });
 GenerateInputsDialog.propTypes = { request: requestShape, productId: PropTypes.string, onClose: PropTypes.func.isRequired, onConfirm: PropTypes.func.isRequired };
 InputsBody.propTypes = { request: requestShape.isRequired, productId: PropTypes.string, onClose: PropTypes.func.isRequired, onConfirm: PropTypes.func.isRequired, contentRef: PropTypes.object.isRequired };

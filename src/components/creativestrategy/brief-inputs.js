@@ -35,10 +35,14 @@ export const SILENT_STYLE_HINT = "This ad has no voice, so the new one is writte
 
 const LENGTHS = [15, 30, 45, 60, 90];
 /** Length choices; Auto names the length it would land on when the defaults know it. */
-export const lengthOptions = (autoSeconds = null) => [
-  { key: AUTO, label: Number(autoSeconds) > 0 ? `Auto (about ${Number(autoSeconds)} seconds)` : "Auto" },
+export const lengthOptions = (autoSeconds = null, autoLabel = null) => [
+  { key: AUTO, label: autoLabel || (Number(autoSeconds) > 0 ? `Auto (about ${Number(autoSeconds)} seconds)` : "Auto") },
   ...LENGTHS.map((seconds) => ({ key: String(seconds), label: `${seconds} seconds` })),
 ];
+/** What Auto length means when the usual "about N seconds" would be wrong: a shorter cut, or an idea with its own plan. */
+export const autoLengthLabel = (goal, planned = false) => (goal === "shorter" ? "Auto (one step shorter than the ad)" : planned ? "Auto (from the idea's plan)" : null);
+/** The source ad's own offer, said under the offer field. Nothing is prefilled: typing one replaces it. */
+export const offerHint = (defaults) => (defaults?.sourceOffer ? `The ad's own offer is kept unless you type another: "${defaults.sourceOffer}"` : null);
 export const LENGTH_HELP = "Auto follows the reference ad's length, or about 30 seconds without one.";
 
 /** Goal choices for a new version of your own ad; Auto names the goal the numbers point to. */
@@ -81,7 +85,7 @@ export const linesOf = (text) => {
 };
 
 /** What the popup and the form fall back to when the defaults can't be read: everything on Auto. */
-export const EMPTY_DEFAULTS = { basedOn: null, persona: null, lengthSeconds: null, style: null, offer: null, goals: [], goal: null, remakeModes: [], performance: [] };
+export const EMPTY_DEFAULTS = { basedOn: null, persona: null, lengthSeconds: null, style: null, offer: null, sourceOffer: null, goals: [], goal: null, remakeModes: [], performance: [] };
 
 const STYLE_KEYS = new Set(STYLE_OPTIONS.map((option) => option.key).filter((key) => key !== AUTO));
 const DEFAULTS_TIMEOUT_MS = 8000;
@@ -110,7 +114,8 @@ export async function loadBriefDefaults(productId, reference = {}) {
       persona: response.persona || null,
       lengthSeconds: Number(response.lengthSeconds) > 0 ? Number(response.lengthSeconds) : null,
       style: STYLE_KEYS.has(response.style) ? response.style : null,
-      offer: response.offer ? String(response.offer).slice(0, OFFER_MAX) : null,
+      offer: null,
+      sourceOffer: response.sourceOffer ? String(response.sourceOffer).slice(0, OFFER_MAX) : null,
       goals,
       goal: response.goal?.key && goals.some((goal) => goal.key === response.goal.key) ? response.goal : null,
       remakeModes: list(response.remakeModes).filter((mode) => mode?.key && mode?.label),
@@ -128,6 +133,6 @@ export const setOnly = (fields) => Object.fromEntries(Object.entries(fields).fil
 /** A video idea asks first (length, format, must say…); a static idea still starts in one click. */
 export const ideaAsksFirst = (idea) => Boolean(idea) && idea.format !== "static";
 /** The popup for a weekly idea's script. The idea already fixes who it is for, its goal and its offer. */
-export const ideaBriefRequest = (idea) => ({ title: "Script for this idea", kind: "video", basedOn: `Weekly idea: ${idea.title || "Untitled"}`, hide: ["persona", "goal", "offer"] });
+export const ideaBriefRequest = (idea) => ({ title: "Script for this idea", kind: "video", basedOn: `Weekly idea: ${idea.title || "Untitled"}`, hide: ["persona", "goal", "offer"], planned: true });
 /** What the popup's answers add to POST /weekly/ideas/:id/brief. */
 export const ideaBriefInputs = (inputs = {}) => setOnly({ lengthSeconds: inputs.lengthSeconds, style: inputs.style, mustSay: inputs.mustSay, neverSay: inputs.neverSay, notes: inputs.notes });

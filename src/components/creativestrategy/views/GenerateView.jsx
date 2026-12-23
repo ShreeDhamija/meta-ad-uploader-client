@@ -31,7 +31,7 @@ import ShotTable, { scriptLengthLine, shotsAsTsv } from "./ShotTable";
 import BriefFeedback from "./BriefFeedback";
 import {
   AUTO, EMPTY_DEFAULTS, FIELD_LABELS, LENGTH_HELP, MUST_SAY_HELP, MUST_SAY_PLACEHOLDER, NEVER_SAY_HELP, NEVER_SAY_PLACEHOLDER, OFFER_MAX, OFFER_PLACEHOLDER,
-  SILENT_STYLE_HINT, STYLE_HELP, STYLE_OPTIONS, goalHintText, goalOptions, lengthOptions, linesOf, loadBriefDefaults, remakeHint, remakeOptions, startingRemake,
+  SILENT_STYLE_HINT, STYLE_HELP, STYLE_OPTIONS, autoLengthLabel, goalHintText, goalOptions, lengthOptions, linesOf, offerHint, loadBriefDefaults, remakeHint, remakeOptions, startingRemake,
 } from "../brief-inputs";
 import "../paper/generate.css";
 
@@ -835,8 +835,10 @@ function BriefPanel({ productId, clientId, highlight = null }) {
 
   useEffect(() => {
     setDefaults(EMPTY_DEFAULTS);
-    // A new reference starts its goal from Auto again.
+    // A new reference starts its goal from Auto again, and drops the format the last reference filled in
+    // (at once, so a Generate pressed before the new defaults arrive never sends the old one).
     setGoal(AUTO);
+    if (!styleTouched.current) setStyle(AUTO);
     if (!productId || !isVideoLike) return undefined;
     let live = true;
     loadBriefDefaults(productId, referenceId ? (referenceKind === "upload" ? { referenceFileId: referenceId } : { referenceAdId: referenceId }) : {})
@@ -845,7 +847,6 @@ function BriefPanel({ productId, clientId, highlight = null }) {
         setDefaults(found);
         setRemake(startingRemake(found));
         if (!styleTouched.current) setStyle(found.style || AUTO);
-        if (!offerTouched.current) setOffer(found.offer || "");
       });
     return () => { live = false; };
   }, [productId, isVideoLike, referenceKind, referenceId]);
@@ -927,12 +928,12 @@ function BriefPanel({ productId, clientId, highlight = null }) {
           {personaWarning}
           {isVideoLike && <SidebarSelect compact label={FIELD_LABELS.style} value={style} onChange={(value) => { styleTouched.current = true; setStyle(value); }} options={STYLE_OPTIONS}
             help={defaults.style === "text_only" && style === "text_only" ? SILENT_STYLE_HINT : STYLE_HELP} />}
-          {isVideoLike && <SidebarSelect compact label={FIELD_LABELS.length} value={lengthSeconds} onChange={setLengthSeconds} options={lengthOptions(defaults.lengthSeconds)} help={LENGTH_HELP} />}
+          {isVideoLike && <SidebarSelect compact label={FIELD_LABELS.length} value={lengthSeconds} onChange={setLengthSeconds} options={lengthOptions(defaults.lengthSeconds, autoLengthLabel(showGoal ? goal : null))} help={LENGTH_HELP} />}
           {isVideoLike && <SidebarSelect compact label="Best of 3" value={bestOf} onChange={setBestOf} options={BEST_OF_OPTIONS}
             help="Off: one script per concept. On: three are written for each concept and a reviewer model keeps the one it scores highest. About three times the cost, and slower." />}
           {showGoal && <SidebarSelect compact label={FIELD_LABELS.goal} value={goal} onChange={setGoal} options={goalOptions(defaults)} help={goalHintText(defaults, goal)} />}
           {showRemake && <SidebarSelect compact label={FIELD_LABELS.remake} value={remake} onChange={setRemake} options={remakeOptions(defaults)} help={remakeHint(defaults, remake)} />}
-          {isVideoLike && <NotesOpt label="Offer" title={FIELD_LABELS.offer} placeholder={OFFER_PLACEHOLDER} value={offer} rows={2} maxLength={OFFER_MAX} singleLine
+          {isVideoLike && <NotesOpt label="Offer" title={FIELD_LABELS.offer} placeholder={offerHint(defaults) || OFFER_PLACEHOLDER} value={offer} rows={2} maxLength={OFFER_MAX} singleLine
             onChange={(value) => { offerTouched.current = true; setOffer(value); }} />}
           <NotesOpt label={isUgc ? "Notes" : "Direction"} title={notesLabel} placeholder={notesPlaceholder} value={notes} onChange={setNotes} />
           <RulesOpt mustSay={mustSay} neverSay={neverSay} onMustSay={setMustSay} onNeverSay={setNeverSay} />
