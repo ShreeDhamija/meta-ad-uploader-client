@@ -11,6 +11,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import GenerateInputsDialog from "../GenerateInputsDialog";
+import { setOnly } from "../brief-inputs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CsScrollArea } from "../ui";
@@ -547,11 +548,12 @@ CompetitorAdCard.propTypes = { ad: PropTypes.object.isRequired, onOpen: PropType
  * Generating from a tracked brand's ad, for this brand's selected product. The
  * ad becomes a reference for the generators the app already has, and the
  * result lands in Generate:
- *   video ad → a script, or a video brief: concept, three hooks, the script and headlines
+ *   video ad → a script (hooks, the read-aloud script, a shot table), or a video brief
  *   image ad → a static that uses it as the concept reference, or a static brief
  * The writers keep the ad's structure and register and never its wording,
- * claims or numbers. A brief or script first asks who it is for and for any
- * notes (the returned `dialog`); a static does not.
+ * claims or numbers. Every option first opens the Generate popup (the returned
+ * `dialog`): a script or video brief with every field filled in from the ad,
+ * a static with the persona and notes only.
  */
 function useGenerateFromAd(ad, clientId, productId) {
   const { track } = useJobs();
@@ -561,7 +563,7 @@ function useGenerateFromAd(ad, clientId, productId) {
   const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
   // Restricted and catalog ads cannot be generated from.
   const options = isVideo
-    ? [{ kind: "script", label: "Script", hint: "The spoken script only" }, { kind: "video_brief", label: "Brief", hint: "Concept, three hooks, script and headlines" }]
+    ? [{ kind: "script", label: "Script", hint: "Three hooks, the read-aloud script and a shot table" }, { kind: "video_brief", label: "Brief", hint: "Concept, three hooks, script and headlines" }]
     : isImage ? [{ kind: "static", label: "Static", hint: "A finished image ad" }, { kind: "static_brief", label: "Brief", hint: "Concept, headlines and the on-image brief" }]
       : [];
   const blocked = !productId ? "Select a product to generate for." : ad.analysisStatus !== "analyzed" ? "Analyze this ad first." : null;
@@ -576,7 +578,11 @@ function useGenerateFromAd(ad, clientId, productId) {
         toast.success("Making a static with this ad's layout and concept, in your brand's style. In Generate → Statics when done.");
       } else {
         const format = kind === "script" ? "script" : kind === "video_brief" ? "video" : "static";
-        const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, referenceFileId: fileId, persona: inputs.persona, notes: inputs.notes });
+        // Only what the popup set is sent: persona, notes, format, length, how to use the ad, offer, must say and never say.
+        const { jobId } = await creativeApi.generateConceptBrief({ productId, format, count: 1, referenceFileId: fileId, ...setOnly({
+          persona: inputs.persona, notes: inputs.notes, style: inputs.style, lengthSeconds: inputs.lengthSeconds, remake: inputs.remake,
+          offer: inputs.offer, mustSay: inputs.mustSay, neverSay: inputs.neverSay,
+        }) });
         const what = kind === "script" ? "a script" : "a brief";
         track(jobId, { kind: "generate_brief", brandId: clientId, productId, label: `${kind === "script" ? "Script" : "Brief"} from ${ad.brandName}'s ad` });
         toast.success(`Writing ${what} from this ad. In Generate → Briefs when done.`);
@@ -587,12 +593,20 @@ function useGenerateFromAd(ad, clientId, productId) {
       setBusy(null);
     }
   };
-  // Every option asks first (persona + notes, both optional).
+  // Every option asks first, in the same popup.
   const choose = (option) => setAsking(option);
 
   // No persona to carry over: another brand's ad only says who it speaks to in free text.
+  const requestFor = (kind) => {
+    const basedOn = `${ad.brandName}'s ad`;
+    // A script or video brief: every field, filled in from this ad.
+    if (kind === "script" || kind === "video_brief") return { title: `${kind === "script" ? "Script" : "Brief"} from ${basedOn}`, kind: kind === "script" ? "script" : "video", competitorAdId: ad.id, basedOn };
+    // A finished static keeps today's short version (persona and notes); a static brief also takes must say / never say.
+    if (kind === "static") return { title: `Static from ${basedOn}`, kind: "static", isStatic: true, competitorAdId: ad.id, basedOn, hide: ["rules"] };
+    return { title: `Brief from ${basedOn}`, kind: "static", competitorAdId: ad.id, basedOn };
+  };
   const dialog = asking ? (
-    <GenerateInputsDialog request={{ title: `${asking.kind === "script" ? "Script" : asking.kind === "static" ? "Static" : "Brief"} from ${ad.brandName}'s ad`, isStatic: asking.kind === "static" }} productId={productId}
+    <GenerateInputsDialog request={requestFor(asking.kind)} productId={productId}
       onClose={() => setAsking(null)} onConfirm={(inputs) => { const kind = asking.kind; setAsking(null); run(kind, inputs); }} />
   ) : null;
   return { options, blocked, busy, choose, dialog };

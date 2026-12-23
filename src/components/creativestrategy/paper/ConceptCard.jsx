@@ -87,7 +87,7 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
               {generatingStatic ? "Generating…" : statics.length ? "New static" : "Generate static"}
             </button>
           )}
-          <button type="button" className="csp-btn is-primary" onClick={() => makeBrief(idea.id)} disabled={writing}>
+          <button type="button" className="csp-btn is-primary" onClick={() => makeBrief(idea.id, idea)} disabled={writing}>
             {writing ? <Loader2 className="animate-spin" /> : <ClipboardList />}
             {writing ? "Writing…" : isStatic ? (brief ? "Regenerate brief" : "Generate brief") : (brief ? "Regenerate script" : "Generate script")}
           </button>

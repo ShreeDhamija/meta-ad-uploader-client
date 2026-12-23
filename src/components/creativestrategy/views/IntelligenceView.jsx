@@ -23,6 +23,7 @@ import RunBy from "../run-by";
 import { AdScopeControl } from "../AdScopeFields";
 import { KpiContext, KPI_LABEL, formatKpi, kpiFromTotals, useKpi } from "../kpi";
 import AdDetailDrawer, { computeAccountAverages } from "./AdDetailDrawer";
+import { useGenerateFromOwnAd } from "../useGenerateFromOwnAd";
 import { cn } from "@/lib/utils";
 import { formatMoney, useCurrency } from "../currency";
 import { PaperEmpty, PaperSection, SectionNav, StatTiles } from "../paper/parts";
@@ -68,6 +69,8 @@ export default function IntelligenceView({ ctx }) {
   const [pausedWinners, setPausedWinners] = useState({ items: [], cpaOnly: false });
   // The ad whose full analysis is open in the right-hand drawer.
   const [drawerAd, setDrawerAd] = useState(null);
+  // A script started from a Top performers card (asks first, in the Generate popup).
+  const scriptFromAd = useGenerateFromOwnAd(selectedProductId);
 
   // The newest read whose answer is on screen, for the page and for its angles.
   // An answer is used when it is newer than that, not only when it is the very
@@ -210,6 +213,8 @@ export default function IntelligenceView({ ctx }) {
   const hookTextById = new Map(topHooks.map((hook) => [hook.adId, hook.hookText]));
   // openedFrom "hook" leads the drawer with the copy and why the hook works.
   const openAd = (ad, openedFrom = "ad") => setDrawerAd({ ...ad, openedFrom, hookText: ad.hookText || hookTextById.get(ad.adId) || ad.firstSpokenSentence || ad.firstOverlayHeadline || ad.headlineText || "" });
+  // "Script" on a Top performers card: the same popup as the ad panel's. A trending card can be a partial copy, so the saved row is used.
+  const scriptAd = (ad) => scriptFromAd.ask(ads.find((row) => row.adId === ad.adId) || ad, "script");
   // Scorecard averages for ads without a saved grade (e.g. recent launches).
   const accountAverages = computeAccountAverages(ads);
   const failedDownloads = analyzedAds.filter((x) => !x.storagePath);
@@ -290,7 +295,7 @@ export default function IntelligenceView({ ctx }) {
       ? <MessagingThemesSection themes={a.messaging_themes} ads={ads} onOpenAd={openAd} />
       : <Pending title="Messaging themes" active={auditWorkActive} cards={2} />}
     {/* Trending creatives and recent launches live in Top performers as filters, like Fatigued. */}
-    {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={`top-${selectedProductId}`} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
+    {(ads.length > 0 || trendingAds.length > 0) && <TopPerformers key={`top-${selectedProductId}`} ads={ads} trending={trendingAds} trendingRefreshing={analyzeActive} onOpenAd={openAd} onScriptAd={scriptAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />}
     {pausedWinners.items.length > 0 && <PausedWinnersSection winners={pausedWinners.items} cpaOnly={pausedWinners.cpaOnly} ads={ads} onOpenAd={openAd} />}
     {ads.length > 0 ? <FunnelBalanceSection ads={ads} onOpenAd={openAd} /> : <Pending title="Funnel balance" active={adWorkActive} />}
     {ads.length > 0 && <StrategyMapCharts />}
@@ -307,15 +312,18 @@ export default function IntelligenceView({ ctx }) {
       : <Pending title="Customer persona performance" active={auditWorkActive} cards={2} />}
   </>;
   const drawer = (
-    <AdDetailDrawer
-      ad={drawerAd}
-      onClose={() => setDrawerAd(null)}
-      averages={accountAverages}
-      productId={selectedProductId}
-      adAccountId={selectedBrand?.metaAdAccountId || null}
-      // Trending and hook cards can be partial copies; actions need the saved ad row.
-      sourceAd={drawerAd ? ads.find((row) => row.adId === drawerAd.adId) || drawerAd : null}
-    />
+    <>
+      <AdDetailDrawer
+        ad={drawerAd}
+        onClose={() => setDrawerAd(null)}
+        averages={accountAverages}
+        productId={selectedProductId}
+        adAccountId={selectedBrand?.metaAdAccountId || null}
+        // Trending and hook cards can be partial copies; actions need the saved ad row.
+        sourceAd={drawerAd ? ads.find((row) => row.adId === drawerAd.adId) || drawerAd : null}
+      />
+      {scriptFromAd.dialog}
+    </>
   );
 
   const navItems = [

@@ -3,6 +3,7 @@
 // coverage grid and a persona's angle lane. No React here.
 import { shareShift } from "./insight-metrics";
 import { formatMoney } from "./currency";
+import { KPI_LABEL, formatKpi } from "./kpi";
 
 export const STAGE_LABELS = {
   problem_unaware: "Unaware",
@@ -522,4 +523,81 @@ export function buildMetricGroups(map, { axis = DEFAULT_CHART_AXIS, month = null
     };
   });
   return { groups, total, rules, average: recentRates(creatives), creatives: creatives.length };
+}
+
+// ── Evidence for a brief started from a cell ────────────────────────────────
+
+const EVIDENCE_MAX_CHARS = 3000;
+const EVIDENCE_TOP = 3;
+const countOf = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/**
+ * Plain-English account evidence for a brief started from one map cell, one
+ * fact per line, read off the grid the view already shows (nothing is fetched
+ * or estimated):
+ *   - what is working for this persona in the other columns (biggest spend first)
+ *   - what is working in this column for the other personas
+ *   - the map's average for the account's main metric (CPA or ROAS)
+ *   - where this cell stands: no ads yet, or how many with how much spend
+ * "Working" is the map's own verdict; a Mixed group is listed after the
+ * Working ones and says so. A line whose numbers the grid doesn't have is
+ * left out. `create` is the cell's create payload ({ persona, personaKey,
+ * colKey, colLabel }); `axisLabel` names the columns ("hook style").
+ * Amounts use the map's own short money format and the view's CPA / ROAS formatter.
+ */
+export function cellEvidence(grid, create, { currency = null, axisLabel = "column" } = {}) {
+  if (!grid || !create) return "";
+  const kpi = grid.rules?.kpi === "roas" ? "roas" : "cpa";
+  const kpiName = KPI_LABEL[kpi];
+  const metricText = (value) => formatKpi(kpi, value, currency);
+  const row = grid.rows.find((r) => r.persona.key === create.personaKey) || grid.rows.find((r) => r.persona.name === create.persona) || null;
+  const personaName = row?.persona.name || create.persona || "this persona";
+  const named = (cell) => !cell.isSuggested && cell.colKey !== NO_VALUE && cell.colKey !== OTHER_VALUE;
+  const cell = create.colKey != null && row ? row.cells.find((c) => c.colKey === create.colKey && !c.isSuggested) || null : null;
+
+  const results = (stats) => [
+    countOf(stats.count, "ad"),
+    `${money(stats.spend, currency)} spend`,
+    stats.metric != null ? `${kpiName} ${metricText(stats.metric)}` : kpi === "roas" ? "no revenue tracked" : "no conversions yet",
+  ].join(", ");
+  // The groups the map itself reads as Working, then Mixed, biggest spend first.
+  const strongest = (cells) => {
+    const bySpend = (a, b) => b.stats.spend - a.stats.spend;
+    const withAds = cells.filter((c) => c.stats.count > 0);
+    return [...withAds.filter((c) => c.verdict === "work").sort(bySpend), ...withAds.filter((c) => c.verdict === "mixed").sort(bySpend)].slice(0, EVIDENCE_TOP);
+  };
+  const verdictNote = (c) => (c.verdict === "mixed" ? " (mixed results)" : "");
+
+  const lines = [];
+  if (row) {
+    const others = strongest(row.cells.filter((c) => named(c) && c !== cell));
+    if (others.length) {
+      lines.push(`What is working for ${personaName} in other ${axisLabel} columns, biggest spend first:`);
+      for (const c of others) lines.push(`- ${c.colLabel}: ${results(c.stats)}${verdictNote(c)}.`);
+    }
+  }
+  if (cell && named(cell)) {
+    const others = strongest(grid.rows.filter((r) => r !== row && r.persona.isPersona).map((r) => ({ r, c: r.cells.find((x) => x.colKey === cell.colKey && !x.isSuggested) })).filter((x) => x.c).map((x) => ({ ...x.c, rowName: x.r.persona.name })));
+    if (others.length) {
+      lines.push(`What is working in "${cell.colLabel}" for other personas, biggest spend first:`);
+      for (const c of others) lines.push(`- ${c.rowName}: ${results(c.stats)}${verdictNote(c)}.`);
+    }
+  }
+  if (grid.rules?.baseline) lines.push(`Account average ${kpiName} across the mapped ads: ${metricText(grid.rules.baseline)}.`);
+  if (cell) {
+    const where = `${personaName} × ${cell.colLabel}`;
+    if (!cell.stats.count) lines.push(`This cell (${where}) has no ads yet.`);
+    else lines.push(`This cell (${where}) has ${cell.verdict === "thin" ? "only " : ""}${results(cell.stats)} so far${VERDICTS[cell.verdict] ? `; the map reads it as "${VERDICTS[cell.verdict].label}"` : ""}.`);
+    if (cell.ideas?.length) lines.push(`${countOf(cell.ideas.length, "idea")} already queued for this cell in Weekly Ideas.`);
+  }
+
+  // One fact per line, whole lines only, inside the limit.
+  const kept = [];
+  let size = 0;
+  for (const line of lines) {
+    if (size + line.length + 1 > EVIDENCE_MAX_CHARS) break;
+    kept.push(line);
+    size += line.length + 1;
+  }
+  return kept.join("\n");
 }

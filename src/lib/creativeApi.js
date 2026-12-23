@@ -177,7 +177,15 @@ export const creativeApi = {
   runGenerate: (body) => request("/generate/run", { method: "POST", body }),
   generateVideoScripts: (body) => request("/generate/scripts", { method: "POST", body }),
   generateConceptBrief: (body) => request("/generate/brief", { method: "POST", body }),
+  // { ads, uploads, competitors }: this product's analyzed video ads, earlier uploads, and the top video ads of the brands the account tracks.
   getReferenceAds: (productId) => request(`/generate/reference-ads?productId=${encodeURIComponent(productId)}`),
+  // What a script or brief starts from: { basedOn, persona, lengthSeconds, style, offer, goals, goal, remakeModes, performance }.
+  // params: { productId, and at most one of referenceAdId | referenceFileId | competitorAdId }.
+  getBriefDefaults: (params = {}) => {
+    const query = new URLSearchParams();
+    for (const key of ["productId", "referenceAdId", "referenceFileId", "competitorAdId"]) if (params[key]) query.set(key, String(params[key]));
+    return request(`/generate/brief-defaults?${query.toString()}`);
+  },
   getGenerated: (productId, offset = 0) => request(`/generate?productId=${encodeURIComponent(productId)}&offset=${offset}`),
   getGenerationHistory: (productId, kind, offset = 0) => request(`/generate/history?productId=${encodeURIComponent(productId)}&kind=${encodeURIComponent(kind)}&offset=${offset}`),
   getGeneratedOne: (productId, id) => request(`/generate?productId=${encodeURIComponent(productId)}&id=${encodeURIComponent(id)}`),
@@ -224,8 +232,15 @@ export const creativeApi = {
   getWeekly: (clientId, limit) => request(`/weekly?clientId=${encodeURIComponent(clientId)}${limit ? `&limit=${limit}` : ""}`),
   approveIdea: (ideaId) => request(`/weekly/ideas/${encodeURIComponent(ideaId)}/approve`, { method: "POST" }),
   setIdeaStatus: (ideaId, status) => request(`/weekly/ideas/${encodeURIComponent(ideaId)}/status`, { method: "POST", body: { status } }),
-  generateBrief: (ideaId, productId, aiSelections) =>
-    request(`/weekly/ideas/${encodeURIComponent(ideaId)}/brief`, { method: "POST", body: { productId, aiSelections } }),
+  // inputs (all optional, from the Generate popup): { lengthSeconds, style, mustSay: [], neverSay: [], notes }.
+  generateBrief: (ideaId, productId, aiSelections, inputs = {}) => {
+    const extra = {};
+    for (const key of ["lengthSeconds", "style", "mustSay", "neverSay", "notes"]) {
+      const value = inputs?.[key];
+      if (value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0)) extra[key] = value;
+    }
+    return request(`/weekly/ideas/${encodeURIComponent(ideaId)}/brief`, { method: "POST", body: { productId, aiSelections, ...extra } });
+  },
   generateIdeaStatic: (ideaId, productId, aiSelections) =>
     request(`/weekly/ideas/${encodeURIComponent(ideaId)}/static`, { method: "POST", body: { productId, aiSelections } }),
   getJobHistory: (offset = 0) => request(`/jobs?offset=${offset}`),

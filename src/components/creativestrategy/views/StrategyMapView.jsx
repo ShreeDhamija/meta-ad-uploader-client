@@ -24,6 +24,8 @@ import { useJobs } from "../JobsContext";
 import { AdMediaProvider, AdThumbImg } from "../meta-media";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import AdDetailDrawer from "./AdDetailDrawer";
+import GenerateInputsDialog from "../GenerateInputsDialog";
+import { ideaAsksFirst, ideaBriefInputs, ideaBriefRequest, setOnly } from "../brief-inputs";
 import CompetitorMatrix from "./CompetitorMatrix";
 import CreativeMetricCharts from "./CreativeMetricCharts";
 import { KPI_LABEL, formatKpi, kpiOfItem, kpiTone, useKpi } from "../kpi";
@@ -33,7 +35,7 @@ import { CurrencyContext, useCurrency } from "../currency";
 import { PaperFacts, PaperSection } from "../paper/parts";
 import { weekStartOf } from "./weekly-parts";
 import { ShiftTag } from "../paper/insights-parts";
-import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, columnAxisFor, VERDICTS, briefNotes, buildGrid, cpaDelta, mapCurrency, money, monthOptions } from "../strategy-map";
+import { COLUMN_AXES, DEFAULT_AXIS, STAGE_LABELS, columnAxisFor, VERDICTS, briefNotes, buildGrid, cellEvidence, cpaDelta, mapCurrency, money, monthOptions } from "../strategy-map";
 import "../paper/overview.css";
 
 const LEGEND = ["work", "mixed", "bad", "thin", "idea", "none"];
@@ -109,6 +111,8 @@ export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null
   // A column clicked in the metric charts below the grid: its ads, in the same panel as a cell's.
   const [chartDetail, setChartDetail] = useState(null);
   const [busy, setBusy] = useState(null);
+  // A brief waiting on the Generate popup: { create, format, key } from a cell, or { idea } from a queued idea.
+  const [asking, setAsking] = useState(null);
   const [drawerAd, setDrawerAd] = useState(null);
   const [openingAd, setOpeningAd] = useState(null);
   // Whose ads the grid lays out: this product's own, or the brands the account tracks.
@@ -160,7 +164,7 @@ export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null
       if (cell.isSuggested) {
         out.set(cell.id, {
           eyebrow: "Suggested by Research", title: `${row.persona.name} · angles to build on`, verdict: cell.verdict,
-          creatives: [], ideas: cell.ideas, suggested: cell.suggested, persona: row.persona.name,
+          creatives: [], ideas: cell.ideas, suggested: cell.suggested, persona: row.persona.name, personaKey: row.persona.key,
           note: "Research proposed these angles for this persona. They are not matched to the ad angles in the other columns, so one of them may already be running under a different name. Check the columns to the left before treating it as untested.",
         });
         continue;
@@ -174,7 +178,8 @@ export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null
       out.set(cell.id, {
         eyebrow: `${rowBy === "angle" ? "Angle" : "Persona"} × ${axisLabel}`, title: `${row.persona.name} × ${cell.colLabel}`, verdict: cell.verdict, stats: cell.stats,
         creatives: cell.creatives, ideas: cell.ideas, gap: cell.gap,
-        create: row.persona.isPersona ? { persona: row.persona.name, stage, angle, format, hookStyle, theme, pattern, direction: cell.gap?.direction, why: cell.gap?.why } : null,
+        // personaKey, colKey and colLabel say which cell it is (for the popup's "Based on" line and the account evidence).
+        create: row.persona.isPersona ? { persona: row.persona.name, personaKey: row.persona.key, colKey: cell.colKey, colLabel: cell.colLabel, stage, angle, format, hookStyle, theme, pattern, direction: cell.gap?.direction, why: cell.gap?.why } : null,
       });
     }
     return out;
@@ -185,7 +190,7 @@ export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null
   const detail = activeId ? details.get(activeId) : chartDetail;
   const detailKey = activeId || chartDetail?.key;
   const select = (id) => { setChartDetail(null); setSelectedId((current) => (current === id ? null : id)); };
-  const closeDetail = () => { setSelectedId(null); setChartDetail(null); };
+  const closeDetail = () => { setSelectedId(null); setChartDetail(null); setAsking(null); };
   const openChartGroup = (group, dim) => {
     setSelectedId(null);
     setChartDetail({
@@ -213,12 +218,21 @@ export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null
     setBusy(key);
     try { await work(); } catch (error) { toast.error(error.message || "That didn't start"); } finally { setBusy(null); }
   };
-  const newBrief = (create, format, key) => run(key, async () => {
-    const { jobId } = await creativeApi.generateConceptBrief({ productId: selectedProductId, format, count: 1, persona: create.persona, notes: briefNotes(create) || undefined });
-    track(jobId, { kind: "generate_brief", brandId: selectedBrandId, productId: selectedProductId, label: `${format === "video" ? "Video" : "Static"} brief · ${create.persona}` });
+  // "New video brief" / "New static brief" open the Generate popup first; confirming it starts the brief.
+  const newBrief = (create, format, key) => { if (!busy) setAsking({ create, format, key }); };
+  const startNewBrief = ({ create, format, key }, inputs = {}) => run(key, async () => {
+    // The cell's own notes (stage, angle, the audit's direction) lead; what was typed in the popup follows.
+    const notes = [briefNotes(create), inputs.notes].filter(Boolean).join("\n\n");
+    const { jobId } = await creativeApi.generateConceptBrief({ productId: selectedProductId, format, count: 1, ...setOnly({
+      persona: inputs.persona, notes, style: inputs.style, lengthSeconds: inputs.lengthSeconds, offer: inputs.offer,
+      mustSay: inputs.mustSay, neverSay: inputs.neverSay, evidence: inputs.evidence,
+    }) });
+    track(jobId, { kind: "generate_brief", brandId: selectedBrandId, productId: selectedProductId, label: `${format === "video" ? "Video" : "Static"} brief · ${inputs.persona || create.persona}` });
   });
-  const ideaBrief = (idea) => run(`brief|${idea.id}`, async () => {
-    const { jobId } = await creativeApi.generateBrief(idea.id, selectedProductId);
+  // A video idea asks first too (length, format, must say, notes); a static idea starts at once.
+  const ideaBrief = (idea) => { if (busy) return; if (ideaAsksFirst(idea)) setAsking({ idea }); else startIdeaBrief(idea); };
+  const startIdeaBrief = (idea, inputs = {}) => run(`brief|${idea.id}`, async () => {
+    const { jobId } = await creativeApi.generateBrief(idea.id, selectedProductId, undefined, inputs);
     track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, ideaId: idea.id });
     toast.success("Brief started", { description: "It will be on this concept in Weekly Ideas when it finishes.", action: { label: "Open Weekly", onClick: () => goTo("weekly") } });
   });
@@ -230,6 +244,19 @@ export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null
   // The whole concept, on its own card in Weekly Ideas (the board scrolls to it and outlines it).
   const ideaDetails = ctx.goToIdea ? (idea) => ctx.goToIdea(idea.id) : null;
   const actions = { busy, newBrief, ideaBrief, ideaStatic, ideaDetails };
+  // What the popup is asked: a cell's brief says where on the map it was started and carries what the grid shows around it.
+  const askRequest = !asking ? null : asking.idea ? ideaBriefRequest(asking.idea) : {
+    title: asking.format === "video" ? "New video brief" : "New static brief",
+    kind: asking.format === "video" ? "video" : "static",
+    basedOn: `Strategy Map: ${[asking.create.persona, asking.create.colLabel || asking.create.angle].filter(Boolean).join(" × ")}`,
+    lockPersona: asking.create.persona,
+    evidence: cellEvidence(grid, asking.create, { currency, axisLabel: COLUMN_AXES.find((a) => a.key === axis)?.label.toLowerCase() || "column" }) || undefined,
+  };
+  const confirmAsk = (inputs) => {
+    const pending = asking;
+    setAsking(null);
+    if (pending.idea) startIdeaBrief(pending.idea, ideaBriefInputs(inputs)); else startNewBrief(pending, inputs);
+  };
 
   // The cell's detail opens over the page, like the ad drawer, instead of squeezing the grid.
   const detailDialog = (
@@ -246,6 +273,8 @@ export function StrategyMapProvider({ ctx, refreshKey = null, onOpenMonth = null
                   </div>
                 </AdMediaProvider>
               )}
+              {/* Inside the panel it is opened from, so it stacks above it. */}
+              <GenerateInputsDialog request={askRequest} productId={selectedProductId || undefined} onClose={() => setAsking(null)} onConfirm={confirmAsk} />
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
         </DialogPrimitive.Root>
@@ -645,7 +674,7 @@ function DetailPanel({ detail, baseline, media, actions, onOpenAd, openingAd, on
                 <div key={s.angle} className="csp-ov-angle">
                   <h4>{s.angle}</h4>
                   {s.ideas.map((idea) => <IdeaCard key={idea.id} idea={idea} actions={actions} />)}
-                  <CreateButtons create={{ persona: detail.persona, angle: s.angle }} actions={actions} idPrefix={`angle|${s.angle}`} compact />
+                  <CreateButtons create={{ persona: detail.persona, personaKey: detail.personaKey, angle: s.angle }} actions={actions} idPrefix={`angle|${s.angle}`} compact />
                 </div>
               ))}
             </section>

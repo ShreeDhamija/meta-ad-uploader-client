@@ -1819,3 +1819,156 @@
   gap: 10px;
   padding: 4px 11px 10px;
 }
+
+/* ── The one "Generate" popup (GenerateInputsDialog) ──────────────────────── */
+/* The heading and the buttons stay put; the fields scroll when the window is short. */
+.cs-comp-addmodal.csp-gn-ask.is-inputs {
+  top: 5vh;
+  display: flex;
+  width: min(600px, calc(100vw - 32px));
+  max-height: 90vh;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+  padding: 24px 28px;
+}
+
+.csp-gn-ask.is-inputs form {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.csp-gn-ask__fields {
+  display: grid;
+  min-height: 0;
+  gap: 13px;
+  margin: 0 -8px;
+  padding: 2px 8px;
+  overflow-y: auto;
+}
+
+.csp-gn-ask__fields .csp-field {
+  gap: 6px;
+}
+
+.csp-gn-ask__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.csp-gn-ask__row > :only-child,
+.csp-gn-ask__row > .is-wide {
+  grid-column: 1 / -1;
+}
+
+.csp-gn-ask__source {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.csp-gn-ask__source > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--csp-ink-70);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-gn-ask.is-inputs input.csp-input {
+  height: 38px;
+  min-height: 38px;
+}
+
+.csp-gn-ask.is-inputs .csp-textarea {
+  min-height: 54px;
+  padding: 8px 12px;
+}
+
+/* A hint of several short lines (why this goal, then the ad's numbers). */
+.csp-gn-ask .csp-hint.is-lines {
+  display: grid;
+  gap: 2px;
+}
+
+.csp-gn-ask__wait {
+  margin-right: auto;
+}
+
+@media (max-width: 520px) {
+  .csp-gn-ask__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* "Script" on an ad card in Top performers: a quiet text button at the card's foot. */
+.csp-ad-script {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  margin-top: auto;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-60);
+  background: var(--csp-tint);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-ad-script svg {
+  width: 12px;
+  height: 12px;
+}
+
+.csp-ad-script:hover:not(:disabled) {
+  color: var(--csp-accent);
+  background: var(--csp-accent-soft);
+}
+
+.csp-ad-script:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Reference picker: whose ads are listed, and a tracked brand's ad being prepared. */
+.csp-gn-refdlg__tabs {
+  padding: 0 32px 14px;
+}
+
+.csp-gn-refcard.is-busy {
+  opacity: 0.7;
+}
+
+.csp-gn-refcard__mark {
+  display: inline-flex;
+  margin-left: 5px;
+  color: var(--csp-tip);
+  vertical-align: -1px;
+}
+
+.csp-gn-refcard__mark svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.csp-gn-refdlg__tabs .csp-pill {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.csp-gn-refcard:disabled {
+  cursor: default;
+}

@@ -5,6 +5,8 @@ import { toast } from "@/components/ui/toast";
 import { creativeApi, peekCached } from "@/lib/creativeApi";
 import { AdMediaProvider } from "../meta-media";
 import AdDetailDrawer from "./AdDetailDrawer";
+import GenerateInputsDialog from "../GenerateInputsDialog";
+import { ideaAsksFirst, ideaBriefInputs, ideaBriefRequest } from "../brief-inputs";
 import WeeklyBoard from "../paper/WeeklyBoard";
 import {
   CONCEPT_GROUPS, IDEA_TAGS, PRODUCTION_NOTES, TIERS, UGC_FILTER, WEEK_TIME_ZONE,
@@ -299,11 +301,14 @@ export default function WeeklyView({ ctx }) {
   const activeProduct = showProductFilter && productFilter !== "all" && products.some((product) => product.id === productFilter) ? productFilter : null;
   const chosenProductId = activeProduct || undefined;
 
-  const makeBrief = async (id) => {
+  // A video idea first opens the Generate popup (length, format, must say, notes); a static idea starts at once.
+  const [briefAsk, setBriefAsk] = useState(null);
+  const makeBrief = (id, idea = null) => (ideaAsksFirst(idea) ? setBriefAsk(idea) : startBrief(id));
+  const startBrief = async (id, inputs = {}) => {
     setErr(null);
     setStartingBrief(id);
     try {
-      const { jobId } = await creativeApi.generateBrief(id, chosenProductId, models.forRun(RUN_OPERATIONS.weeklyBrief));
+      const { jobId } = await creativeApi.generateBrief(id, chosenProductId, models.forRun(RUN_OPERATIONS.weeklyBrief), inputs);
       models.reset(RUN_OPERATIONS.weeklyBrief);
       // The product lets "View results" open the brief under Generate → Briefs for it.
       track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, productId: chosenProductId || selectedProductId || undefined, ideaId: id });
@@ -452,6 +457,8 @@ export default function WeeklyView({ ctx }) {
         sourceAd={anchorDrawerAd}
         adAccountId={adAccountId}
       />
+      <GenerateInputsDialog request={briefAsk ? ideaBriefRequest(briefAsk) : null} productId={chosenProductId || selectedProductId || undefined}
+        onClose={() => setBriefAsk(null)} onConfirm={(inputs) => { const idea = briefAsk; setBriefAsk(null); startBrief(idea.id, ideaBriefInputs(inputs)); }} />
     </AdMediaProvider>
   );
 }

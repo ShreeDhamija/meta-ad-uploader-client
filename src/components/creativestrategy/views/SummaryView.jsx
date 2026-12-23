@@ -17,6 +17,9 @@ import { AdMediaProvider } from "../meta-media";
 import { KpiContext, useKpi } from "../kpi";
 import AdCommentsSection from "./AdCommentsSection";
 import AdDetailDrawer, { computeAccountAverages } from "./AdDetailDrawer";
+import GenerateInputsDialog from "../GenerateInputsDialog";
+import { useGenerateFromOwnAd } from "../useGenerateFromOwnAd";
+import { ideaAsksFirst, ideaBriefInputs, ideaBriefRequest } from "../brief-inputs";
 import { PersonaCard, PersonaDialog, ResearchIntelRow } from "./ResearchView";
 import PaperConceptCard from "../paper/ConceptCard";
 import { LibraryCard } from "./LibraryView";
@@ -150,6 +153,8 @@ function SummaryBody({ ctx }) {
 
   // ── Drawers ──
   const [drawerAd, setDrawerAd] = useState(null);
+  // "Script" on a Top performers card: the same popup as the ad panel's.
+  const scriptFromAd = useGenerateFromOwnAd(productId);
   const [openingAnchor, setOpeningAnchor] = useState(null);
   const [competitorAdId, setCompetitorAdId] = useState(null);
 
@@ -218,10 +223,13 @@ function SummaryBody({ ctx }) {
   };
   const approve = (id) => conceptAction(`${id}:approved`, () => creativeApi.approveIdea(id));
   const updateStatus = (id, status) => conceptAction(`${id}:${status}`, () => creativeApi.setIdeaStatus(id, status));
-  const makeBrief = async (id) => {
+  // A video idea first opens the Generate popup (length, format, must say, notes); a static idea starts at once.
+  const [briefAsk, setBriefAsk] = useState(null);
+  const makeBrief = (id, idea = null) => (ideaAsksFirst(idea) ? setBriefAsk(idea) : startBrief(id));
+  const startBrief = async (id, inputs = {}) => {
     setStartingBrief(id);
     try {
-      const { jobId } = await creativeApi.generateBrief(id, productId, models.forRun(RUN_OPERATIONS.weeklyBrief));
+      const { jobId } = await creativeApi.generateBrief(id, productId, models.forRun(RUN_OPERATIONS.weeklyBrief), inputs);
       track(jobId, { kind: "weekly_brief", brandId: selectedBrandId, ideaId: id });
     } catch (error) { toast.error(error.message || "The brief didn't start"); } finally { setStartingBrief(null); }
   };
@@ -381,7 +389,7 @@ function SummaryBody({ ctx }) {
   const insightsParts = (
     <>
       <SectionState loading={insights.loading} empty={!ads.length && !trendingAds.length} note="No analyzed ads yet. Run Analysis in Insights.">
-        <TopPerformers ads={ads} trending={trendingAds} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />
+        <TopPerformers ads={ads} trending={trendingAds} onOpenAd={openAd} onScriptAd={(ad) => scriptFromAd.ask(ads.find((row) => row.adId === ad.adId) || ad, "script")} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />
       </SectionState>
       {competitors.data?.length > 0 && <CompetitorStrip ads={competitors.data} clientId={selectedBrandId} productId={productId} onOpen={setCompetitorAdId} onAll={() => goTo("inspiration")} />}
       {topHooks.length > 0 && <TopHooksSection hooks={topHooks.slice(0, HOOKS)} onOpenAd={openAd} />}
@@ -408,6 +416,9 @@ function SummaryBody({ ctx }) {
         sourceAd={drawerAd ? ads.find((row) => row.adId === drawerAd.adId) || drawerAd : null}
       />
       <CompetitorAdDrawer adId={competitorAdId} clientId={selectedBrandId} productId={productId} onClose={() => setCompetitorAdId(null)} onChanged={competitors.reload} />
+      {scriptFromAd.dialog}
+      <GenerateInputsDialog request={briefAsk ? ideaBriefRequest(briefAsk) : null} productId={productId || undefined}
+        onClose={() => setBriefAsk(null)} onConfirm={(inputs) => { const idea = briefAsk; setBriefAsk(null); startBrief(idea.id, ideaBriefInputs(inputs)); }} />
     </>
   );
 
