@@ -759,6 +759,8 @@ const BRIEF_FORMATS = [
   { key: "ugc", label: "UGC creator brief" },
 ];
 const BEST_OF_OPTIONS = [{ key: "off", label: "Off" }, { key: "on", label: "On" }];
+// Best of 3 writes three scripts per concept, so it runs for up to this many concepts at a time.
+const BEST_OF_MAX_COUNT = 3;
 // The video format, length, goal and offer choices (and their wording) are shared
 // with the Generate popup: see ../brief-inputs.js.
 const BRIEF_FORMAT_HELP = {
@@ -790,7 +792,6 @@ function BriefPanel({ productId, clientId, highlight = null }) {
   const [defaults, setDefaults] = useState(EMPTY_DEFAULTS);
   // A format or offer the user set is kept when the defaults change.
   const styleTouched = useRef(false);
-  const offerTouched = useRef(false);
   const [mustSay, setMustSay] = useState("");
   const [neverSay, setNeverSay] = useState("");
   const [starting, setStarting] = useState(false);
@@ -878,7 +879,7 @@ function BriefPanel({ productId, clientId, highlight = null }) {
         ...(showGoal && goal !== AUTO ? { goal } : {}),
         ...(showRemake ? { remake } : {}),
         ...(isVideoLike && offer.trim() ? { offer: offer.trim() } : {}),
-        ...(isVideoLike && bestOf === "on" ? { bestOf: 3 } : {}),
+        ...(isVideoLike && bestOf === "on" && count <= BEST_OF_MAX_COUNT ? { bestOf: 3 } : {}),
         mustSay: linesOf(mustSay),
         neverSay: linesOf(neverSay),
         ...(referenceId ? (referenceKind === "upload" ? { referenceFileId: referenceId } : { referenceAdId: referenceId }) : {}),
@@ -930,11 +931,13 @@ function BriefPanel({ productId, clientId, highlight = null }) {
             help={defaults.style === "text_only" && style === "text_only" ? SILENT_STYLE_HINT : STYLE_HELP} />}
           {isVideoLike && <SidebarSelect compact label={FIELD_LABELS.length} value={lengthSeconds} onChange={setLengthSeconds} options={lengthOptions(defaults.lengthSeconds, autoLengthLabel(showGoal ? goal : null))} help={LENGTH_HELP} />}
           {isVideoLike && <SidebarSelect compact label="Best of 3" value={bestOf} onChange={setBestOf} options={BEST_OF_OPTIONS}
-            help="Off: one script per concept. On: three are written for each concept and a reviewer model keeps the one it scores highest. About three times the cost, and slower." />}
+            help={bestOf === "on" && count > BEST_OF_MAX_COUNT
+              ? `Best of 3 runs for up to ${BEST_OF_MAX_COUNT} concepts at a time. With ${count} chosen, this run writes one script per concept.`
+              : "Off: one script per concept. On: three are written for each concept and a reviewer model keeps the one it scores highest. About three times the cost per concept, and slower."} />}
           {showGoal && <SidebarSelect compact label={FIELD_LABELS.goal} value={goal} onChange={setGoal} options={goalOptions(defaults)} help={goalHintText(defaults, goal)} />}
           {showRemake && <SidebarSelect compact label={FIELD_LABELS.remake} value={remake} onChange={setRemake} options={remakeOptions(defaults)} help={remakeHint(defaults, remake)} />}
-          {isVideoLike && <NotesOpt label="Offer" title={FIELD_LABELS.offer} placeholder={offerHint(defaults) || OFFER_PLACEHOLDER} value={offer} rows={2} maxLength={OFFER_MAX} singleLine
-            onChange={(value) => { offerTouched.current = true; setOffer(value); }} />}
+          {isVideoLike && <NotesOpt label="Offer" title={FIELD_LABELS.offer} placeholder={offerHint(defaults, showGoal ? goal : null) || OFFER_PLACEHOLDER} value={offer} rows={2} maxLength={OFFER_MAX} singleLine
+            onChange={setOffer} />}
           <NotesOpt label={isUgc ? "Notes" : "Direction"} title={notesLabel} placeholder={notesPlaceholder} value={notes} onChange={setNotes} />
           <RulesOpt mustSay={mustSay} neverSay={neverSay} onMustSay={setMustSay} onNeverSay={setNeverSay} />
           <ModelsOpt models={models} operations={RUN_OPERATIONS.brief}>{modelControls}</ModelsOpt>
@@ -1684,10 +1687,10 @@ function CopyIcon({ text, label = "Copy", onCopied = undefined }) {
 }
 CopyIcon.propTypes = { text: PropTypes.string, label: PropTypes.string, onCopied: PropTypes.func };
 
-function CopyButton({ text }) {
+function CopyButton({ text, onCopied = undefined }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1600); toast.success("Copied"); }
+    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1600); onCopied?.(); toast.success("Copied"); }
     catch { toast.error("Couldn't copy — select the text instead."); }
   };
   return <button type="button" onClick={copy} className="csp-btn is-raised is-small">{(copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />)}{copied ? "Copied" : "Copy brief"}</button>;
@@ -1814,7 +1817,7 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
     {(concept.hypothesis || concept.angle || concept.concept_direction) && <div className="csp-gn-block is-facts">
       {concept.angle && <p><strong>Angle:</strong> {concept.angle}</p>}
       {concept.hypothesis && <p><strong>Hypothesis:</strong> {concept.hypothesis}</p>}
-      {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction} <CopyIcon text={concept.concept_direction} label="Copy description" /></p>}
+      {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction} <CopyIcon text={concept.concept_direction} label="Copy description" onCopied={copiedSignal ? () => copiedSignal("direction") : undefined} /></p>}
     </div>}
     <ReferenceBlock reference={entry.reference} />
     <FactWarnings brief={brief} />
@@ -1833,7 +1836,7 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
     )}
     {brief.ugc_markdown && <>
       <div className="csp-gn-doc__bar">
-        <CopyButton text={brief.ugc_plain || brief.ugc_markdown} />
+        <CopyButton text={brief.ugc_plain || brief.ugc_markdown} onCopied={copiedSignal ? () => copiedSignal("creator_brief") : undefined} />
         <span className={hintClass}>
           {brief.ugc_meta?.videos_included ? `Video links work until ${new Date(brief.ugc_meta.video_links_expire_at).toLocaleDateString("en-US", { dateStyle: "medium" })}.` : `Top videos left out: fewer than ${brief.ugc_meta?.min_videos ?? 4} saved video ads for this product.`}
           {brief.ugc_meta?.generated_hooks > 0 ? " This persona had no hooks yet, so new ones were written." : ""}

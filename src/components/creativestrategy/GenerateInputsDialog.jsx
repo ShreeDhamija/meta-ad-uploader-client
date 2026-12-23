@@ -128,7 +128,6 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
     if (!defaults) return;
     if (!touched.current.style) setStyle(defaults.style || AUTO);
     if (!touched.current.remake) setRemake(startingRemake(defaults));
-    if (!touched.current.offer) setOffer(defaults.offer || "");
   }, [defaults]);
 
   const ready = personas !== null && defaults !== null;
@@ -255,7 +254,7 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
                 <label className="csp-field">
                   <span className="csp-label">{FIELD_LABELS.offer}</span>
                   <input type="text" className="csp-input" maxLength={OFFER_MAX} value={offer} onChange={edit("offer", setOffer)} placeholder={OFFER_PLACEHOLDER} />
-                  {offerHint(found) && <span className="csp-hint">{offerHint(found)}</span>}
+                  {offerHint(found, showGoal ? goal : null) && <span className="csp-hint">{offerHint(found, showGoal ? goal : null)}</span>}
                 </label>
               )}
 

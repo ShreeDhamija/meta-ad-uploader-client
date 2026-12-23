@@ -42,7 +42,14 @@ export const lengthOptions = (autoSeconds = null, autoLabel = null) => [
 /** What Auto length means when the usual "about N seconds" would be wrong: a shorter cut, or an idea with its own plan. */
 export const autoLengthLabel = (goal, planned = false) => (goal === "shorter" ? "Auto (one step shorter than the ad)" : planned ? "Auto (from the idea's plan)" : null);
 /** The source ad's own offer, said under the offer field. Nothing is prefilled: typing one replaces it. */
-export const offerHint = (defaults) => (defaults?.sourceOffer ? `The ad's own offer is kept unless you type another: "${defaults.sourceOffer}"` : null);
+export const offerHint = (defaults, goal = null) => {
+  if (!defaults?.sourceOffer) return null;
+  // The goal the run will use: the one chosen, or on Auto the one the numbers point to.
+  const effective = goal && goal !== AUTO ? goal : defaults.goal?.key;
+  return effective === "offer_cta"
+    ? `The ad's offer now: "${defaults.sourceOffer}". Type the offer to use, or leave this empty to keep it and change how it is put.`
+    : `The ad's own offer is kept unless you type another: "${defaults.sourceOffer}"`;
+};
 export const LENGTH_HELP = "Auto follows the reference ad's length, or about 30 seconds without one.";
 
 /** Goal choices for a new version of your own ad; Auto names the goal the numbers point to. */
