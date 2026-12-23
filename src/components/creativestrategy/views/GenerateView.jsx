@@ -1520,20 +1520,10 @@ function RatingButton({ version, rating, rate }) {
 }
 RatingButton.propTypes = { version: PropTypes.object.isRequired, rating: PropTypes.oneOf(["up", "down"]).isRequired, rate: PropTypes.func.isRequired };
 
-/**
- * Set around a saved script or brief: called with the part that was copied
- * ("shot_table", "read_aloud_script"…), so the copy is saved against it. null
- * where there is nothing saved to record it on.
- */
-const CopiedSignal = createContext(null);
-/** "Headline iterations (3x)" → "headline_iterations". */
-const partKey = (title) => String(title || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
-
 function ResultSection({ title, children, copyText = null }) {
-  const copied = useContext(CopiedSignal);
   return (
     <div className="csp-gn-block">
-      <p className="csp-subhead">{title}{copyText && <CopyIcon text={copyText} label={`Copy ${String(title).toLowerCase()}`} onCopied={copied ? () => copied(partKey(title)) : undefined} />}</p>
+      <p className="csp-subhead">{title}{copyText && <CopyIcon text={copyText} label={`Copy ${String(title).toLowerCase()}`} />}</p>
       {children}
     </div>
   );
@@ -1672,11 +1662,11 @@ function UgcDocument({ markdown }) {
 }
 
 /** Small copy icon beside a section title or line. */
-function CopyIcon({ text, label = "Copy", onCopied = undefined }) {
+function CopyIcon({ text, label = "Copy" }) {
   const [copied, setCopied] = useState(false);
   const copy = async (event) => {
     event.stopPropagation();
-    try { await navigator.clipboard.writeText(String(text || "").trim()); setCopied(true); window.setTimeout(() => setCopied(false), 1400); onCopied?.(); toast.success("Copied"); }
+    try { await navigator.clipboard.writeText(String(text || "").trim()); setCopied(true); window.setTimeout(() => setCopied(false), 1400); toast.success("Copied"); }
     catch { toast.error("Couldn't copy — select the text instead."); }
   };
   return (
@@ -1685,12 +1675,12 @@ function CopyIcon({ text, label = "Copy", onCopied = undefined }) {
     </button>
   );
 }
-CopyIcon.propTypes = { text: PropTypes.string, label: PropTypes.string, onCopied: PropTypes.func };
+CopyIcon.propTypes = { text: PropTypes.string, label: PropTypes.string };
 
-function CopyButton({ text, onCopied = undefined }) {
+function CopyButton({ text }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1600); onCopied?.(); toast.success("Copied"); }
+    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1600); toast.success("Copied"); }
     catch { toast.error("Couldn't copy — select the text instead."); }
   };
   return <button type="button" onClick={copy} className="csp-btn is-raised is-small">{(copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />)}{copied ? "Copied" : "Copy brief"}</button>;
@@ -1798,10 +1788,8 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
     </ResultSection>
   );
   const readAloud = brief.script && <ResultSection title={brief.voice === "text_only" ? "On-screen text, in order" : "Read-aloud script"} copyText={brief.script}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>;
-  // Copying a part of a saved script or brief is saved against it (not for older briefs with no saved batch). Never blocks the copy.
-  const copiedSignal = entry?.batchId && !entry.legacyWeekly ? (part) => { creativeApi.signalText(entry.batchId, entry.index, "copied", part).catch(() => {}); } : null;
   // The brief itself; each look wraps it in its own popup below.
-  const body = entry && <CopiedSignal.Provider value={copiedSignal}>
+  const body = entry && <>
     <div className="csp-cc csp-cc__head csp-gn-doc__head">
       <div className={undefined}>
         <DialogTitle className={undefined}>{concept.concept_name || "Untitled concept"}</DialogTitle>
@@ -1817,7 +1805,7 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
     {(concept.hypothesis || concept.angle || concept.concept_direction) && <div className="csp-gn-block is-facts">
       {concept.angle && <p><strong>Angle:</strong> {concept.angle}</p>}
       {concept.hypothesis && <p><strong>Hypothesis:</strong> {concept.hypothesis}</p>}
-      {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction} <CopyIcon text={concept.concept_direction} label="Copy description" onCopied={copiedSignal ? () => copiedSignal("direction") : undefined} /></p>}
+      {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction} <CopyIcon text={concept.concept_direction} label="Copy description" /></p>}
     </div>}
     <ReferenceBlock reference={entry.reference} />
     <FactWarnings brief={brief} />
@@ -1836,7 +1824,7 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
     )}
     {brief.ugc_markdown && <>
       <div className="csp-gn-doc__bar">
-        <CopyButton text={brief.ugc_plain || brief.ugc_markdown} onCopied={copiedSignal ? () => copiedSignal("creator_brief") : undefined} />
+        <CopyButton text={brief.ugc_plain || brief.ugc_markdown} />
         <span className={hintClass}>
           {brief.ugc_meta?.videos_included ? `Video links work until ${new Date(brief.ugc_meta.video_links_expire_at).toLocaleDateString("en-US", { dateStyle: "medium" })}.` : `Top videos left out: fewer than ${brief.ugc_meta?.min_videos ?? 4} saved video ads for this product.`}
           {brief.ugc_meta?.generated_hooks > 0 ? " This persona had no hooks yet, so new ones were written." : ""}
@@ -1851,7 +1839,7 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
         <span className={hintClass}>Your thumbs and notes shape the next scripts and briefs for this brand.</span>
       </div>
     )}
-  </CopiedSignal.Provider>;
+  </>;
   return (
     <Dialog open={Boolean(entry)} onOpenChange={(value) => { if (!value) onClose(); }}>
       <DialogContent hideClose disableSlide aria-describedby={undefined} className={cn("csp-scope csp-dialog is-scroll csp-gn-doc", brief.shots?.length > 0 && "is-wide")} overlayClassName="bg-black/40">

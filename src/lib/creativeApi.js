@@ -194,8 +194,6 @@ export const creativeApi = {
   unrateGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "DELETE" }),
   // Thumbs on one script or brief of a saved batch (itemIndex = its place in the batch, 0 for a single brief).
   rateText: (batchId, itemIndex, rating, note) => request(`/text-feedback/${encodeURIComponent(batchId)}/${Number(itemIndex) || 0}`, { method: "POST", body: { rating, ...(note !== undefined ? { note } : {}) } }),
-  // What else was done with a script or brief: signal "copied"; part names the section ("shot_table", "read_aloud_script"…).
-  signalText: (batchId, itemIndex, signal, part) => request(`/text-feedback/${encodeURIComponent(batchId)}/${Number(itemIndex) || 0}/signal`, { method: "POST", body: { signal, ...(part ? { part } : {}) } }),
   unrateText: (batchId, itemIndex) => request(`/text-feedback/${encodeURIComponent(batchId)}/${Number(itemIndex) || 0}`, { method: "DELETE" }),
   // Your saved thumbs on these batches: { feedback: { [batchId]: { [itemIndex]: { rating, note } } } }.
   getTextFeedback: (batchIds) => request(`/text-feedback?batchIds=${batchIds.map(encodeURIComponent).join(",")}`),
