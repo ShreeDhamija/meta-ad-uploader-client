@@ -7,6 +7,7 @@ import { CircleCheck, ClipboardList, FileText, ImagePlus, Loader2 } from "../ico
 import { ConceptDecision } from "../views/weekly-parts";
 import { cn } from "@/lib/utils";
 import { FactWarnings } from "../FactWarnings";
+import BriefFeedback from "../views/BriefFeedback";
 import { AnchorAdLead, Brief, ConceptStatics, PRODUCTION_NOTES, formatTier, ideaTags, competitorGapOf, isAnalysisIdea, isScaleTest, productionKey, scaleTestOf, tagLabel } from "../views/weekly-parts";
 // The card's own additions live in the Weekly stylesheet; Summary shows the card too.
 import "./weekly.css";
@@ -101,6 +102,13 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
           <section className="csp-cc__brief csp-band-orange">
             <header className="csp-band"><FileText aria-hidden="true" />Brief and script</header>
             <Brief brief={brief} />
+            {/* Briefs written before batches were recorded on the idea cannot be rated. */}
+            {idea.sourceEvidence?.brief_batch_id && (
+              <div className="csp-cc__rate">
+                <BriefFeedback batchId={idea.sourceEvidence.brief_batch_id} itemIndex={0} />
+                <span className="csp-hint">Thumbs and notes shape the next scripts.</span>
+              </div>
+            )}
           </section>
         )}
       </div>

@@ -27,6 +27,8 @@ import { kpiPill, useKpi } from "../kpi";
 import { formatMoney, useCurrency } from "../currency";
 import { FactWarningChip, FactWarnings } from "../FactWarnings";
 import { DiffusionLoader } from "../loaders";
+import ShotTable, { scriptLengthLine, shotsAsTsv } from "./ShotTable";
+import BriefFeedback from "./BriefFeedback";
 import "../paper/generate.css";
 
 const CREATIVITY = [
@@ -752,8 +754,27 @@ const BRIEF_FORMATS = [
   { key: "static", label: "Static brief" },
   { key: "ugc", label: "UGC creator brief" },
 ];
+// How long the script runs. "auto" follows the reference ad or the plan, else 30 seconds.
+const SCRIPT_LENGTHS = [
+  { key: "auto", label: "Auto" },
+  { key: "15", label: "15 seconds" },
+  { key: "30", label: "30 seconds" },
+  { key: "45", label: "45 seconds" },
+  { key: "60", label: "60 seconds" },
+  { key: "90", label: "90 seconds" },
+];
+const SCRIPT_VOICES = [
+  { key: "auto", label: "Auto" },
+  { key: "spoken", label: "Spoken" },
+  { key: "text_only", label: "No voice, text on screen" },
+];
+/** A typed list, one line each → what the request carries (undefined when empty). */
+const linesOf = (text) => {
+  const lines = String(text || "").split("\n").map((line) => line.trim()).filter(Boolean);
+  return lines.length ? lines : undefined;
+};
 const BRIEF_FORMAT_HELP = {
-  video: "A brief for an editor: a concept, three opening hooks and a full spoken script, optionally built on a reference ad.",
+  video: "A brief for an editor: a concept, three opening hooks and a shot-by-shot script (what is seen, said and shown on screen), optionally built on a reference ad.",
   script: "Just the spoken scripts, nothing else. Each one uses a different structure, learning from your top-spending video ads.",
   static: "A concept, headlines and on-image copy with visual direction, ready for a designer or Generate → Statics.",
   ugc: "A brief to hand an outside creator who will film new footage: who they're talking to, hook ideas, talking points with shots, your top videos and shoot requirements. Written for one persona.",
@@ -768,6 +789,10 @@ function BriefPanel({ productId, clientId, highlight = null }) {
   const [personas, setPersonas] = useState([]);
   const [personasLoading, setPersonasLoading] = useState(false);
   const [notes, setNotes] = useState("");
+  const [lengthSeconds, setLengthSeconds] = useState("auto");
+  const [voice, setVoice] = useState("auto");
+  const [mustSay, setMustSay] = useState("");
+  const [neverSay, setNeverSay] = useState("");
   const [starting, setStarting] = useState(false);
   const history = useGenerationHistory(productId, "all");
   const { batches } = history;
@@ -823,6 +848,10 @@ function BriefPanel({ productId, clientId, highlight = null }) {
         count: isUgc ? 1 : count,
         persona: persona || undefined,
         notes: notes || undefined,
+        ...(format === "video" && lengthSeconds !== "auto" ? { lengthSeconds: Number(lengthSeconds) } : {}),
+        ...(format === "video" && voice !== "auto" ? { voice } : {}),
+        mustSay: linesOf(mustSay),
+        neverSay: linesOf(neverSay),
         ...(format === "video" && reference ? (reference.kind === "upload" ? { referenceFileId: reference.id } : { referenceAdId: reference.id }) : {}),
         aiSelections: models.forRun(RUN_OPERATIONS.brief),
       });
@@ -867,7 +896,10 @@ function BriefPanel({ productId, clientId, highlight = null }) {
           {!isUgc && <SidebarNumber compact label="Count" value={count} min={1} max={8} onChange={setCount} help={countHelp} />}
           {personaField}
           {personaWarning}
+          {format === "video" && <SidebarSelect compact label="Length" value={lengthSeconds} onChange={setLengthSeconds} options={SCRIPT_LENGTHS} help="Auto follows the reference ad's length, or 30 seconds without one." />}
+          {format === "video" && <SidebarSelect compact label="Voice" value={voice} onChange={setVoice} options={SCRIPT_VOICES} help="Auto is spoken, unless the reference ad has no voice. No voice: nothing is said and the on-screen text carries the ad." />}
           <NotesOpt label={isUgc ? "Notes" : "Direction"} title={notesLabel} placeholder={notesPlaceholder} value={notes} onChange={setNotes} />
+          <RulesOpt mustSay={mustSay} neverSay={neverSay} onMustSay={setMustSay} onNeverSay={setNeverSay} />
           <ModelsOpt models={models} operations={RUN_OPERATIONS.brief}>{modelControls}</ModelsOpt>
         </>
       )}
@@ -1014,6 +1046,38 @@ function NotesOpt({ label, title, placeholder, value, onChange }) {
   );
 }
 NotesOpt.propTypes = { label: PropTypes.string.isRequired, title: PropTypes.string.isRequired, placeholder: PropTypes.string, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
+
+/** Paper options row: lines the copy has to contain and words it must not use, one per line. */
+function RulesOpt({ mustSay, neverSay, onMustSay, onNeverSay }) {
+  const [open, setOpen] = useState(false);
+  const count = (text) => text.split("\n").filter((line) => line.trim()).length;
+  const must = count(mustSay);
+  const never = count(neverSay);
+  const summary = must || never ? [must && `${must} required`, never && `${never} banned`].filter(Boolean).join(", ") : "Add";
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className={cn("csp-pick csp-gn-notesbtn", (must || never) > 0 && "has-text")} title="Lines the copy must include, and words it must never use">
+          <span><span className="csp-pick__prefix">Must say</span>{summary}</span>
+          <Pencil aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-pop csp-gn-notes csp-gn-rules">
+        <p className="csp-gn-notes__title">Must say</p>
+        <p className="csp-hint">One per line. Each line is used word for word, and checked after writing.</p>
+        <textarea autoFocus rows={3} value={mustSay} onChange={(event) => onMustSay(event.target.value)} aria-label="Must say, one per line" placeholder={"e.g. Free returns for 60 days"} />
+        <p className="csp-gn-notes__title">Never say</p>
+        <p className="csp-hint">One per line. Words or phrases that must not appear.</p>
+        <textarea rows={3} value={neverSay} onChange={(event) => onNeverSay(event.target.value)} aria-label="Never say, one per line" placeholder={"e.g. cure"} />
+        <div className="csp-gn-notes__foot">
+          {(must || never) > 0 && <button type="button" className="csp-btn is-quiet is-small" onClick={() => { onMustSay(""); onNeverSay(""); }}>Clear</button>}
+          <button type="button" className="csp-btn is-primary is-small" onClick={() => setOpen(false)}>Done</button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+RulesOpt.propTypes = { mustSay: PropTypes.string.isRequired, neverSay: PropTypes.string.isRequired, onMustSay: PropTypes.func.isRequired, onNeverSay: PropTypes.func.isRequired };
 
 /** Paper options row: the run's model choices, opened from a pill. */
 function ModelsOpt({ models, operations, children }) {
@@ -1450,6 +1514,8 @@ export function toTextEntries(batches) {
       fromWeekly: batch.source === "weekly_strategy",
       fromInsights: batch.source === "insights",
       reference: batch.reference || null,
+      // This user's saved thumb on it: { rating, note } or null.
+      feedback: batch.myFeedback?.[index] ?? null,
     }));
   });
 }
@@ -1694,7 +1760,13 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
     <FactWarnings brief={brief} />
     {brief.hooks?.length > 0 && <ResultSection title="Hooks"><ul className="list-disc space-y-1 pl-5">{brief.hooks.map((hook, index) => <li key={index}>{hook}{brief.hook_overlays?.[index] && <span className="csp-hint block">On screen: {brief.hook_overlays[index]}</span>}</li>)}</ul></ResultSection>}
     {brief.headlines?.length > 0 && <ResultSection title={`Headline iterations (${brief.headlines.length}x)`} copyText={brief.headlines.join("\n")}><p className="csp-hint">Each line is its own version of the ad to test, not one headline.</p><ul className="list-disc space-y-1 pl-5">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ul></ResultSection>}
-    {brief.script && <ResultSection title="Script" copyText={brief.script}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}
+    {brief.shots?.length > 0 ? <>
+      <ResultSection title="Shot table" copyText={shotsAsTsv(brief.shots, brief.voice)}>
+        {scriptLengthLine(brief) && <p className="csp-hint">{scriptLengthLine(brief)}. Copy pastes into a sheet or doc as a table.</p>}
+        <ShotTable shots={brief.shots} voice={brief.voice} />
+      </ResultSection>
+      {brief.script && <ResultSection title={brief.voice === "text_only" ? "On-screen text, in order" : "Read-aloud script"} copyText={brief.script}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}
+    </> : brief.script && <ResultSection title="Script" copyText={brief.script}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>}
     {brief.static_brief && <ResultSection title="Static brief" copyText={brief.static_brief}><pre className="whitespace-pre-wrap font-sans">{brief.static_brief}</pre></ResultSection>}
     {format === "static" && onGenerateStatic && (
       <div className="csp-gn-doc__bar">
@@ -1715,10 +1787,17 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
       </div>
       <UgcDocument markdown={brief.ugc_markdown} />
     </>}
+    {/* Older briefs saved only on a weekly idea have no saved batch to rate. */}
+    {!entry.legacyWeekly && entry.batchId && (
+      <div className="csp-gn-doc__bar">
+        <BriefFeedback batchId={entry.batchId} itemIndex={entry.index} initial={entry.feedback} />
+        <span className={hintClass}>Your thumbs and notes shape the next scripts and briefs for this brand.</span>
+      </div>
+    )}
   </>;
   return (
     <Dialog open={Boolean(entry)} onOpenChange={(value) => { if (!value) onClose(); }}>
-      <DialogContent hideClose disableSlide aria-describedby={undefined} className="csp-scope csp-dialog is-scroll csp-gn-doc" overlayClassName="bg-black/40">
+      <DialogContent hideClose disableSlide aria-describedby={undefined} className={cn("csp-scope csp-dialog is-scroll csp-gn-doc", brief.shots?.length > 0 && "is-wide")} overlayClassName="bg-black/40">
         {entry && <ModalScroll>{body}</ModalScroll>}
       </DialogContent>
     </Dialog>

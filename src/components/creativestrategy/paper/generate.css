@@ -1715,3 +1715,107 @@
   padding: 20px 22px;
   border-radius: 20px;
 }
+
+/* ── Shot table: a video script, one row per shot ─────────────────────────── */
+.csp-dialog.csp-gn-doc.is-wide {
+  max-width: 1040px;
+}
+
+.csp-shots__scroll {
+  overflow-x: auto;
+  margin: 4px -6px 0;
+  padding: 0 6px;
+}
+
+.csp-shots {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.csp-shots th {
+  padding: 6px 10px;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.csp-shots td {
+  padding: 9px 10px;
+  border-top: 1px solid var(--csp-box-line);
+  color: var(--csp-prose);
+  vertical-align: top;
+}
+
+.csp-shots__num,
+.csp-shots__time {
+  color: var(--csp-ink-60);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-shots__beat {
+  color: var(--csp-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.csp-shots td.csp-shots__spoken {
+  min-width: 220px;
+  color: var(--csp-ink);
+}
+
+.csp-shots td.csp-shots__screen {
+  min-width: 120px;
+  color: var(--csp-ink);
+  font-weight: 600;
+}
+
+/* The same shots as a list, for narrow cards (a weekly concept). */
+.csp-shotlist {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.csp-shotlist li {
+  display: grid;
+  gap: 2px;
+}
+
+.csp-shotlist__head {
+  color: var(--csp-ink);
+  font-weight: 600;
+}
+
+.csp-shotlist p > span {
+  display: inline-block;
+  min-width: 68px;
+  margin-right: 6px;
+  color: var(--csp-ink-60);
+}
+
+/* Must say / never say: two short lists in one popup. */
+.csp-gn-pop.csp-gn-notes.csp-gn-rules {
+  gap: 6px;
+}
+
+.csp-gn-rules textarea {
+  min-height: 72px;
+  margin-bottom: 8px;
+}
+
+/* Thumbs under a weekly concept's brief. */
+.csp-cc__rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 11px 10px;
+}

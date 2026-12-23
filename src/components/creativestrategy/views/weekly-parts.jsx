@@ -8,6 +8,7 @@ import { kpiPill, useKpi } from "../kpi";
 import { formatMoney, useCurrency } from "../currency";
 import { AdThumbImg } from "../meta-media";
 import { adsManagerAdUrl } from "./AdDetailDrawer";
+import ShotTable, { scriptLengthLine } from "./ShotTable";
 
 // Production shape from the strategist (required on every concept): who has
 // to make it, and does it need a camera? Ported from the source app.
@@ -238,7 +239,8 @@ export function Brief({ brief }) {
   return (
     <div className="cs-weekly-brief-result">
       {brief.hooks?.length > 0 && <BriefSection title="Hooks"><ol className="ml-4 list-decimal">{brief.hooks.map((hook, index) => <li key={index}>{hook}{brief.hook_overlays?.[index] && <span className="block text-[#8a746c]">On screen: {brief.hook_overlays[index]}</span>}</li>)}</ol></BriefSection>}
-      {brief.script && <BriefSection title="Script"><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></BriefSection>}
+      {brief.shots?.length > 0 && <BriefSection title={["Shot by shot", scriptLengthLine(brief)].filter(Boolean).join(" · ")}><ShotTable shots={brief.shots} voice={brief.voice} layout="list" /></BriefSection>}
+      {brief.script && <BriefSection title={brief.shots?.length > 0 ? (brief.voice === "text_only" ? "On-screen text, in order" : "Read-aloud script") : "Script"}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></BriefSection>}
       {brief.headlines?.length > 0 && <BriefSection title="Headlines"><ol className="ml-4 list-decimal">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ol></BriefSection>}
       {brief.static_brief && <BriefSection title="Static Brief"><pre className="whitespace-pre-wrap font-sans">{brief.static_brief}</pre></BriefSection>}
     </div>

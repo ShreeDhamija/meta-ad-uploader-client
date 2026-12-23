@@ -5,11 +5,18 @@ import PropTypes from "prop-types";
 import { AlertTriangle } from "./icons";
 
 const FACT_PREFIXES = ["Unverified claim:", "Stat needed:"];
+// Things the script checks could not fix on their own: too long for its length,
+// a required line missing, a banned phrase left in.
+const CHECK_PREFIXES = [
+  "Runs long:", "Shot times add up", "Missing required line", "Still contains a phrase", "Contains a phrase marked never say",
+  "Contains wording the brand", "On-screen text is long", "This ad was asked for with no voice", "The script does not open",
+];
+const isFact = (line) => FACT_PREFIXES.some((prefix) => line.startsWith(prefix));
 
-// A brief's `warnings` also carry writer diagnostics (length, rewrite passes);
-// only the fact lines are for the reader.
+// A brief's `warnings` also carry writer diagnostics (rewrite passes, failed
+// stages); only the lines above are for the reader.
 const factLines = (lines) => [...new Set((Array.isArray(lines) ? lines : [])
-  .filter((line) => typeof line === "string" && FACT_PREFIXES.some((prefix) => line.startsWith(prefix))))];
+  .filter((line) => typeof line === "string" && [...FACT_PREFIXES, ...CHECK_PREFIXES].some((prefix) => line.startsWith(prefix))))];
 
 const briefLines = (brief) => factLines([...(brief?.warnings || []), ...(brief?.ugc_meta?.fact_warnings || [])]);
 
@@ -29,11 +36,13 @@ export function FactWarnings({ brief, flags, className = "" }) {
 
 /** Compact count for a brief card; the full lines are in the opened brief. */
 export function FactWarningChip({ brief }) {
-  const count = briefLines(brief).length;
+  const lines = briefLines(brief);
+  const count = lines.length;
   if (count === 0) return null;
+  const onlyFacts = lines.every(isFact);
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-900">
-      <AlertTriangle className="h-3 w-3" /> {count} claim{count === 1 ? "" : "s"} to verify
+      <AlertTriangle className="h-3 w-3" /> {count} {onlyFacts ? `claim${count === 1 ? "" : "s"} to verify` : `thing${count === 1 ? "" : "s"} to check`}
     </span>
   );
 }

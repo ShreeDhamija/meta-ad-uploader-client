@@ -170,7 +170,7 @@ function ReferenceCard({ item, selected, onSelect }) {
   const lineClass = "csp-gn-refcard__line";
   const labelClass = undefined;
   const stats = item.kind === "ad"
-    ? [money(item.spend, currency) && `${money(item.spend, currency)} spend`, kpiPill(kpi, item, currency), item.hookRate ? `${Math.round(item.hookRate * 100)}% hook rate` : null].filter(Boolean)
+    ? [money(item.spend, currency) && `${money(item.spend, currency)} spend`, kpiPill(kpi, item, currency), item.hookRate ? `${Math.round(item.hookRate * 100)}% hook rate` : null, item.silent ? "No voice" : null].filter(Boolean)
     : [item.createdAt ? `Uploaded ${new Date(item.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" })}` : "Uploaded"];
   return (
     <button type="button" onClick={onSelect} aria-pressed={Boolean(selected)} className={`${"csp-gn-refcard"} ${selected ? "is-selected" : ""}`}>
@@ -182,7 +182,7 @@ function ReferenceCard({ item, selected, onSelect }) {
         <span className="csp-gn-refcard__name" title={item.name}>{item.name}</span>
         <span className="csp-gn-refcard__stats">{stats.join(" · ")}</span>
         {item.angle && <span className={`block ${lineClass}`}><strong className={labelClass}>Angle:</strong> {item.angle}</span>}
-        {item.hook && <span className={`line-clamp-2 block ${lineClass}`}><strong className={labelClass}>Hook:</strong> “{item.hook}”</span>}
+        {item.hook && <span className={`line-clamp-2 block ${lineClass}`}><strong className={labelClass}>{item.silent ? "Opening text:" : "Hook:"}</strong> “{item.hook}”</span>}
       </span>
     </button>
   );

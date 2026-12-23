@@ -184,6 +184,11 @@ export const creativeApi = {
   editGenerated: (id, note, includePair = false) => request(`/generate/${encodeURIComponent(id)}/edit`, { method: "POST", body: { note, includePair } }),
   rateGenerated: (id, rating, note) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "POST", body: { rating, ...(note !== undefined ? { note } : {}) } }),
   unrateGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "DELETE" }),
+  // Thumbs on one script or brief of a saved batch (itemIndex = its place in the batch, 0 for a single brief).
+  rateText: (batchId, itemIndex, rating, note) => request(`/text-feedback/${encodeURIComponent(batchId)}/${Number(itemIndex) || 0}`, { method: "POST", body: { rating, ...(note !== undefined ? { note } : {}) } }),
+  unrateText: (batchId, itemIndex) => request(`/text-feedback/${encodeURIComponent(batchId)}/${Number(itemIndex) || 0}`, { method: "DELETE" }),
+  // Your saved thumbs on these batches: { feedback: { [batchId]: { [itemIndex]: { rating, note } } } }.
+  getTextFeedback: (batchIds) => request(`/text-feedback?batchIds=${batchIds.map(encodeURIComponent).join(",")}`),
   downloadGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/download`, { binary: true }),
   deleteGenerated: (id) => request(`/generate/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getFormats: () => request("/generate/formats"),
