@@ -170,7 +170,7 @@ function ReferenceCard({ item, selected, onSelect }) {
   const lineClass = "csp-gn-refcard__line";
   const labelClass = undefined;
   const stats = item.kind === "ad"
-    ? [money(item.spend, currency) && `${money(item.spend, currency)} spend`, kpiPill(kpi, item, currency), item.hookRate ? `${Math.round(item.hookRate)}% hook rate` : null].filter(Boolean)
+    ? [money(item.spend, currency) && `${money(item.spend, currency)} spend`, kpiPill(kpi, item, currency), item.hookRate ? `${Math.round(item.hookRate * 100)}% hook rate` : null].filter(Boolean)
     : [item.createdAt ? `Uploaded ${new Date(item.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" })}` : "Uploaded"];
   return (
     <button type="button" onClick={onSelect} aria-pressed={Boolean(selected)} className={`${"csp-gn-refcard"} ${selected ? "is-selected" : ""}`}>

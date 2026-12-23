@@ -34,6 +34,17 @@ export function adsManagerAdUrl(adAccountId, adId) {
 const isAnalyzedAd = (ad) => Boolean(ad?.primaryAngle && ad?.mediaDescription);
 
 /**
+ * Hold rate = ThruPlays ÷ 3-second views: of the people the hook stopped, the
+ * share who kept watching (the same formula as the Insights cards and the
+ * Overview charts). From the ad's own counts when it carries them, else its
+ * stored rate. 0 when there is nothing to show.
+ */
+const holdRateOf = (ad) => {
+  const views3s = Number(ad?.video3sViews) || 0;
+  return views3s > 0 ? (Number(ad.videoThruPlays) || 0) / views3s : Number(ad?.holdRate) || 0;
+};
+
+/**
  * The ad's scorecards: [label, value, comparison?]. The grade's
  * "CPA 23.41 vs 30.12; …" comparison supplies the average (the same baseline
  * the grade used); account averages fill in for ungraded ads.
@@ -41,6 +52,11 @@ const isAnalyzedAd = (ad) => Boolean(ad?.primaryAngle && ad?.mediaDescription);
 function buildScorecards(hook, kpi, averages, currency) {
   const isVideo = String(hook.mediaType || "").toLowerCase() === "video";
   const graded = parseGradeComparisons(hook.gradeRationale);
+  const holdRate = holdRateOf(hook);
+  // A grade saved while hold rate was still ThruPlays ÷ impressions compared a
+  // much smaller number. Its hold average is skipped (the account average is
+  // used) until the ad is graded again and the two numbers agree.
+  if (graded.hold && Math.abs(graded.hold.actual - holdRate) > 0.011) delete graded.hold;
   const averageFor = (key) => graded[key]?.average ?? averages?.[key] ?? null;
   return [
     ["Spend", money(hook.spend, currency)],
@@ -53,7 +69,7 @@ function buildScorecards(hook, kpi, averages, currency) {
     ["Frequency", hook.frequency > 0 ? `${Number(hook.frequency).toFixed(1)}x` : "—"],
     ...(isVideo ? [
       ["Hook rate", hook.hookRate > 0 ? `${(hook.hookRate * 100).toFixed(1)}%` : "—", compareToAverage("hook", hook.hookRate, averageFor("hook"))],
-      ...(hook.holdRate > 0 ? [["Hold rate", `${(hook.holdRate * 100).toFixed(1)}%`, compareToAverage("hold", hook.holdRate, averageFor("hold"))]] : []),
+      ...(holdRate > 0 ? [["Hold rate", `${(holdRate * 100).toFixed(1)}%`, compareToAverage("hold", holdRate, averageFor("hold"))]] : []),
       ["Avg watch", hook.avgWatchTime > 0 ? `${Number(hook.avgWatchTime).toFixed(1)}s` : "—"],
     ] : []),
   ];
@@ -85,10 +101,14 @@ function compareToAverage(key, actual, average, currency) {
   return { tone: better ? "is-good" : "is-bad", label: `${pctOff}% ${ratio < 1 ? "below" : "above"} ${formatAverage(key, average, currency)} avg` };
 }
 
-/** Account averages for scorecards when an ad has no saved grade (impression-weighted). */
+/**
+ * Account averages for scorecards when an ad has no saved grade
+ * (impression-weighted). Hold rate is the ads' summed ThruPlays ÷ their summed
+ * 3-second views, i.e. weighted by 3-second views.
+ */
 export function computeAccountAverages(ads) {
   let revenue = 0;
-  let spend = 0, purchases = 0, impressions = 0, ctrWeighted = 0, videoImpressions = 0, hookWeighted = 0, holdImpressions = 0, holdWeighted = 0;
+  let spend = 0, purchases = 0, impressions = 0, ctrWeighted = 0, videoImpressions = 0, hookWeighted = 0, views3s = 0, thruPlays = 0;
   for (const ad of ads) {
     const imps = Number(ad.impressions) || 0;
     spend += Number(ad.spend) || 0;
@@ -97,7 +117,8 @@ export function computeAccountAverages(ads) {
     impressions += imps;
     if (ad.ctr != null) ctrWeighted += Number(ad.ctr) * imps;
     if (ad.hookRate > 0) { videoImpressions += imps; hookWeighted += ad.hookRate * imps; }
-    if (ad.holdRate > 0) { holdImpressions += imps; holdWeighted += ad.holdRate * imps; }
+    const adViews3s = Number(ad.video3sViews) || 0;
+    if (adViews3s > 0) { views3s += adViews3s; thruPlays += Number(ad.videoThruPlays) || 0; }
   }
   return {
     cpa: purchases > 0 ? spend / purchases : null,
@@ -105,7 +126,7 @@ export function computeAccountAverages(ads) {
     cpm: impressions > 0 ? (spend / impressions) * 1000 : null,
     ctr: impressions > 0 ? ctrWeighted / impressions : null,
     hook: videoImpressions > 0 ? hookWeighted / videoImpressions : null,
-    hold: holdImpressions > 0 ? holdWeighted / holdImpressions : null,
+    hold: views3s > 0 && thruPlays > 0 ? thruPlays / views3s : null,
   };
 }
 
