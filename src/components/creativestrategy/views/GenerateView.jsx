@@ -758,6 +758,7 @@ const BRIEF_FORMATS = [
   { key: "static", label: "Static brief" },
   { key: "ugc", label: "UGC creator brief" },
 ];
+const BEST_OF_OPTIONS = [{ key: "off", label: "Off" }, { key: "on", label: "On" }];
 // The video format, length, goal and offer choices (and their wording) are shared
 // with the Generate popup: see ../brief-inputs.js.
 const BRIEF_FORMAT_HELP = {
@@ -783,6 +784,8 @@ function BriefPanel({ productId, clientId, highlight = null }) {
   const [goal, setGoal] = useState(AUTO);
   const [remake, setRemake] = useState(startingRemake(null));
   const [offer, setOffer] = useState("");
+  // Best of 3 (off unless chosen): three scripts per concept, and a reviewer model keeps one.
+  const [bestOf, setBestOf] = useState("off");
   // What a script or video brief starts from (GET /generate/brief-defaults); everything on Auto until it answers.
   const [defaults, setDefaults] = useState(EMPTY_DEFAULTS);
   // A format or offer the user set is kept when the defaults change.
@@ -874,6 +877,7 @@ function BriefPanel({ productId, clientId, highlight = null }) {
         ...(showGoal && goal !== AUTO ? { goal } : {}),
         ...(showRemake ? { remake } : {}),
         ...(isVideoLike && offer.trim() ? { offer: offer.trim() } : {}),
+        ...(isVideoLike && bestOf === "on" ? { bestOf: 3 } : {}),
         mustSay: linesOf(mustSay),
         neverSay: linesOf(neverSay),
         ...(referenceId ? (referenceKind === "upload" ? { referenceFileId: referenceId } : { referenceAdId: referenceId }) : {}),
@@ -924,6 +928,8 @@ function BriefPanel({ productId, clientId, highlight = null }) {
           {isVideoLike && <SidebarSelect compact label={FIELD_LABELS.style} value={style} onChange={(value) => { styleTouched.current = true; setStyle(value); }} options={STYLE_OPTIONS}
             help={defaults.style === "text_only" && style === "text_only" ? SILENT_STYLE_HINT : STYLE_HELP} />}
           {isVideoLike && <SidebarSelect compact label={FIELD_LABELS.length} value={lengthSeconds} onChange={setLengthSeconds} options={lengthOptions(defaults.lengthSeconds)} help={LENGTH_HELP} />}
+          {isVideoLike && <SidebarSelect compact label="Best of 3" value={bestOf} onChange={setBestOf} options={BEST_OF_OPTIONS}
+            help="Off: one script per concept. On: three are written for each concept and a reviewer model keeps the one it scores highest. About three times the cost, and slower." />}
           {showGoal && <SidebarSelect compact label={FIELD_LABELS.goal} value={goal} onChange={setGoal} options={goalOptions(defaults)} help={goalHintText(defaults, goal)} />}
           {showRemake && <SidebarSelect compact label={FIELD_LABELS.remake} value={remake} onChange={setRemake} options={remakeOptions(defaults)} help={remakeHint(defaults, remake)} />}
           {isVideoLike && <NotesOpt label="Offer" title={FIELD_LABELS.offer} placeholder={OFFER_PLACEHOLDER} value={offer} rows={2} maxLength={OFFER_MAX} singleLine
@@ -1510,10 +1516,20 @@ function RatingButton({ version, rating, rate }) {
 }
 RatingButton.propTypes = { version: PropTypes.object.isRequired, rating: PropTypes.oneOf(["up", "down"]).isRequired, rate: PropTypes.func.isRequired };
 
+/**
+ * Set around a saved script or brief: called with the part that was copied
+ * ("shot_table", "read_aloud_script"…), so the copy is saved against it. null
+ * where there is nothing saved to record it on.
+ */
+const CopiedSignal = createContext(null);
+/** "Headline iterations (3x)" → "headline_iterations". */
+const partKey = (title) => String(title || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+
 function ResultSection({ title, children, copyText = null }) {
+  const copied = useContext(CopiedSignal);
   return (
     <div className="csp-gn-block">
-      <p className="csp-subhead">{title}{copyText && <CopyIcon text={copyText} label={`Copy ${String(title).toLowerCase()}`} />}</p>
+      <p className="csp-subhead">{title}{copyText && <CopyIcon text={copyText} label={`Copy ${String(title).toLowerCase()}`} onCopied={copied ? () => copied(partKey(title)) : undefined} />}</p>
       {children}
     </div>
   );
@@ -1652,11 +1668,11 @@ function UgcDocument({ markdown }) {
 }
 
 /** Small copy icon beside a section title or line. */
-function CopyIcon({ text, label = "Copy" }) {
+function CopyIcon({ text, label = "Copy", onCopied = undefined }) {
   const [copied, setCopied] = useState(false);
   const copy = async (event) => {
     event.stopPropagation();
-    try { await navigator.clipboard.writeText(String(text || "").trim()); setCopied(true); window.setTimeout(() => setCopied(false), 1400); toast.success("Copied"); }
+    try { await navigator.clipboard.writeText(String(text || "").trim()); setCopied(true); window.setTimeout(() => setCopied(false), 1400); onCopied?.(); toast.success("Copied"); }
     catch { toast.error("Couldn't copy — select the text instead."); }
   };
   return (
@@ -1665,7 +1681,7 @@ function CopyIcon({ text, label = "Copy" }) {
     </button>
   );
 }
-CopyIcon.propTypes = { text: PropTypes.string, label: PropTypes.string };
+CopyIcon.propTypes = { text: PropTypes.string, label: PropTypes.string, onCopied: PropTypes.func };
 
 function CopyButton({ text }) {
   const [copied, setCopied] = useState(false);
@@ -1778,8 +1794,10 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
     </ResultSection>
   );
   const readAloud = brief.script && <ResultSection title={brief.voice === "text_only" ? "On-screen text, in order" : "Read-aloud script"} copyText={brief.script}><pre className="whitespace-pre-wrap font-sans">{brief.script}</pre></ResultSection>;
+  // Copying a part of a saved script or brief is saved against it (not for older briefs with no saved batch). Never blocks the copy.
+  const copiedSignal = entry?.batchId && !entry.legacyWeekly ? (part) => { creativeApi.signalText(entry.batchId, entry.index, "copied", part).catch(() => {}); } : null;
   // The brief itself; each look wraps it in its own popup below.
-  const body = entry && <>
+  const body = entry && <CopiedSignal.Provider value={copiedSignal}>
     <div className="csp-cc csp-cc__head csp-gn-doc__head">
       <div className={undefined}>
         <DialogTitle className={undefined}>{concept.concept_name || "Untitled concept"}</DialogTitle>
@@ -1829,7 +1847,7 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
         <span className={hintClass}>Your thumbs and notes shape the next scripts and briefs for this brand.</span>
       </div>
     )}
-  </>;
+  </CopiedSignal.Provider>;
   return (
     <Dialog open={Boolean(entry)} onOpenChange={(value) => { if (!value) onClose(); }}>
       <DialogContent hideClose disableSlide aria-describedby={undefined} className={cn("csp-scope csp-dialog is-scroll csp-gn-doc", brief.shots?.length > 0 && "is-wide")} overlayClassName="bg-black/40">

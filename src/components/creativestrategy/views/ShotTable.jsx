@@ -23,6 +23,8 @@ export function scriptLengthLine(brief) {
   if (brief?.length_seconds) parts.push(`${brief.length_seconds} seconds`);
   if (brief?.word_count) parts.push(`${brief.word_count} ${brief.voice === "text_only" ? "on-screen words" : "spoken words"}`);
   if (brief?.voice === "text_only") parts.push("no voice");
+  // Best of 3: several scripts were written and a reviewer model kept this one.
+  if (Number(brief?.best_of?.written) > 1) parts.push(`best of ${brief.best_of.written}${brief.best_of.score ? `, scored ${brief.best_of.score} of 5` : ""}`);
   return parts.join(" · ");
 }
 
