@@ -288,17 +288,19 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
 
               {shows("notes") && (
                 <label className="csp-field">
-                  <span className="csp-label">{FIELD_LABELS.notes} <span className="csp-gn-ask__opt">(optional)</span></span>
+                  <span className="csp-gn-ask__labelrow">
+                    <span className="csp-label">{FIELD_LABELS.notes} <span className="csp-gn-ask__opt">(optional)</span></span>
+                    <span className="csp-hint csp-gn-ask__count">{notes.length}/{NOTES_MAX} characters</span>
+                  </span>
                   <textarea rows={isStatic ? 3 : 2} maxLength={NOTES_MAX} value={notes} onChange={(event) => setNotes(event.target.value)} className="csp-textarea"
                     placeholder={fromAdImage ? "e.g. mention the bundle offer, show a woman in her 40s, keep the headline short"
                       : hasReference ? "Anything the writer should know: what to keep, what to change, an offer to mention…"
                         : "Anything the writer should know: what to lean into, what to avoid…"} />
-                  <span className="csp-hint csp-gn-ask__count">{notes.length}/{NOTES_MAX} characters</span>
                 </label>
               )}
             </div>
             </ScrollArea>
-            <div className="csp-dialog__actions">
+            <div className="csp-dialog__actions csp-gn-ask__actions">
               {!ready && <span className="csp-hint csp-gn-ask__wait"><Loader2 className="h-3 w-3 animate-spin" />Filling in the details…</span>}
               <button type="button" className="csp-btn is-quiet" onClick={onClose}>Cancel</button>
               <button ref={submitRef} type="submit" className="cs-primary-button" disabled={!ready}><Sparkles className="h-4 w-4" />Generate</button>

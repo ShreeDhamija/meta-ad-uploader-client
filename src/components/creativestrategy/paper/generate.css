@@ -1628,10 +1628,33 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* How much of the notes box is used. */
+/* The notes label, with how much of the box is used at the end of the same line. */
+.csp-gn-ask__labelrow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .csp-gn-ask .csp-hint.csp-gn-ask__count {
-  justify-content: flex-end;
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* Cancel and Generate share the row, half each. */
+.csp-gn-ask__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.csp-gn-ask__actions > :is(.csp-btn, .cs-primary-button) {
+  width: 100%;
+}
+
+.csp-gn-ask__actions > .csp-gn-ask__wait {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 /* Field names are a step bolder than elsewhere. */
