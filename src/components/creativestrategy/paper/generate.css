@@ -1942,7 +1942,8 @@
   width: min(600px, calc(100vw - 32px));
   max-height: 90vh;
   flex-direction: column;
-  gap: 20px;
+  /* Heading to first field: half the gap between the fields and the buttons. */
+  gap: 10px;
   overflow: hidden;
   padding: 26px 28px;
 }
