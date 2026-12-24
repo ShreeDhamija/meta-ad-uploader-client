@@ -81,7 +81,7 @@ export const OFFER_PLACEHOLDER = "e.g. 20% off your first order, ends Sunday";
 export const MUST_SAY_HELP = "One per line. Each line is used word for word, and checked after writing.";
 export const NEVER_SAY_HELP = "One per line. Words or phrases that must not appear.";
 export const MUST_SAY_PLACEHOLDER = "e.g. Free returns for 60 days";
-export const NEVER_SAY_PLACEHOLDER = "e.g. cure";
+export const NEVER_SAY_PLACEHOLDER = "e.g. guaranteed results";
 
 export const NO_SOURCE = "Nothing: a fresh concept";
 

@@ -1618,6 +1618,22 @@
   text-align: left;
 }
 
+.csp-gn-ask__opt {
+  color: var(--csp-ink-60);
+  font-weight: 400;
+}
+
+.csp-gn-notes__count {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* How much of the notes box is used. */
+.csp-gn-ask .csp-hint.csp-gn-ask__count {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Field names are a step bolder than elsewhere. */
 .csp-gn-ask .csp-label {
   font-weight: 600;
@@ -1722,6 +1738,7 @@
 
 .csp-gn-notes__foot {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -1897,7 +1914,7 @@
   top: 50%;
   display: flex;
   /* Centred on the page, on the page's own colour so the white fields stand out. */
-  background: var(--csp-canvas, #f4f3ee);
+  background: color-mix(in srgb, var(--csp-canvas, #f4f3ee) 55%, var(--csp-pop, #fff));
   transform: translate(-50%, -50%);
   width: min(600px, calc(100vw - 32px));
   max-height: 90vh;

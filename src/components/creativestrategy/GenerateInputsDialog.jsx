@@ -24,6 +24,9 @@ import {
 } from "./brief-inputs";
 import "./paper/generate.css";
 
+/** The most the notes box takes. */
+const NOTES_MAX = 1000;
+
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
 /** The fields a static keeps; a script or video brief shows every field. */
@@ -160,11 +163,8 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
   const fromLock = persona && lockPersona && same(persona, lockPersona);
   const what = fromAdImage ? "static's copy" : kind === "script" ? "script" : "brief";
 
-  const optionalCount = [wantsPersona, shows("rules"), shows("notes")].filter(Boolean).length;
-  const intro = fromAdImage
-    ? `${optionalCount === 2 ? "Both are" : "Everything is"} optional. The static keeps this ad's layout and concept, in your brand's style, unless your notes ask for a different layout.`
-    : isStatic ? "Everything here is optional."
-      : "Everything is optional, with some preset options of what we think might work best.";
+  // The optional fields say so themselves; only a static made from an ad needs a line of its own.
+  const intro = fromAdImage ? "The static keeps this ad's layout and concept, in your brand's style, unless your notes ask for a different layout." : null;
 
   const submit = (event) => {
     event.preventDefault();
@@ -200,7 +200,7 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
           <header className="csp-gn-ask__head">
             <div className="min-w-0">
               <DialogPrimitive.Title className={undefined}>{request.title || "Generate from this ad"}</DialogPrimitive.Title>
-              <p className="csp-hint">{intro}</p>
+              {intro && <p className="csp-hint">{intro}</p>}
             </div>
             <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
           </header>
@@ -267,7 +267,7 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
 
               {shows("offer") && (
                 <label className="csp-field">
-                  <span className="csp-label">{FIELD_LABELS.offer}</span>
+                  <span className="csp-label">{FIELD_LABELS.offer} <span className="csp-gn-ask__opt">(optional)</span></span>
                   <input type="text" className="csp-input" maxLength={OFFER_MAX} value={offer} onChange={edit("offer", setOffer)} placeholder={OFFER_PLACEHOLDER} />
                   {offerHint(found, showGoal ? goal : null) && <span className="csp-hint">{offerHint(found, showGoal ? goal : null)}</span>}
                 </label>
@@ -276,11 +276,11 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
               {shows("rules") && (
                 <div className="csp-gn-ask__row">
                   <label className="csp-field">
-                    <span className="csp-label">{FIELD_LABELS.mustSay}</span>
+                    <span className="csp-label">{FIELD_LABELS.mustSay} <span className="csp-gn-ask__opt">(optional)</span></span>
                     <textarea rows={2} value={mustSay} onChange={(event) => setMustSay(event.target.value)} className="csp-textarea" placeholder={MUST_SAY_PLACEHOLDER} />
                   </label>
                   <label className="csp-field">
-                    <span className="csp-label">{FIELD_LABELS.neverSay}</span>
+                    <span className="csp-label">{FIELD_LABELS.neverSay} <span className="csp-gn-ask__opt">(optional)</span></span>
                     <textarea rows={2} value={neverSay} onChange={(event) => setNeverSay(event.target.value)} className="csp-textarea" placeholder={NEVER_SAY_PLACEHOLDER} />
                   </label>
                 </div>
@@ -288,11 +288,12 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
 
               {shows("notes") && (
                 <label className="csp-field">
-                  <span className="csp-label">{FIELD_LABELS.notes}</span>
-                  <textarea rows={isStatic ? 3 : 2} maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} className="csp-textarea"
+                  <span className="csp-label">{FIELD_LABELS.notes} <span className="csp-gn-ask__opt">(optional)</span></span>
+                  <textarea rows={isStatic ? 3 : 2} maxLength={NOTES_MAX} value={notes} onChange={(event) => setNotes(event.target.value)} className="csp-textarea"
                     placeholder={fromAdImage ? "e.g. mention the bundle offer, show a woman in her 40s, keep the headline short"
                       : hasReference ? "Anything the writer should know: what to keep, what to change, an offer to mention…"
                         : "Anything the writer should know: what to lean into, what to avoid…"} />
+                  <span className="csp-hint csp-gn-ask__count">{notes.length}/{NOTES_MAX} characters</span>
                 </label>
               )}
             </div>

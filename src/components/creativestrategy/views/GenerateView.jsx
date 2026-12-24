@@ -939,7 +939,7 @@ function BriefPanel({ productId, clientId, adAccountId = null, highlight = null 
           {showRemake && <SidebarSelect compact label={FIELD_LABELS.remake} value={remake} onChange={setRemake} options={remakeOptions(defaults)} help={remakeHint(defaults, remake)} />}
           {isVideoLike && <NotesOpt label="Offer" title={FIELD_LABELS.offer} placeholder={offerHint(defaults, showGoal ? goal : null) || OFFER_PLACEHOLDER} value={offer} rows={2} maxLength={OFFER_MAX} singleLine
             onChange={setOffer} />}
-          <NotesOpt label={isUgc ? "Notes" : "Direction"} title={notesLabel} placeholder={notesPlaceholder} value={notes} onChange={setNotes} />
+          <NotesOpt label={isUgc ? "Notes" : "Direction"} title={notesLabel} placeholder={notesPlaceholder} value={notes} onChange={setNotes} maxLength={NOTES_MAX} />
           <RulesOpt mustSay={mustSay} neverSay={neverSay} onMustSay={setMustSay} onNeverSay={setNeverSay} />
           <ModelsOpt models={models} operations={RUN_OPERATIONS.brief}>{modelControls}</ModelsOpt>
         </>
@@ -1063,6 +1063,9 @@ function OptHelp({ text }) {
   );
 }
 
+/** The most a notes or direction box takes (the server keeps the same limit on what is typed). */
+const NOTES_MAX = 1000;
+
 /** Paper options row: optional direction for the run, typed in a small popup. `singleLine` keeps it to one line (the offer). */
 function NotesOpt({ label, title, placeholder, value, onChange, rows = 5, maxLength = undefined, singleLine = false }) {
   const [open, setOpen] = useState(false);
@@ -1081,6 +1084,7 @@ function NotesOpt({ label, title, placeholder, value, onChange, rows = 5, maxLen
           onChange={(event) => onChange(singleLine ? event.target.value.replace(/\s*\n+\s*/g, " ") : event.target.value)}
           onKeyDown={singleLine ? (event) => { if (event.key === "Enter") { event.preventDefault(); setOpen(false); } } : undefined} />
         <div className="csp-gn-notes__foot">
+          {maxLength && <span className="csp-hint csp-gn-notes__count">{value.length}/{maxLength} characters</span>}
           {text && <button type="button" className="csp-btn is-quiet is-small" onClick={() => onChange("")}>Clear</button>}
           <button type="button" className="csp-btn is-primary is-small" onClick={() => setOpen(false)}>Done</button>
         </div>
