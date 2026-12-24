@@ -2579,7 +2579,6 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
 
 /* Top performers: the ad name opens the detail drawer. */
 .cs-top-card__name.is-link { width: 100%; text-align: left; cursor: pointer; }
-.cs-top-card__name.is-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 /* The angle dialog renders in a portal, outside the root that defines these tokens. */
 .cs-angle-ads { --cs-cream: #fffaf4; --cs-peach: #ffe9d6; --cs-orange: #ffbe85; --cs-orange-ink: #6c3403; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }

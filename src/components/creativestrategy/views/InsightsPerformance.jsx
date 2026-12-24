@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { ScatterChart, Scatter, AreaChart, Area, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
-import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Flame, Play, Rocket, Search, SlidersHorizontal, Sparkles, X, Zap } from "../icons";
+import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Flame, Play, Rocket, Search, SlidersHorizontal, X, Zap } from "../icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CsScrollArea } from "../ui";
@@ -379,8 +379,7 @@ CardReads.propTypes = { ad: PropTypes.object.isRequired, fields: PropTypes.insta
  */
 // `fields` (paper look): which metrics, charts and creative read pills to show (see CARD_FIELD_GROUPS); null shows the full card.
 // `highlight` rings a trending card.
-// `onScript` (video ads only) adds a quiet "Script" button at the card's foot; it gets the ad.
-export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, root, onOpen, openDetails = false, compact = false, children = null, fields = null, highlight = false, onScript = null }) {
+export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, root, onOpen, openDetails = false, compact = false, children = null, fields = null, highlight = false }) {
   // `avgCpa` is the account average of the main metric (CPA or ROAS).
   const metric = kpiFor(kpi);
   const currency = useCurrency();
@@ -485,20 +484,13 @@ export function PerformerCard({ ad, rank, avgCpa, kpi = "cpa", fatigue = null, r
           </div>
         )}
         </>}
-        {onScript && video && (
-          <button type="button" className="csp-ad-script" disabled={!ad.primaryAngle} onClick={(event) => { event.stopPropagation(); onScript(ad); }}
-            title={ad.primaryAngle ? "Write a new script built on this ad" : "Run Analysis on this ad first to write a script from it"}>
-            <Sparkles aria-hidden="true" />Script
-          </button>
-        )}
       </div>
     </article>
   );
 }
-PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.object, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node, fields: PropTypes.instanceOf(Set), highlight: PropTypes.bool, onScript: PropTypes.func };
+PerformerCard.propTypes = { ad: PropTypes.object.isRequired, rank: PropTypes.number.isRequired, avgCpa: PropTypes.number, kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.object, root: PropTypes.object, onOpen: PropTypes.func.isRequired, openDetails: PropTypes.bool, compact: PropTypes.bool, children: PropTypes.node, fields: PropTypes.instanceOf(Set), highlight: PropTypes.bool };
 
-// `onScriptAd`: adds "Script" to each video card (opens the Generate popup for that ad).
-export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd, kpi = "cpa", fatigue = null, fatigueAvailable = true, onScriptAd = null }) {
+export function TopPerformers({ ads, trending = [], trendingRefreshing = false, onOpenAd, kpi = "cpa", fatigue = null, fatigueAvailable = true }) {
   const metric = kpiFor(kpi);
   const currency = useCurrency();
   const minSortSpend = minInCurrency(MIN_SORT_SPEND, currency);
@@ -715,7 +707,7 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
         <div className="cs-top-strip">
           {displayAds.map((ad, idx) => (
             <PerformerCard key={ad.adId || idx} ad={ad} rank={idx + 1} avgCpa={avgCpa} kpi={kpi} fatigue={fatigueOf(ad)} root={scrollRoot} onOpen={onOpenAd || setExpanded} openDetails={Boolean(onOpenAd)}
-              fields={cardFields} highlight={Boolean(ad.trend) && !trendingOnly} onScript={onScriptAd} />
+              fields={cardFields} highlight={Boolean(ad.trend) && !trendingOnly} />
           ))}
         </div>
       </CsScrollArea>
@@ -733,5 +725,5 @@ export function TopPerformers({ ads, trending = [], trendingRefreshing = false, 
     </Section>
   );
 }
-TopPerformers.propTypes = { ads: PropTypes.array.isRequired, trending: PropTypes.array, trendingRefreshing: PropTypes.bool, onOpenAd: PropTypes.func, onScriptAd: PropTypes.func,
+TopPerformers.propTypes = { ads: PropTypes.array.isRequired, trending: PropTypes.array, trendingRefreshing: PropTypes.bool, onOpenAd: PropTypes.func,
   kpi: PropTypes.oneOf(["cpa", "roas"]), fatigue: PropTypes.instanceOf(Map), fatigueAvailable: PropTypes.bool };

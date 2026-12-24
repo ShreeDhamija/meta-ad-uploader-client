@@ -2589,6 +2589,12 @@ html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.
   background: var(--csp-pop);
 }
 
+/* Every button in the row is one height. */
+.csp-adp .cs-ad-drawer__actions :is(.cs-primary-button, .csp-btn) {
+  height: 40px;
+  min-height: 40px;
+}
+
 .csp-adp .cs-ad-drawer__actions p {
   color: var(--csp-ink-60);
   font-size: 12.5px;

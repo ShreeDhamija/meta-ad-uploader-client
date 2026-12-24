@@ -18,7 +18,6 @@ import { KpiContext, useKpi } from "../kpi";
 import AdCommentsSection from "./AdCommentsSection";
 import AdDetailDrawer, { computeAccountAverages } from "./AdDetailDrawer";
 import GenerateInputsDialog from "../GenerateInputsDialog";
-import { useGenerateFromOwnAd } from "../useGenerateFromOwnAd";
 import { ideaAsksFirst, ideaBriefInputs, ideaBriefRequest } from "../brief-inputs";
 import { PersonaCard, PersonaDialog, ResearchIntelRow } from "./ResearchView";
 import PaperConceptCard from "../paper/ConceptCard";
@@ -153,8 +152,6 @@ function SummaryBody({ ctx }) {
 
   // ── Drawers ──
   const [drawerAd, setDrawerAd] = useState(null);
-  // "Script" on a Top performers card: the same popup as the ad panel's.
-  const scriptFromAd = useGenerateFromOwnAd(productId);
   const [openingAnchor, setOpeningAnchor] = useState(null);
   const [competitorAdId, setCompetitorAdId] = useState(null);
 
@@ -385,11 +382,11 @@ function SummaryBody({ ctx }) {
     <GenerationGrid items={staticItems} rate={rate} selecting={false} selected={EMPTY_SET} toggle={() => {}} disabled={false}
       pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} />
   );
-  const briefsGrid = <TextResultsGrid entries={briefEntries} />;
+  const briefsGrid = <TextResultsGrid entries={briefEntries} productId={productId || null} adAccountId={adAccountId} />;
   const insightsParts = (
     <>
       <SectionState loading={insights.loading} empty={!ads.length && !trendingAds.length} note="No analyzed ads yet. Run Analysis in Insights.">
-        <TopPerformers ads={ads} trending={trendingAds} onOpenAd={openAd} onScriptAd={(ad) => scriptFromAd.ask(ads.find((row) => row.adId === ad.adId) || ad, "script")} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />
+        <TopPerformers ads={ads} trending={trendingAds} onOpenAd={openAd} kpi={kpi} fatigue={fatigue.byAd} fatigueAvailable={fatigue.available} />
       </SectionState>
       {competitors.data?.length > 0 && <CompetitorStrip ads={competitors.data} clientId={selectedBrandId} productId={productId} onOpen={setCompetitorAdId} onAll={() => goTo("inspiration")} />}
       {topHooks.length > 0 && <TopHooksSection hooks={topHooks.slice(0, HOOKS)} onOpenAd={openAd} />}
@@ -416,7 +413,6 @@ function SummaryBody({ ctx }) {
         sourceAd={drawerAd ? ads.find((row) => row.adId === drawerAd.adId) || drawerAd : null}
       />
       <CompetitorAdDrawer adId={competitorAdId} clientId={selectedBrandId} productId={productId} onClose={() => setCompetitorAdId(null)} onChanged={competitors.reload} />
-      {scriptFromAd.dialog}
       <GenerateInputsDialog request={briefAsk ? ideaBriefRequest(briefAsk) : null} productId={productId || undefined}
         onClose={() => setBriefAsk(null)} onConfirm={(inputs) => { const idea = briefAsk; setBriefAsk(null); startBrief(idea.id, ideaBriefInputs(inputs)); }} />
     </>

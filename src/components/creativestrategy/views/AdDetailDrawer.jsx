@@ -330,7 +330,7 @@ function AdDrawerActions({ ad, productId }) {
       </button>}
       <p className="text-xs text-stone-500">
         {isVideo
-          ? (canBrief ? "Script: three hooks, the read-aloud script and a shot table. Brief: the same, with the concept written up for an editor. Both keep what works here and change the execution." : "Analyze this ad first (Run Insights) to build a script or brief on it.")
+          ? (canBrief ? "Script: three hooks, the read-aloud script and a shot table. Brief: the same, with the concept written up for an editor." : "Analyze this ad first (Run Insights) to build a script or brief on it.")
           : (canStatic ? "Rebuilds this ad's layout with new copy for this product, 2 variations." : "This ad's image wasn't saved, so it can't be used as a layout reference.")}
       </p>
       {fromAd.dialog}

@@ -131,6 +131,8 @@ export const creativeApi = {
   runInsights: (productId, aiSelections) => request("/insights/run", { method: "POST", body: { productId, aiSelections } }),
   getInsights: (productId) => request(`/insights?productId=${encodeURIComponent(productId)}`),
   getInsightAd: (productId, adId) => request(`/insights/ad?productId=${encodeURIComponent(productId)}&adId=${encodeURIComponent(adId)}`),
+  /** The same record, found by the saved row's id (what a brief's reference ad carries). */
+  getInsightAdByRow: (productId, rowId) => request(`/insights/ad?productId=${encodeURIComponent(productId)}&rowId=${encodeURIComponent(rowId)}`),
   getAngles: (productId) => request(`/insights/angles?productId=${encodeURIComponent(productId)}`),
   refreshAdThumbnails: (productId, adIds) => request("/insights/thumbnails", { method: "POST", body: { productId, adIds } }),
   getAdVideo: (productId, adId, fresh = false) => request("/insights/video", { method: "POST", body: { productId, adId, fresh } }),

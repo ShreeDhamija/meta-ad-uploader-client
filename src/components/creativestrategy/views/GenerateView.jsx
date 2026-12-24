@@ -29,6 +29,7 @@ import { FactWarningChip, FactWarnings } from "../FactWarnings";
 import { DiffusionLoader } from "../loaders";
 import ShotTable, { scriptLengthLine, shotsAsTsv } from "./ShotTable";
 import BriefFeedback from "./BriefFeedback";
+import AdDetailDrawer from "./AdDetailDrawer";
 import {
   AUTO, EMPTY_DEFAULTS, FIELD_LABELS, LENGTH_HELP, MUST_SAY_HELP, MUST_SAY_PLACEHOLDER, NEVER_SAY_HELP, NEVER_SAY_PLACEHOLDER, OFFER_MAX, OFFER_PLACEHOLDER,
   SILENT_STYLE_HINT, STYLE_HELP, STYLE_OPTIONS, autoLengthLabel, goalHintText, goalOptions, lengthOptions, linesOf, offerHint, loadBriefDefaults, remakeHint, remakeOptions, startingRemake,
@@ -676,7 +677,7 @@ export default function GenerateView({ ctx }) {
       {generatedLoading ? "Loading…" : "Load more statics"}
     </button>
   );
-  const briefPanel = mode === "briefs" && <BriefPanel key={selectedProductId} productId={selectedProductId} clientId={ctx.selectedBrandId} highlight={highlight} />;
+  const briefPanel = mode === "briefs" && <BriefPanel key={selectedProductId} productId={selectedProductId} clientId={ctx.selectedBrandId} adAccountId={ctx.selectedBrand?.metaAdAccountId || null} highlight={highlight} />;
 
   // Paper: a row of options on top, then a full-width results card. The image
   // sources sit with the options and the bulk actions head the results.
@@ -770,7 +771,7 @@ const BRIEF_FORMAT_HELP = {
   ugc: "A brief to hand an outside creator who will film new footage: who they're talking to, hook ideas, talking points with shots, your top videos and shoot requirements. Written for one persona.",
 };
 
-function BriefPanel({ productId, clientId, highlight = null }) {
+function BriefPanel({ productId, clientId, adAccountId = null, highlight = null }) {
   const models = useRunModels(productId);
   const [format, setFormat] = useState("video");
   const [reference, setReference] = useState(null);
@@ -963,7 +964,7 @@ function BriefPanel({ productId, clientId, highlight = null }) {
       ) : (
         <>
           {busy && <GeneratingNotice label="Writing… new briefs will appear at the top." />}
-          <TextResultsGrid entries={toTextEntries(batches)} highlight={highlight} dated={true} onGenerateStatic={generateStatic} />
+          <TextResultsGrid entries={toTextEntries(batches)} highlight={highlight} dated={true} onGenerateStatic={generateStatic} productId={productId} adAccountId={adAccountId} />
         </>
       )}
       {!history.error && <HistoryControls history={history} disabled={busy} />}
@@ -1573,8 +1574,8 @@ function ReferenceLine({ reference }) {
 }
 ReferenceLine.propTypes = { reference: PropTypes.object };
 
-/** The reference ad block in the full brief popup. */
-function ReferenceBlock({ reference }) {
+/** The reference ad row in the full brief popup. `onOpen` (your own ads) opens it in the ad panel. */
+function ReferenceBlock({ reference, onOpen = null, opening = false }) {
   const kpi = useKpi();
   const currency = useCurrency();
   if (!reference) return null;
@@ -1586,25 +1587,28 @@ function ReferenceBlock({ reference }) {
     : reference.kind === "upload"
       ? (reference.imageUrl ? "Uploaded ad, remade for this brand." : "Uploaded video, remade for this brand. The video isn't stored, so there's no link to it.")
       : [reference.spend != null && `${money(reference.spend, currency)} spend`, kpiPill(kpi, reference, currency), "this brief is a new version of it"].filter(Boolean).join(" · ");
-  const link = fromAdLibrary && reference.adLibraryUrl ? reference.adLibraryUrl : reference.imageUrl;
+  const canOpen = Boolean(onOpen) && reference.kind === "ad" && Boolean(reference.id);
+  const thumb = reference.imageUrl
+    ? <img src={reference.imageUrl} alt="" className="csp-gn-ref__thumb" />
+    : <span className="csp-gn-ref__thumb is-empty">{reference.mediaType === "image" ? "Image" : "Video"}</span>;
+  const text = (
+    <span className="csp-gn-ref__text">
+      <span className="csp-gn-ref__name" title={reference.name}><span>Reference ad</span>{reference.name}</span>
+      <span className="csp-hint">
+        {stats}
+        {fromAdLibrary && reference.adLibraryUrl && <> <a href={reference.adLibraryUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Open in Ad Library</a></>}
+      </span>
+    </span>
+  );
+  if (!canOpen) return <div className="csp-gn-block csp-gn-ref">{thumb}{text}</div>;
   return (
-    <ResultSection title="Reference ad">
-      <div className="flex items-center gap-3">
-        {reference.imageUrl
-          ? <a href={link} target="_blank" rel="noreferrer" className="shrink-0"><img src={reference.imageUrl} alt="" className="h-16 w-16 rounded-xl object-cover" /></a>
-          : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-stone-100 text-[10px] text-stone-400">{reference.mediaType === "image" ? "Image" : "Video"}</span>}
-        <div className="min-w-0">
-          <p className="truncate font-semibold" title={reference.name}>{reference.name}</p>
-          <p className="csp-hint">
-            {stats}
-            {fromAdLibrary && reference.adLibraryUrl && <> <a href={reference.adLibraryUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Open in Ad Library</a></>}
-          </p>
-        </div>
-      </div>
-    </ResultSection>
+    <button type="button" className="csp-gn-block csp-gn-ref is-link" disabled={opening} onClick={() => onOpen(reference)} title="Open this ad">
+      {thumb}{text}
+      {opening ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronRight className="h-4 w-4" />}
+    </button>
   );
 }
-ReferenceBlock.propTypes = { reference: PropTypes.object };
+ReferenceBlock.propTypes = { reference: PropTypes.object, onOpen: PropTypes.func, opening: PropTypes.bool };
 
 /** Unescape the UGC document's markdown escapes ("\*" → "*"). */
 const unescapeMd = (text) => text.replace(/\\([\\`*_[\]<>#|])/g, "$1");
@@ -1690,8 +1694,23 @@ function CopyButton({ text }) {
  * Two-column masonry of script/brief cards; a card opens the full piece.
  * `dated` (paper look only) splits them under day headings.
  */
-export function TextResultsGrid({ entries, highlight = null, dated = false, onGenerateStatic = null }) {
+export function TextResultsGrid({ entries, highlight = null, dated = false, onGenerateStatic = null, productId = null, adAccountId = null }) {
   const [open, setOpen] = useState(null);
+  // A brief's reference ad, opened in the ad panel on top of the brief.
+  const [referenceAd, setReferenceAd] = useState(null);
+  const [openingReference, setOpeningReference] = useState(false);
+  const openReference = async (reference) => {
+    if (!productId || openingReference) return;
+    setOpeningReference(true);
+    try {
+      const { ad } = await creativeApi.getInsightAdByRow(productId, reference.id);
+      setReferenceAd(ad);
+    } catch (error) {
+      toast.error(error.message || "Couldn't load that ad");
+    } finally {
+      setOpeningReference(false);
+    }
+  };
   // Alternate cards between two columns so the newest read left → right.
   const masonry = (list) => (
     <div className="csp-masonry csp-gn-briefs">
@@ -1711,7 +1730,8 @@ export function TextResultsGrid({ entries, highlight = null, dated = false, onGe
         ))}
       </div>
     ) : masonry(entries)}
-    <TextResultDialog entry={open} onClose={() => setOpen(null)} onGenerateStatic={onGenerateStatic} />
+    <TextResultDialog entry={open} onClose={() => setOpen(null)} onGenerateStatic={onGenerateStatic} onOpenReference={productId ? openReference : null} openingReference={openingReference} />
+    <AdDetailDrawer ad={referenceAd} onClose={() => setReferenceAd(null)} productId={productId} sourceAd={referenceAd} adAccountId={adAccountId} />
   </>;
 }
 
@@ -1721,6 +1741,10 @@ function briefSnippet(brief) {
   const text = String(source).replace(/[*#_`>]+/g, "").replace(/\s+/g, " ").trim();
   return text ? (text.length > 260 ? `${text.slice(0, 259)}…` : text) : null;
 }
+
+/** How a script or video brief is shot, when it is known: the format chosen for it, else "no voice" for a text-only one. */
+const STYLE_TAGS = { talking_head: "Talking head", screen_demo: "Screen demo", voiceover: "Voiceover", text_only: "On-screen text only" };
+const styleLabel = (brief) => STYLE_TAGS[brief?.style] || (brief?.voice === "text_only" ? STYLE_TAGS.text_only : null);
 
 /** Format pill with its own color (video / static / UGC). */
 const FORMAT_TAGS = { video: "is-video", script: "is-good", static: "is-static", ugc: "is-accent" };
@@ -1751,7 +1775,7 @@ function TextResultCard({ entry, onOpen, isNew = false }) {
         <span className={c.tags}>
           <FormatTag format={format} />
           {concept.persona_label && <Tag>{concept.persona_label}</Tag>}
-          {concept.awareness_stage && <Tag>{sentenceLabel(concept.awareness_stage)}</Tag>}
+          {styleLabel(brief) && <Tag>{styleLabel(brief)}</Tag>}
           {entry.fromWeekly && <Tag>From Weekly Ideas</Tag>}
           {entry.fromInsights && <Tag>From Insights</Tag>}
           <FactWarningChip brief={brief} />
@@ -1773,7 +1797,7 @@ function TextResultCard({ entry, onOpen, isNew = false }) {
   );
 }
 
-function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
+function TextResultDialog({ entry, onClose, onGenerateStatic = null, onOpenReference = null, openingReference = false }) {
   const [starting, setStarting] = useState(false);
   const concept = entry?.concept || {};
   const brief = entry?.brief || {};
@@ -1796,7 +1820,7 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
         <div className="csp-tagrow">
           <FormatTag format={format} />
           {concept.persona_label && <Tag>{concept.persona_label}</Tag>}
-          {concept.awareness_stage && <Tag>{sentenceLabel(concept.awareness_stage)}</Tag>}
+          {styleLabel(brief) && <Tag>{styleLabel(brief)}</Tag>}
         </div>
         {entry.legacyWeekly && <p className={hintClass}>{entry.productUnspecified ? "Saved from Weekly Ideas at brand level; the original product and date weren't recorded." : "Saved from Weekly Ideas; the original generation date wasn't recorded."}</p>}
       </div>
@@ -1807,7 +1831,7 @@ function TextResultDialog({ entry, onClose, onGenerateStatic = null }) {
       {concept.hypothesis && <p><strong>Hypothesis:</strong> {concept.hypothesis}</p>}
       {concept.concept_direction && <p><strong>Direction:</strong> {concept.concept_direction} <CopyIcon text={concept.concept_direction} label="Copy description" /></p>}
     </div>}
-    <ReferenceBlock reference={entry.reference} />
+    <ReferenceBlock reference={entry.reference} onOpen={onOpenReference} opening={openingReference} />
     <FactWarnings brief={brief} />
     {brief.hooks?.length > 0 && <ResultSection title="Hooks"><ul className="list-disc space-y-1 pl-5">{brief.hooks.map((hook, index) => <li key={index}>{hook}{brief.hook_overlays?.[index] && <span className="csp-hint block">On screen: {brief.hook_overlays[index]}</span>}</li>)}</ul></ResultSection>}
     {brief.headlines?.length > 0 && <ResultSection title={`Headline iterations (${brief.headlines.length}x)`} copyText={brief.headlines.join("\n")}><p className="csp-hint">Each line is its own version of the ad to test, not one headline.</p><ul className="list-disc space-y-1 pl-5">{brief.headlines.map((headline, index) => <li key={index}>{headline}</li>)}</ul></ResultSection>}
@@ -1886,12 +1910,12 @@ GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.
 GeneratedImage.propTypes = { item: PropTypes.object.isRequired, current: PropTypes.shape({ id: PropTypes.string.isRequired, imageUrl: PropTypes.string, briefMeta: PropTypes.object, myRating: PropTypes.string }).isRequired,
   onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
 ResultSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
-TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired, highlight: PropTypes.object, dated: PropTypes.bool };
+TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired, highlight: PropTypes.object, dated: PropTypes.bool, onGenerateStatic: PropTypes.func, productId: PropTypes.string, adAccountId: PropTypes.string };
 TextResultCard.propTypes = { entry: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, isNew: PropTypes.bool };
 FormatTag.propTypes = { format: PropTypes.string };
-TextResultDialog.propTypes = { entry: PropTypes.object, onClose: PropTypes.func.isRequired };
+TextResultDialog.propTypes = { entry: PropTypes.object, onClose: PropTypes.func.isRequired, onGenerateStatic: PropTypes.func, onOpenReference: PropTypes.func, openingReference: PropTypes.bool };
 UgcDocument.propTypes = { markdown: PropTypes.string.isRequired };
 CopyButton.propTypes = { text: PropTypes.string.isRequired };
 HistoryControls.propTypes = { history: PropTypes.object.isRequired, disabled: PropTypes.bool };
 Tag.propTypes = { children: PropTypes.node };
-BriefPanel.propTypes = { productId: PropTypes.string, clientId: PropTypes.string, highlight: PropTypes.object };
+BriefPanel.propTypes = { productId: PropTypes.string, clientId: PropTypes.string, adAccountId: PropTypes.string, highlight: PropTypes.object };

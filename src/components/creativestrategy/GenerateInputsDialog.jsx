@@ -5,18 +5,19 @@
 // pressing Enter or Generate straight away works; each field can be changed
 // first. Anything left on Auto or empty is not sent.
 //
-// A script or video brief shows: Based on, Persona, Format, Length, Goal (your
-// own ad) or How to use this ad (an outside ad), Offer, Must say / Never say,
-// Notes. A static shows Based on, Persona, Must say / Never say and Notes.
+// A script or video brief shows: Persona, Format, Length, Goal (your own ad)
+// or How to use this ad (an outside ad), Offer, Must say / Never say, Notes.
+// A static shows Persona, Must say / Never say and Notes.
 // The option lists and wording live in brief-inputs.js, shared with the
 // Generate tab's form.
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Loader2, Sparkles, X } from "./icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { creativeApi } from "@/lib/creativeApi";
 import {
-  AUTO, EMPTY_DEFAULTS, FIELD_LABELS, MUST_SAY_HELP, MUST_SAY_PLACEHOLDER, NEVER_SAY_HELP, NEVER_SAY_PLACEHOLDER, NO_SOURCE, OFFER_MAX, OFFER_PLACEHOLDER,
+  AUTO, EMPTY_DEFAULTS, FIELD_LABELS, MUST_SAY_PLACEHOLDER, NEVER_SAY_PLACEHOLDER, OFFER_MAX, OFFER_PLACEHOLDER,
   SILENT_STYLE_HINT, STYLE_OPTIONS, autoLengthLabel, goalHint, goalOptions, lengthOptions, linesOf, offerHint, loadBriefDefaults, remakeHint, remakeOptions, startingRemake,
 } from "./brief-inputs";
 import "./paper/generate.css";
@@ -24,7 +25,7 @@ import "./paper/generate.css";
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
 /** The fields a static keeps; a script or video brief shows every field. */
-const STATIC_FIELDS = new Set(["basedOn", "persona", "rules", "notes"]);
+const STATIC_FIELDS = new Set(["persona", "rules", "notes"]);
 
 /**
  * `request` opens the popup (null closes it):
@@ -34,11 +35,10 @@ const STATIC_FIELDS = new Set(["basedOn", "persona", "rules", "notes"]);
  *   referenceAdId    your own ad the result is built on        ┐ at most one;
  *   referenceFileId  an uploaded ad                            │ used to read
  *   competitorAdId   a tracked brand's ad (not yet prepared)   ┘ the defaults
- *   basedOn          the "Based on" line, when the caller words it itself
  *   sourcePersona    the persona saved on the source ad; preselected when it is one of the product's
  *   lockPersona      a persona name to preselect (still changeable), listed even when Research doesn't have it
  *   planned          true when the idea carries its own plan, so Auto length follows that
- *   hide             field keys to leave out: "basedOn", "persona", "style", "length", "goal", "remake", "offer", "rules", "notes"
+ *   hide             field keys to leave out: "persona", "style", "length", "goal", "remake", "offer", "rules", "notes"
  *   evidence         passed straight through to onConfirm
  * onConfirm gets { persona, notes, style, lengthSeconds, goal, remake, offer,
  * mustSay, neverSay, evidence }, each undefined when left on Auto or empty.
@@ -92,6 +92,8 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
   const touched = useRef({});
   const submitRef = useRef(null);
   const edit = (key, set) => (event) => { touched.current[key] = true; set(event.target.value); };
+  // The same for a dropdown, which hands over the value itself.
+  const pick = (key, set) => (value) => { touched.current[key] = true; set(value); };
 
   useEffect(() => {
     let live = true;
@@ -144,7 +146,6 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
   const goalLines = showGoal ? goalHint(found, goal) : [];
   const remakeNote = showRemake ? remakeHint(found, remake) : null;
   const silentSource = found.style === "text_only" && style === "text_only";
-  const basedOn = request.basedOn || found.basedOn?.name || (hasReference && !defaults ? null : hasReference ? "This ad" : NO_SOURCE);
   const fromAd = persona && same(persona, adPersona);
   const fromLock = persona && lockPersona && same(persona, lockPersona);
   const what = fromAdImage ? "static's copy" : kind === "script" ? "script" : "brief";
@@ -152,8 +153,8 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
   const optionalCount = [wantsPersona, shows("rules"), shows("notes")].filter(Boolean).length;
   const intro = fromAdImage
     ? `${optionalCount === 2 ? "Both are" : "Everything is"} optional. The static keeps this ad's layout and concept, in your brand's style, unless your notes ask for a different layout.`
-    : isStatic ? `Everything here is optional.${hasReference ? " The ad stays the reference either way." : ""}`
-      : `Everything is filled in for you. Change what you like, or just press Generate.${hasReference ? " The ad stays the reference either way." : ""}`;
+    : isStatic ? "Everything here is optional."
+      : "Everything is optional, with some preset options of what we think might work best.";
 
   const submit = (event) => {
     event.preventDefault();
@@ -172,11 +173,17 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
     });
   };
 
-  const select = (value, onChange, options) => (
-    <select className="csp-input" value={value} onChange={onChange}>
-      {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-    </select>
+  // The app's own dropdown (not the browser's), opened above this popup (z 61).
+  const select = (label, value, onChange, options) => (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="csp-pick" aria-label={label}><SelectValue /></SelectTrigger>
+      <SelectContent className="cs-select-content bg-white" style={{ zIndex: 70 }}>
+        {options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
   );
+  // "Auto" for the persona is an empty value everywhere else; the dropdown needs a real one.
+  const personaOptions = [{ key: AUTO, label: "Auto (the writer picks)" }, ...(personas || []).map((name) => ({ key: name, label: `${name}${same(name, adPersona) ? " (this ad's persona)" : ""}` }))];
 
   return (
     <>
@@ -189,23 +196,13 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
           </header>
           <form onSubmit={submit} className={undefined}>
             <div className="csp-gn-ask__fields">
-              {shows("basedOn") && (
-                <p className="csp-gn-ask__source">
-                  <span className="csp-label">{FIELD_LABELS.basedOn}</span>
-                  {basedOn ? <span title={basedOn}>{basedOn}</span> : <span><Loader2 className="h-3 w-3 animate-spin" /></span>}
-                </p>
-              )}
-
               {wantsPersona && (
-                <label className="csp-field">
+                <div className="csp-field">
                   <span className="csp-label">{FIELD_LABELS.persona}</span>
                   {personas === null ? (
                     <span className="csp-hint"><Loader2 className="h-3 w-3 animate-spin" />Loading personas…</span>
                   ) : (
-                    <select className="csp-input" value={persona} onChange={edit("persona", setPersona)}>
-                      <option value="">Auto (the writer picks)</option>
-                      {personas.map((name) => <option key={name} value={name}>{name}{same(name, adPersona) ? " (this ad's persona)" : ""}</option>)}
-                    </select>
+                    select(FIELD_LABELS.persona, persona || AUTO, pick("persona", (value) => setPersona(value === AUTO ? "" : value)), personaOptions)
                   )}
                   <span className="csp-hint">
                     {personas?.length === 0 ? "No personas yet for this product. Run Research to pick one here."
@@ -214,40 +211,40 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
                           : persona ? `The ${what} will be written for this persona only.`
                             : "Leave on Auto and the writer chooses from this product's personas."}
                   </span>
-                </label>
+                </div>
               )}
 
               {(shows("style") || shows("length")) && (
                 <div className="csp-gn-ask__row">
                   {shows("style") && (
-                    <label className="csp-field">
+                    <div className="csp-field">
                       <span className="csp-label">{FIELD_LABELS.style}</span>
-                      {select(style, edit("style", setStyle), STYLE_OPTIONS)}
-                    </label>
+                      {select(FIELD_LABELS.style, style, pick("style", setStyle), STYLE_OPTIONS)}
+                    </div>
                   )}
                   {shows("length") && (
-                    <label className="csp-field">
+                    <div className="csp-field">
                       <span className="csp-label">{FIELD_LABELS.length}</span>
-                      {select(length, edit("length", setLength), lengthOptions(found.lengthSeconds, autoLengthLabel(showGoal ? goal : null, Boolean(request?.planned))))}
-                    </label>
+                      {select(FIELD_LABELS.length, String(length), pick("length", setLength), lengthOptions(found.lengthSeconds, autoLengthLabel(showGoal ? goal : null, Boolean(request?.planned))).map((option) => ({ ...option, key: String(option.key) })))}
+                    </div>
                   )}
                   {shows("style") && silentSource && <span className="csp-hint is-wide">{SILENT_STYLE_HINT}</span>}
                 </div>
               )}
 
               {showGoal && (
-                <label className="csp-field">
+                <div className="csp-field">
                   <span className="csp-label">{FIELD_LABELS.goal}</span>
-                  {select(goal, edit("goal", setGoal), goalOptions(found))}
+                  {select(FIELD_LABELS.goal, goal, pick("goal", setGoal), goalOptions(found))}
                   {goalLines.length > 0 && <span className="csp-hint is-lines">{goalLines.map((line, index) => <span key={index}>{line}</span>)}</span>}
-                </label>
+                </div>
               )}
               {showRemake && (
-                <label className="csp-field">
+                <div className="csp-field">
                   <span className="csp-label">{FIELD_LABELS.remake}</span>
-                  {select(remake, edit("remake", setRemake), remakeOptions(found))}
+                  {select(FIELD_LABELS.remake, remake, pick("remake", setRemake), remakeOptions(found))}
                   {remakeNote && <span className="csp-hint">{remakeNote}</span>}
-                </label>
+                </div>
               )}
 
               {shows("offer") && (
@@ -263,12 +260,10 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
                   <label className="csp-field">
                     <span className="csp-label">{FIELD_LABELS.mustSay}</span>
                     <textarea rows={2} value={mustSay} onChange={(event) => setMustSay(event.target.value)} className="csp-textarea" placeholder={MUST_SAY_PLACEHOLDER} />
-                    <span className="csp-hint">{MUST_SAY_HELP}</span>
                   </label>
                   <label className="csp-field">
                     <span className="csp-label">{FIELD_LABELS.neverSay}</span>
                     <textarea rows={2} value={neverSay} onChange={(event) => setNeverSay(event.target.value)} className="csp-textarea" placeholder={NEVER_SAY_PLACEHOLDER} />
-                    <span className="csp-hint">{NEVER_SAY_HELP}</span>
                   </label>
                 </div>
               )}
