@@ -25,7 +25,8 @@ const baseName = (item, { brand, product, formatNames }) => {
   const variation = Number(meta.variation_index);
   const parts = [
     namePart(brand, 24),
-    namePart(product, 24),
+    // An ad from a mix carries its own product's name; the rest share the one given for the download.
+    namePart(item.productName || product, 24),
     namePart(formatNames?.[item.formatSlug] || item.formatSlug, 28),
     namePart(text, 40),
     namePart(String(meta.aspect_ratio || "").replace(":", "x"), 12),
@@ -53,7 +54,7 @@ const save = (blob, name) => {
 /**
  * Download generated images: one image as the file itself, several as a zip.
  * `items` are the image versions to fetch ({ id, formatSlug, headline, persona,
- * briefMeta }); `names` is { brand, product, formatNames: { slug: display name } }
+ * briefMeta, and productName when it differs per image }); `names` is { brand, product, formatNames: { slug: display name } }
  * for the file names. Returns the ones that failed as [{ id, error }].
  */
 export async function downloadGeneratedImages(items, onProgress, isCurrent, names = {}) {

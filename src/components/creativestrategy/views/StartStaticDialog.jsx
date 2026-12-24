@@ -20,7 +20,8 @@ const MODES = [
   { key: "strategist", label: "AI Strategist", hint: "Plans the formats and writes the copy for you." },
   { key: "manual", label: "Manual", hint: "You pick the format and the copy." },
 ];
-const VISUAL_STYLES = [
+// Also the look chips of the "Mix of 20" popup (MixDialog).
+export const VISUAL_STYLES = [
   { key: AUTO, label: "Auto", hint: "Best fit for each ad" },
   { key: "photo_real", label: "Real photo", hint: "Looks shot on a phone, natural and unpolished" },
   { key: "studio", label: "Studio photo", hint: "Clean, lit product photography" },

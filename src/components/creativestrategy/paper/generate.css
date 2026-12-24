@@ -1880,3 +1880,168 @@
 .csp-gn-refcard:disabled {
   cursor: default;
 }
+
+/* ── Mixes: one batch of statics spread across a brand's products ─────────── */
+/* "Mix of 20" beside "Start new static": the same height, raised instead of solid. */
+.csp-gn-opts__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.csp-gn-opts__actions > .csp-btn {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 18px;
+  font-size: 14px;
+}
+
+/* The start popup: one row per product, with the ads it will get at the end. */
+.csp-gn-mix__products {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.csp-gn-mix__products .csp-gn-start__check.is-locked {
+  cursor: default;
+}
+
+.csp-gn-mix__name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--csp-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-gn-mix__share {
+  flex-shrink: 0;
+  color: var(--csp-ink-60);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tiles: a block of their own above the days, each the size of an ad card. */
+.csp-gn-mixes {
+  margin-bottom: 32px;
+}
+
+/* Up to four of the mix's ads as a 2 by 2 collage; fewer fill the same square. */
+.csp-gn-shot.csp-gn-mixtile {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1 / 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.csp-gn-mixtile:hover,
+.csp-gn-mixtile:focus-visible {
+  outline: 2px solid rgba(var(--csp-ink-rgb), 0.28);
+  outline-offset: 2px;
+}
+
+.csp-gn-mixtile > img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.csp-gn-mixtile[data-covers="1"] > img {
+  grid-area: 1 / 1 / -1 / -1;
+}
+
+.csp-gn-mixtile[data-covers="2"] > img,
+.csp-gn-mixtile[data-covers="3"] > img:first-child {
+  grid-row: 1 / -1;
+}
+
+/* No ad to show yet: the loader while it is being made, else a plain mark. */
+.csp-gn-mixtile[data-covers="0"] > svg {
+  width: 28px;
+  height: 28px;
+  place-self: center;
+  grid-area: 1 / 1 / -1 / -1;
+  color: var(--csp-ink-45);
+}
+
+.csp-gn-badge.is-busy {
+  top: 10px;
+  padding: 0 7px;
+  color: #fff;
+  background: rgba(38, 33, 28, 0.66);
+  pointer-events: none;
+}
+
+/* A mix's ads, opened from its tile: the heading stays put, the ads scroll. */
+.csp-dialog.csp-gn-mix {
+  display: flex;
+  max-width: 1060px;
+  max-height: 90dvh;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 28px 28px;
+}
+
+.csp-gn-mix__head {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.csp-gn-mix__head > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-gn-mix > .csp-banner {
+  flex-shrink: 0;
+  margin-bottom: 0;
+  padding: 10px 14px;
+  font-size: 13.5px;
+}
+
+/* Room around the ads, so a selected card's edge is not cut by the scroll box. */
+.csp-gn-mix__body {
+  min-height: 160px;
+  flex: 0 1 auto;
+  margin: 0 -6px -6px;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.csp-gn-mix__body > .csp-loading {
+  padding: 48px 24px;
+}
+
+/* An ad's own download, launch and delete: a row beside the edit button. */
+.csp-gn-shot__acts {
+  position: absolute;
+  top: 10px;
+  right: 48px;
+  display: flex;
+  gap: 6px;
+}
+
+.csp-gn-shot__acts .csp-gn-fab:hover:not(:disabled) {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(0, 0, 0, 0.16);
+}
+
+.csp-gn-shot__acts .csp-gn-fab.is-delete:hover:not(:disabled) {
+  color: #c2410c;
+}
+
+.csp-gn-shot__acts .csp-gn-fab:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

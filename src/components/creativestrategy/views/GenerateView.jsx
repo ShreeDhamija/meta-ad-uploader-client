@@ -3,15 +3,14 @@
 // popup with its inputs (StartStaticDialog, StartBriefDialog); the results stay on the page.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { useNavigate } from "react-router-dom";
-import { AlertTriangle, Box, Check, Rocket, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, Flame, Loader2, Pencil, Plus, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "../icons";
-import pLimit from "p-limit";
+import { AlertTriangle, Box, Check, Rocket, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, Flame, Layers, Loader2, Pencil, Plus, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "../icons";
 import VisualInspiration from "./VisualInspiration";
 import StartStaticDialog from "./StartStaticDialog";
 import StartBriefDialog from "./StartBriefDialog";
+import MixDialog from "./MixDialog";
+import { MixPopup, MixTiles, useMixes } from "./MixViewer";
+import { StaticActionDialogs, StaticBulkBar, shownVersion, useStaticActions, versionsOf } from "./useStaticActions";
 import { creativeApi } from "@/lib/creativeApi";
-// Imported with the page, not on demand: after a deploy an open tab would ask for a chunk that no longer exists.
-import { downloadGeneratedImages } from "../downloadGeneratedImages";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -145,39 +144,19 @@ export default function GenerateView({ ctx }) {
   const [generatedLoading, setGeneratedLoading] = useState(false);
   const [nextStaticOffset, setNextStaticOffset] = useState(null);
   const staticRequest = useRef(0);
-  const bulkSession = useRef(0);
-  const [bulkAction, setBulkAction] = useState(null);
-  const [launchConfirm, setLaunchConfirm] = useState(false);
-  const navigate = useNavigate();
-  // Opens the launcher with the selected images (what each card shows) and this account selected.
-  const launchSelected = () => {
-    const chosen = items.filter((item) => selectedImages.has(item.id));
-    const creativeImages = chosen.map((item, index) => {
-      const version = shownVersion(item, versionPick);
-      const ratio = (version.briefMeta || item.briefMeta)?.aspect_ratio?.replace(":", "x");
-      return { id: version.id, name: [item.formatSlug || "generated-ad", ratio, index + 1].filter(Boolean).join("-") };
-    });
-    setLaunchConfirm(false);
-    navigate("/", { state: { creativeImages, adAccountId: ctx.selectedBrand?.metaAdAccountId || undefined } });
-  };
-  const [selectedImages, setSelectedImages] = useState(new Set());
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [bulkProgress, setBulkProgress] = useState(0);
-  const [bulkMessage, setBulkMessage] = useState("");
-
-  useEffect(() => {
-    setBulkAction(null);
-    setSelectedImages(new Set());
-    setBulkBusy(false);
-    setBulkMessage("");
-    return () => { bulkSession.current += 1; };
-  }, [selectedProductId, mode]);
 
   // What Visual inspiration last reported: the saved image picks for this product.
   const [visualSelection, setVisualSelection] = useState(null);
   const [visualOpen, setVisualOpen] = useState(false);
   // The "Start new static" popup. Its choices live inside it and are kept while this page stays open.
   const [startOpen, setStartOpen] = useState(false);
+  // Mixes: one batch of statics across the brand's products, shown as one tile each ahead of the gallery.
+  // Read (and kept fresh) only while Statics is showing.
+  const { mixes, loading: mixesLoading, jobIds: mixJobIds, refresh: refreshMixes, start: startMix } = useMixes(mode === "statics" ? selectedProductId : null, ctx.selectedBrandId);
+  const [mixStartOpen, setMixStartOpen] = useState(false);
+  // The mix whose ads are open, kept with the product it was opened under so another product never shows it.
+  const [openMix, setOpenMix] = useState(null);
+  const openMixId = openMix && openMix.productId === selectedProductId ? openMix.id : null;
   // Paper: the shape of the run just started ({ count, ratios }), for its placeholder tiles
   // while the server is still answering; `launchedShapes` keeps it per job id after that.
   const [pendingRun, setPendingRun] = useState(null);
@@ -278,27 +257,27 @@ export default function GenerateView({ ctx }) {
     }
   };
 
-  // A rating belongs to one version of an ad (the original or an edit).
-  // A thumb saves at once; the note (optional, from the popup) follows. Both
-  // shape later statics for this product (the backend's feedback block).
-  // `rating` null removes your reaction and its note.
-  const rate = async (id, rating, note) => {
-    try {
-      if (rating) await creativeApi.rateGenerated(id, rating, note); else await creativeApi.unrateGenerated(id);
-      const patch = rating ? { myRating: rating, ...(note !== undefined ? { myNote: note || null } : {}) } : { myRating: null, myNote: null };
-      setItems((current) => current.map((item) => ({
-        ...item,
-        ...(item.id === id ? patch : {}),
-        ...(item.versions ? { versions: item.versions.map((version) => (version.id === id ? { ...version, ...patch } : version)) } : {}),
-      })));
-      return true;
-    } catch (error) { setErr(error.message); return false; }
+  // Starts a mix. As with a run of statics, select mode ends first: its bar is hidden while ads are being made.
+  const runMix = (body) => {
+    setBulkAction(null);
+    setSelectedImages(new Set());
+    setBulkMessage("");
+    return startMix(body);
   };
 
   // ── Edits ("change only this") ──
   // Which version each card shows, when it isn't the latest: { adId: versionId }.
   const [versionPick, setVersionPick] = useState({});
   const pickVersion = useCallback((adId, versionId) => setVersionPick((current) => ({ ...current, [adId]: versionId })), []);
+  // Rating, selecting, and launching, downloading or deleting the gallery's ads. A mix's popup uses the same on its own ads.
+  const statics = useStaticActions({
+    items, setItems, versionPick, brand: ctx.selectedBrand,
+    names: { brand: ctx.selectedBrand?.name || "", product: ctx.selectedProduct?.name || "", formatNames },
+    onDeleted: (deleted) => setNextStaticOffset((offset) => (offset == null ? null : Math.max(0, offset - deleted.size))),
+    onError: setErr,
+    resetKey: `${selectedProductId}|${mode}`,
+  });
+  const { rate, bulkSession, bulkAction, setBulkAction, selectedImages, setSelectedImages, toggleImage, bulkBusy, setBulkBusy, bulkMessage, setBulkMessage } = statics;
   const { jobs: allJobs, track } = useJobs();
   const editJobs = useMemo(() => Object.values(allJobs).filter((item) => (item.type || item.meta?.kind) === "edit_ad" && item.meta?.productId === selectedProductId), [allJobs, selectedProductId]);
   const isActive = (item) => item.status == null || item.status === "queued" || item.status === "running";
@@ -329,6 +308,8 @@ export default function GenerateView({ ctx }) {
   useEffect(() => {
     let changed = false;
     for (const item of generateJobs) {
+      // A mix's ads never join this list (they fill the mix's own tile), so its jobs reload nothing here.
+      if (mixJobIds.has(item.id)) continue;
       const done = Number(item.progress?.done) || 0;
       const seen = seenGenerate.current.get(item.id);
       if (isActive(item)) {
@@ -365,12 +346,6 @@ export default function GenerateView({ ctx }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editJobs]);
 
-  const toggleImage = (id) => setSelectedImages((current) => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
-
   const selectAllImages = async (checked) => {
     if (!checked) { setSelectedImages(new Set()); return; }
     const session = bulkSession.current;
@@ -399,68 +374,6 @@ export default function GenerateView({ ctx }) {
     }
   };
 
-  const runBulkAction = async () => {
-    const chosen = items.filter((item) => selectedImages.has(item.id));
-    if (!chosen.length || bulkBusy) return;
-    // Launch: confirm first; the launcher then fetches the images itself.
-    if (bulkAction === "launch") { setLaunchConfirm(true); return; }
-    const session = bulkSession.current;
-    const isCurrent = () => session === bulkSession.current;
-    setBulkBusy(true);
-    setBulkProgress(0);
-    setBulkMessage("");
-    setErr(null);
-    try {
-      let failures;
-      if (bulkAction === "download") {
-        // Download what each card shows; report a failure against the ad itself.
-        // The file names use the ad's format and headline (or persona), which a version may not carry itself.
-        const shown = chosen.map((item) => {
-          const version = shownVersion(item, versionPick);
-          return {
-            ...version,
-            briefMeta: version.briefMeta || item.briefMeta,
-            formatSlug: version.formatSlug || item.formatSlug,
-            headline: version.headline || item.headline,
-            persona: version.persona || item.persona,
-            angle: version.angle || item.angle,
-            adId: item.id,
-          };
-        });
-        const names = {
-          brand: ctx.selectedBrand?.name || "",
-          product: ctx.selectedProduct?.name || "",
-          formatNames,
-        };
-        failures = (await downloadGeneratedImages(shown, (count) => { if (isCurrent()) setBulkProgress(count); }, isCurrent, names))
-          .map((failure) => ({ ...failure, id: shown.find((version) => version.id === failure.id)?.adId || failure.id }));
-      } else {
-        const limit = pLimit(4);
-        const results = await Promise.all(chosen.map((item) => limit(async () => {
-          try { await creativeApi.deleteGenerated(item.id); return { id: item.id }; }
-          catch (error) { return { id: item.id, error: error.message }; }
-          finally { if (isCurrent()) setBulkProgress((count) => count + 1); }
-        })));
-        failures = results.filter((result) => result.error);
-        if (isCurrent()) {
-          const deleted = new Set(results.filter((result) => !result.error).map((result) => result.id));
-          setItems((current) => current.filter((item) => !deleted.has(item.id)));
-          setNextStaticOffset((offset) => offset == null ? null : Math.max(0, offset - deleted.size));
-        }
-      }
-      if (!isCurrent()) return;
-      setSelectedImages(new Set(failures.map((failure) => failure.id)));
-      const completed = chosen.length - failures.length;
-      setBulkMessage(`${completed} image${completed === 1 ? "" : "s"} ${bulkAction === "delete" ? "deleted" : "downloaded"}.`);
-      if (failures.length) setErr(`${failures.length} image(s) failed and remain selected for retry. ${failures[0].error}`);
-      else setBulkAction(null);
-    } catch (error) {
-      if (isCurrent()) setErr(error.message);
-    } finally {
-      if (isCurrent()) setBulkBusy(false);
-    }
-  };
-
   const imageItems = items;
   // On from the click (generateStarting), so the button and tiles change before the server answers.
   const generationActive = generateStarting || activeGenerateJobs.length > 0;
@@ -479,8 +392,10 @@ export default function GenerateView({ ctx }) {
     return Array.from({ length: left }, () => ratios);
   };
   const pendingTiles = generationActive
-    ? [...(generateStarting && pendingRun ? Array.from({ length: pendingRun.count }, () => pendingRun.ratios) : []), ...activeGenerateJobs.flatMap(tilesFor)]
+    // A mix's ads fill its own tile, so its jobs get no placeholder tiles here.
+    ? [...(generateStarting && pendingRun ? Array.from({ length: pendingRun.count }, () => pendingRun.ratios) : []), ...activeGenerateJobs.filter((item) => !mixJobIds.has(item.id)).flatMap(tilesFor)]
     : null;
+  const onlyMixRunning = !generateStarting && activeGenerateJobs.length > 0 && activeGenerateJobs.every((item) => mixJobIds.has(item.id));
 
   // The Statics / Briefs switcher sits at the top of each workspace's sidebar.
   const modeSwitcher = (
@@ -502,40 +417,22 @@ export default function GenerateView({ ctx }) {
   // Launch, download or delete several images at once.
   const showBulk = !generationActive && (imageItems.length > 0 || bulkMessage);
   const allChecked = nextStaticOffset == null && items.length > 0 && items.every((item) => selectedImages.has(item.id)) ? true : selectedImages.size > 0 ? "indeterminate" : false;
-  const bulkStatus = bulkBusy && !bulkMessage ? `${bulkAction === "delete" ? "Deleting" : "Downloading"} ${bulkProgress}/${selectedImages.size}…` : bulkMessage;
-  const bulkIcon = bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : bulkAction === "delete" ? <Trash2 className="h-4 w-4" /> : bulkAction === "launch" ? <Rocket className="h-4 w-4" /> : <Download className="h-4 w-4" />;
-  const bulkVerb = bulkAction === "delete" ? "Delete" : bulkAction === "launch" ? "Launch" : "Download";
-  const cancelBulk = () => { setBulkAction(null); setSelectedImages(new Set()); setBulkMessage(""); };
-  const beginBulk = (action) => { setBulkAction(action); setBulkMessage(""); };
 
   const staticResults = !selectedProductId ? (
     <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a brand and product above to configure and generate static ads." />
-  ) : formatsLoading || (generatedLoading && imageItems.length === 0) ? (
+  ) : formatsLoading || mixesLoading || (generatedLoading && imageItems.length === 0) ? (
     <GenerateLoading skeleton="images" label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
-  ) : imageItems.length === 0 && !generationActive ? (
+  ) : imageItems.length === 0 && mixes.length === 0 && !generationActive ? (
     <WorkspaceEmpty icon={Flame} title="No generated ads yet" hint="Press Start new static to make your first ads." />
   ) : (
     <>
-      {generationActive && <GeneratingNotice label="Generating static variations… new images will appear at the top." />}
+      {generationActive && <GeneratingNotice label={onlyMixRunning ? "Making your mix… new ads will appear in its tile." : "Generating static variations… new images will appear at the top."} />}
+      <MixTiles mixes={mixes} onOpen={(id) => setOpenMix({ productId: selectedProductId, id })} />
       <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy}
         pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} dated={true} pending={pendingTiles} details={cardDetails} />
     </>
   );
-  const launchDialog = (
-    <Dialog open={launchConfirm} onOpenChange={setLaunchConfirm}>
-      <DialogContent hideClose disableSlide aria-describedby={undefined} className="csp-scope csp-dialog max-w-md" overlayClassName="bg-black/40">
-        <DialogTitle className={undefined}>Launch {selectedImages.size} image{selectedImages.size === 1 ? "" : "s"}?</DialogTitle>
-        <p className={undefined}>
-          You&apos;ll go to the launcher with {selectedImages.size === 1 ? "this image" : "these images"} added to the media preview
-          {ctx.selectedBrand?.name ? <> and <strong>{ctx.selectedBrand.name}</strong> selected as the ad account</> : null}. Pick the campaign, ad set and copy there.
-        </p>
-        <div className="csp-dialog__actions">
-          <button type="button" className="csp-btn is-quiet" onClick={() => setLaunchConfirm(false)}>Cancel</button>
-          <button type="button" className="cs-primary-button" onClick={launchSelected}><Rocket className="h-4 w-4" />Go to launcher</button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+  const launchDialog = <StaticActionDialogs actions={statics} brandName={ctx.selectedBrand?.name || ""} />;
   const loadMoreStatics = nextStaticOffset != null && !generationActive && (
     <button type="button" onClick={() => load(selectedProductId, nextStaticOffset)} disabled={generatedLoading || bulkBusy} className="csp-btn is-quiet csp-gn-more">
       {generatedLoading ? "Loading…" : "Load more statics"}
@@ -552,30 +449,18 @@ export default function GenerateView({ ctx }) {
           <GenerateWorkspace
             isStatics
             title="Generated ads"
-            headActions={showBulk && (
-              <div className="csp-gn-bulk">
-                {bulkAction && <label className="csp-gn-bulk__all">
-                  <Checkbox className="csp-gn-checkbox" checked={allChecked} onCheckedChange={(checked) => selectAllImages(checked === true)} disabled={bulkBusy || generatedLoading} />
-                  Select all <span>({selectedImages.size} selected)</span>
-                </label>}
-                <span role="status" className="csp-muted">{bulkStatus}</span>
-                {bulkAction ? <>
-                  <button type="button" className="csp-btn is-quiet is-small" disabled={bulkBusy} onClick={cancelBulk}>Cancel</button>
-                  <button type="button" className={cn("csp-btn is-small", bulkAction === "delete" ? "csp-gn-danger" : "is-accent")} disabled={bulkBusy || generatedLoading || selectedImages.size === 0} onClick={runBulkAction}>
-                    {bulkIcon}
-                    {bulkVerb} selected ({selectedImages.size})
-                  </button>
-                </> : imageItems.length > 0 && <>
-                  <button type="button" className="csp-btn is-raised is-small" disabled={generatedLoading} onClick={() => beginBulk("launch")}><Rocket aria-hidden="true" /> Launch</button>
-                  <button type="button" className="csp-btn is-raised is-small" disabled={generatedLoading} onClick={() => beginBulk("download")}><Download aria-hidden="true" /> Download</button>
-                  <button type="button" className="csp-btn is-quiet is-small csp-gn-quiet-danger" disabled={generatedLoading} onClick={() => beginBulk("delete")}><Trash2 aria-hidden="true" /> Delete</button>
-                </>}
+            headActions={showBulk && <StaticBulkBar actions={statics} allChecked={allChecked} onSelectAll={selectAllImages} hasItems={imageItems.length > 0} loading={generatedLoading} />}
+            action={(
+              <div className="csp-gn-opts__actions">
+                <button type="button" className="csp-btn is-raised" onClick={() => setMixStartOpen(true)} disabled={!selectedProductId}><Layers aria-hidden="true" />Mix of 20</button>
+                <button type="button" className="cs-primary-button" onClick={() => setStartOpen(true)} disabled={!selectedProductId}><Plus className="h-4 w-4" />Start new static</button>
               </div>
             )}
-            action={<button type="button" className="cs-primary-button" onClick={() => setStartOpen(true)} disabled={!selectedProductId}><Plus className="h-4 w-4" />Start new static</button>}
           >
             {staticResults}
             {launchDialog}
+            {openMixId && <MixPopup key={openMixId} mixId={openMixId} summary={mixes.find((mix) => mix.id === openMixId) || null} onClose={() => setOpenMix(null)} onChanged={refreshMixes}
+              Grid={GenerationGrid} brand={ctx.selectedBrand} brandId={ctx.selectedBrandId} formatNames={formatNames} />}
             {loadMoreStatics}
             {/* Mounted with the tab, so the saved image picks are ready before the popup opens. */}
             <VisualInspiration key={selectedProductId || "none"} productId={selectedProductId} clientId={ctx.selectedBrandId} open={visualOpen} onOpenChange={setVisualOpen} onChange={setVisualSelection} />
@@ -584,6 +469,7 @@ export default function GenerateView({ ctx }) {
         {briefPanel}
         <StartStaticDialog open={startOpen} onClose={() => setStartOpen(false)} productId={selectedProductId} productType={ctx.selectedProduct?.productType} clientId={ctx.selectedBrandId} formats={formats} formatsLoading={formatsLoading}
           models={models} visual={visualSelection} onOpenVisual={() => setVisualOpen(true)} blocked={startBlocked} onRun={runStatics} />
+        <MixDialog open={mixStartOpen} onClose={() => setMixStartOpen(false)} brandId={ctx.selectedBrandId} products={ctx.products || []} currentProductId={selectedProductId} blocked={startBlocked} onRun={runMix} />
       </div>
     </ModeSwitcherContext.Provider>
   );
@@ -743,12 +629,7 @@ const madeIn = (highlight, createdAt) => {
   const at = new Date(createdAt).getTime();
   return at >= highlight.since && at <= highlight.until;
 };
-export const versionsOf = (item) => (item.versions?.length ? item.versions : [item]);
-/** The version a card shows: the one picked in the expanded view, else the latest. */
-const shownVersion = (item, pick) => {
-  const versions = versionsOf(item);
-  return versions.find((version) => version.id === pick?.[item.id]) || versions[versions.length - 1];
-};
+export { versionsOf };
 /** What the finished-image check and the claim check flagged, as plain lines. */
 const imageWarnings = (version) => [
   ...(version.briefMeta?.image_check?.issues || []).map((issue) => issue.detail),
@@ -781,7 +662,7 @@ const byDay = (list, dateOf) => {
 const SHOT_PAPER = {
   card: "csp-gn-shot", spinner: "text-[color:var(--csp-ink-45)]", missing: "text-[color:var(--csp-ink-60)]", editing: "csp-gn-editing",
   select: "csp-gn-select", checkbox: "csp-gn-checkbox", check: "csp-gn-badge is-check", version: "csp-gn-badge is-version",
-  fab: "csp-gn-fab", edit: "is-edit",
+  fab: "csp-gn-fab", edit: "is-edit", acts: "csp-gn-shot__acts",
   editNote: "csp-scope csp-gn-note", rateNote: "csp-scope csp-gn-note is-rating",
   foot: "csp-gn-note__foot", hint: "csp-gn-note__hint", cancel: "csp-btn is-quiet is-small", apply: "csp-btn is-primary is-small csp-gn-note__apply", undo: "csp-btn is-quiet is-small csp-gn-quiet-danger csp-gn-note__undo",
 };
@@ -791,9 +672,11 @@ const SHOT_PAPER = {
  * `dated` (paper look only) splits them under day headings. `pending` (paper
  * look only) is the run in progress: one entry per variation, each a list of
  * aspect ratios (two for a pair), drawn as placeholder tiles ahead of the rest.
- * `details` ({ formatNames, productName }) adds two short lines under each image.
+ * `details` ({ formatNames, productName }) adds two short lines under each image;
+ * `details.productNames` ({ productId: name }) names each ad's own product when the list spans several.
+ * `onItemAction(action, item)` gives each ad its own download, launch and delete buttons.
  */
-export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, pending = null, details = null }) {
+export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, pending = null, details = null, onItemAction = null }) {
   const [previewId, setPreviewId] = useState(null);
   const groups = new Map();
   for (const item of items) {
@@ -823,8 +706,9 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
     {group.sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16")).map((item) => <div key={item.id}>
       <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
         onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)} isNew={versionsOf(item).some((version) => madeIn(highlight, version.createdAt))}
-        pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
-      {details && <ShotDetails item={item} formatNames={details.formatNames} productName={details.productName} />}
+        pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)}
+        onAction={onItemAction ? (action) => onItemAction(action, item) : null} />
+      {details && <ShotDetails item={item} formatNames={details.formatNames} productName={details.productNames ? details.productNames[item.productId] || "" : details.productName} />}
     </div>)}
   </div>;
   const pendingGallery = pending?.length > 0 && (
@@ -891,7 +775,7 @@ function ShotDetails({ item, formatNames, productName = "" }) {
 }
 ShotDetails.propTypes = { item: PropTypes.object.isRequired, formatNames: PropTypes.object.isRequired, productName: PropTypes.string };
 
-function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio, isNew = false }) {
+function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio, isNew = false, onAction = null }) {
   const c = SHOT_PAPER;
   const [loadedId, setLoadedId] = useState(null);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -959,6 +843,12 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
           </form>
         </PopoverContent>
       </Popover>}
+      {/* This ad's own download, launch and delete, beside the edit button (a mix's popup). */}
+      {!selecting && !editing && onAction && <div className={c.acts}>
+        <button type="button" className={c.fab} aria-label="Download this image" title="Download" disabled={disabled} onClick={() => onAction("download")}><Download className="h-3.5 w-3.5" /></button>
+        <button type="button" className={c.fab} aria-label="Launch this image" title="Launch" disabled={disabled} onClick={() => onAction("launch")}><Rocket className="h-3.5 w-3.5" /></button>
+        <button type="button" className={`${c.fab} is-delete`} aria-label="Delete this image" title="Delete" disabled={disabled} onClick={() => onAction("delete")}><Trash2 className="h-3.5 w-3.5" /></button>
+      </div>}
       {!selecting && versions.length > 1 && <span className={c.version} aria-label={`Version ${versions.indexOf(current) + 1} of ${versions.length}`}>{versions.indexOf(current) + 1}/{versions.length}</span>}
       {!selecting && <div className="absolute bottom-3 right-3 flex items-center gap-2 opacity-90 transition-opacity group-hover:opacity-100">
         <RatingButton version={current} rating="up" rate={rate} />
@@ -1404,9 +1294,9 @@ GenerateLoading.propTypes = { label: PropTypes.string.isRequired, skeleton: Prop
 GeneratingNotice.propTypes = { label: PropTypes.string.isRequired };
 GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.instanceOf(Set).isRequired, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool,
   pick: PropTypes.object.isRequired, setPick: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired, editing: PropTypes.instanceOf(Set).isRequired, highlight: PropTypes.object, dated: PropTypes.bool, pending: PropTypes.array,
-  details: PropTypes.shape({ formatNames: PropTypes.object.isRequired, productName: PropTypes.string }) };
+  details: PropTypes.shape({ formatNames: PropTypes.object.isRequired, productName: PropTypes.string, productNames: PropTypes.object }), onItemAction: PropTypes.func };
 GeneratedImage.propTypes = { item: PropTypes.object.isRequired, current: PropTypes.shape({ id: PropTypes.string.isRequired, imageUrl: PropTypes.string, briefMeta: PropTypes.object, myRating: PropTypes.string }).isRequired,
-  onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
+  onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired, onAction: PropTypes.func };
 ResultSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
 TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired, highlight: PropTypes.object, dated: PropTypes.bool, onGenerateStatic: PropTypes.func, productId: PropTypes.string, adAccountId: PropTypes.string };
 TextResultCard.propTypes = { entry: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, isNew: PropTypes.bool };

@@ -183,6 +183,13 @@ export const creativeApi = {
   uploadBrandExample: (productId, body) => request("/generate/brand-examples", { method: "POST", body: { productId, ...body } }),
   deleteBrandExample: (id) => request(`/generate/brand-examples/${encodeURIComponent(id)}`, { method: "DELETE" }),
   runGenerate: (body) => request("/generate/run", { method: "POST", body }),
+  // A mix: one batch of statics spread across a brand's products, shown as one tile.
+  // body: { productIds, count, notes?, visualStyle?, aspectRatio?, includePortrait? } → { mixId, jobIds, shares } (or { mixId, jobIds, partial, error }).
+  runMix: (body) => request("/generate/mix", { method: "POST", body }),
+  // { mixes: [{ id, createdAt, requestedCount, adCount, running, failed, jobIds, products, covers }] }: every mix that includes the product.
+  listMixes: (productId) => request(`/generate/mixes?productId=${encodeURIComponent(productId)}`),
+  // { mix, items }: the mix's ads in the gallery's item shape, each with its productId.
+  getMix: (mixId) => request(`/generate/mixes/${encodeURIComponent(mixId)}`),
   generateVideoScripts: (body) => request("/generate/scripts", { method: "POST", body }),
   generateConceptBrief: (body) => request("/generate/brief", { method: "POST", body }),
   // { ads, uploads, competitors }: this product's analyzed video ads, earlier uploads, and the top video ads of the brands the account tracks.
