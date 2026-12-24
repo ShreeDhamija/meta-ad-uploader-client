@@ -113,9 +113,10 @@ export const creativeApi = {
   saveBranding: (body) => request("/branding", { method: "PUT", body }),
   // Upload a logo file: { logoUrl (storage key, saved with the guidelines), logoPreviewUrl }.
   uploadBrandLogo: (clientId, dataBase64) => request("/branding/logo", { method: "POST", body: { clientId, dataBase64 } }),
-  // Brand font: { name, hasFile, specimenPreviewUrl }. The font file (fontBase64) is sent only with licence consent.
+  // Brand font: { name, hasFile, specimenPreviewUrl, role }. The font file (fontBase64) is sent only with licence consent.
+  // body.role / role: "headline" (the default), "subhead" or "body".
   uploadBrandFont: (body) => request("/branding/font", { method: "POST", body }),
-  deleteBrandFont: (clientId) => request(`/branding/font?clientId=${encodeURIComponent(clientId)}`, { method: "DELETE" }),
+  deleteBrandFont: (clientId, role) => request(`/branding/font?clientId=${encodeURIComponent(clientId)}${role ? `&role=${encodeURIComponent(role)}` : ""}`, { method: "DELETE" }),
   // Customer language snippets only: [{ quote, source }].
   saveCustomerLanguage: (clientId, reviewLanguageSnippets) => request("/branding/language", { method: "PATCH", body: { clientId, reviewLanguageSnippets } }),
   getAssets: (productId) => request(`/products/${encodeURIComponent(productId)}/assets`),
@@ -130,6 +131,8 @@ export const creativeApi = {
   scrapeAssets: (productId, url) => request(`/products/${encodeURIComponent(productId)}/assets/scrape`, { method: "POST", body: { url } }),
   saveScrapedAssets: (productId, images, assetType) => request(`/products/${encodeURIComponent(productId)}/assets/save-scraped`, { method: "POST", body: { images, assetType } }),
   importBrandAssets: (productId, url, aiSelections) => request(`/products/${encodeURIComponent(productId)}/assets/import`, { method: "POST", body: { url, aiSelections } }),
+  // Change an image's type tag or description: body { assetType?, description? } → { asset }.
+  updateAsset: (productId, assetId, body) => request(`/products/${encodeURIComponent(productId)}/assets/${encodeURIComponent(assetId)}`, { method: "PATCH", body }),
   deleteAsset: (productId, assetId) => request(`/products/${encodeURIComponent(productId)}/assets/${encodeURIComponent(assetId)}`, { method: "DELETE" }),
   runInsights: (productId, aiSelections) => request("/insights/run", { method: "POST", body: { productId, aiSelections } }),
   getInsights: (productId) => request(`/insights?productId=${encodeURIComponent(productId)}`),

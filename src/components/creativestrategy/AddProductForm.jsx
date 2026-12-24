@@ -3,7 +3,8 @@
 //      account's first product, its brand type;
 //   2. for an account's first product, the rest of the one-time account setup;
 //   3. for a physical product, optional packaging photos (or images reused from the
-//      account's other products), packaging description and headline font.
+//      account's other products), packaging description and fonts; for software
+//      or an app, optional app screenshots and fonts.
 // Creating the product starts its setup cascade in the job tracker.
 // Used by Products → Add New Product and by the onboarding's last screen.
 import { Command, CommandInput, CommandItem } from "@/components/ui/command";
@@ -38,7 +39,7 @@ const IMPLIED_BRAND_TYPE = { saas: "saas_b2b", service: "local_services", info: 
 
 // Shared by the two places that show this form (Products and the onboarding).
 /** Title and description for each screen. */
-export function addProductStepText(stepKey, brand) {
+export function addProductStepText(stepKey, brand, productType) {
   if (stepKey === "account") {
     return {
       title: "One-time account setup",
@@ -47,7 +48,7 @@ export function addProductStepText(stepKey, brand) {
   }
   if (stepKey === "visuals") {
     return {
-      title: <>Product photos and packaging <span className="cs-step-optional">(Optional)</span></>,
+      title: <>{productType === "saas" ? "App screenshots" : "Product photos and packaging"} <span className="cs-step-optional">(Optional)</span></>,
       description: <span className="cs-step-small">You can add these later on the product page, but they give the best results for generating static ads.</span>,
     };
   }
@@ -62,7 +63,7 @@ export const SETUP_NOT_STARTED_TEXT = "The product was created, but its automati
  * `ctx` needs: brands, brandsLoading, selectedBrandId, setSelectedBrandId,
  * setSelectedProductId, reloadBrands, reloadProducts, showSetupPopup, markSetupPopupSeen.
  * `lockedBrandId` creates in that account (no picker); otherwise the account is the
- * first dropdown, starting on `initialBrandId`. `renderHeader({ stepKey, step, stepCount, onSetupStep, needsAccountSetup, brand })`
+ * first dropdown, starting on `initialBrandId`. `renderHeader({ stepKey, step, stepCount, onSetupStep, needsAccountSetup, brand, productType })`
  * draws the title above the form; `stepKey` is "product", "account" or "visuals".
  * `onCreated({ name, started, firstProduct })` runs once it exists.
  */
@@ -76,7 +77,7 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   const [form, setForm] = useState(EMPTY_FORM);
   // Which of the account's ads belong to the new product (name phrases, minimum spend).
   const [adScope, setAdScope] = useState(EMPTY_AD_SCOPE);
-  // Packaging photos, reused images and packaging description: kept here until the product exists.
+  // Packaging photos or app screenshots, reused images and packaging description: kept here until the product exists.
   const [visuals, setVisuals] = useState(EMPTY_VISUALS);
   const [stepIndex, setStepIndex] = useState(0);
   const [err, setErr] = useState(null);
@@ -88,8 +89,9 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   // it is then changed from "Edit account setup".
   const needsAccountSetup = Boolean(createBrand) && !createBrand.setupCompletedAt && !(Number(createBrand.productCount) > 0);
   const setupForm = useAccountSetupForm(createBrand, needsAccountSetup);
-  const isPhysical = form.productType === "physical";
-  const steps = ["product", needsAccountSetup && "account", isPhysical && "visuals"].filter(Boolean);
+  // Physical products get the photos and packaging screen; software gets it for app screenshots.
+  const hasVisualsStep = form.productType === "physical" || form.productType === "saas";
+  const steps = ["product", needsAccountSetup && "account", hasVisualsStep && "visuals"].filter(Boolean);
   const stepKey = steps[Math.min(stepIndex, steps.length - 1)];
   const step = steps.indexOf(stepKey) + 1;
   const isLastStep = step === steps.length;
@@ -100,6 +102,8 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
     e.preventDefault();
     if (!createBrand || !form.name.trim() || !urlValid) return;
     if (!isLastStep) { setErr(null); setStepIndex(step); return; }
+    // Font files chosen but not saved would be lost when this popup closes.
+    if (hasVisualsStep && visuals.fontsPending) { setErr('You chose font files but have not saved them. Press "Save fonts", or take them off the list.'); return; }
     setErr(null);
     setCreating(true);
     // The setup popup is a one-time explainer for the user's very first product
@@ -123,8 +127,8 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
       if (response.product?.id) {
         // The photos screen, now that there is a product to put it on. A failure
         // never blocks the product: everything can be added on its page.
-        if (isPhysical && hasVisuals(visuals)) {
-          const failed = await saveProductVisuals(response.product.id, visuals);
+        if (hasVisualsStep && hasVisuals(visuals)) {
+          const failed = await saveProductVisuals(response.product.id, visuals, form.productType);
           if (failed.length) toast.error(`Couldn't save ${failed.join(", ")}. Add them on the product page.`);
         }
         ctx.setSelectedProductId(response.product.id);
@@ -171,8 +175,8 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
     impliedBrandType.current = implied;
     setupForm.setValue((current) => (!current.brandType || current.brandType === previous ? { ...current, brandType: implied } : current));
   };
-  const headerArgs = { stepKey, step, stepCount: steps.length, onSetupStep, needsAccountSetup, brand: createBrand };
-  const visualsFields = <ProductVisualsFields brandId={createBrandId} value={visuals} onChange={setVisuals} disabled={creating} />;
+  const headerArgs = { stepKey, step, stepCount: steps.length, onSetupStep, needsAccountSetup, brand: createBrand, productType: form.productType };
+  const visualsFields = <ProductVisualsFields brandId={createBrandId} productType={form.productType} value={visuals} onChange={setVisuals} disabled={creating} />;
 
   // Paper look: labelled fields with room between them. Same state and handlers.
   return (

@@ -359,15 +359,15 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
                     ctx={productSetup}
                     initialBrandId={productSetup.selectedBrandId || null}
                     onCreated={setCreated}
-                    renderHeader={({ stepKey, step, stepCount, brand }) => (
+                    renderHeader={({ stepKey, step, stepCount, brand, productType }) => (
                       <div className="text-center">
                         {stepCount > 1 && <p className="cs-onboarding__step mb-1">Part {step} of {stepCount}</p>}
                         <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
-                          {stepKey === "product" ? screen.title : addProductStepText(stepKey, brand).title}
+                          {stepKey === "product" ? screen.title : addProductStepText(stepKey, brand, productType).title}
                         </h2>
                         <p className="cs-onboarding__intro mt-2 text-[15px] leading-relaxed text-neutral-600">
                           {stepKey !== "product"
-                            ? addProductStepText(stepKey, brand).description
+                            ? addProductStepText(stepKey, brand, productType).description
                             : "Pick the ad account it runs in and paste the product page. We'll build its research, insights and first concepts from it."}
                         </p>
                       </div>

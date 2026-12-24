@@ -9,12 +9,12 @@ import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { ArrowLeft, ArrowRight, Box, Brain, Calendar, Check, ExternalLink, History, Image as ImageIcon, Loader2, Pencil, Plus, Route, Settings2, Trash2, Upload } from "../icons";
 import PropTypes from "prop-types";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
 import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "../AddProductForm";
 import { EmptyState, ErrorBanner, ModalScroll, ViewLoading } from "../ui";
-import BrandingEditor, { PaperTextarea, ProductAssetsContext, SnippetRows, snippetRows } from "./BrandingEditor";
+import BrandingEditor, { PaperTextarea, SnippetRows, snippetRows } from "./BrandingEditor";
+import { imagesCopy } from "./ProductImages";
 import RunBy from "../run-by";
 import { AccountSetupDialog, goalSummary } from "../AccountSetup";
 import { AdScopeControl } from "../AdScopeFields";
@@ -42,11 +42,11 @@ const CONTEXT_HINTS = {
 };
 // Paper look: pain points and pricing share a row; the two long cards follow.
 const PAPER_CONTEXT_ORDER = ["features", "benefits", "pain_points", "pricing", "testimonials", "customer_avatars"];
-const EDIT_SECTIONS = [
+// The images sit inside the brand guidelines, under the logo and colors.
+const editSections = (productType) => [
   { id: "cs-pr-brand", label: "Brand guidelines" },
+  { id: "cs-pr-images", label: imagesCopy(productType).title },
   { id: "cs-pr-context", label: "Product context" },
-  { id: "cs-pr-packaging", label: "Packaging" },
-  { id: "cs-pr-images", label: "Image library" },
 ];
 
 // Paper product cards: one picture per product, from what it already has.
@@ -213,8 +213,8 @@ export default function ProductsView({ ctx }) {
           initialBrandId={selectedBrandId || null}
           // Always end on the "it's running, we'll email you" screen.
           onCreated={setCreated}
-          renderHeader={({ stepKey, step, stepCount, brand }) => {
-            const { title, description } = addProductStepText(stepKey, brand);
+          renderHeader={({ stepKey, step, stepCount, brand, productType }) => {
+            const { title, description } = addProductStepText(stepKey, brand, productType);
             return (
               <DialogHeader className="csp-pr-dialog__head">
                 {stepCount > 1 && <p className="csp-pr-step">Step {step} of {stepCount}</p>}
@@ -373,12 +373,13 @@ export default function ProductsView({ ctx }) {
           )}
         </div>
         <div className="csp-toolbar">
-          <SectionNav items={EDIT_SECTIONS} label="Product sections" />
+          <SectionNav items={editSections(selectedProduct?.productType)} label="Product sections" />
         </div>
         <div className="csp-sections">
           {!adding && err && <ErrorBanner message={err} />}
-          {/* Brand guidelines, then context and packaging, then the image library. */}
-          <BrandingEditor clientId={selectedBrandId} productId={selectedProductId} productName={selectedProduct?.name} setUnsavedChanges={ctx.setUnsavedChanges} onGuidelines={setBrandNotes}>
+          {/* Brand guidelines with the product's images (and, for a physical product, its packaging description), then the context. */}
+          <BrandingEditor clientId={selectedBrandId} productId={selectedProductId} productType={selectedProduct?.productType} setUnsavedChanges={ctx.setUnsavedChanges} onGuidelines={setBrandNotes}
+            imagesExtra={selectedProduct?.productType === "physical" ? <PackagingField key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} /> : null}>
             <ContextEditor
               productId={selectedProductId}
               clientId={selectedBrandId}
@@ -388,7 +389,6 @@ export default function ProductsView({ ctx }) {
               setUnsavedChanges={ctx.setUnsavedChanges}
               onDelete={() => setConfirmDelete(true)}
             />
-            {selectedProduct && <PackagingEditor key={selectedProduct.id} product={selectedProduct} onSaved={reloadProducts} />}
           </BrandingEditor>
         </div>
         {deleteDialog}
@@ -399,73 +399,10 @@ export default function ProductsView({ ctx }) {
 
 ProductsView.propTypes = { ctx: PropTypes.object.isRequired };
 
-// Packaging photos in the Packaging section: the same "Hero product" images as the
-// image library (and the Add product popup's pack photos). Uses the library's
-// images when rendered inside BrandingEditor, else loads its own.
-const PACK_PHOTO_TYPE = "hero_product";
-const MAX_PACK_PHOTO_BYTES = 10 * 1024 * 1024;
-const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(reader.result);
-  reader.onerror = reject;
-  reader.readAsDataURL(file);
-});
-
-function PackPhotos({ productId }) {
-  const shared = useContext(ProductAssetsContext);
-  const [ownAssets, setOwnAssets] = useState([]);
-  const loadOwn = useCallback(async () => {
-    try { const r = await creativeApi.getAssets(productId); setOwnAssets(r.assets || []); } catch { /* non-fatal */ }
-  }, [productId]);
-  useEffect(() => { if (!shared) loadOwn(); }, [shared, loadOwn]);
-  const assets = shared ? shared.assets : ownAssets;
-  const reload = shared ? shared.loadAssets : loadOwn;
-  const photos = assets.filter((asset) => asset.assetType === PACK_PHOTO_TYPE);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const photoInput = useRef(null);
-
-  const addFiles = async (e) => {
-    const chosen = Array.from(e.target.files || []);
-    e.target.value = "";
-    setError(null);
-    const images = chosen.filter((file) => file.type.startsWith("image/") && file.size <= MAX_PACK_PHOTO_BYTES);
-    if (images.length < chosen.length) setError("Only PNG, JPG or WebP images under 10 MB can be added.");
-    if (!images.length) return;
-    setBusy(true);
-    try {
-      for (const file of images) await creativeApi.uploadAsset(productId, { dataBase64: await readFileAsDataUrl(file), assetType: PACK_PHOTO_TYPE });
-    } catch (err) { setError(err.message); }
-    finally { await reload(); setBusy(false); }
-  };
-
-  return (
-    <div className="csp-field">
-      <span className="csp-label">Packaging photos</span>
-      <span className="csp-hint">
-        A clear shot of the product or its pack, ideally on a plain background. Saved as Hero product in the image library; static ads reproduce it exactly.
-      </span>
-      <div className="csp-pv-grid">
-        {photos.map((asset) => (
-          <div key={asset.id} className="csp-pv-tile is-pack">
-            <img src={asset.imageUrl || asset.assetUrl} alt={asset.description || "Pack photo"} loading="lazy" />
-          </div>
-        ))}
-        <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="hidden" disabled={busy} />
-        <button type="button" className={cn("csp-pv-tile csp-pv-add", busy && "is-busy")} aria-label="Add packaging photos" disabled={busy} onClick={() => photoInput.current?.click()}>
-          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
-          <span>{busy ? "Adding…" : "Add photos"}</span>
-        </button>
-      </div>
-      {error && <span className="csp-hint csp-pr-error">{error}</span>}
-    </div>
-  );
-}
-PackPhotos.propTypes = { productId: PropTypes.string.isRequired };
-
-// The pack in words. Static ads read it next to the product photo, so the pack
-// colour and the exact label wording are spelled out instead of guessed.
-function PackagingEditor({ product, onSaved }) {
+// The pack in words, under a physical product's images. Static ads read it next
+// to the product photo, so the pack colour and the exact label wording are
+// spelled out instead of guessed.
+function PackagingField({ product, onSaved }) {
   const saved = product.packagingDescription || "";
   const [draft, setDraft] = useState(saved);
   const [saving, setSaving] = useState(false);
@@ -480,22 +417,19 @@ function PackagingEditor({ product, onSaved }) {
   const unchanged = draft.trim() === saved.trim();
   const packagingPlaceholder = "e.g. White squeeze tube with a matte black flip cap. Logo in dark green. Label reads: “Daily Barrier Cream”, “50 ml”.";
   return (
-    <PaperSection id="cs-pr-packaging" title="Packaging description" card
-      actions={<button type="button" onClick={save} disabled={saving || unchanged} className="csp-btn is-primary is-small">{saving ? "Saving…" : "Save"}</button>}
-      description="Describe the pack in words: its colour, the cap, the logo colour and the exact lines printed on the label. Static ads use this with your product photo to keep the pack and its label text right.">
-      <label className="csp-field">
-        <span className="csp-label">What the pack looks like</span>
-        <PaperTextarea minRows={4} maxHeight={240} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={packagingPlaceholder} />
-      </label>
+    <div className="csp-field csp-pr-packfield">
+      <span className="csp-label">Packaging description</span>
+      <span className="csp-hint">Describe the pack in words: its colour, the cap, the logo colour and the exact lines printed on the label. Ads use this with your photos to keep the pack and its label text right.</span>
+      <PaperTextarea minRows={3} maxHeight={240} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={packagingPlaceholder} aria-label="Packaging description" />
       <ErrorBanner message={error} />
       <div className="csp-pr-foot">
         <span className="csp-hint">{unchanged ? `${draft.length} of 2,000 characters` : "Unsaved changes"}</span>
+        <button type="button" onClick={save} disabled={saving || unchanged} className="csp-btn is-primary is-small">{saving ? "Saving…" : "Save"}</button>
       </div>
-      <PackPhotos productId={product.id} />
-    </PaperSection>
+    </div>
   );
 }
-PackagingEditor.propTypes = { product: PropTypes.object.isRequired, onSaved: PropTypes.func.isRequired };
+PackagingField.propTypes = { product: PropTypes.object.isRequired, onSaved: PropTypes.func.isRequired };
 
 // Context editor — per-category manual intel + "Run ingestion" (scrape the
 // product URL to auto-fill).

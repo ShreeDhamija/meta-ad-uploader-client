@@ -1,13 +1,15 @@
-// The "Product photos and packaging" screen of the Add Product popup, shown
-// for physical products. Everything on it is optional and can be added later
-// on the product page, but static ads come out best with it:
+// The photos screen of the Add Product popup: "Product photos and packaging"
+// for physical products, "App screenshots" for software. Everything on it is
+// optional and can be added later on the product page, but static ads come out
+// best with it:
 //
-//   • Packaging photos are saved to the product's image library as "Hero product",
-//     the images the static generator must reproduce exactly.
+//   • Packaging photos are saved to the product's images as "Hero product" and
+//     app screenshots as "UI screenshot": the images the static generator must
+//     reproduce exactly.
 //   • Images from the account's other products can be reused (copied over).
-//   • The packaging description is the pack in words (colours, cap, the exact
-//     label lines), read next to the photo.
-//   • The headline font is the account's, saved as soon as it is uploaded.
+//   • The packaging description (physical products only) is the pack in words
+//     (colours, cap, the exact label lines), read next to the photo.
+//   • The fonts are the account's, saved with their own "Save fonts" button.
 //
 // The photos and description wait in the form until the product exists;
 // saveProductVisuals() stores them right after it is created.
@@ -17,6 +19,7 @@ import { creativeApi } from "@/lib/creativeApi";
 import { Check, Upload, X } from "./icons";
 import { CsScrollArea } from "./ui";
 import { BrandFontUpload, PaperTextarea } from "./views/BrandingEditor";
+import { defaultAssetType } from "./views/ProductImages";
 import "./paper/products.css";
 
 export const EMPTY_VISUALS = { files: [], reuseIds: [], packaging: "" };
@@ -36,13 +39,15 @@ export const hasVisuals = (visuals) => Boolean(visuals.files.length || visuals.r
 
 /**
  * Store the screen's photos, reused images and description on the new product.
+ * The photos are tagged for the product type (app screenshots for software).
  * Returns the parts that failed, so the caller can say so without blocking.
  */
-export async function saveProductVisuals(productId, visuals) {
+export async function saveProductVisuals(productId, visuals, productType) {
   const failed = [];
+  const assetType = defaultAssetType(productType);
   for (const file of visuals.files) {
     try {
-      await creativeApi.uploadAsset(productId, { dataBase64: await readAsDataUrl(file), assetType: "hero_product" });
+      await creativeApi.uploadAsset(productId, { dataBase64: await readAsDataUrl(file), assetType });
     } catch { failed.push(file.name); }
   }
   if (visuals.reuseIds.length) {
@@ -51,27 +56,33 @@ export async function saveProductVisuals(productId, visuals) {
       if (result.failed?.length) failed.push(`${result.failed.length} reused image${result.failed.length === 1 ? "" : "s"}`);
     } catch { failed.push("the reused images"); }
   }
-  if (visuals.packaging.trim()) {
+  // Only a physical product has a pack to describe (the text may be left over from before the type was changed).
+  if (productType === "physical" && visuals.packaging.trim()) {
     try { await creativeApi.savePackaging(productId, visuals.packaging.trim()); } catch { failed.push("the packaging description"); }
   }
   return failed;
 }
 
-export default function ProductVisualsFields({ brandId, value, onChange, disabled = false }) {
+const NO_FONTS = { headline: null, subhead: null, body: null };
+
+export default function ProductVisualsFields({ brandId, productType = "physical", value, onChange, disabled = false }) {
   const set = (patch) => onChange({ ...value, ...patch });
+  const isApp = productType === "saas";
+  const noun = isApp ? "screenshot" : "photo";
   const [photoError, setPhotoError] = useState(null);
   const photoInput = useRef(null);
   // The account's other products' images, for reuse.
   const [brandAssets, setBrandAssets] = useState(null);
-  // The account's headline font (saved straight away by BrandFontUpload).
-  const [font, setFont] = useState(null);
+  // The account's fonts by role (saved by BrandFontUpload's own button).
+  const [fontRoles, setFontRoles] = useState(NO_FONTS);
 
   useEffect(() => {
     if (!brandId) return undefined;
     let live = true;
     setBrandAssets(null);
     creativeApi.getBrandAssets(brandId).then((r) => { if (live) setBrandAssets(r.assets || []); }).catch(() => { if (live) setBrandAssets([]); });
-    creativeApi.getBranding(brandId).then((r) => { if (live) setFont(r.font || null); }).catch(() => {});
+    setFontRoles(NO_FONTS);
+    creativeApi.getBranding(brandId).then((r) => { if (live) setFontRoles({ ...NO_FONTS, headline: r.font || null, ...r.fontRoles }); }).catch(() => {});
     return () => { live = false; };
   }, [brandId]);
 
@@ -87,8 +98,8 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
     const fitting = images.filter((file) => file.size <= MAX_PHOTO_BYTES);
     const room = MAX_PHOTOS - value.files.length;
     if (images.length < chosen.length) setPhotoError("Only images can be added here (PNG, JPG or WebP).");
-    else if (fitting.length < images.length) setPhotoError("Each photo must be under 10 MB.");
-    else if (fitting.length > room) setPhotoError(`Up to ${MAX_PHOTOS} photos here. Add more later on the product page.`);
+    else if (fitting.length < images.length) setPhotoError(`Each ${noun} must be under 10 MB.`);
+    else if (fitting.length > room) setPhotoError(`Up to ${MAX_PHOTOS} ${noun}s here. Add more later on the product page.`);
     if (fitting.length && room > 0) set({ files: [...value.files, ...fitting.slice(0, room)] });
   };
   const removeFile = (file) => set({ files: value.files.filter((f) => f !== file) });
@@ -119,15 +130,17 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
 
   const photos = (
     <div className="csp-field">
-      <span className="csp-label">Packaging photos <span className="csp-pr-soft">(optional)</span></span>
-      <span className="csp-hint">A clear shot of the product or its pack, ideally on a plain background. Static ads reproduce it exactly.</span>
+      <span className="csp-label">{isApp ? "App screenshots" : "Packaging photos"} <span className="csp-pr-soft">(optional)</span></span>
+      <span className="csp-hint">{isApp
+        ? "Screenshots of your app. Static ads show them exactly as they are."
+        : "A clear shot of the product or its pack, ideally on a plain background. Static ads reproduce it exactly."}</span>
       {value.files.length < MAX_PHOTOS && (
         <>
           {/* Hidden and opened from the button: a focusable off-screen input makes the scroll area around it jump. */}
           <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="hidden" disabled={disabled} />
           <button type="button" className="csp-pr-drop is-dashed" disabled={disabled} onClick={() => photoInput.current?.click()}>
             <Upload aria-hidden="true" className={undefined} />
-            <strong className={undefined}>Choose photos</strong>
+            <strong className={undefined}>{isApp ? "Choose screenshots" : "Choose photos"}</strong>
             <span>PNG, JPG or WebP, up to {MAX_PHOTOS}</span>
           </button>
         </>
@@ -160,10 +173,10 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
         {photos}
         {reuse}
       </section>
-      <section className="csp-pr-group">{packaging}</section>
+      {!isApp && <section className="csp-pr-group">{packaging}</section>}
       <section className="csp-pr-group">
-        <BrandFontUpload clientId={brandId} font={font} onChange={setFont} />
-        <span className="csp-hint">Optional. The font is shared by every product in this account.</span>
+        <BrandFontUpload clientId={brandId} fontRoles={fontRoles} onRoleChange={(role, font) => setFontRoles((current) => ({ ...current, [role]: font }))} onPendingChange={(fontsPending) => { if (Boolean(value.fontsPending) !== fontsPending) set({ fontsPending }); }} />
+        <span className="csp-hint">Optional. Fonts are shared by every product in this account.</span>
       </section>
     </div>
   );
@@ -171,6 +184,7 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
 
 ProductVisualsFields.propTypes = {
   brandId: PropTypes.string,
+  productType: PropTypes.string,
   value: PropTypes.shape({ files: PropTypes.array, reuseIds: PropTypes.array, packaging: PropTypes.string }).isRequired,
   onChange: PropTypes.func.isRequired,
   disabled: PropTypes.bool,

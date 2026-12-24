@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { creativeApi } from "@/lib/creativeApi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -7,12 +7,10 @@ import { useJobRunner } from "../JobsContext";
 import { announceBrandColors } from "../theme";
 import TextareaAutosize from "react-textarea-autosize";
 import { CsScrollArea, ViewLoading, ErrorBanner, EmptyState } from "../ui";
-import { PaperEmpty, PaperSection } from "../paper/parts";
+import { PaperSection } from "../paper/parts";
+import ProductImages from "./ProductImages";
 import "../paper/products.css";
-import {
-  Box, Check, Globe, Image as ImageIcon, Link, Loader2, Lock,
-  Pencil, Plus, ScanSearch, Trash2, Upload,
-} from "../icons";
+import { Box, Check, Link, Loader2, Pencil, Plus, Trash2, Upload, X } from "../icons";
 
 const EMPTY = {
   primaryColors: [], secondaryColors: [], accentColors: [], fonts: [],
@@ -20,14 +18,6 @@ const EMPTY = {
   bannedWords: [], preferredVocabulary: [], copyDocText: "",
   complianceNotes: "", complianceProhibitedPhrases: [],
 };
-const ASSET_TYPES = ["hero_product", "ui_screenshot", "phone_mockup", "illustration", "brand_mark", "lifestyle"];
-const ASSET_LABELS = {
-  hero_product: "Hero product", ui_screenshot: "UI screenshot", phone_mockup: "Phone mockup",
-  illustration: "Illustration", brand_mark: "Logo", lifestyle: "Lifestyle", reference_ad: "Reference ad",
-};
-// The ad generator must reproduce these exactly; the rest are style references.
-const LOCKED_TYPES = new Set(["hero_product", "ui_screenshot", "phone_mockup", "brand_mark"]);
-const assetLabel = (type) => ASSET_LABELS[type] || String(type || "Image").replaceAll("_", " ");
 const UNSAVED_MESSAGE = "You have unsaved brand guideline changes. Leave without saving?";
 // Shows a logo's transparent areas, so a white logo is still visible.
 const CHECKERBOARD = { background: "repeating-conic-gradient(#f1f1f1 0% 25%, #fff 0% 50%) 0 0 / 16px 16px" };
@@ -69,14 +59,13 @@ function GuideArea({ rows = 4, maxHeight, ...props }) {
 }
 GuideArea.propTypes = { rows: PropTypes.number, maxHeight: PropTypes.number };
 
-const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+const NO_FONTS = { headline: null, subhead: null, body: null };
 
-/** The product's images and a reload, for sections rendered inside BrandingEditor (paper look). */
-export const ProductAssetsContext = createContext(null);
-
-// `children` (paper look) sit between the guidelines and the image library.
+// The product's images (ProductImages) sit right under the logo and colors;
+// `productType` picks their wording and `imagesExtra` goes under them (the
+// packaging description). `children` follow the guidelines.
 // `onGuidelines` hears the saved source notes, for the note under the product link.
-export default function BrandingEditor({ clientId, productId, productName, setUnsavedChanges, onGuidelines, children }) {
+export default function BrandingEditor({ clientId, productId, productType, imagesExtra, setUnsavedChanges, onGuidelines, children }) {
   const [g, setG] = useState(EMPTY);
   const [loadedGuidelines, setLoadedGuidelines] = useState(EMPTY);
   const [refreshPending, setRefreshPending] = useState(false);
@@ -90,20 +79,21 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const [logoBusy, setLogoBusy] = useState(false);
   const [brokenLogo, setBrokenLogo] = useState(null); // the src that failed to load
   const logoInput = useRef(null);
-  // Brand font: { name, hasFile, specimenPreviewUrl }. Saved on upload, not with the guidelines.
-  const [font, setFont] = useState(null);
+  // Brand fonts by role: { headline, subhead, body }, each { name, hasFile, specimenPreviewUrl } or null. Saved on upload, not with the guidelines.
+  const [fontRoles, setFontRoles] = useState(NO_FONTS);
+  const setFontRole = useCallback((role, value) => setFontRoles((current) => ({ ...current, [role]: value })), []);
   const tellParent = useRef(onGuidelines);
   tellParent.current = onGuidelines;
-  // The product's images: the library below edits them, the top card shows a few.
+  // The product's images, edited in ProductImages below the logo and colors.
   const [assets, setAssets] = useState([]);
+  // The product on screen, so a slow answer for one switched away from is dropped.
+  const shownProduct = useRef(productId);
+  shownProduct.current = productId;
   const loadAssets = useCallback(async () => {
-    if (!productId) { setAssets([]); return; }
-    try { const r = await creativeApi.getAssets(productId); setAssets(r.assets || []); } catch { /* non-fatal */ }
+    if (!productId) return;
+    try { const r = await creativeApi.getAssets(productId); if (shownProduct.current === productId) setAssets(r.assets || []); } catch { /* non-fatal */ }
   }, [productId]);
-  useEffect(() => { loadAssets(); }, [loadAssets]);
-  // Shared with `children` (the Packaging section's pack photos), so an upload
-  // there shows in the library below and the other way round.
-  const assetsContext = useMemo(() => ({ productId, assets, loadAssets }), [productId, assets, loadAssets]);
+  useEffect(() => { setAssets([]); loadAssets(); }, [loadAssets]);
 
   const load = useCallback(async () => {
     if (!clientId) { setG(EMPTY); setLoadedGuidelines(EMPTY); setLoading(false); return; }
@@ -120,7 +110,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
         copyDocText: gd.copyDocText || "",
         complianceNotes: gd.complianceNotes || "", complianceProhibitedPhrases: gd.complianceProhibitedPhrases || [],
       };
-      setFont(r.font || null);
+      setFontRoles({ ...NO_FONTS, headline: r.font || null, ...r.fontRoles });
       if (gd.logoUrl && r.logoPreviewUrl) setLogoPreviews((current) => ({ ...current, [gd.logoUrl]: r.logoPreviewUrl }));
       setG(next);
       setLoadedGuidelines(next);
@@ -136,7 +126,8 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const dirty = JSON.stringify(g) !== JSON.stringify(loadedGuidelines);
   useJobRunner({
     kind: "ingest_context", productId, enabled: Boolean(clientId && productId),
-    onComplete: () => setRefreshPending(true),
+    // Setup also saves images from the website, so the images are read again too.
+    onComplete: () => { setRefreshPending(true); loadAssets(); },
   });
   useEffect(() => {
     // Both automatic setup and Run Ingestion save account-level guidelines.
@@ -225,15 +216,14 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
       )}
     </>
   );
-  const logoHint = "A transparent PNG or SVG works best. A product with its own Logo image in the image library below uses that instead.";
+  const logoHint = "A transparent PNG or SVG works best. A product with its own Logo image (in its images below) uses that instead.";
   const logoFields = (
     <>
       <Field label="Logo URL"><div className="relative"><Link className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={logoIsUpload ? "" : g.logoUrl} onChange={text("logoUrl")} placeholder={logoIsUpload ? "Uploaded file (paste a URL to replace it)" : "https://…"} className="csp-input" style={{ paddingLeft: 38 }} /></div></Field>
       <Field label="Usage rules"><GuideArea rows={6} value={g.logoUsageRules} onChange={text("logoUsageRules")} placeholder="Minimum clear space, approved backgrounds, placement…" /></Field>
     </>
   );
-  // Paper look: the brand at a glance. Logo, the palette as big swatches and a few of the product's images.
-  const pictures = assets.filter((asset) => asset.assetType !== "brand_mark");
+  // Paper look: the brand at a glance. Logo and the palette as big swatches.
   const brandTop = (
     <section className="csp-card csp-pr-brandtop">
       <header className="csp-pr-ctx__head csp-pr-brandtop__head">
@@ -255,19 +245,6 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
           <h3 className="csp-subhead">Palette</h3>
           <PaletteEditor guidelines={g} set={set} />
         </div>
-        <div>
-          <div className="csp-pr-brandtop__row">
-            <h3 className="csp-subhead">Product and website images</h3>
-            {pictures.length > 0 && <button type="button" onClick={() => jumpTo("cs-pr-images")} className="csp-btn is-quiet is-small">See all {assets.length}</button>}
-          </div>
-          {pictures.length === 0 ? <p className="csp-pr-none">None yet. Import them from the product page in the image library below.</p> : (
-            <div className="csp-pr-shots">
-              {pictures.slice(0, 6).map((asset) => (
-                <img key={asset.id} src={asset.imageUrl || asset.assetUrl} alt={asset.description || assetLabel(asset.assetType)} title={assetLabel(asset.assetType)} loading="lazy" />
-              ))}
-            </div>
-          )}
-        </div>
       </div>
     </section>
   );
@@ -277,7 +254,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
 
       <GuidelineCard title="Typography" description="Font families, weights and where each should appear." action={cardSave(["fonts"])}>
         <FontRows rows={g.fonts} onChange={set("fonts")} />
-        <BrandFontUpload clientId={clientId} font={font} onChange={setFont} />
+        <BrandFontUpload clientId={clientId} fontRoles={fontRoles} onRoleChange={setFontRole} />
       </GuidelineCard>
 
       <GuidelineCard title="Tone of voice" description="How the brand sounds and how its copy is built." action={cardSave(["toneOfVoice", "writingStyle"])}>
@@ -313,231 +290,27 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
           <>
             {refreshNote && <p className="csp-banner is-info">{refreshNote}</p>}
             {brandTop}
+          </>
+        )}
+        {/* Outside the loading switch, so a guidelines reload never drops an upload in progress. Keyed so it starts fresh per product. */}
+        {clientId && productId && (
+          <ProductImages key={`${productId}:${productType || ""}`} productId={productId} productType={productType} assets={assets} setAssets={setAssets} loadAssets={loadAssets}>
+            {imagesExtra}
+          </ProductImages>
+        )}
+        {clientId && !loading && (
+          <>
             <div className="csp-pr-guides">{cards}</div>
             <ErrorBanner message={err} />
           </>
         )}
       </PaperSection>
-      <ProductAssetsContext.Provider value={assetsContext}>{children}</ProductAssetsContext.Provider>
-      <ProductImageLibrary productId={productId} productName={productName} assets={assets} loadAssets={loadAssets} />
+      {children}
       {saveBar}
     </>
   );
 }
-BrandingEditor.propTypes = { clientId: PropTypes.string, productId: PropTypes.string, productName: PropTypes.string, setUnsavedChanges: PropTypes.func, onGuidelines: PropTypes.func, children: PropTypes.node };
-
-// ── Product image library ────────────────────────────────────────────────────
-
-const ADD_MODES = [
-  { key: "page", label: "From a webpage", icon: Globe },
-  { key: "upload", label: "Upload", icon: Upload },
-];
-
-// Images are added by upload or by picking from a scanned webpage. (Pasting an
-// image link and the AI auto-import were removed from this screen.)
-function ProductImageLibrary({ productId, productName, assets, loadAssets }) {
-  const [filter, setFilter] = useState("all");
-  const [mode, setMode] = useState("page");
-  const [assetType, setAssetType] = useState("hero_product");
-  const [pageUrl, setPageUrl] = useState("");
-  const [candidates, setCandidates] = useState([]);
-  const [picked, setPicked] = useState(() => new Set());
-  const [busy, setBusy] = useState(null); // upload | url | scan | import | save
-  const [notice, setNotice] = useState(null);
-  const [err, setErr] = useState(null);
-  const fileInput = useRef(null);
-  const [dragOver, setDragOver] = useState(false);
-
-  const counts = useMemo(() => {
-    const map = new Map();
-    for (const a of assets) map.set(a.assetType, (map.get(a.assetType) || 0) + 1);
-    return map;
-  }, [assets]);
-  const visible = filter === "all" ? assets : assets.filter((a) => a.assetType === filter);
-  useEffect(() => { if (filter !== "all" && !counts.has(filter)) setFilter("all"); }, [counts, filter]);
-
-  const run = async (kind, fn) => {
-    setErr(null); setNotice(null); setBusy(kind);
-    try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(null); }
-  };
-  // One image, from the file picker or dropped on the upload area.
-  const uploadFile = (file) => {
-    if (!file || !productId || busy) return;
-    if (!file.type.startsWith("image/")) { setNotice(null); setErr("Choose an image file (PNG, JPG or WebP)."); return; }
-    run("upload", async () => {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      await creativeApi.uploadAsset(productId, { dataBase64: dataUrl, assetType });
-      await loadAssets();
-      setNotice(`Added as ${assetLabel(assetType).toLowerCase()}.`);
-    });
-  };
-  const onUploadFile = (e) => {
-    const file = e.target.files?.[0];
-    // Cleared so the same file can be picked again.
-    e.target.value = "";
-    uploadFile(file);
-  };
-  const onDropFile = (e) => {
-    e.preventDefault();
-    setDragOver(false);
-    const files = Array.from(e.dataTransfer?.files || []);
-    uploadFile(files.find((file) => file.type.startsWith("image/")) || files[0]);
-  };
-  const scan = () => pageUrl.trim() && run("scan", async () => {
-    setCandidates([]); setPicked(new Set());
-    const r = await creativeApi.scrapeAssets(productId, pageUrl.trim());
-    setCandidates(r.images || []);
-    if (!(r.images || []).length) setNotice("No usable images found on that page.");
-  });
-  const saveScraped = () => picked.size && run("save", async () => {
-    await creativeApi.saveScrapedAssets(productId, [...picked], assetType);
-    setNotice(`Saved ${picked.size} image${picked.size === 1 ? "" : "s"} as ${assetLabel(assetType).toLowerCase()}.`);
-    setCandidates([]); setPicked(new Set());
-    await loadAssets();
-  });
-  const removeAsset = (id) => run("remove", async () => { await creativeApi.deleteAsset(productId, id); await loadAssets(); });
-  const togglePick = (url) => setPicked((current) => {
-    const next = new Set(current);
-    if (next.has(url)) next.delete(url); else next.add(url);
-    return next;
-  });
-
-  const typeSelect = (
-    <Select value={assetType} onValueChange={setAssetType}>
-      <SelectTrigger className="csp-pick csp-pr-typeselect" aria-label="Tag new images as"><SelectValue /></SelectTrigger>
-      <SelectContent className="cs-select-content bg-white">
-        {ASSET_TYPES.map((type) => <SelectItem key={type} value={type}>Tag as: {assetLabel(type)}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  );
-  const clearCandidates = () => { setCandidates([]); setPicked(new Set()); };
-  const candidateTiles = candidates.map((candidate) => {
-    const on = picked.has(candidate.url);
-    return (
-      <button type="button" key={candidate.url} onClick={() => togglePick(candidate.url)} aria-pressed={on} className={`cs-brand-tile is-pickable ${on ? "is-picked" : ""}`}>
-        <img src={candidate.url} alt={candidate.alt || "Image found on the page"} loading="lazy" />
-        <span className="cs-brand-check">{on && <Check className="h-3 w-3" />}</span>
-      </button>
-    );
-  });
-  const assetTiles = visible.map((asset) => {
-    const locked = LOCKED_TYPES.has(asset.assetType);
-    return (
-      <article key={asset.id} className="cs-brand-tile">
-        <img src={asset.imageUrl || asset.assetUrl} alt={asset.description || assetLabel(asset.assetType)} loading="lazy" />
-        <span className={`cs-brand-badge ${locked ? "is-locked" : ""}`} title={locked ? "Locked: the generator reproduces this exactly" : "Style reference"}>
-          {locked && <Lock className="h-2.5 w-2.5" />}{assetLabel(asset.assetType)}
-        </span>
-        <button type="button" onClick={() => removeAsset(asset.id)} disabled={busy === "remove"} aria-label="Remove image" className="cs-brand-remove"><Trash2 className="h-3.5 w-3.5" /></button>
-        {asset.description && <p className="cs-brand-caption" title={asset.description}>{asset.description}</p>}
-      </article>
-    );
-  });
-  const saveSelectedButton = (
-    <button type="button" onClick={saveScraped} disabled={picked.size === 0 || Boolean(busy)} className="cs-primary-button !h-9 !min-h-9 !rounded-[13px] !px-4 !text-[12.5px]">
-      {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" />}Save {picked.size || ""} selected
-    </button>
-  );
-
-  // Paper look: an "add images" card, then the library as tiles on the canvas.
-  return (
-    <PaperSection id="cs-pr-images" title="Product image library"
-      description={<>Reference images the static ad generator works from{productName ? ` for ${productName}` : ""}. <Lock className="inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" /> Locked types (hero product, UI screenshot, phone mockup, logo) are reproduced exactly; lifestyle and illustration images guide the style.</>}>
-      {!productId ? <p className="csp-muted">Select a product above to manage its images.</p> : (
-        <div className="csp-pr-images">
-          <div className="csp-card csp-pr-add">
-            <header className="csp-pr-add__head">
-              <div>
-                <h3 className="csp-subhead">Add images</h3>
-                <div className="csp-pills" role="tablist" aria-label="Add images">
-                  {ADD_MODES.map(({ key, label, icon: Icon }) => (
-                    <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => setMode(key)}
-                      className={`csp-pill csp-pr-pill ${mode === key ? "is-active" : ""}`}>
-                      <Icon aria-hidden="true" />{label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {mode !== "page" && typeSelect}
-            </header>
-
-            {mode === "upload" && (
-              <>
-                {/* Hidden and opened from the button: a focusable off-screen input makes the page's scroll area jump. */}
-                <input ref={fileInput} type="file" accept="image/*" onChange={onUploadFile} className="hidden" disabled={Boolean(busy)} />
-                <button type="button" disabled={Boolean(busy)} className={`csp-pr-drop ${busy === "upload" ? "is-busy" : ""} ${dragOver ? "is-over" : ""}`}
-                  onClick={() => fileInput.current?.click()}
-                  onDragOver={(e) => { e.preventDefault(); if (!busy) setDragOver(true); }}
-                  onDragLeave={() => setDragOver(false)}
-                  onDrop={onDropFile}>
-                  {busy === "upload" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
-                  <strong>{busy === "upload" ? "Uploading…" : "Drop an image here, or click to choose one"}</strong>
-                  <span>PNG, JPG or WebP. It&apos;s saved as {assetLabel(assetType).toLowerCase()}.</span>
-                </button>
-              </>
-            )}
-
-            {mode === "page" && (
-              <>
-                <label className="csp-field">
-                  <span className="csp-label">Page to read</span>
-                  <input value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} placeholder="https://your-store.com/product" className="csp-input" />
-                </label>
-                <div className="csp-pr-choices">
-                  <div className="csp-pr-choice">
-                    <div><strong>Review images</strong><p>Scan the page and pick which images to keep, then tag them yourself.</p></div>
-                    <button type="button" onClick={scan} disabled={!pageUrl.trim() || Boolean(busy)} className="csp-btn is-outline">
-                      {busy === "scan" ? <Loader2 className="animate-spin" /> : <ScanSearch />}{busy === "scan" ? "Scanning…" : "Review images"}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {notice && <p className="csp-pr-notice" role="status">{notice}</p>}
-            <ErrorBanner message={err} />
-
-            {candidates.length > 0 && (
-              <div className="csp-pr-found">
-                <div className="csp-pr-found__bar">
-                  <span className="csp-muted">{candidates.length} found · {picked.size} selected</span>
-                  <div className="csp-pr-found__actions">
-                    {typeSelect}
-                    <button type="button" onClick={clearCandidates} className="csp-btn is-quiet is-small">Cancel</button>
-                    {saveSelectedButton}
-                  </div>
-                </div>
-                <div className="cs-brand-masonry is-dense">{candidateTiles}</div>
-              </div>
-            )}
-          </div>
-
-          {assets.length === 0 ? (
-            <PaperEmpty icon={ImageIcon} title="No product images yet" hint="Import them from the product page or upload your own." />
-          ) : (
-            <div className="csp-pr-library">
-              <div className="csp-chips" role="tablist" aria-label="Filter images by tag">
-                <button type="button" role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")} className={`csp-chip ${filter === "all" ? "is-active" : ""}`}>All <span>{assets.length}</span></button>
-                {[...counts.entries()].map(([type, n]) => (
-                  <button key={type} type="button" role="tab" aria-selected={filter === type} onClick={() => setFilter(type)} className={`csp-chip ${filter === type ? "is-active" : ""}`}>
-                    {assetLabel(type)} <span>{n}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="cs-brand-masonry">{assetTiles}</div>
-            </div>
-          )}
-        </div>
-      )}
-    </PaperSection>
-  );
-}
-ProductImageLibrary.propTypes = { productId: PropTypes.string, productName: PropTypes.string, assets: PropTypes.array.isRequired, loadAssets: PropTypes.func.isRequired };
+BrandingEditor.propTypes = { clientId: PropTypes.string, productId: PropTypes.string, productType: PropTypes.string, imagesExtra: PropTypes.node, setUnsavedChanges: PropTypes.func, onGuidelines: PropTypes.func, children: PropTypes.node };
 
 // ── Guideline building blocks ────────────────────────────────────────────────
 
@@ -682,13 +455,35 @@ export function SnippetRows({ rows, onChange }) {
 }
 SnippetRows.propTypes = { rows: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };
 
-// ── Brand font ──────────────────────────────────────────────────────────────
-// The page draws the font's letters into a picture (the specimen), which the
+// ── Brand fonts ─────────────────────────────────────────────────────────────
+// The brand's type system: a headline, a subhead and a body font. For each one
+// the page draws the font's letters into a picture (the specimen), which the
 // image model gets as a lettering guide. The font file itself is uploaded only
 // when the user confirms their licence allows it; then formats that support it
-// set the headline in the exact font.
+// set the text in the exact font.
 const FONT_EXTENSIONS = ["ttf", "otf", "woff", "woff2"];
+const MAX_FONT_BYTES = 6 * 1024 * 1024;
+const FONT_ROLES = [
+  { key: "headline", label: "Headline", unset: "Upload the headline weight, for example the Bold file" },
+  { key: "subhead", label: "Subhead", unset: "Uses the headline font when not set" },
+  { key: "body", label: "Body", unset: "Uses the headline font when not set" },
+];
+const NO_ROLE = "none";
 const SPECIMEN_LINES = [["ABCDEFGHIJKLM", 120], ["NOPQRSTUVWXYZ", 120], ["abcdefghijklm", 120], ["nopqrstuvwxyz", 120], ["0123456789 &?!%$.,'", 110], ["Real results, every day.", 96]];
+const extensionOf = (name) => name.toLowerCase().split(".").pop();
+const fontFileId = (file) => `${file.name}:${file.size}:${file.lastModified}`;
+const isSaved = (font) => Boolean(font && (font.specimenPreviewUrl || font.name || font.hasFile));
+
+// A guess at a font's role from its file name: "Inter-SemiBold.ttf" is the subhead.
+// Semibold is checked before bold, which also covers extrabold.
+function roleFromName(name) {
+  const text = name.toLowerCase().replace(/\.[^.]+$/, "");
+  if (/semi[\s_-]?bold|demi[\s_-]?bold/.test(text)) return "subhead";
+  if (/black|heavy|bold/.test(text)) return "headline";
+  if (/medium/.test(text)) return "subhead";
+  if (/regular|book|roman|light|thin|text/.test(text)) return "body";
+  return null;
+}
 
 const readAsDataUrl = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -725,75 +520,154 @@ async function drawSpecimen(file) {
 }
 
 // Also on the Add Product popup's photos screen (ProductVisualsFields).
-export function BrandFontUpload({ clientId, font, onChange }) {
+// The saved fonts come in as `fontRoles` ({ headline, subhead, body }) and each
+// change goes out as `onRoleChange(role, font or null)`. A parent that only
+// keeps the headline font can pass `font` and `onChange` instead.
+export function BrandFontUpload({ clientId, font = null, onChange, fontRoles, onRoleChange, onPendingChange }) {
   const [licensed, setLicensed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState([]); // [{ id, file, role, error }]: files picked and not saved yet
+  const [busy, setBusy] = useState(null); // "save", or the role being removed
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState(null);
+  const [own, setOwn] = useState({}); // subhead and body, when the parent only keeps the headline font
   const fileInput = useRef(null);
+  // Tells the Add Product popup that files with a role are waiting for "Save fonts".
+  const pending = chosen.some((item) => item.role !== NO_ROLE);
+  const reportPending = useRef(onPendingChange);
+  reportPending.current = onPendingChange;
+  useEffect(() => { reportPending.current?.(pending); }, [pending]);
+  const saved = fontRoles || { headline: font, ...own };
+  const report = (role, value) => {
+    onRoleChange?.(role, value);
+    if (role === "headline") onChange?.(value); else setOwn((current) => ({ ...current, [role]: value }));
+  };
 
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
+  const onPick = (e) => {
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
-    if (!file) return;
-    setError(null);
-    const ext = file.name.toLowerCase().split(".").pop();
-    const isImage = file.type.startsWith("image/");
-    if (!isImage && !FONT_EXTENSIONS.includes(ext)) { setError("Choose a TTF, OTF or WOFF font file, or a picture of the letters."); return; }
-    if (file.size > 6 * 1024 * 1024) { setError("The file must be under 6 MB."); return; }
-    const sendFont = !isImage && licensed;
-    if (sendFont && ext === "woff2") { setError("Headlines can be set from TTF, OTF or WOFF files. Upload the TTF or OTF version, or untick the licence box to use this one as a guide only."); return; }
-    setBusy(true);
-    try {
-      const specimenBase64 = isImage ? await readAsDataUrl(file) : await drawSpecimen(file);
-      const body = { clientId, specimenBase64, ...(isImage ? {} : { fileName: file.name }), ...(sendFont ? { fontBase64: await readAsDataUrl(file) } : {}) };
-      onChange(await creativeApi.uploadBrandFont(body));
-    } catch (err) { setError(err.message || "Upload failed"); } finally { setBusy(false); }
+    if (!files.length) return;
+    const usable = files.filter((file) => (file.type.startsWith("image/") || FONT_EXTENSIONS.includes(extensionOf(file.name))) && file.size <= MAX_FONT_BYTES);
+    setError(usable.length < files.length ? "Choose TTF, OTF or WOFF font files, or a picture of the letters, each under 6 MB." : null);
+    setChosen((current) => {
+      const fresh = usable.filter((file) => !current.some((item) => item.id === fontFileId(file)));
+      const taken = new Set(current.map((item) => item.role));
+      // One file on its own is the headline. Several are guessed from their names, each role once; the rest wait as "Don't use".
+      const alone = current.length === 0 && fresh.length === 1;
+      return [...current, ...fresh.map((file) => {
+        let role = alone ? "headline" : roleFromName(file.name);
+        if (!role || taken.has(role)) role = NO_ROLE; else taken.add(role);
+        return { id: fontFileId(file), file, role, error: null };
+      })];
+    });
   };
-  const remove = async () => {
-    setBusy(true); setError(null);
-    try { onChange(await creativeApi.deleteBrandFont(clientId)); } catch (err) { setError(err.message); } finally { setBusy(false); }
+  // A role belongs to one file: picking it here frees it on the file that had it.
+  const setRole = (id, role) => setChosen((current) => current.map((item) => {
+    if (item.id === id) return { ...item, role, error: null };
+    return role !== NO_ROLE && item.role === role ? { ...item, role: NO_ROLE } : item;
+  }));
+  const unpick = (id) => setChosen((current) => current.filter((item) => item.id !== id));
+
+  const upload = async ({ file, role }) => {
+    const isImage = file.type.startsWith("image/");
+    const sendFont = !isImage && licensed;
+    if (sendFont && extensionOf(file.name) === "woff2") throw new Error("The exact font can be set from TTF, OTF or WOFF files. Use the TTF or OTF version, or untick the licence box to use this one as a guide only.");
+    const specimenBase64 = isImage ? await readAsDataUrl(file) : await drawSpecimen(file);
+    return creativeApi.uploadBrandFont({ clientId, role, specimenBase64, ...(isImage ? {} : { fileName: file.name }), ...(sendFont ? { fontBase64: await readAsDataUrl(file) } : {}) });
+  };
+  // One request per file that has a role, one after another.
+  const save = async () => {
+    const todo = chosen.filter((item) => item.role !== NO_ROLE);
+    if (!todo.length || busy) return;
+    setBusy("save"); setError(null);
+    const failed = new Map();
+    for (const [index, item] of todo.entries()) {
+      setProgress(`Saving ${index + 1} of ${todo.length}…`);
+      try { report(item.role, await upload(item)); }
+      catch (err) { failed.set(item.id, err.message || "Upload failed"); }
+    }
+    // Saved files leave the list. Ones that failed stay, with the reason, to try again; so do files not given a role yet.
+    setChosen((current) => current.filter((item) => failed.has(item.id) || item.role === NO_ROLE).map((item) => ({ ...item, error: failed.get(item.id) ?? null })));
+    setBusy(null); setProgress(null);
+  };
+  const remove = async (role) => {
+    setBusy(role); setError(null);
+    try { await creativeApi.deleteBrandFont(clientId, role); report(role, null); }
+    catch (err) { setError(err.message); } finally { setBusy(null); }
   };
 
-  const has = Boolean(font?.specimenPreviewUrl);
+  const ready = chosen.some((item) => item.role !== NO_ROLE);
   return (
-    <div className="csp-field">
-      <span className="csp-label">Headline font for statics</span>
-      {has && (
-        <div className="space-y-1.5">
-          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
-            <img src={font.specimenPreviewUrl} alt="Font specimen" className="block max-h-40 w-full object-contain" />
-          </div>
-          <p className="text-xs leading-relaxed text-neutral-600">
-            {font.name ? <span className="font-medium text-neutral-800">{font.name}. </span> : null}
-            {font.hasFile
-              ? "Headlines are set in this exact font on formats that support it; other text is drawn by the AI using this picture as a guide."
-              : "The AI uses this picture as a guide for all text. Upload the font file with the licence box ticked to set headlines in the exact font."}
-          </p>
-        </div>
-      )}
+    <div className="csp-field csp-pr-fonts">
+      <span className="csp-label">Fonts for statics</span>
+      <span className="csp-hint">Headline is used for headlines, Subhead for labels and buttons, Body for longer text. With only one font, it is used for everything.</span>
+      <div className="csp-pr-fontslots">
+        {FONT_ROLES.map(({ key, label, unset }) => {
+          const slot = saved[key];
+          const has = isSaved(slot);
+          return (
+            <div key={key} className={`csp-pr-fontslot ${has ? "" : "is-empty"}`}>
+              <div className="csp-pr-fontslot__head">
+                <strong>{label}</strong>
+                {has && <button type="button" onClick={() => remove(key)} disabled={Boolean(busy)} className="csp-btn is-quiet is-small">{busy === key ? "Removing…" : "Remove"}</button>}
+              </div>
+              {has && slot.specimenPreviewUrl && <img src={slot.specimenPreviewUrl} alt={`${label} font specimen`} />}
+              {has
+                ? <p><b title={slot.name || undefined}>{slot.name || "Unnamed font"}</b>{slot.hasFile ? "Font file stored" : "Picture only, no font file"}</p>
+                : <p><b>Not set</b>{unset}</p>}
+            </div>
+          );
+        })}
+      </div>
+      <span className="csp-hint">A stored font file sets the text in the exact font on formats that support it. With a picture only, the AI uses the picture as a guide.</span>
       <label className="flex items-start gap-2 text-xs leading-relaxed text-neutral-600">
-        <input type="checkbox" checked={licensed} onChange={(e) => setLicensed(e.target.checked)} className="mt-0.5" />
+        <input type="checkbox" checked={licensed} onChange={(e) => setLicensed(e.target.checked)} disabled={Boolean(busy)} className="mt-0.5" />
         <span>My licence for this font allows uploading it to a web service, or it&apos;s a free font (for example from Google Fonts). Without this, only a picture of the letters is uploaded and the font file stays on your computer.</span>
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <input ref={fileInput} type="file" accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onFile} className="hidden" disabled={busy} />
-        <button type="button" onClick={() => fileInput.current?.click()} disabled={busy} className={`${"csp-btn is-raised"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-          {busy ? "Uploading…" : has ? "Replace font" : "Upload font"}
+        {/* Hidden and opened from the button: a focusable off-screen input makes the page's scroll area jump. */}
+        <input ref={fileInput} type="file" multiple accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onPick} className="hidden" disabled={Boolean(busy)} />
+        <button type="button" onClick={() => fileInput.current?.click()} disabled={Boolean(busy)} className={`csp-btn is-raised cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
+          <Upload className="h-4 w-4" />{chosen.length ? "Add more files" : "Choose font files"}
         </button>
-        {has && (
-          <button type="button" onClick={remove} disabled={busy} className="csp-btn is-quiet is-small">
-            Remove
-          </button>
-        )}
+        <span className="csp-hint">You can choose several at once. A photo or screenshot of the letters also works as a guide.</span>
       </div>
-      <p className="text-xs leading-relaxed text-neutral-500">The headline weight works best (for example the Bold file). A photo or screenshot of the letters also works as a guide. Saved straight away.</p>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {chosen.length > 0 && (
+        <div className="csp-pr-fontpicks">
+          <span className="csp-hint">Not saved yet. Check the role of each file, then save.</span>
+          {chosen.map((item) => (
+            <div key={item.id} className="csp-pr-fontpick">
+              <span className="csp-pr-fontpick__name" title={item.file.name}>{item.file.name}</span>
+              <Select value={item.role} onValueChange={(role) => setRole(item.id, role)} disabled={Boolean(busy)}>
+                <SelectTrigger className="csp-pick is-sm" aria-label={`Role of ${item.file.name}`}><SelectValue /></SelectTrigger>
+                <SelectContent className="cs-select-content bg-white">
+                  {FONT_ROLES.map(({ key, label }) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
+                  <SelectItem value={NO_ROLE}>Don&apos;t use</SelectItem>
+                </SelectContent>
+              </Select>
+              <button type="button" onClick={() => unpick(item.id)} disabled={Boolean(busy)} aria-label={`Take ${item.file.name} off the list`} className="csp-icon-btn"><X aria-hidden="true" /></button>
+              {item.error
+                ? <span className="csp-hint csp-pr-error" role="alert">{item.error}</span>
+                : isSaved(saved[item.role]) && <span className="csp-hint">Replaces the current {item.role} font.</span>}
+            </div>
+          ))}
+          <div className="csp-pr-fontpicks__foot">
+            <button type="button" onClick={save} disabled={!ready || Boolean(busy)} className="csp-btn is-primary is-small">
+              {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" />}{busy === "save" ? progress || "Saving…" : "Save fonts"}
+            </button>
+            {!ready && <span className="csp-hint">Give at least one file a role.</span>}
+          </div>
+        </div>
+      )}
+      {error && <span className="csp-hint csp-pr-error" role="alert">{error}</span>}
     </div>
   );
 }
+const fontShape = PropTypes.shape({ name: PropTypes.string, hasFile: PropTypes.bool, specimenPreviewUrl: PropTypes.string });
 BrandFontUpload.propTypes = {
   clientId: PropTypes.string,
-  font: PropTypes.shape({ name: PropTypes.string, hasFile: PropTypes.bool, specimenPreviewUrl: PropTypes.string }),
-  onChange: PropTypes.func.isRequired,
+  font: fontShape,
+  onChange: PropTypes.func,
+  fontRoles: PropTypes.shape({ headline: fontShape, subhead: fontShape, body: fontShape }),
+  onRoleChange: PropTypes.func,
+  onPendingChange: PropTypes.func,
 };

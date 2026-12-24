@@ -3,7 +3,7 @@
  *
  * 1. Product list        4. Forms inside popups (add product, ad filter, account setup)
  * 2. Product editor      5. Brand guidelines
- * 3. Popups              6. Image library
+ * 3. Popups              6. Product images and brand fonts
  *
  * Popups and popovers open outside the app root: they carry `csp-scope` for
  * the tokens, and use neutral tints instead of the tab's canvas wash.
@@ -337,8 +337,7 @@
   margin-top: 20px;
 }
 
-.csp-pr-edit .csp-section__card > .csp-banner,
-.csp-pr-add > .csp-banner {
+.csp-pr-edit .csp-section__card > .csp-banner {
   margin: 16px 0 0;
 }
 
@@ -715,8 +714,7 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
 .csp-pr-form .csp-label,
 .csp-pr-setup .csp-label,
 .csp-pr-scope .csp-label,
-.csp-pr-guide .csp-label,
-.csp-pr-add .csp-label {
+.csp-pr-guide .csp-label {
   font-weight: 700;
 }
 
@@ -1183,25 +1181,6 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   line-height: 16px;
 }
 
-.csp-pr-shots {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 10px;
-}
-
-.csp-pr-shots img {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 14px;
-  background: var(--csp-box-bg);
-  box-shadow: 0 0 0 1px var(--csp-box-line);
-  object-fit: cover;
-}
-
-.csp-pr-brandtop .csp-pr-none {
-  padding: 6px 0;
-}
-
 .csp-pr-guides + .csp-banner {
   margin: 16px 0 0;
 }
@@ -1354,35 +1333,125 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   line-height: 25px;
 }
 
-/* ── 6. Image library ─────────────────────────────────────────────────────── */
-.csp-pr-images {
-  display: grid;
-  gap: 18px;
+/* ── 6. Product images (ProductImages) ───────────────────────────────────────
+   One card under the logo and colors: the images as small tiles, the ways to
+   add more, the packaging description and the images the ads are made from. */
+.csp-pr-imgs {
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
-.csp-pr-add {
-  display: grid;
-  gap: 16px;
-  padding: 18px;
-  box-shadow: var(--csp-card-sh);
+.csp-pr-imgs > .csp-pr-none {
+  padding: 4px 0;
 }
 
-.csp-pr-add__head {
+.csp-pr-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 12px 10px;
+}
+
+.csp-pr-tile {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+}
+
+.csp-pr-tile__img {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--csp-box-line);
+  border-radius: 14px;
+  background: var(--csp-box-bg);
+}
+
+.csp-pr-tile__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.csp-pr-tile__from {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(23, 23, 23, 0.72);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.csp-pr-tile__remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  padding: 6px;
+  border-radius: 999px;
+  color: #525252;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 150ms ease, color 150ms ease;
+}
+
+.csp-pr-tile__remove svg {
+  width: 14px;
+  height: 14px;
+}
+
+.csp-pr-tile:hover .csp-pr-tile__remove,
+.csp-pr-tile__remove:focus-visible {
+  opacity: 1;
+}
+
+.csp-pr-tile__remove:hover:not(:disabled) {
+  color: #dc2626;
+}
+
+@media (hover: none) {
+  .csp-pr-tile__remove {
+    opacity: 1;
+  }
+}
+
+/* The type tag under a tile: the dropdown trigger, as wide as the tile and a little smaller. */
+.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-pr-tile__type {
+  width: 100%;
+  max-width: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px 0 11px;
+  font-size: 12px;
+}
+
+.csp-pr-addimgs {
+  display: grid;
+  gap: 10px;
+}
+
+.csp-pr-addimgs > .csp-banner {
+  margin: 0;
+}
+
+.csp-pr-addimgs__row,
+.csp-pr-addimgs__line {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
 }
 
-.csp-pr-pill svg {
-  width: 16px;
-  height: 16px;
-}
-
-.csp-pr-pill {
-  font-size: 14px;
-  cursor: pointer;
+.csp-pr-addimgs__line .csp-input {
+  width: auto;
+  min-width: 200px;
+  flex: 1;
 }
 
 /* A button (the file input beside it is hidden), so it needs its own full width. */
@@ -1399,6 +1468,10 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   text-align: center;
   cursor: pointer;
   transition: background-color 150ms ease;
+}
+
+.csp-pr-imgs .csp-pr-drop {
+  padding: 18px 20px;
 }
 
 .csp-pr-drop:hover:not(.is-busy):not(:disabled),
@@ -1439,37 +1512,6 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   font-size: 13px;
 }
 
-.csp-pr-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.csp-pr-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--csp-wash);
-}
-
-.csp-pr-choice strong {
-  color: var(--csp-ink);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.csp-pr-choice p {
-  margin-top: 4px;
-  color: var(--csp-ink-60);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
 .csp-pr-notice {
   color: var(--csp-good-ink);
   font-size: 14px;
@@ -1497,20 +1539,7 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   justify-content: space-between;
 }
 
-.csp-pr-library {
-  display: grid;
-  gap: 14px;
-}
-
-.csp-pr-library > .csp-chips {
-  margin-left: -4px;
-}
-
-/* The shared image tiles, without borders or shadows. */
-.csp-pr-images .cs-brand-masonry {
-  gap: 16px;
-}
-
+/* The shared image tiles (the ones found on a page), without borders or shadows. */
 .csp-pr-images .cs-brand-masonry.is-dense {
   gap: 10px;
 }
@@ -1555,34 +1584,162 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
   background: var(--csp-accent);
 }
 
-.csp-pr-images .cs-brand-badge {
-  top: 10px;
-  left: 10px;
-  padding: 3px 10px;
-  border: 0;
-  color: var(--csp-ink);
-  box-shadow: none;
+/* Under the images: the packaging description, then what the ads are made from. */
+.csp-pr-packfield,
+.csp-pr-used {
+  padding-top: 14px;
+  border-top: 1px solid var(--csp-box-line);
+}
+
+.csp-pr-packfield .csp-pr-foot {
+  margin-top: 0;
+}
+
+.csp-pr-used {
+  display: grid;
+  gap: 8px;
+}
+
+.csp-pr-used .csp-subhead {
+  margin-bottom: 0;
+}
+
+.csp-pr-used__row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.csp-pr-used__thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.csp-pr-used__thumbs img {
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--csp-box-line);
+  border-radius: 10px;
+  background: var(--csp-box-bg);
+  object-fit: cover;
+}
+
+/* ── Brand fonts (BrandFontUpload): one slot per role, then the files waiting to be saved.
+   Also in the Add Product popup, so every colour has a fallback. */
+.csp-pr-fontslots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.csp-pr-fontslot {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-radius: 14px;
+  background: var(--csp-wash, #f6f5f1);
+}
+
+/* The popup's groups are already tinted. */
+.csp-pr-group .csp-pr-fontslot,
+.csp-pr-group .csp-pr-fontpicks {
+  background: var(--csp-surface, #fff);
+}
+
+.csp-pr-fontslot__head {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.csp-pr-fontslot__head strong {
+  color: var(--csp-ink, #26211c);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.csp-pr-fontslot__head .csp-btn {
+  height: 26px;
+  padding: 0 8px;
   font-size: 12px;
 }
 
-.csp-pr-images .cs-brand-badge.is-locked {
-  color: #fff;
+.csp-pr-fontslot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--csp-box-line, rgba(38, 33, 28, 0.07));
+  border-radius: 10px;
+  background: #fff;
+  object-fit: contain;
 }
 
-.csp-pr-images .cs-brand-remove {
-  top: 8px;
-  right: 8px;
-  padding: 8px;
-  box-shadow: none;
-  cursor: pointer;
+.csp-pr-fontslot p {
+  display: grid;
+  gap: 1px;
+  color: var(--csp-ink-60, #6b6b6b);
+  font-size: 12px;
+  line-height: 1.35;
 }
 
-.csp-pr-images .cs-brand-caption {
-  padding: 12px 14px;
-  border-top: 0;
-  color: var(--csp-ink-60);
-  font-size: 12.5px;
-  line-height: 1.4;
+.csp-pr-fontslot p b {
+  overflow: hidden;
+  color: var(--csp-ink, #26211c);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-pr-fontslot.is-empty p b {
+  color: var(--csp-ink-45, #8a8a8a);
+  font-weight: 500;
+}
+
+.csp-pr-fontpicks {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--csp-wash, #f6f5f1);
+}
+
+/* File name, its role, a button to take it off the list; a note or error on the line under. */
+.csp-pr-fontpick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.csp-pr-fontpick__name {
+  overflow: hidden;
+  color: var(--csp-ink, #26211c);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-pr-fontpick > .csp-hint {
+  grid-column: 1 / -1;
+}
+
+.csp-pr-fontpicks__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .csp-pr-fontslots {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ── Narrower windows ─────────────────────────────────────────────────────── */
@@ -1594,7 +1751,6 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
 
 @media (max-width: 900px) {
   .csp-pr-ctx,
-  .csp-pr-choices,
   .csp-pr-brandtop {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1936,37 +2092,6 @@ div.csp-pv-tile {
 .csp-pv-tile__remove svg {
   width: 14px;
   height: 14px;
-}
-
-/* Packaging section: pack photos with an "Add photos" tile at the end. */
-.csp-pv-tile.is-pack {
-  border-color: rgba(0, 0, 0, 0.08);
-}
-
-.csp-pv-tile.csp-pv-add {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-style: dashed;
-  border-color: rgba(0, 0, 0, 0.18);
-  color: var(--csp-ink-60, #6b6b6b);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.csp-pv-tile.csp-pv-add:hover {
-  background: rgba(0, 0, 0, 0.03);
-}
-
-.csp-pv-tile.csp-pv-add svg {
-  width: 18px;
-  height: 18px;
-}
-
-.csp-pv-tile.csp-pv-add.is-busy {
-  cursor: progress;
 }
 
 /* Add product, photos screen: "(Optional)" beside the title, a smaller intro line, and a dashed outline on the photo picker. */
