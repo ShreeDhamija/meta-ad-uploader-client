@@ -423,6 +423,7 @@ function PackPhotos({ productId }) {
   const photos = assets.filter((asset) => asset.assetType === PACK_PHOTO_TYPE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const photoInput = useRef(null);
 
   const addFiles = async (e) => {
     const chosen = Array.from(e.target.files || []);
@@ -450,11 +451,11 @@ function PackPhotos({ productId }) {
             <img src={asset.imageUrl || asset.assetUrl} alt={asset.description || "Pack photo"} loading="lazy" />
           </div>
         ))}
-        <label className={cn("csp-pv-tile csp-pv-add", busy && "is-busy")} aria-label="Add packaging photos">
+        <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="hidden" disabled={busy} />
+        <button type="button" className={cn("csp-pv-tile csp-pv-add", busy && "is-busy")} aria-label="Add packaging photos" disabled={busy} onClick={() => photoInput.current?.click()}>
           {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
           <span>{busy ? "Adding…" : "Add photos"}</span>
-          <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="sr-only" disabled={busy} />
-        </label>
+        </button>
       </div>
       {error && <span className="csp-hint csp-pr-error">{error}</span>}
     </div>
@@ -754,6 +755,7 @@ function TestimonialsCard({ productId, clientId, text, savedText, edited, onText
   const [savedLanguage, setSavedLanguage] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const csvInput = useRef(null);
 
   useEffect(() => {
     let live = true;
@@ -790,12 +792,14 @@ function TestimonialsCard({ productId, clientId, text, savedText, edited, onText
   const shown = summary?.sample || [];
   const label = "csp-label";
   const importButton = (
-    <label className={`${"csp-btn is-raised is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}
-      title="A CSV export from Judge.me, Yotpo, Okendo, Loox, Stamped, Trustpilot or Google Play Console">
-      {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-      {busy === "import" ? "Importing…" : count ? "Replace reviews CSV" : "Import reviews CSV"}
-      <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={reviews.importFile} className="sr-only" disabled={Boolean(busy)} />
-    </label>
+    <>
+      <input ref={csvInput} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={reviews.importFile} className="hidden" disabled={Boolean(busy)} />
+      <button type="button" onClick={() => csvInput.current?.click()} disabled={Boolean(busy)} className={`${"csp-btn is-raised is-small"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}
+        title="A CSV export from Judge.me, Yotpo, Okendo, Loox, Stamped, Trustpilot or Google Play Console">
+        {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+        {busy === "import" ? "Importing…" : count ? "Replace reviews CSV" : "Import reviews CSV"}
+      </button>
+    </>
   );
   const saveButton = (
     <button type="button" onClick={save} disabled={saving || (!textDirty && !languageDirty)} className="csp-btn is-primary is-small">

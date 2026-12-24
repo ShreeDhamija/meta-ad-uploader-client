@@ -1385,8 +1385,10 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   cursor: pointer;
 }
 
+/* A button (the file input beside it is hidden), so it needs its own full width. */
 .csp-pr-drop {
   display: flex;
+  width: 100%;
   flex-direction: column;
   align-items: center;
   gap: 6px;
@@ -1399,17 +1401,24 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   transition: background-color 150ms ease;
 }
 
-.csp-pr-drop:hover:not(.is-busy) {
+.csp-pr-drop:hover:not(.is-busy):not(:disabled),
+.csp-pr-drop.is-over {
   background: var(--csp-accent-soft);
 }
 
-.csp-pr-drop:focus-within {
+.csp-pr-drop:focus-visible {
   outline: 2px solid var(--csp-accent);
   outline-offset: 2px;
 }
 
-.csp-pr-drop.is-busy {
+.csp-pr-drop.is-busy,
+.csp-pr-drop:disabled {
   cursor: default;
+}
+
+/* Dragging over the icon or text must not count as leaving the area. */
+.csp-pr-drop > * {
+  pointer-events: none;
 }
 
 .csp-pr-drop svg {
@@ -1979,7 +1988,8 @@ div.csp-pv-tile {
   border: 1.5px dashed rgba(var(--csp-ink-rgb, 38, 33, 28), 0.28);
 }
 
-.csp-pr-drop.is-dashed:hover:not(.is-busy) {
+.csp-pr-drop.is-dashed:hover:not(.is-busy):not(:disabled),
+.csp-pr-drop.is-dashed.is-over {
   border-color: rgba(var(--csp-ink-rgb, 38, 33, 28), 0.5);
 }
 

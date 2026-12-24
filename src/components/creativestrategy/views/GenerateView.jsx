@@ -9,6 +9,8 @@ import pLimit from "p-limit";
 import VisualInspiration from "./VisualInspiration";
 import { ReferenceAdField } from "./ReferenceAdPicker";
 import { creativeApi } from "@/lib/creativeApi";
+// Imported with the page, not on demand: after a deploy an open tab would ask for a chunk that no longer exists.
+import { downloadGeneratedImages } from "../downloadGeneratedImages";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
@@ -502,10 +504,26 @@ export default function GenerateView({ ctx }) {
     try {
       let failures;
       if (bulkAction === "download") {
-        const { downloadGeneratedImages } = await import("../downloadGeneratedImages");
         // Download what each card shows; report a failure against the ad itself.
-        const shown = chosen.map((item) => { const version = shownVersion(item, versionPick); return { ...version, briefMeta: version.briefMeta || item.briefMeta, adId: item.id }; });
-        failures = (await downloadGeneratedImages(shown, (count) => { if (isCurrent()) setBulkProgress(count); }, isCurrent))
+        // The file names use the ad's format and headline (or persona), which a version may not carry itself.
+        const shown = chosen.map((item) => {
+          const version = shownVersion(item, versionPick);
+          return {
+            ...version,
+            briefMeta: version.briefMeta || item.briefMeta,
+            formatSlug: version.formatSlug || item.formatSlug,
+            headline: version.headline || item.headline,
+            persona: version.persona || item.persona,
+            angle: version.angle || item.angle,
+            adId: item.id,
+          };
+        });
+        const names = {
+          brand: ctx.selectedBrand?.name || "",
+          product: ctx.selectedProduct?.name || "",
+          formatNames: Object.fromEntries(formats.map((format) => [format.slug, format.category])),
+        };
+        failures = (await downloadGeneratedImages(shown, (count) => { if (isCurrent()) setBulkProgress(count); }, isCurrent, names))
           .map((failure) => ({ ...failure, id: shown.find((version) => version.id === failure.id)?.adId || failure.id }));
       } else {
         const limit = pLimit(4);

@@ -119,6 +119,9 @@ export const creativeApi = {
   // Customer language snippets only: [{ quote, source }].
   saveCustomerLanguage: (clientId, reviewLanguageSnippets) => request("/branding/language", { method: "PATCH", body: { clientId, reviewLanguageSnippets } }),
   getAssets: (productId) => request(`/products/${encodeURIComponent(productId)}/assets`),
+  // The Visual inspiration picks kept per product: { picks: { brandExampleAdIds, productAssetIds } | null }.
+  getVisualPicks: (productId) => request(`/products/${encodeURIComponent(productId)}/visual-picks`),
+  saveVisualPicks: (productId, picks) => request(`/products/${encodeURIComponent(productId)}/visual-picks`, { method: "PUT", body: { brandExampleAdIds: picks.brandExampleAdIds, productAssetIds: picks.productAssetIds } }),
   addAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets`, { method: "POST", body }),
   uploadAsset: (productId, body) => request(`/products/${encodeURIComponent(productId)}/assets/upload`, { method: "POST", body }),
   // Images of the account's other products, and copying some onto this one.

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Image as ImageIcon, Upload, Loader2, X } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBanner } from "../ui";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -23,6 +24,17 @@ const LOOK_PAPER = {
   status: "csp-hint", grid: "csp-gn-picks", card: "csp-gn-pick", checkbox: "csp-gn-pick__box", save: "csp-btn is-outline is-small self-start",
   loading: "csp-muted py-8 text-center", empty: "csp-muted py-8 text-center", name: "csp-gn-pick__name", remove: "csp-gn-pick__remove",
   footer: "csp-gn-visual__foot", done: "cs-primary-button",
+};
+
+// Brand-example and product-image picks are kept per product on the server;
+// concept references are picked fresh each time.
+const SAVE_DELAY = 600;
+const limitOf = (key) => TABS.find((item) => item.key === key).limit;
+const picksKey = (examples, products) => JSON.stringify([examples, products]);
+// Saved ids that still exist, in the saved order.
+const keepExisting = (ids, items, limit) => {
+  const have = new Set(items.map((item) => item.id));
+  return [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => have.has(id)).slice(0, limit);
 };
 
 const readFile = (file) => new Promise((resolve, reject) => {
@@ -53,27 +65,82 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
+  // Saving the picks. `saved` is what the server holds as far as this tab knows:
+  // null until the picks have loaded (so loading never saves), "" after a failed save.
+  const picks = useRef({ productId: null, saved: null, pending: null, timer: null, queue: Promise.resolve(), warned: false });
+  const flushPicks = useCallback(() => {
+    const state = picks.current;
+    clearTimeout(state.timer);
+    state.timer = null;
+    const job = state.pending;
+    state.pending = null;
+    if (!job) return;
+    if (state.productId === job.productId && state.saved !== null) state.saved = job.key;
+    // One save at a time, in order, each to the product it was picked for.
+    state.queue = state.queue
+      .then(() => creativeApi.saveVisualPicks(job.productId, job.body))
+      .then(() => { state.warned = false; })
+      .catch((err) => {
+        if (state.saved === job.key) state.saved = "";
+        if (!state.warned) { state.warned = true; toast.error(`Couldn't save your image picks: ${err.message}`); }
+      });
+  }, []);
+
   useEffect(() => {
     let active = true;
     if (!productId || !clientId) { setLoading(false); return; }
+    const state = picks.current;
     setLoading(true);
     setError(null);
     setLoadError(false);
-    Promise.all([creativeApi.getVisualSources(productId), creativeApi.getAssets(productId), creativeApi.getInspo(clientId)])
-      .then(([brand, assets, inspo]) => {
+    // Read after any save still on its way. No answer (or a backend without the endpoint) means the defaults.
+    const storedPicks = state.queue.then(() => creativeApi.getVisualPicks(productId)).then((response) => response?.picks || null).catch(() => null);
+    Promise.all([creativeApi.getVisualSources(productId), creativeApi.getAssets(productId), creativeApi.getInspo(clientId), storedPicks])
+      .then(([brand, assets, inspo, stored]) => {
         if (!active) return;
         const next = {
           examples: brand.examples || [],
           products: (assets.assets || []).filter((item) => item.assetType !== "reference_ad" && item.imageUrl),
           concepts: (inspo.items || []).filter((item) => item.fileType === "image" && item.imageUrl && (!item.productId || item.productId === productId)),
         };
+        // Saved picks win (minus images deleted since, and an empty saved list stays empty); otherwise the first few of each.
+        const examples = stored ? keepExisting(stored.brandExampleAdIds, next.examples, limitOf("examples")) : next.examples.slice(0, 3).map((item) => item.id);
+        let products = stored ? keepExisting(stored.productAssetIds, next.products, limitOf("products")) : next.products.slice(0, 4).map((item) => item.id);
+        // A product image added after the picks were last saved (for example on the product page) is picked too,
+        // while there is room: an upload that silently went unused would be a trap.
+        const savedAt = stored ? Date.parse(stored.updatedAt) : NaN;
+        const added = Number.isFinite(savedAt)
+          ? next.products.filter((item) => !products.includes(item.id) && Date.parse(item.createdAt) > savedAt).map((item) => item.id)
+          : [];
+        const storedProducts = products;
+        products = [...products, ...added].slice(0, limitOf("products"));
+        state.productId = productId;
+        // What the server holds is the list without the additions, so they get saved by the effect below.
+        state.saved = picksKey(examples, storedProducts);
         setSources(next);
-        setSelected({ examples: next.examples.slice(0, 3).map((item) => item.id), products: next.products.slice(0, 4).map((item) => item.id), concepts: [] });
+        setSelected({ examples, products, concepts: [] });
       })
       .catch((err) => { if (active) { setError(err.message); setLoadError(true); } })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [productId, clientId, retry]);
+    return () => {
+      active = false;
+      // Leaving this product (or the page): send what is still waiting, then stop saving until the next load.
+      flushPicks();
+      state.saved = null;
+    };
+  }, [productId, clientId, retry, flushPicks]);
+
+  // Save a changed selection shortly after the last change (toggle, upload or delete).
+  useEffect(() => {
+    const state = picks.current;
+    if (state.saved === null || state.productId !== productId) return;
+    clearTimeout(state.timer);
+    state.timer = null;
+    const key = picksKey(selected.examples, selected.products);
+    if (key === state.saved) { state.pending = null; return; }
+    state.pending = { productId, key, body: { brandExampleAdIds: selected.examples, productAssetIds: selected.products } };
+    state.timer = setTimeout(flushPicks, SAVE_DELAY);
+  }, [productId, selected.examples, selected.products, flushPicks]);
 
   useEffect(() => {
     const hasImages = selected.examples.length + selected.products.length + selected.concepts.length > 0;
@@ -192,7 +259,7 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
     {error && !open && <p className={c.error}>{error} Open Visual inspiration to retry.</p>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent disableSlide className={c.dialog} overlayClassName="bg-black/40">
-        <DialogHeader><DialogTitle>Visual inspiration</DialogTitle><DialogDescription>Choose the images your static generator will use.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Visual inspiration</DialogTitle><DialogDescription>Choose the images your static generator will use. Brand examples and product images are remembered for this product.</DialogDescription></DialogHeader>
         <div className={c.tabs} role="tablist" aria-label="Visual sources">
           {TABS.map(({ key, label }) => <button key={key} type="button" role="tab" id={`visual-tab-${key}`} aria-controls={`visual-panel-${key}`} aria-selected={tab === key} onClick={() => setTab(key)} className={cn("csp-pill", tab === key && "is-active")}>{label} <span>{selected[key].length}</span></button>)}
         </div>

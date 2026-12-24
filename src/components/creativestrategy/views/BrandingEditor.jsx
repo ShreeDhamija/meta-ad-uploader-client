@@ -89,6 +89,7 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
   const [logoPreviews, setLogoPreviews] = useState({});
   const [logoBusy, setLogoBusy] = useState(false);
   const [brokenLogo, setBrokenLogo] = useState(null); // the src that failed to load
+  const logoInput = useRef(null);
   // Brand font: { name, hasFile, specimenPreviewUrl }. Saved on upload, not with the guidelines.
   const [font, setFont] = useState(null);
   const tellParent = useRef(onGuidelines);
@@ -211,11 +212,12 @@ export default function BrandingEditor({ clientId, productId, productName, setUn
     : <span className="px-2 text-center text-xs text-neutral-500">{logoSrc ? "This logo can't be loaded. Upload the file instead." : "No logo yet"}</span>;
   const logoButtons = (
     <>
-      <label className={`${"csp-btn is-raised"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
+      {/* The file input is hidden and opened from the button: a focusable off-screen input makes the page's scroll area jump. */}
+      <input ref={logoInput} type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onChange={uploadLogo} className="hidden" disabled={logoBusy} />
+      <button type="button" onClick={() => logoInput.current?.click()} disabled={logoBusy} className={`${"csp-btn is-raised"} cursor-pointer ${logoBusy ? "pointer-events-none opacity-60" : ""}`}>
         {logoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
         {logoBusy ? "Uploading…" : g.logoUrl ? "Replace logo" : "Upload logo"}
-        <input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" onChange={uploadLogo} className="sr-only" disabled={logoBusy} />
-      </label>
+      </button>
       {g.logoUrl && (
         <button type="button" onClick={() => set("logoUrl")("")} className="csp-btn is-quiet is-small">
           Remove
@@ -343,6 +345,8 @@ function ProductImageLibrary({ productId, productName, assets, loadAssets }) {
   const [busy, setBusy] = useState(null); // upload | url | scan | import | save
   const [notice, setNotice] = useState(null);
   const [err, setErr] = useState(null);
+  const fileInput = useRef(null);
+  const [dragOver, setDragOver] = useState(false);
 
   const counts = useMemo(() => {
     const map = new Map();
@@ -356,10 +360,10 @@ function ProductImageLibrary({ productId, productName, assets, loadAssets }) {
     setErr(null); setNotice(null); setBusy(kind);
     try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(null); }
   };
-  const onUploadFile = (e) => {
-    const file = e.target.files?.[0];
-    if (file) e.target.value = "";
-    if (!file || !productId) return;
+  // One image, from the file picker or dropped on the upload area.
+  const uploadFile = (file) => {
+    if (!file || !productId || busy) return;
+    if (!file.type.startsWith("image/")) { setNotice(null); setErr("Choose an image file (PNG, JPG or WebP)."); return; }
     run("upload", async () => {
       const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -371,6 +375,18 @@ function ProductImageLibrary({ productId, productName, assets, loadAssets }) {
       await loadAssets();
       setNotice(`Added as ${assetLabel(assetType).toLowerCase()}.`);
     });
+  };
+  const onUploadFile = (e) => {
+    const file = e.target.files?.[0];
+    // Cleared so the same file can be picked again.
+    e.target.value = "";
+    uploadFile(file);
+  };
+  const onDropFile = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const files = Array.from(e.dataTransfer?.files || []);
+    uploadFile(files.find((file) => file.type.startsWith("image/")) || files[0]);
   };
   const scan = () => pageUrl.trim() && run("scan", async () => {
     setCandidates([]); setPicked(new Set());
@@ -451,12 +467,19 @@ function ProductImageLibrary({ productId, productName, assets, loadAssets }) {
             </header>
 
             {mode === "upload" && (
-              <label className={`csp-pr-drop ${busy === "upload" ? "is-busy" : ""}`}>
-                {busy === "upload" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
-                <strong>{busy === "upload" ? "Uploading…" : "Choose an image to upload"}</strong>
-                <span>PNG, JPG or WebP. It&apos;s saved as {assetLabel(assetType).toLowerCase()}.</span>
-                <input type="file" accept="image/*" onChange={onUploadFile} className="sr-only" disabled={Boolean(busy)} />
-              </label>
+              <>
+                {/* Hidden and opened from the button: a focusable off-screen input makes the page's scroll area jump. */}
+                <input ref={fileInput} type="file" accept="image/*" onChange={onUploadFile} className="hidden" disabled={Boolean(busy)} />
+                <button type="button" disabled={Boolean(busy)} className={`csp-pr-drop ${busy === "upload" ? "is-busy" : ""} ${dragOver ? "is-over" : ""}`}
+                  onClick={() => fileInput.current?.click()}
+                  onDragOver={(e) => { e.preventDefault(); if (!busy) setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={onDropFile}>
+                  {busy === "upload" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+                  <strong>{busy === "upload" ? "Uploading…" : "Drop an image here, or click to choose one"}</strong>
+                  <span>PNG, JPG or WebP. It&apos;s saved as {assetLabel(assetType).toLowerCase()}.</span>
+                </button>
+              </>
             )}
 
             {mode === "page" && (
@@ -706,6 +729,7 @@ export function BrandFontUpload({ clientId, font, onChange }) {
   const [licensed, setLicensed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const fileInput = useRef(null);
 
   const onFile = async (e) => {
     const file = e.target.files?.[0];
@@ -752,11 +776,11 @@ export function BrandFontUpload({ clientId, font, onChange }) {
         <span>My licence for this font allows uploading it to a web service, or it&apos;s a free font (for example from Google Fonts). Without this, only a picture of the letters is uploaded and the font file stays on your computer.</span>
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <label className={`${"csp-btn is-raised"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
+        <input ref={fileInput} type="file" accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onFile} className="hidden" disabled={busy} />
+        <button type="button" onClick={() => fileInput.current?.click()} disabled={busy} className={`${"csp-btn is-raised"} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
           {busy ? "Uploading…" : has ? "Replace font" : "Upload font"}
-          <input type="file" accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onFile} className="sr-only" disabled={busy} />
-        </label>
+        </button>
         {has && (
           <button type="button" onClick={remove} disabled={busy} className="csp-btn is-quiet is-small">
             Remove

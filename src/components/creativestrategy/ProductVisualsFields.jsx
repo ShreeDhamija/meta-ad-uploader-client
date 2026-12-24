@@ -12,7 +12,7 @@
 // The photos and description wait in the form until the product exists;
 // saveProductVisuals() stores them right after it is created.
 import PropTypes from "prop-types";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { creativeApi } from "@/lib/creativeApi";
 import { Check, Upload, X } from "./icons";
 import { CsScrollArea } from "./ui";
@@ -60,6 +60,7 @@ export async function saveProductVisuals(productId, visuals) {
 export default function ProductVisualsFields({ brandId, value, onChange, disabled = false }) {
   const set = (patch) => onChange({ ...value, ...patch });
   const [photoError, setPhotoError] = useState(null);
+  const photoInput = useRef(null);
   // The account's other products' images, for reuse.
   const [brandAssets, setBrandAssets] = useState(null);
   // The account's headline font (saved straight away by BrandFontUpload).
@@ -121,12 +122,15 @@ export default function ProductVisualsFields({ brandId, value, onChange, disable
       <span className="csp-label">Packaging photos <span className="csp-pr-soft">(optional)</span></span>
       <span className="csp-hint">A clear shot of the product or its pack, ideally on a plain background. Static ads reproduce it exactly.</span>
       {value.files.length < MAX_PHOTOS && (
-        <label className="csp-pr-drop is-dashed">
-          <Upload aria-hidden="true" className={undefined} />
-          <strong className={undefined}>Choose photos</strong>
-          <span>PNG, JPG or WebP, up to {MAX_PHOTOS}</span>
-          <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="sr-only" disabled={disabled} />
-        </label>
+        <>
+          {/* Hidden and opened from the button: a focusable off-screen input makes the scroll area around it jump. */}
+          <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={addFiles} className="hidden" disabled={disabled} />
+          <button type="button" className="csp-pr-drop is-dashed" disabled={disabled} onClick={() => photoInput.current?.click()}>
+            <Upload aria-hidden="true" className={undefined} />
+            <strong className={undefined}>Choose photos</strong>
+            <span>PNG, JPG or WebP, up to {MAX_PHOTOS}</span>
+          </button>
+        </>
       )}
       {previews.length > 0 && (
         <div className="csp-pv-grid">
