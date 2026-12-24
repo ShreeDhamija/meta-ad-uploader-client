@@ -15,6 +15,8 @@ import PropTypes from "prop-types";
 import { Loader2, Sparkles, X } from "./icons";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { creativeApi } from "@/lib/creativeApi";
 import {
   AUTO, EMPTY_DEFAULTS, FIELD_LABELS, MUST_SAY_PLACEHOLDER, NEVER_SAY_PLACEHOLDER, OFFER_MAX, OFFER_PLACEHOLDER,
@@ -144,6 +146,14 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
   const showGoal = shows("goal") && found.goals.length > 0;
   const showRemake = shows("remake") && !showGoal && found.remakeModes.length > 0;
   const goalLines = showGoal ? goalHint(found, goal) : [];
+  // "Why fix the middle?": the goal in play, named in the link that opens its reasoning.
+  const goalName = (goal === AUTO ? found.goal?.label : found.goals.find((item) => item.key === goal)?.label) || "";
+  const whyLabel = goalName ? `Why ${goalName.charAt(0).toLowerCase()}${goalName.slice(1)}?` : "Why this goal?";
+  // Each way of using an outside ad says what it does, in brackets, in the list itself.
+  const remakeChoices = remakeOptions(found).map((option) => {
+    const hint = remakeHint(found, option.key);
+    return hint ? { ...option, label: `${option.label} (${hint.replace(/\.\s*$/, "")})` } : option;
+  });
   const remakeNote = showRemake ? remakeHint(found, remake) : null;
   const silentSource = found.style === "text_only" && style === "text_only";
   const fromAd = persona && same(persona, adPersona);
@@ -195,6 +205,7 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
             <DialogPrimitive.Close className="csp-icon-btn" aria-label="Close"><X className="h-4 w-4" /></DialogPrimitive.Close>
           </header>
           <form onSubmit={submit} className={undefined}>
+            <ScrollArea className="csp-gn-ask__scroll" viewportClassName="csp-gn-ask__view">
             <div className="csp-gn-ask__fields">
               {wantsPersona && (
                 <div className="csp-field">
@@ -236,13 +247,20 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
                 <div className="csp-field">
                   <span className="csp-label">{FIELD_LABELS.goal}</span>
                   {select(FIELD_LABELS.goal, goal, pick("goal", setGoal), goalOptions(found))}
-                  {goalLines.length > 0 && <span className="csp-hint is-lines">{goalLines.map((line, index) => <span key={index}>{line}</span>)}</span>}
+                  {goalLines.length > 0 && (
+                    <Popover>
+                      <PopoverTrigger asChild><button type="button" className="csp-gn-ask__why">{whyLabel}</button></PopoverTrigger>
+                      <PopoverContent side="bottom" align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-why" style={{ zIndex: 70 }}>
+                        {goalLines.map((line, index) => <p key={index}>{line}</p>)}
+                      </PopoverContent>
+                    </Popover>
+                  )}
                 </div>
               )}
               {showRemake && (
                 <div className="csp-field">
                   <span className="csp-label">{FIELD_LABELS.remake}</span>
-                  {select(FIELD_LABELS.remake, remake, pick("remake", setRemake), remakeOptions(found))}
+                  {select(FIELD_LABELS.remake, remake, pick("remake", setRemake), remakeChoices)}
                   {remakeNote && <span className="csp-hint">{remakeNote}</span>}
                 </div>
               )}
@@ -278,6 +296,7 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
                 </label>
               )}
             </div>
+            </ScrollArea>
             <div className="csp-dialog__actions">
               {!ready && <span className="csp-hint csp-gn-ask__wait"><Loader2 className="h-3 w-3 animate-spin" />Filling in the details…</span>}
               <button type="button" className="csp-btn is-quiet" onClick={onClose}>Cancel</button>

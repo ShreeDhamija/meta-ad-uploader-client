@@ -2593,6 +2593,7 @@ html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.
 .csp-adp .cs-ad-drawer__actions :is(.cs-primary-button, .csp-btn) {
   height: 40px;
   min-height: 40px;
+  border-radius: 18px;
 }
 
 .csp-adp .cs-ad-drawer__actions p {
