@@ -3,7 +3,7 @@
 //                    weekly) in a row, and one grid of their ads below;
 //   Swipe file       the tracked-brand ads you starred, plus the ads you upload
 //                    yourself (uploading lives here). Uploaded images are also
-//                    offered as concept references in Generate → Visual inspiration.
+//                    offered as concept references in Generate → Start new static.
 // Uploaded images analyze in a background job (JobStatus polls); uploaded videos
 // analyze inline and are never stored.
 import { plainTranscript } from "./TimedTranscript";

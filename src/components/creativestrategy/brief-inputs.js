@@ -1,6 +1,6 @@
 // The inputs a script or video brief can be given, in one place: the option
 // lists, labels and help text shared by the "Generate" popup
-// (GenerateInputsDialog) and the Generate tab's form (BriefPanel), so the two
+// (GenerateInputsDialog) and the Generate tab's "Start new brief" popup (StartBriefDialog), so the two
 // never word the same choice differently. No React here.
 import { creativeApi } from "@/lib/creativeApi";
 

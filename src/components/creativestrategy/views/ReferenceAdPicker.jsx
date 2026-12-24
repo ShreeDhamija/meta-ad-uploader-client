@@ -1,5 +1,5 @@
 /**
- * Reference ad for a video brief or script (Generate → Briefs).
+ * Reference ad for a video brief or script (Generate → Start new brief).
  *
  * The popup has three lists, one tab each: this product's analyzed video ads
  * (highest spend first), the brand's earlier uploaded videos, and the top
@@ -33,34 +33,14 @@ function readFile(file) {
   });
 }
 
-/** The chosen reference in the sidebar, or the button that opens the picker. */
-export function ReferenceAdField({ value, onChange, productId, clientId, disabled = false, compact = false }) {
+/** The chosen reference, or the button that opens the picker. */
+export function ReferenceAdField({ value, onChange, productId, clientId, disabled = false }) {
   const currency = useCurrency();
   const [open, setOpen] = useState(false);
   const help = "Without one, the brief is built from a new concept. With one, it’s built on that ad: your own ad gets a new version, an uploaded ad is remade for this brand.";
-  // Paper options row: one pill, the explanation as its tooltip.
-  if (compact) {
-    return (
-      <span className="csp-gn-opt">
-        {value ? (
-          <span className="csp-gn-refpill" title={help}>
-            {value.imageUrl ? <img src={value.imageUrl} alt="" /> : <Film aria-hidden="true" />}
-            <span className="csp-gn-refpill__name" title={value.name}><span className="csp-pick__prefix">Reference</span>{value.name}</span>
-            <button type="button" onClick={() => setOpen(true)} disabled={disabled} className="csp-btn is-quiet is-small">Change</button>
-            <button type="button" onClick={() => onChange(null)} disabled={disabled} aria-label="Remove reference" className="csp-icon-btn"><X /></button>
-          </span>
-        ) : (
-          <button type="button" onClick={() => setOpen(true)} disabled={disabled || !productId} className="csp-pick" title={help}>
-            <Film aria-hidden="true" /><span>Reference ad (optional)</span>
-          </button>
-        )}
-        <ReferenceAdDialog open={open} onClose={() => setOpen(false)} productId={productId} clientId={clientId} selectedId={value?.competitorAdId || value?.id} onSelect={(ref) => { onChange(ref); setOpen(false); }} />
-      </span>
-    );
-  }
   return (
     <div className="csp-field">
-      <span className="csp-label">Reference ad (optional)</span>
+      <span className="csp-label">Reference ad <span className="csp-gn-ask__opt">(optional)</span></span>
       {value ? (
         <div className="csp-gn-ref">
           {value.imageUrl ? <img src={value.imageUrl} alt="" /> : <span className="csp-gn-ref__icon"><Film className="h-4 w-4" /></span>}
@@ -98,7 +78,7 @@ function ReferenceAdDialog({ open, onClose, productId, clientId, selectedId, onS
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
     if (!open || !productId) return;
@@ -232,6 +212,6 @@ function ReferenceCard({ item, selected, onSelect, busy = false, disabled = fals
   );
 }
 
-ReferenceAdField.propTypes = { value: PropTypes.object, onChange: PropTypes.func.isRequired, productId: PropTypes.string, clientId: PropTypes.string, disabled: PropTypes.bool, compact: PropTypes.bool };
+ReferenceAdField.propTypes = { value: PropTypes.object, onChange: PropTypes.func.isRequired, productId: PropTypes.string, clientId: PropTypes.string, disabled: PropTypes.bool };
 ReferenceAdDialog.propTypes = { open: PropTypes.bool.isRequired, onClose: PropTypes.func.isRequired, productId: PropTypes.string, clientId: PropTypes.string, selectedId: PropTypes.string, onSelect: PropTypes.func.isRequired };
 ReferenceCard.propTypes = { item: PropTypes.object.isRequired, selected: PropTypes.bool, onSelect: PropTypes.func.isRequired, busy: PropTypes.bool, disabled: PropTypes.bool };

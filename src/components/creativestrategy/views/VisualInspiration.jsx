@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Image as ImageIcon, Upload, Loader2, X } from "../icons";
+import { Upload, Loader2, X } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBanner } from "../ui";
@@ -10,24 +10,21 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { key: "examples", label: "Brand examples", limit: 6 },
   { key: "products", label: "Product images", limit: 4 },
-  { key: "concepts", label: "Concept reference", limit: 8 },
 ];
 const HELP = {
-  examples: "Your past Meta image ads, ranked by spend, plus any you upload. Up to 6. They teach the look: typography, colors and photography. In Manual tune without a format template, the first one (an upload, else your top spender) is also the layout each image is rebuilt from. With none uploaded, a new product's setup adds a few from your website (named “Website”); they guide the look only, never the layout.",
+  examples: "Your past Meta image ads, ranked by spend, plus any you upload. Up to 6. They teach the look: typography, colors and photography. In Manual with no format picked, the first one (an upload, else your top spender) is also the layout each image is rebuilt from. With none uploaded, a new product's setup adds a few from your website (named “Website”); they guide the look only, never the layout.",
   products: "Up to 4 images of your actual product, so packaging, product or UI look right in every image.",
-  concepts: "A saved inspiration or uploaded ad whose layout you want to copy (never its product). Picking one makes it the layout for that variation in both modes; several rotate across variations.",
 };
 // Class names.
 const LOOK_PAPER = {
-  trigger: "csp-btn is-outline csp-gn-wide", warn: "csp-hint csp-gn-warn", error: "csp-hint csp-gn-error", dialog: "csp-scope csp-dialog csp-gn-visual", tabs: "csp-pills csp-gn-pills", panel: "csp-gn-visual__panel",
+  dialog: "csp-scope csp-dialog csp-gn-visual", tabs: "csp-pills csp-gn-pills", panel: "csp-gn-visual__panel",
   help: "csp-muted", action: "csp-btn is-outline self-start", upload: "csp-gn-drop", scraper: "csp-gn-scraper", scraperRow: "csp-gn-row",
   status: "csp-hint", grid: "csp-gn-picks", card: "csp-gn-pick", checkbox: "csp-gn-pick__box", save: "csp-btn is-outline is-small self-start",
   loading: "csp-muted py-8 text-center", empty: "csp-muted py-8 text-center", name: "csp-gn-pick__name", remove: "csp-gn-pick__remove",
   footer: "csp-gn-visual__foot", done: "cs-primary-button",
 };
 
-// Brand-example and product-image picks are kept per product on the server;
-// concept references are picked fresh each time.
+// Brand-example and product-image picks are kept per product on the server.
 const SAVE_DELAY = 600;
 const limitOf = (key) => TABS.find((item) => item.key === key).limit;
 const picksKey = (examples, products) => JSON.stringify([examples, products]);
@@ -44,12 +41,16 @@ const readFile = (file) => new Promise((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 
-export default function VisualInspiration({ productId, clientId, onChange }) {
+/**
+ * The saved image picks for a product's statics. It has no button of its own: the
+ * "Start new static" popup opens it (`open`), and `onChange` reports the picks
+ * from the moment it mounts, so they are ready before the popup is.
+ */
+export default function VisualInspiration({ productId, clientId, open, onOpenChange, onChange }) {
   const c = LOOK_PAPER;
-  const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("examples");
-  const [sources, setSources] = useState({ examples: [], products: [], concepts: [] });
-  const [selected, setSelected] = useState({ examples: [], products: [], concepts: [] });
+  const [sources, setSources] = useState({ examples: [], products: [] });
+  const [selected, setSelected] = useState({ examples: [], products: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -95,13 +96,12 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
     setLoadError(false);
     // Read after any save still on its way. No answer (or a backend without the endpoint) means the defaults.
     const storedPicks = state.queue.then(() => creativeApi.getVisualPicks(productId)).then((response) => response?.picks || null).catch(() => null);
-    Promise.all([creativeApi.getVisualSources(productId), creativeApi.getAssets(productId), creativeApi.getInspo(clientId), storedPicks])
-      .then(([brand, assets, inspo, stored]) => {
+    Promise.all([creativeApi.getVisualSources(productId), creativeApi.getAssets(productId), storedPicks])
+      .then(([brand, assets, stored]) => {
         if (!active) return;
         const next = {
           examples: brand.examples || [],
           products: (assets.assets || []).filter((item) => item.assetType !== "reference_ad" && item.imageUrl),
-          concepts: (inspo.items || []).filter((item) => item.fileType === "image" && item.imageUrl && (!item.productId || item.productId === productId)),
         };
         // Saved picks win (minus images deleted since, and an empty saved list stays empty); otherwise the first few of each.
         const examples = stored ? keepExisting(stored.brandExampleAdIds, next.examples, limitOf("examples")) : next.examples.slice(0, 3).map((item) => item.id);
@@ -118,7 +118,7 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
         // What the server holds is the list without the additions, so they get saved by the effect below.
         state.saved = picksKey(examples, storedProducts);
         setSources(next);
-        setSelected({ examples, products, concepts: [] });
+        setSelected({ examples, products });
       })
       .catch((err) => { if (active) { setError(err.message); setLoadError(true); } })
       .finally(() => { if (active) setLoading(false); });
@@ -143,27 +143,25 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
   }, [productId, selected.examples, selected.products, flushPicks]);
 
   useEffect(() => {
-    const hasImages = selected.examples.length + selected.products.length + selected.concepts.length > 0;
-    // Which image the generator will rebuild as the layout when no format
-    // template applies: a concept reference, else the first brand example
-    // (uploads first, then the highest-spending selected ad), else a product image.
+    const loaded = !loading && !busy && !loadError;
+    // Which image the generator will rebuild as the layout when no format template or
+    // concept reference applies: the first brand example (uploads first, then the
+    // highest-spending selected ad), else a product image.
     const nameOf = (item) => item?.name || item?.description || item?.fileName || "Untitled image";
     const pickedExamples = sources.examples.filter((item) => selected.examples.includes(item.id));
     // Images from the brand's website guide the look only, never the layout.
     const layoutExamples = pickedExamples.filter((item) => !item.website);
     const leadExample = layoutExamples.find((item) => item.uploaded) || [...layoutExamples].sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
-    const firstConcept = sources.concepts.find((item) => item.id === selected.concepts[0]);
     const firstProduct = sources.products.find((item) => item.id === selected.products[0]);
     const layout = {
-      concept: firstConcept ? nameOf(firstConcept) : null,
-      conceptCount: selected.concepts.length,
       example: leadExample ? { name: nameOf(leadExample), uploaded: Boolean(leadExample.uploaded) } : null,
       product: firstProduct ? nameOf(firstProduct) : null,
       exampleCount: selected.examples.length,
       productCount: selected.products.length,
     };
-    onChange({ productId, ready: !loading && !busy && !loadError && hasImages, brandExampleAdIds: selected.examples, productAssetIds: selected.products, conceptReferenceIds: selected.concepts, layout });
-  }, [productId, selected, sources, loading, busy, loadError, onChange]);
+    // `loaded`: the picks are known. `ready`: and there is at least one image to work from.
+    onChange({ productId, loaded, ready: loaded && selected.examples.length + selected.products.length > 0, error: loadError ? error : null, brandExampleAdIds: selected.examples, productAssetIds: selected.products, layout });
+  }, [productId, selected, sources, loading, busy, loadError, error, onChange]);
 
   const toggle = (id) => {
     const limit = TABS.find((item) => item.key === tab).limit;
@@ -182,12 +180,9 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
         if (uploadTab === "products") {
           const response = await creativeApi.uploadAsset(productId, { dataBase64, assetType: "hero_product", description: file.name });
           added = { ...response.asset, imageUrl: response.asset.imageUrl || dataBase64 };
-        } else if (uploadTab === "examples") {
+        } else {
           const response = await creativeApi.uploadBrandExample(productId, { dataBase64, fileName: file.name });
           added = { ...response.example, imageUrl: response.example.imageUrl || dataBase64 };
-        } else {
-          const response = await creativeApi.uploadInspo({ clientId, productId, dataBase64, fileName: file.name, fileType: "image", source: "static_generator" });
-          added = { id: response.fileId, productId, fileName: file.name, fileType: "image", imageUrl: dataBase64 };
         }
         if (!mounted.current) return;
         setLoadError(false);
@@ -250,14 +245,8 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
     finally { if (mounted.current) { setScrapeBusy(false); setBusy(false); } }
   };
 
-  return <>
-    <button type="button" className={c.trigger} onClick={() => setOpen(true)} disabled={!productId}>
-      <ImageIcon aria-hidden="true" />
-      Visual inspiration
-    </button>
-    {!loading && !loadError && selected.examples.length + selected.products.length + selected.concepts.length === 0 && <p className={c.warn} role="status">Select or upload at least one image to generate ads.</p>}
-    {error && !open && <p className={c.error}>{error} Open Visual inspiration to retry.</p>}
-    <Dialog open={open} onOpenChange={setOpen}>
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent disableSlide className={c.dialog} overlayClassName="bg-black/40">
         <DialogHeader><DialogTitle>Visual inspiration</DialogTitle><DialogDescription>Choose the images your static generator will use. Brand examples and product images are remembered for this product.</DialogDescription></DialogHeader>
         <div className={c.tabs} role="tablist" aria-label="Visual sources">
@@ -275,7 +264,7 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
               onDragLeave={() => setDragging(false)}
               onDrop={(event) => { event.preventDefault(); setDragging(false); if (!busy && !loading) upload(Array.from(event.dataTransfer.files)); }}>
               {busy ? <Loader2 size={28} className="animate-spin" /> : <Upload size={28} />}
-              <span>{busy ? "Uploading…" : tab === "examples" ? "Upload brand ads that show your typography and look — handy before any ads are analyzed" : "Drag & drop files here, or click to select files"}</span>
+              <span>{busy ? "Uploading…" : tab === "examples" ? "Upload brand ads that show your typography and look. Handy before any ads are analyzed." : "Drag & drop files here, or click to select files"}</span>
             </button>
           </>
           {tab === "products" && <div className={c.scraper}>
@@ -307,9 +296,9 @@ export default function VisualInspiration({ productId, clientId, onChange }) {
             })}
           </div>}
         </div>
-        <div className={c.footer}><span>{selected[tab].length} / {TABS.find((item) => item.key === tab).limit} selected</span><button type="button" className={c.done} onClick={() => setOpen(false)}>Done</button></div>
+        <div className={c.footer}><span>{selected[tab].length} / {TABS.find((item) => item.key === tab).limit} selected</span><button type="button" className={c.done} onClick={() => onOpenChange(false)}>Done</button></div>
       </DialogContent>
     </Dialog>
-  </>;
+  );
 }
-VisualInspiration.propTypes = { productId: PropTypes.string, clientId: PropTypes.string, onChange: PropTypes.func.isRequired };
+VisualInspiration.propTypes = { productId: PropTypes.string, clientId: PropTypes.string, open: PropTypes.bool.isRequired, onOpenChange: PropTypes.func.isRequired, onChange: PropTypes.func.isRequired };

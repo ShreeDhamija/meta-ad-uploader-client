@@ -1,9 +1,10 @@
 /*
  * Generate, paper look.
  *
- * A workspace that fills the window: a row of options on the canvas, then a
- * results card that takes the full width and scrolls inside itself. Also here:
- * the image tiles and brief cards (Summary shows them too) and this tab's popups.
+ * A workspace that fills the window: the switcher and one "Start new" button on
+ * the canvas, then a results card that takes the full width and scrolls inside
+ * itself. Also here: the image tiles and brief cards (Summary shows them too) and
+ * this tab's popups, the "Start new" ones included.
  *
  * 1. Workspace   2. Options   3. Results   4. Image tiles
  * 5. Brief cards and the full brief   6. Image and reference pickers
@@ -24,43 +25,13 @@
   gap: 10px;
 }
 
-/*
- * The options sit straight on the canvas, like the top bar. They wrap, and
- * scroll if they would crowd out the results; the padding keeps the pills'
- * shadows inside that scroll box.
- */
+/* The Statics / Briefs switcher and the "Start new" button sit straight on the canvas, like the top bar. */
 .csp-gn-opts {
-  display: grid;
-  max-height: min(46vh, 420px);
-  flex-shrink: 0;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  margin: -4px;
-  padding: 4px;
-  overflow-y: auto;
-}
-
-.csp-gn-opts__row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-/* The generate button closes the row, on the right. */
-.csp-gn-opts__run {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-}
-
-.csp-gn-opts__run .cs-primary-button {
   flex-shrink: 0;
-}
-
-.csp-gn-opts .csp-hint {
-  margin: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .csp-gn-results {
@@ -88,206 +59,7 @@
   min-height: 100%;
 }
 
-/* ── 2. Options ───────────────────────────────────────────────────────────── */
-/* A control with its "i" beside it. */
-.csp-gn-opt {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 4px;
-}
-
-/* Statics / Briefs, and who plans the batch: one raised switch each. */
-.csp-pills.csp-gn-seg {
-  height: 36px;
-  flex-shrink: 0;
-  flex-wrap: nowrap;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(var(--csp-surface-rgb), 0.78);
-  box-shadow: var(--csp-card-sh);
-}
-
-.csp-gn-seg .csp-pill {
-  height: 30px;
-  padding: 0 14px;
-  background: transparent;
-  font-size: 13px;
-}
-
-.csp-gn-seg .csp-pill:hover {
-  background: rgba(var(--csp-shade-rgb), 0.07);
-}
-
-.csp-gn-seg .csp-pill.is-active {
-  background: rgba(var(--csp-ink-rgb), 0.92);
-}
-
-/* A number, a note or a loading state, shaped like the dropdowns beside it. */
-.csp-gn-num,
-.csp-gn-optnote,
-.csp-gn-refpill {
-  display: inline-flex;
-  height: 36px;
-  flex-shrink: 0;
-  align-items: center;
-  padding: 0 6px 0 15px;
-  border-radius: 999px;
-  color: var(--csp-ink);
-  background: rgba(var(--csp-surface-rgb), 0.78);
-  box-shadow: var(--csp-card-sh);
-  font-size: 13px;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  transition: background-color 150ms ease, box-shadow 150ms ease;
-}
-
-.csp-gn-num:hover,
-.csp-gn-num:focus-within {
-  background: var(--csp-raised);
-  box-shadow: var(--csp-raise);
-}
-
-.csp-gn-num input {
-  width: 46px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  color: inherit;
-  background: transparent;
-  box-shadow: none;
-  font: inherit;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  outline: none;
-}
-
-.csp-gn-num.is-loading {
-  gap: 4px;
-  padding-right: 14px;
-  color: var(--csp-ink-45);
-}
-
-.csp-gn-num.is-loading svg {
-  width: 14px;
-  height: 14px;
-}
-
-.csp-gn-optnote {
-  padding-right: 15px;
-  color: var(--csp-ink-70);
-  cursor: help;
-}
-
-.csp-gn-help {
-  display: inline-grid;
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  color: var(--csp-ink-45);
-  background: transparent;
-  cursor: help;
-  transition: color 150ms ease;
-}
-
-.csp-gn-help svg {
-  width: 15px;
-  height: 15px;
-}
-
-.csp-gn-help:hover,
-.csp-gn-help[data-state="delayed-open"] {
-  color: var(--csp-ink);
-}
-
-/* The "i" tooltip and the models popup: white, rounded, fade only. */
-.csp-gn-tip,
-.csp-gn-pop {
-  border: 0;
-  color: var(--csp-ink);
-  background: var(--csp-pop);
-  box-shadow: 0 16px 44px rgba(var(--csp-shadow-rgb), 0.16), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.06);
-}
-
-.csp-gn-tip {
-  max-width: 290px;
-  padding: 10px 13px;
-  border-radius: 14px;
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
-.csp-gn-pop {
-  width: min(460px, calc(100vw - 24px));
-  max-height: var(--radix-popover-content-available-height, 80vh);
-  padding: 8px;
-  overflow-y: auto;
-  border-radius: 20px;
-}
-
-.csp-gn-pop .csp-models .cs-run-models {
-  background: transparent;
-}
-
-.csp-gn-pop .cs-run-models > summary {
-  display: none;
-}
-
-/* Visual inspiration: the button, with its warning beside it. */
-.csp-gn-visualopt {
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-
-.csp-gn-visualopt .csp-btn.csp-gn-wide {
-  width: auto;
-  border-radius: 999px;
-}
-
-/* The chosen reference ad, as a pill. */
-.csp-gn-refpill {
-  max-width: 440px;
-  flex-shrink: 1;
-  gap: 6px;
-  padding: 0 5px;
-}
-
-.csp-gn-refpill > img,
-.csp-gn-refpill > svg {
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  object-fit: cover;
-}
-
-.csp-gn-refpill > svg {
-  padding: 5px;
-  color: var(--csp-ink-45);
-}
-
-.csp-gn-refpill__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.csp-gn-refpill .csp-icon-btn {
-  width: 26px;
-  height: 26px;
-}
-
-.csp-gn-refpill .csp-icon-btn svg {
-  width: 15px;
-  height: 15px;
-}
-
+/* ── 2. Options (what is left of them: small parts the popups share) ──────── */
 .csp-gn-warn {
   color: var(--csp-tip);
 }
@@ -306,145 +78,12 @@
   font-size: 13px;
 }
 
-/* What each image is built from: closed until asked for. */
-.csp-gn-sources {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
-
-.csp-gn-sources > .csp-hint {
-  min-width: 0;
-  flex: 1 1 320px;
-}
-
-.csp-gn-sources__toggle {
-  display: inline-flex;
-  height: 30px;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 5px;
-  margin-left: -4px;
-  padding: 0 12px 0 7px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--csp-ink);
-  background: transparent;
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  transition: background-color 150ms ease;
-}
-
-.csp-gn-sources__toggle:hover {
-  background: rgba(var(--csp-shade-rgb), 0.07);
-}
-
-.csp-gn-sources__toggle svg {
-  width: 16px;
-  height: 16px;
-  color: var(--csp-ink-60);
-  transform: rotate(-90deg);
-  transition: transform 180ms ease;
-}
-
-.csp-gn-sources.is-open .csp-gn-sources__toggle svg {
-  transform: none;
-}
-
-.csp-gn-sources__body {
-  display: grid;
-  flex-basis: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 10px 24px;
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: rgba(var(--csp-surface-rgb), 0.6);
-  box-shadow: var(--csp-card-sh);
-  animation: csp-fade 140ms ease;
-}
-
-.csp-gn-sources__body > div {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.csp-gn-sources__body dt {
-  color: var(--csp-ink-60);
-  font-size: 12.5px;
-}
-
-.csp-gn-sources__body dd {
-  margin: 0;
-  color: var(--csp-ink);
-  overflow-wrap: anywhere;
-}
-
-.csp-gn-sources__body dd::first-letter {
-  text-transform: uppercase;
-}
-
-.csp-btn.csp-gn-wide {
-  width: 100%;
-}
-
-/* Concept inputs for the chosen format: a row of fields under the options. */
-.csp-gn-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px 14px;
-  padding: 12px 16px 16px;
-  border-radius: 16px;
-  background: rgba(var(--csp-surface-rgb), 0.6);
-  box-shadow: var(--csp-card-sh);
-}
-
-.csp-gn-group__head {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.csp-gn-group__head .csp-subhead {
-  margin: 0;
-}
-
-.csp-gn-group .csp-input,
-.csp-gn-group .csp-textarea {
-  height: 38px;
-  min-height: 38px;
-}
-
-.csp-gn-group .csp-textarea {
-  padding: 8px 14px;
-}
-
-/* A full-width dropdown inside a labelled field. */
-.creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-gn-pickfull {
-  width: 100%;
-  max-width: none;
-}
-
 /* The model choices: just the restyled control, no card of its own. */
 .csp-models.csp-gn-models {
   display: block;
   margin: 0;
   padding: 0;
   animation: none;
-}
-
-.csp-input.csp-gn-loadingfield {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--csp-ink-45);
 }
 
 /* The reference ad for a video brief. */
@@ -721,6 +360,26 @@
 .csp-gn-brief.is-new {
   outline: 2.5px solid var(--csp-accent);
   outline-offset: 2px;
+}
+
+/* Under a tile: its format, then who it is for. Two tight lines, cut with an ellipsis. */
+.csp-gn-shot__meta {
+  margin: 5px 2px 0;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.csp-gn-shot__meta > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-gn-shot__meta > span:first-child {
+  color: var(--csp-ink);
+  font-weight: 500;
 }
 
 /* An image still being generated: the diffusion loader in a tile of its ratio. */
@@ -1623,11 +1282,6 @@
   font-weight: 400;
 }
 
-.csp-gn-notes__count {
-  margin-right: auto;
-  font-variant-numeric: tabular-nums;
-}
-
 /* The notes label, with how much of the box is used at the end of the same line. */
 .csp-gn-ask__labelrow {
   display: flex;
@@ -1679,91 +1333,20 @@
   }
 }
 
-/* Short or narrow windows: the options give more of the height back to the results. */
-@media (max-width: 820px), (max-height: 720px) {
-  .csp-gn-opts {
-    max-height: 38vh;
-  }
-
-  .csp-gn-opts__run {
-    margin-left: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .cs-comp-addmodal.csp-gn-ask,
-  .csp-gn-sources__body {
+  .cs-comp-addmodal.csp-gn-ask {
     animation: none;
   }
 }
 
-/* Dark: the models popup keeps its rows flat. */
-[data-cs-dark="true"] .csp-gn-pop .csp-models .cs-run-models {
-  background: transparent;
-}
-
 /* Tailwind's reset gives buttons the default cursor; these are all clickable. */
 .csp-gn-pickbtn,
-.csp-gn-sources__toggle,
 .csp-gn-fab,
 .csp-gn-brief,
 .csp-gn-drop,
 .csp-gn-refcard,
 .csp-gn-pick__remove {
   cursor: pointer;
-}
-
-/* ── Round 5: switcher row on top, the options in a row under it ──────────── */
-.csp-gn-opts__row.is-top {
-  flex-wrap: nowrap;
-  justify-content: space-between;
-}
-
-/* Direction / notes: a pill that opens a small popup to type in. */
-.creative-strategy[data-cs-theme="paper"] button.csp-gn-notesbtn {
-  max-width: 300px;
-}
-
-.csp-gn-pop.csp-gn-notes {
-  display: grid;
-  width: min(380px, calc(100vw - 24px));
-  gap: 10px;
-  padding: 16px;
-}
-
-.csp-gn-notes__title {
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.csp-gn-notes textarea {
-  width: 100%;
-  min-height: 110px;
-  padding: 10px 12px;
-  resize: vertical;
-  border: 0;
-  border-radius: 12px;
-  color: var(--csp-ink);
-  background: var(--csp-box-bg, rgba(var(--csp-ink-rgb), 0.05));
-  font-size: 13px;
-  line-height: 1.45;
-  outline: none;
-}
-
-.csp-gn-notes textarea:focus {
-  box-shadow: 0 0 0 2px rgba(var(--csp-ink-rgb), 0.16);
-}
-
-.csp-gn-notes textarea::placeholder {
-  color: var(--csp-ink-45);
-}
-
-.csp-gn-notes__foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 /* Generate tab only: briefs and scripts have a firmer edge and do not lift on hover. */
@@ -1912,16 +1495,6 @@
   color: var(--csp-ink-60);
 }
 
-/* Must say / never say: two short lists in one popup. */
-.csp-gn-pop.csp-gn-notes.csp-gn-rules {
-  gap: 6px;
-}
-
-.csp-gn-rules textarea {
-  min-height: 72px;
-  margin-bottom: 8px;
-}
-
 /* Thumbs under a weekly concept's brief. */
 .csp-cc__rate {
   display: flex;
@@ -2049,6 +1622,230 @@
   .csp-gn-ask__row {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ── "Start new static" and "Start new brief" (StartDialog) ───────────────── */
+/* The Generate popup, a little wider, with its fields grouped under short titles. */
+.cs-comp-addmodal.csp-gn-ask.is-start {
+  width: min(640px, calc(100vw - 32px));
+  gap: 14px;
+}
+
+/* The fields scroll; the buttons, and why Generate is off, stay put. */
+.csp-gn-start__body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.csp-gn-ask.is-start .csp-gn-ask__view {
+  max-height: calc(90vh - 250px);
+}
+
+/* With the tab switcher above the fields. */
+.csp-gn-ask.is-start.has-top .csp-gn-ask__view {
+  max-height: calc(90vh - 330px);
+}
+
+.csp-gn-ask.is-start .csp-gn-ask__fields {
+  gap: 20px;
+}
+
+/* AI Strategist / Manual: two equal tabs, and one line saying what the chosen one does. */
+.csp-gn-start__tabs {
+  display: grid;
+  gap: 8px;
+}
+
+.csp-gn-start__tabs .csp-pills {
+  flex-wrap: nowrap;
+}
+
+.csp-gn-start__tabs .csp-pill {
+  flex: 1;
+  justify-content: center;
+}
+
+.csp-gn-start__sec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.csp-gn-start__sec + .csp-gn-start__sec {
+  padding-top: 20px;
+  border-top: 1px solid var(--csp-line);
+}
+
+.csp-gn-start__title {
+  color: var(--csp-ink);
+  font-family: var(--csp-font-head);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+/* A line of text with its button (or switch) at the end. */
+.csp-gn-start__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.csp-gn-start__row > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.csp-gn-start__row .csp-field {
+  gap: 3px;
+}
+
+.csp-gn-start__row.is-toggle {
+  cursor: pointer;
+}
+
+/* Visual style: small chips, one chosen. */
+.csp-pills.csp-gn-start__chips {
+  gap: 6px;
+}
+
+.csp-gn-start__chips .csp-pill {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.csp-gn-switch {
+  flex-shrink: 0;
+}
+
+/* Over the app's own switch colours. */
+.csp-scope .csp-gn-switch[data-state="checked"] {
+  background-color: var(--csp-accent);
+}
+
+.csp-scope .csp-gn-switch[data-state="unchecked"] {
+  background-color: rgba(var(--csp-ink-rgb), 0.2);
+}
+
+.csp-scope .csp-gn-switch > span {
+  background-color: #fff;
+}
+
+/* The concept references picked for this run. */
+.csp-gn-start__thumbs {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.csp-gn-start__thumbs img {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: rgba(var(--csp-ink-rgb), 0.06);
+  object-fit: cover;
+}
+
+.csp-gn-start__thumbs .csp-icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.csp-gn-start__thumbs .csp-icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.csp-gn-start__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--csp-ink-70);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.csp-gn-start__check input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--csp-accent);
+  cursor: inherit;
+}
+
+/* "Advanced": closed until asked for. */
+.csp-gn-start__more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  color: var(--csp-ink);
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.csp-gn-start__more svg {
+  width: 16px;
+  height: 16px;
+  color: var(--csp-ink-60);
+  transform: rotate(-90deg);
+  transition: transform 180ms ease;
+}
+
+.csp-gn-start__more.is-open svg {
+  transform: none;
+}
+
+/* ── Concept reference picker: the swipe file scrolls, the drop area stays below ── */
+.csp-gn-concepts__view {
+  max-height: max(120px, min(46dvh, calc(88dvh - 350px)));
+}
+
+.csp-gn-concepts__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.csp-gn-concepts__group .csp-subhead {
+  margin: 0;
+}
+
+.csp-gn-concepts__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* The place of a picked reference in the run (or a spinner while a starred ad is made ready). */
+.csp-gn-pick__order {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--csp-accent);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Reference picker: whose ads are listed, and a tracked brand's ad being prepared. */

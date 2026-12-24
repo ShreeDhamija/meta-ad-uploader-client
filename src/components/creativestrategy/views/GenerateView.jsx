@@ -1,20 +1,19 @@
 // Generate workspace — statics, video scripts, and briefs share one shell while
-// retaining their existing API flows.
+// retaining their existing API flows. Each starts from one button that opens a
+// popup with its inputs (StartStaticDialog, StartBriefDialog); the results stay on the page.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, Box, Check, Rocket, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, Flame, Info, Loader2, Pencil, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "../icons";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { AlertTriangle, Box, Check, Rocket, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, Flame, Loader2, Pencil, Plus, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "../icons";
 import pLimit from "p-limit";
 import VisualInspiration from "./VisualInspiration";
-import { ReferenceAdField } from "./ReferenceAdPicker";
+import StartStaticDialog from "./StartStaticDialog";
+import StartBriefDialog from "./StartBriefDialog";
 import { creativeApi } from "@/lib/creativeApi";
 // Imported with the page, not on demand: after a deploy an open tab would ask for a chunk that no longer exists.
 import { downloadGeneratedImages } from "../downloadGeneratedImages";
-import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -32,59 +31,15 @@ import { DiffusionLoader } from "../loaders";
 import ShotTable, { scriptLengthLine, shotsAsTsv } from "./ShotTable";
 import BriefFeedback from "./BriefFeedback";
 import AdDetailDrawer from "./AdDetailDrawer";
-import {
-  AUTO, EMPTY_DEFAULTS, FIELD_LABELS, LENGTH_HELP, MUST_SAY_HELP, MUST_SAY_PLACEHOLDER, NEVER_SAY_HELP, NEVER_SAY_PLACEHOLDER, OFFER_MAX, OFFER_PLACEHOLDER,
-  SILENT_STYLE_HINT, STYLE_HELP, STYLE_OPTIONS, autoLengthLabel, goalHintText, goalOptions, lengthOptions, linesOf, offerHint, loadBriefDefaults, remakeHint, remakeOptions, startingRemake,
-} from "../brief-inputs";
 import "../paper/generate.css";
 
-const CREATIVITY = [
-  { key: "inspired", label: "Inspired (new ad, same look)" },
-  { key: "remix", label: "Remix (same layout, new copy)" },
-];
-const CREATIVITY_HELP = {
-  inspired: "Keeps the reference's look but changes the headline, layout and main visual, so each image is a different ad.",
-  remix: "Keeps the reference's layout and positions exactly and rewrites only the text for your product.",
-};
-const PRODUCTION = [
-  { key: "auto", label: "Auto" },
-  { key: "native", label: "Native (UGC)" },
-  { key: "studio", label: "Studio" },
-];
-const PRODUCTION_HELP = {
-  auto: "UGC look when the format or copy reads native (POV, selfie, “I tried…”), otherwise studio.",
-  native: "Shot-on-phone look: handheld, natural light, unpolished.",
-  studio: "Polished product photography with controlled lighting.",
-};
-const STATIC_MODE_HELP = {
-  manual: "You can choose the format below and its on-image copy. With Auto format, every variation rebuilds your layout reference with new copy.",
-  strategist: "The strategist plans the batch for you: a different format, persona, angle and on-image copy for each variation, from your research, top ads and past 👍/👎.",
-};
-
-/** One line saying where each image's layout comes from. */
-function layoutSummary(path, layout, format) {
-  if (path === "concept") return `your concept reference “${layout?.concept || "selected image"}”${layout?.conceptCount > 1 ? ` (${layout.conceptCount} rotate across variations)` : ""}.`;
-  if (path === "template") return format ? `the ${format.category} format template, with your copy.` : "each planned format's own template. Brand examples only guide the look.";
-  if (layout?.example) return `rebuilt from ${layout.example.uploaded ? "your uploaded example" : "your top-spending selected ad"} “${layout.example.name}”.`;
-  if (layout?.product) return `rebuilt from your product image “${layout.product}”.`;
-  return "pick images in Visual inspiration.";
-}
-const ASPECT = [
-  { key: "reference", label: "Reference ratio" },
-  { key: "1:1", label: "1:1" },
-  { key: "4:5", label: "4:5" },
-  { key: "9:16", label: "9:16" },
-  { key: "1:1+9:16", label: "1:1 + 9:16" },
-  { key: "4:5+9:16", label: "4:5 + 9:16" },
-];
-/** The Statics / Briefs switcher, rendered by GenerateWorkspace at the top of its sidebar. */
+/** The Statics / Briefs switcher, rendered by GenerateWorkspace beside its "Start new" button. */
 const ModeSwitcherContext = createContext(null);
 
 const MODES = [
   { key: "statics", label: "Statics" },
   { key: "briefs", label: "Briefs" },
 ];
-const STATIC_MODES = [["manual", "Manual tune"], ["strategist", "AI Strategist"]];
 
 export function useGenerationHistory(productId, kind) {
   const [batches, setBatches] = useState([]);
@@ -218,22 +173,15 @@ export default function GenerateView({ ctx }) {
     return () => { bulkSession.current += 1; };
   }, [selectedProductId, mode]);
 
-  const [generationMode, setGenerationMode] = useState("manual");
+  // What Visual inspiration last reported: the saved image picks for this product.
   const [visualSelection, setVisualSelection] = useState(null);
-  // Paper: "What each image is built from" opens on demand.
-  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [visualOpen, setVisualOpen] = useState(false);
+  // The "Start new static" popup. Its choices live inside it and are kept while this page stays open.
+  const [startOpen, setStartOpen] = useState(false);
   // Paper: the shape of the run just started ({ count, ratios }), for its placeholder tiles
   // while the server is still answering; `launchedShapes` keeps it per job id after that.
   const [pendingRun, setPendingRun] = useState(null);
   const launchedShapes = useRef({});
-
-  const [formatSlug, setFormatSlug] = useState("");
-  const [creativityMode, setCreativityMode] = useState("inspired");
-  const [productionStyle, setProductionStyle] = useState("auto");
-  const [aspectRatio, setAspectRatio] = useState("");
-  const [variationCount, setVariationCount] = useState(2);
-  const [userInputs, setUserInputs] = useState({});
-  const [filling, setFilling] = useState(false);
 
   const load = async (productId, offset = 0) => {
     const requestId = ++staticRequest.current;
@@ -294,10 +242,8 @@ export default function GenerateView({ ctx }) {
     return () => { staticRequest.current += 1; };
   }, [selectedProductId]);
 
-  const selectedFormat = useMemo(
-    () => formats.find((format) => format.slug === formatSlug) || null,
-    [formats, formatSlug],
-  );
+  // Each format's display name, for the cards and the download file names.
+  const formatNames = useMemo(() => Object.fromEntries(formats.map((format) => [format.slug, format.category])), [formats]);
 
   // Only for `starting` and `launch`. Progress, placeholders and refreshes follow
   // every image job for this product (generateJobs below), not just the newest.
@@ -308,64 +254,27 @@ export default function GenerateView({ ctx }) {
     restoreFinished: false,
   });
 
-  const handleVisualChange = useCallback((selection) => {
-    setVisualSelection(selection);
-    setVariationCount((count) => Math.max(count, selection.conceptReferenceIds.length));
-    setErr(null);
-  }, []);
-
-  const runStatics = async () => {
-    if (!selectedProductId) return;
+  // Starts the run the popup asked for. `body` is everything but the product and the model choices;
+  // `shape` is { count, ratios } for the placeholder tiles. Resolves to an error message, or null once it has started.
+  const runStatics = async (body, shape) => {
+    if (!selectedProductId) return "Select a product first.";
     setBulkAction(null);
     setSelectedImages(new Set());
     setBulkMessage("");
     setErr(null);
     try {
-      const cleanedInputs = {};
-      for (const field of selectedFormat?.requiresUserInput || []) {
-        if (userInputs[field.key] != null && userInputs[field.key] !== "") cleanedInputs[field.key] = userInputs[field.key];
-      }
       // The tiles take their shape from the click, not from the server reply.
-      const shape = { count: variationCount, ratios: aspectRatio ? aspectRatio.split("+") : [null] };
       setPendingRun(shape);
       const jobId = await launchGenerate(async () => {
-        const id = (await creativeApi.runGenerate({
-          productId: selectedProductId,
-          aiSelections: models.forRun(RUN_OPERATIONS.statics),
-          generationMode,
-          brandExampleAdIds: visualSelection?.brandExampleAdIds,
-          productAssetIds: visualSelection?.productAssetIds,
-          conceptReferenceIds: visualSelection?.conceptReferenceIds,
-          formatSlug: generationMode === "manual" ? formatSlug || undefined : undefined,
-          creativityMode,
-          productionStyle,
-          aspectRatio: aspectRatio.split("+")[0] || undefined,
-          includePortrait: aspectRatio.includes("+"),
-          variationCount,
-          userInputs: generationMode === "manual" && Object.keys(cleanedInputs).length ? cleanedInputs : undefined,
-        })).jobId;
+        const id = (await creativeApi.runGenerate({ productId: selectedProductId, aiSelections: models.forRun(RUN_OPERATIONS.statics), ...body })).jobId;
         // Known before the job is tracked, so its first render already has the right tiles.
         if (id) launchedShapes.current[id] = shape;
         return id;
       });
       if (jobId) models.reset(RUN_OPERATIONS.statics);
+      return null;
     } catch (error) {
-      setErr(error.message);
-    }
-  };
-
-  const autofill = async () => {
-    if (!selectedProductId || !formatSlug) return;
-    setErr(null);
-    setFilling(true);
-    try {
-      const response = await creativeApi.fillCopy({ productId: selectedProductId, formatSlug, aiSelections: models.forRun(RUN_OPERATIONS.fillCopy) });
-      models.reset(RUN_OPERATIONS.fillCopy);
-      setUserInputs((current) => ({ ...current, ...(response.user_inputs || {}) }));
-    } catch (error) {
-      setErr(error.message);
-    } finally {
-      setFilling(false);
+      return error.message || "Couldn't start the run.";
     }
   };
 
@@ -521,7 +430,7 @@ export default function GenerateView({ ctx }) {
         const names = {
           brand: ctx.selectedBrand?.name || "",
           product: ctx.selectedProduct?.name || "",
-          formatNames: Object.fromEntries(formats.map((format) => [format.slug, format.category])),
+          formatNames,
         };
         failures = (await downloadGeneratedImages(shown, (count) => { if (isCurrent()) setBulkProgress(count); }, isCurrent, names))
           .map((failure) => ({ ...failure, id: shown.find((version) => version.id === failure.id)?.adId || failure.id }));
@@ -552,13 +461,6 @@ export default function GenerateView({ ctx }) {
     }
   };
 
-  const inputFields = selectedFormat?.requiresUserInput || [];
-  const hasFilledInputs = inputFields.some((field) => userInputs[field.key] != null && userInputs[field.key] !== "");
-  // How the backend will build each image (see generate-ad.ts): a concept
-  // reference always wins; Strategist and a manual format with filled copy use
-  // the format's template; otherwise the layout reference is rebuilt.
-  const staticPath = visualSelection?.conceptReferenceIds?.length ? "concept"
-    : generationMode === "strategist" || (formatSlug && hasFilledInputs) ? "template" : "reference";
   const imageItems = items;
   // On from the click (generateStarting), so the button and tiles change before the server answers.
   const generationActive = generateStarting || activeGenerateJobs.length > 0;
@@ -591,67 +493,11 @@ export default function GenerateView({ ctx }) {
     </div>
   );
 
-  // ── Pieces both looks share. Each look arranges them in its own way below. ──
-  // What each image is built from.
-  const layoutLine = layoutSummary(staticPath, visualSelection?.layout, generationMode === "manual" ? selectedFormat : null);
-  const lookLine = visualSelection?.layout?.exampleCount ? `${visualSelection.layout.exampleCount} brand example${visualSelection.layout.exampleCount === 1 ? "" : "s"} (type, colors, photo style)` : "no brand examples selected";
-  const productLine = visualSelection?.layout?.productCount ? `${visualSelection.layout.productCount} product image${visualSelection.layout.productCount === 1 ? "" : "s"}` : "no product images selected";
-
-  const conceptWarning = visualSelection?.conceptReferenceIds.length > variationCount && <Hint tone="warn" loose>Increase variations to use all selected concept references.</Hint>;
-  const generateButton = (
-    <button type="button" onClick={runStatics} disabled={bulkBusy || !selectedProductId || !visualSelection?.ready || visualSelection.productId !== selectedProductId || generationActive || visualSelection.conceptReferenceIds.length > variationCount} className="cs-primary-button">
-      {generationActive && <Loader2 className="h-4 w-4 animate-spin" />}
-      {generationActive ? "Generating…" : "Generate Ads"}
-    </button>
-  );
-  const visualPicker = <VisualInspiration key={selectedProductId || "none"} productId={selectedProductId} clientId={ctx.selectedBrandId} onChange={handleVisualChange} />;
-
-  const formatField = generationMode === "manual" && (formatsLoading ? (
-    <SidebarLoading compact label="Loading formats…" />
-  ) : (
-    <SidebarSelect
-      compact
-      label="Format"
-      value={formatSlug || "auto"}
-      onChange={(value) => { setFormatSlug(value === "auto" ? "" : value); setUserInputs({}); }}
-      options={[{ key: "auto", label: "Auto format" }, ...formats.map((format) => ({ key: format.slug, label: format.category, group: format.groupLabel }))]}
-    />
-  ));
-  const variationsField = <SidebarNumber compact label="Variations" value={variationCount} min={1} max={8} onChange={setVariationCount} />;
-  const creativityField = staticPath !== "template" && <>
-    <SidebarSelect compact label="Creativity" value={creativityMode} onChange={setCreativityMode} options={CREATIVITY} help={CREATIVITY_HELP[creativityMode]} />
-  </>;
-  const aspectField = <>
-    <SidebarSelect compact label="Aspect ratio" value={aspectRatio || "reference"} onChange={(value) => setAspectRatio(value === "reference" ? "" : value)}
-      options={ASPECT.map((option) => option.key === "reference" ? { ...option, label: staticPath !== "template" ? "Match layout reference" : "Square (1:1)" } : option)}
-      help={aspectRatio.includes("+") ? `Each variation makes a matching pair (${variationCount * 2} images). The portrait copy uses the original’s model and quality.` : null} />
-  </>;
-  const productionField = generationMode === "strategist" ? (
-    <span className="csp-gn-optnote" title="The strategist picks UGC or studio per image and mixes them across the batch."><span className="csp-pick__prefix">Production</span>Picked per image</span>
-  ) : <>
-    <SidebarSelect compact label="Production" value={productionStyle} onChange={setProductionStyle} options={PRODUCTION} help={PRODUCTION_HELP[productionStyle]} />
-  </>;
-  const modelControls = <RunModelControls models={models} operations={RUN_OPERATIONS.statics} disabled={Boolean(generationActive || filling)} />;
-  const conceptInputs = generationMode === "manual" && inputFields.length > 0 && (
-    <div className="csp-gn-group">
-      <div className="csp-gn-group__head">
-        <span className="csp-subhead">Concept inputs</span>
-        <button type="button" onClick={autofill} disabled={filling || !formatSlug} className="csp-btn is-quiet is-small">
-          <Sparkles className="h-3.5 w-3.5" /> {filling ? "Filling…" : "Auto-fill"}
-        </button>
-      </div>
-      {inputFields.map((field) => (
-        <SidebarInput
-          key={field.key}
-          label={field.label || field.key}
-          type={field.type}
-          placeholder={field.placeholder}
-          value={userInputs[field.key] ?? ""}
-          onChange={(value) => setUserInputs((current) => ({ ...current, [field.key]: value }))}
-        />
-      ))}
-    </div>
-  );
+  // Why a new run cannot start right now, said in the popup beside its Generate button.
+  const startBlocked = generationActive ? "Ads are being generated. You can start the next run when they are done."
+    : bulkBusy ? "Wait for the download or delete to finish." : null;
+  // Under each image: its format (after the product, when the brand has several) and who it is for.
+  const cardDetails = { formatNames, productName: (ctx.products?.length || 0) > 1 ? ctx.selectedProduct?.name || "" : "" };
 
   // Launch, download or delete several images at once.
   const showBulk = !generationActive && (imageItems.length > 0 || bulkMessage);
@@ -667,12 +513,12 @@ export default function GenerateView({ ctx }) {
   ) : formatsLoading || (generatedLoading && imageItems.length === 0) ? (
     <GenerateLoading skeleton="images" label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
   ) : imageItems.length === 0 && !generationActive ? (
-    <WorkspaceEmpty icon={Flame} title="No generated ads yet" hint="Choose your settings above and generate the first variations." />
+    <WorkspaceEmpty icon={Flame} title="No generated ads yet" hint="Press Start new static to make your first ads." />
   ) : (
     <>
       {generationActive && <GeneratingNotice label="Generating static variations… new images will appear at the top." />}
       <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy}
-        pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} dated={true} pending={pendingTiles} />
+        pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} dated={true} pending={pendingTiles} details={cardDetails} />
     </>
   );
   const launchDialog = (
@@ -697,8 +543,8 @@ export default function GenerateView({ ctx }) {
   );
   const briefPanel = mode === "briefs" && <BriefPanel key={selectedProductId} productId={selectedProductId} clientId={ctx.selectedBrandId} adAccountId={ctx.selectedBrand?.metaAdAccountId || null} highlight={highlight} />;
 
-  // Paper: a row of options on top, then a full-width results card. The image
-  // sources sit with the options and the bulk actions head the results.
+  // Paper: the switcher and the "Start new" button on top, then a full-width results card
+  // headed by the bulk actions.
   return (
     <ModeSwitcherContext.Provider value={modeSwitcher}>
       <div className="csp-fill csp-gn">
@@ -726,97 +572,29 @@ export default function GenerateView({ ctx }) {
                 </>}
               </div>
             )}
-            sidebarFooter={<>{conceptWarning}{generateButton}</>}
-            sidebar={<>
-              <div className="csp-pills csp-gn-seg" role="group" aria-label="Who plans the batch">
-                {STATIC_MODES.map(([value, label]) => <button key={value} type="button" aria-pressed={generationMode === value} className={cn("csp-pill", generationMode === value && "is-active")} onClick={() => setGenerationMode(value)}>{label}</button>)}
-              </div>
-              <span className="csp-gn-opt csp-gn-visualopt">{visualPicker}</span>
-              {formatField}
-              {variationsField}
-              {creativityField}
-              {aspectField}
-              {productionField}
-              <ModelsOpt models={models} operations={RUN_OPERATIONS.statics}>{modelControls}</ModelsOpt>
-            </>}
-            extras={<>
-              <div className={cn("csp-gn-sources", sourcesOpen && "is-open")}>
-                <button type="button" className="csp-gn-sources__toggle" aria-expanded={sourcesOpen} aria-controls="csp-gn-sources-body" onClick={() => setSourcesOpen((value) => !value)}>
-                  <ChevronDown aria-hidden="true" />
-                  <span className="csp-head-font">What each image is built from</span>
-                </button>
-                <p className="csp-hint">{STATIC_MODE_HELP[generationMode]}</p>
-                {sourcesOpen && (
-                  <dl id="csp-gn-sources-body" className="csp-gn-sources__body">
-                    <div><dt>Layout</dt><dd>{layoutLine}</dd></div>
-                    <div><dt>Look</dt><dd>{lookLine}</dd></div>
-                    <div><dt>Product</dt><dd>{productLine}</dd></div>
-                  </dl>
-                )}
-              </div>
-              {conceptInputs}
-            </>}
+            action={<button type="button" className="cs-primary-button" onClick={() => setStartOpen(true)} disabled={!selectedProductId}><Plus className="h-4 w-4" />Start new static</button>}
           >
             {staticResults}
             {launchDialog}
             {loadMoreStatics}
+            {/* Mounted with the tab, so the saved image picks are ready before the popup opens. */}
+            <VisualInspiration key={selectedProductId || "none"} productId={selectedProductId} clientId={ctx.selectedBrandId} open={visualOpen} onOpenChange={setVisualOpen} onChange={setVisualSelection} />
           </GenerateWorkspace>
         )}
         {briefPanel}
+        <StartStaticDialog open={startOpen} onClose={() => setStartOpen(false)} productId={selectedProductId} productType={ctx.selectedProduct?.productType} clientId={ctx.selectedBrandId} formats={formats} formatsLoading={formatsLoading}
+          models={models} visual={visualSelection} onOpenVisual={() => setVisualOpen(true)} blocked={startBlocked} onRun={runStatics} />
       </div>
     </ModeSwitcherContext.Provider>
   );
 }
 
-// One tab for everything text-based. Video and static briefs share the
-// concept-led pipeline (pick a concept, then write it); UGC is a different
-// document: a brief for an outside creator who will film new footage.
-const BRIEF_FORMATS = [
-  { key: "video", label: "Video brief" },
-  { key: "script", label: "Video script" },
-  { key: "static", label: "Static brief" },
-  { key: "ugc", label: "UGC creator brief" },
-];
-const BEST_OF_OPTIONS = [{ key: "off", label: "Off" }, { key: "on", label: "On" }];
-// Best of 3 writes three scripts per concept, so it runs for up to this many concepts at a time.
-const BEST_OF_MAX_COUNT = 3;
-// The video format, length, goal and offer choices (and their wording) are shared
-// with the Generate popup: see ../brief-inputs.js.
-const BRIEF_FORMAT_HELP = {
-  video: "A brief for an editor: a concept, three opening hooks and a shot-by-shot script (what is seen, said and shown on screen), optionally built on a reference ad.",
-  script: "A script ready to film: three opening hooks, the read-aloud script and a shot table, optionally built on a reference ad.",
-  static: "A concept, headlines and on-image copy with visual direction, ready for a designer or Generate → Statics.",
-  ugc: "A brief to hand an outside creator who will film new footage: who they're talking to, hook ideas, talking points with shots, your top videos and shoot requirements. Written for one persona.",
-};
-
 function BriefPanel({ productId, clientId, adAccountId = null, highlight = null }) {
   const models = useRunModels(productId);
-  const [format, setFormat] = useState("video");
-  const [reference, setReference] = useState(null);
-  const [count, setCount] = useState(1);
-  const [persona, setPersona] = useState("");
-  const [personas, setPersonas] = useState([]);
-  const [personasLoading, setPersonasLoading] = useState(false);
-  const [notes, setNotes] = useState("");
-  const [lengthSeconds, setLengthSeconds] = useState(AUTO);
-  // The video format (talking head, screen demo…), the goal for a new version of your
-  // own ad, how an outside ad is used, and the offer line: the popup's fields, as a form.
-  const [style, setStyle] = useState(AUTO);
-  const [goal, setGoal] = useState(AUTO);
-  const [remake, setRemake] = useState(startingRemake(null));
-  const [offer, setOffer] = useState("");
-  // Best of 3 (off unless chosen): three scripts per concept, and a reviewer model keeps one.
-  const [bestOf, setBestOf] = useState("off");
-  // What a script or video brief starts from (GET /generate/brief-defaults); everything on Auto until it answers.
-  const [defaults, setDefaults] = useState(EMPTY_DEFAULTS);
-  // A format or offer the user set is kept when the defaults change.
-  const styleTouched = useRef(false);
-  const [mustSay, setMustSay] = useState("");
-  const [neverSay, setNeverSay] = useState("");
+  const [startOpen, setStartOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const history = useGenerationHistory(productId, "all");
   const { batches } = history;
-  const [err, setErr] = useState(null);
   // Background job: progress shows in the job tracker; results load into the grid when it finishes.
   const { job, start } = useJobRunner({
     kind: "generate_brief", productId, enabled: Boolean(productId), restoreFinished: false,
@@ -843,132 +621,31 @@ function BriefPanel({ productId, clientId, adAccountId = null, highlight = null 
       return true;
     } catch (e) { toast.error(e.message); return false; }
   };
-  const isUgc = format === "ugc";
-  // A script runs the same pipeline as a video brief, so the two take the same inputs.
-  const isVideoLike = format === "video" || format === "script";
-  const runningCount = job?.progress?.total || (isUgc ? 1 : count);
-  const referenceKind = isVideoLike && reference ? reference.kind : null;
-  const referenceId = isVideoLike && reference ? reference.id : null;
-  // Goal: a new version of your own ad. How to use this ad: an upload or a tracked brand's ad.
-  const showGoal = Boolean(referenceId) && referenceKind !== "upload" && defaults.goals.length > 0;
-  const showRemake = referenceKind === "upload" && defaults.remakeModes.length > 0;
-
-  useEffect(() => {
-    setDefaults(EMPTY_DEFAULTS);
-    // A new reference starts its goal from Auto again, and drops the format the last reference filled in
-    // (at once, so a Generate pressed before the new defaults arrive never sends the old one).
-    setGoal(AUTO);
-    if (!styleTouched.current) setStyle(AUTO);
-    if (!productId || !isVideoLike) return undefined;
-    let live = true;
-    loadBriefDefaults(productId, referenceId ? (referenceKind === "upload" ? { referenceFileId: referenceId } : { referenceAdId: referenceId }) : {})
-      .then((found) => {
-        if (!live) return;
-        setDefaults(found);
-        setRemake(startingRemake(found));
-        if (!styleTouched.current) setStyle(found.style || AUTO);
-      });
-    return () => { live = false; };
-  }, [productId, isVideoLike, referenceKind, referenceId]);
-
-  useEffect(() => {
-    if (!productId) { setPersonas([]); setPersonasLoading(false); return; }
-    setPersonasLoading(true);
-    creativeApi.getResearch(productId)
-      .then((response) => {
-        const found = response.intel?.personas?.personas || (Array.isArray(response.intel?.personas) ? response.intel.personas : []);
-        setPersonas(found.map((item) => item.name || item.label).filter(Boolean));
-      })
-      .catch(() => setPersonas([]))
-      .finally(() => setPersonasLoading(false));
-  }, [productId]);
-
-  const run = async () => {
-    if (!productId || (isUgc && !persona)) return;
-    setErr(null); setStarting(true);
+  // Starts the run the popup asked for; resolves to an error message, or null once it has started.
+  const run = async (inputs) => {
+    if (!productId) return "Select a product first.";
+    setStarting(true);
     try {
-      const { jobId } = await creativeApi.generateConceptBrief({
-        productId,
-        format: format === "auto" ? undefined : format,
-        count: isUgc ? 1 : count,
-        persona: persona || undefined,
-        notes: notes || undefined,
-        ...(isVideoLike && lengthSeconds !== AUTO ? { lengthSeconds: Number(lengthSeconds) } : {}),
-        ...(isVideoLike && style !== AUTO ? { style } : {}),
-        ...(showGoal && goal !== AUTO ? { goal } : {}),
-        ...(showRemake ? { remake } : {}),
-        ...(isVideoLike && offer.trim() ? { offer: offer.trim() } : {}),
-        ...(isVideoLike && bestOf === "on" && count <= BEST_OF_MAX_COUNT ? { bestOf: 3 } : {}),
-        mustSay: linesOf(mustSay),
-        neverSay: linesOf(neverSay),
-        ...(referenceId ? (referenceKind === "upload" ? { referenceFileId: referenceId } : { referenceAdId: referenceId }) : {}),
-        aiSelections: models.forRun(RUN_OPERATIONS.brief),
-      });
+      const { jobId } = await creativeApi.generateConceptBrief({ productId, ...inputs, aiSelections: models.forRun(RUN_OPERATIONS.brief) });
       start(jobId);
       models.reset(RUN_OPERATIONS.brief);
+      return null;
     } catch (error) {
-      setErr(error.message);
+      return error.message || "Couldn't start the brief.";
     } finally {
       setStarting(false);
     }
   };
-
-  const buttonLabel = isUgc ? "Generate UGC Brief"
-    : `Generate ${count} ${format === "video" ? "Video Brief" : format === "script" ? "Video Script" : format === "static" ? "Static Brief" : "Brief"}${count === 1 ? "" : "s"}`;
-
-  const modelControls = <RunModelControls models={models} operations={RUN_OPERATIONS.brief} disabled={busy} />;
-
-  const personaField = personasLoading ? (
-    <SidebarLoading compact label="Persona" />
-  ) : (
-    <SidebarSelect
-      compact
-      label={isUgc ? "Persona (required)" : "Persona"}
-      value={persona || "auto"}
-      onChange={(value) => setPersona(value === "auto" ? "" : value)}
-      options={[{ key: "auto", label: isUgc ? "Choose a persona" : "Auto persona" }, ...personas.map((item) => ({ key: item, label: item }))]}
-    />
-  );
-  const personaWarning = isUgc && !persona && !personasLoading && <Hint tone="warn" loose={true}>{personas.length ? "A UGC brief is written for one person. Pick a persona." : "No personas yet. Run Research for this product first."}</Hint>;
-  const countHelp = !isUgc && count > 1 ? (isVideoLike && reference ? "Each one is a different take on the reference ad." : format === "script" ? "Each script uses a different hook, arc and proof." : "Each one gets a different concept, and none repeat what this product already has.") : null;
-  const notesLabel = isUgc ? "Notes for the creator brief (optional)" : "Direction (optional)";
-  const notesPlaceholder = isUgc ? "e.g. lean into the travel use case; no gym footage" : "e.g. lean into the new bundle offer";
+  // Why a new one cannot start right now, said in the popup beside its Generate button.
+  const blocked = busy ? "A brief is being written. You can start the next one when it is done."
+    : history.loading ? "Loading your saved briefs…"
+      : history.error ? "Your saved briefs did not load. Close this and retry that first." : null;
 
   return (
     <GenerateWorkspace
       title="Briefs and scripts"
-      extras={<p className="csp-hint">{BRIEF_FORMAT_HELP[format]}</p>}
-      sidebar={(
-        <>
-          {/* "Type" is what gets written; "Format" below is how the video is made (the popup's word for it). */}
-          <SidebarSelect compact label="Type" value={format} onChange={setFormat} options={BRIEF_FORMATS} />
-          {isVideoLike && <ReferenceAdField compact value={reference} onChange={setReference} productId={productId} clientId={clientId} disabled={busy} />}
-          {!isUgc && <SidebarNumber compact label="Count" value={count} min={1} max={8} onChange={setCount} help={countHelp} />}
-          {personaField}
-          {personaWarning}
-          {isVideoLike && <SidebarSelect compact label={FIELD_LABELS.style} value={style} onChange={(value) => { styleTouched.current = true; setStyle(value); }} options={STYLE_OPTIONS}
-            help={defaults.style === "text_only" && style === "text_only" ? SILENT_STYLE_HINT : STYLE_HELP} />}
-          {isVideoLike && <SidebarSelect compact label={FIELD_LABELS.length} value={lengthSeconds} onChange={setLengthSeconds} options={lengthOptions(defaults.lengthSeconds, autoLengthLabel(showGoal ? goal : null))} help={LENGTH_HELP} />}
-          {isVideoLike && <SidebarSelect compact label="Best of 3" value={bestOf} onChange={setBestOf} options={BEST_OF_OPTIONS}
-            help={bestOf === "on" && count > BEST_OF_MAX_COUNT
-              ? `Best of 3 runs for up to ${BEST_OF_MAX_COUNT} concepts at a time. With ${count} chosen, this run writes one script per concept.`
-              : "Off: one script per concept. On: three are written for each concept and a reviewer model keeps the one it scores highest. About three times the cost per concept, and slower."} />}
-          {showGoal && <SidebarSelect compact label={FIELD_LABELS.goal} value={goal} onChange={setGoal} options={goalOptions(defaults)} help={goalHintText(defaults, goal)} />}
-          {showRemake && <SidebarSelect compact label={FIELD_LABELS.remake} value={remake} onChange={setRemake} options={remakeOptions(defaults)} help={remakeHint(defaults, remake)} />}
-          {isVideoLike && <NotesOpt label="Offer" title={FIELD_LABELS.offer} placeholder={offerHint(defaults, showGoal ? goal : null) || OFFER_PLACEHOLDER} value={offer} rows={2} maxLength={OFFER_MAX} singleLine
-            onChange={setOffer} />}
-          <NotesOpt label={isUgc ? "Notes" : "Direction"} title={notesLabel} placeholder={notesPlaceholder} value={notes} onChange={setNotes} maxLength={NOTES_MAX} />
-          <RulesOpt mustSay={mustSay} neverSay={neverSay} onMustSay={setMustSay} onNeverSay={setNeverSay} />
-          <ModelsOpt models={models} operations={RUN_OPERATIONS.brief}>{modelControls}</ModelsOpt>
-        </>
-      )}
-      sidebarFooter={(
-        <button type="button" onClick={run} disabled={!productId || busy || personasLoading || history.loading || Boolean(history.error) || (isUgc && !persona)} className="cs-primary-button">
-          {busy ? (isUgc ? "Writing UGC Brief…" : `Writing ${runningCount}…`) : buttonLabel}
-        </button>
-      )}
+      action={<button type="button" className="cs-primary-button" onClick={() => setStartOpen(true)} disabled={!productId}><Plus className="h-4 w-4" />Start new brief</button>}
     >
-      <ErrorBanner message={err} />
       {/* Paper keeps "load older" under the results; a load error still shows on top. */}
       {(history.error) && <HistoryControls history={history} disabled={busy} />}
       {!productId ? (
@@ -978,7 +655,7 @@ function BriefPanel({ productId, clientId, adAccountId = null, highlight = null 
       ) : busy && batches.length === 0 ? (
         <GenerateLoading label="Writing… it will appear here when it's done." />
       ) : batches.length === 0 ? (
-        <WorkspaceEmpty icon={ClipboardList} title="No briefs yet" hint="Pick a type above: video brief, video script, static brief or a UGC creator brief." />
+        <WorkspaceEmpty icon={ClipboardList} title="No briefs yet" hint="Press Start new brief to write a video brief, a video script, a static brief or a UGC creator brief." />
       ) : (
         <>
           {busy && <GeneratingNotice label="Writing… new briefs will appear at the top." />}
@@ -986,23 +663,20 @@ function BriefPanel({ productId, clientId, adAccountId = null, highlight = null 
         </>
       )}
       {!history.error && <HistoryControls history={history} disabled={busy} />}
+      <StartBriefDialog open={startOpen} onClose={() => setStartOpen(false)} productId={productId} clientId={clientId} models={models} busy={busy} blocked={blocked} onRun={run} />
     </GenerateWorkspace>
   );
 }
 
-function GenerateWorkspace({ sidebar, sidebarFooter, children, isStatics = false, title = "Results", headActions = null, extras = null }) {
+function GenerateWorkspace({ action, children, isStatics = false, title = "Results", headActions = null }) {
   const modeSwitcher = useContext(ModeSwitcherContext);
-  // Paper: the options sit in a row on the canvas (wrapping when needed), the
-  // results card below takes the full width and scrolls inside itself.
+  // Paper: the switcher and the "Start new" button sit on the canvas; the results
+  // card below takes the full width and scrolls inside itself.
   return (
     <div className="csp-gn-work">
-      <section className="csp-gn-opts" aria-label="Settings">
-        <div className="csp-gn-opts__row is-top">
-          {modeSwitcher}
-          {sidebarFooter && <div className="csp-gn-opts__run">{sidebarFooter}</div>}
-        </div>
-        <div className="csp-gn-opts__row">{sidebar}</div>
-        {extras}
+      <section className="csp-gn-opts" aria-label="Start">
+        {modeSwitcher}
+        {action}
       </section>
       <section className={cn("csp-card csp-gn-results", isStatics && "is-statics")} aria-label={title}>
         <header className="csp-gn-results__head">
@@ -1062,209 +736,6 @@ function GeneratingNotice({ label }) {
   );
 }
 
-/** A short note under a field. `loose` notes stand on their own; the rest sit close to the field above. */
-function Hint({ tone, loose = false, children }) {
-  return <p className={cn("csp-hint", !loose && "csp-gn-hint", tone === "warn" && "csp-gn-warn")}>{children}</p>;
-}
-
-/** Paper options row: a small "i" that explains the control beside it. */
-function OptHelp({ text }) {
-  return (
-    <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button type="button" className="csp-gn-help" aria-label={text}><Info aria-hidden="true" /></button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" align="start" className="csp-scope csp-gn-tip">{text}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-}
-
-/** The most a notes or direction box takes (the server keeps the same limit on what is typed). */
-const NOTES_MAX = 1000;
-
-/** Paper options row: optional direction for the run, typed in a small popup. `singleLine` keeps it to one line (the offer). */
-function NotesOpt({ label, title, placeholder, value, onChange, rows = 5, maxLength = undefined, singleLine = false }) {
-  const [open, setOpen] = useState(false);
-  const text = value.trim();
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button type="button" className={cn("csp-pick csp-gn-notesbtn", text && "has-text")} title={text || title}>
-          <span><span className="csp-pick__prefix">{label}</span>{text || "Add"}</span>
-          <Pencil aria-hidden="true" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-pop csp-gn-notes">
-        <p className="csp-gn-notes__title">{title}</p>
-        <textarea autoFocus rows={rows} maxLength={maxLength} value={value} aria-label={title} placeholder={placeholder}
-          onChange={(event) => onChange(singleLine ? event.target.value.replace(/\s*\n+\s*/g, " ") : event.target.value)}
-          onKeyDown={singleLine ? (event) => { if (event.key === "Enter") { event.preventDefault(); setOpen(false); } } : undefined} />
-        <div className="csp-gn-notes__foot">
-          {maxLength && <span className="csp-hint csp-gn-notes__count">{value.length}/{maxLength} characters</span>}
-          {text && <button type="button" className="csp-btn is-quiet is-small" onClick={() => onChange("")}>Clear</button>}
-          <button type="button" className="csp-btn is-primary is-small" onClick={() => setOpen(false)}>Done</button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-NotesOpt.propTypes = { label: PropTypes.string.isRequired, title: PropTypes.string.isRequired, placeholder: PropTypes.string, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, rows: PropTypes.number, maxLength: PropTypes.number, singleLine: PropTypes.bool };
-
-/** Paper options row: lines the copy has to contain and words it must not use, one per line. */
-function RulesOpt({ mustSay, neverSay, onMustSay, onNeverSay }) {
-  const [open, setOpen] = useState(false);
-  const count = (text) => text.split("\n").filter((line) => line.trim()).length;
-  const must = count(mustSay);
-  const never = count(neverSay);
-  const summary = must || never ? [must && `${must} required`, never && `${never} banned`].filter(Boolean).join(", ") : "Add";
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button type="button" className={cn("csp-pick csp-gn-notesbtn", (must || never) > 0 && "has-text")} title="Lines the copy must include, and words it must never use">
-          <span><span className="csp-pick__prefix">Must say</span>{summary}</span>
-          <Pencil aria-hidden="true" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-pop csp-gn-notes csp-gn-rules">
-        <p className="csp-gn-notes__title">{FIELD_LABELS.mustSay}</p>
-        <p className="csp-hint">{MUST_SAY_HELP}</p>
-        <textarea autoFocus rows={3} value={mustSay} onChange={(event) => onMustSay(event.target.value)} aria-label="Must say, one per line" placeholder={MUST_SAY_PLACEHOLDER} />
-        <p className="csp-gn-notes__title">{FIELD_LABELS.neverSay}</p>
-        <p className="csp-hint">{NEVER_SAY_HELP}</p>
-        <textarea rows={3} value={neverSay} onChange={(event) => onNeverSay(event.target.value)} aria-label="Never say, one per line" placeholder={NEVER_SAY_PLACEHOLDER} />
-        <div className="csp-gn-notes__foot">
-          {(must || never) > 0 && <button type="button" className="csp-btn is-quiet is-small" onClick={() => { onMustSay(""); onNeverSay(""); }}>Clear</button>}
-          <button type="button" className="csp-btn is-primary is-small" onClick={() => setOpen(false)}>Done</button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-RulesOpt.propTypes = { mustSay: PropTypes.string.isRequired, neverSay: PropTypes.string.isRequired, onMustSay: PropTypes.func.isRequired, onNeverSay: PropTypes.func.isRequired };
-
-/** Paper options row: the run's model choices, opened from a pill. */
-function ModelsOpt({ models, operations, children }) {
-  const count = operations.filter((id) => models.selections?.[id]).length;
-  // The control is a <details>; inside the popup it is always open (its summary is hidden).
-  const openDetails = (node) => { const details = node?.querySelector("details"); if (details) details.open = true; };
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button type="button" className="csp-pick">
-          <span><span className="csp-pick__prefix">Models</span>{count ? `${count} override${count === 1 ? "" : "s"}` : "Saved defaults"}</span>
-          <ChevronDown aria-hidden="true" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-pop">
-        <div ref={openDetails} className="csp-models csp-gn-models">{children}</div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/** `compact` (paper only): a pill for the options row, its label inside the trigger. */
-function SidebarSelect({ label, value, onChange, options, compact = false, help = null }) {
-  // Options carrying a `group` render under headed groups, in first-seen order.
-  const groups = [];
-  for (const option of options) {
-    const last = groups[groups.length - 1];
-    if (last && last.label === (option.group || null)) last.options.push(option);
-    else groups.push({ label: option.group || null, options: [option] });
-  }
-  const menu = (
-    <SelectContent className="cs-select-content bg-white">
-      {groups.map((group, index) => group.label ? (
-        <SelectGroup key={`${group.label}-${index}`}>
-          <SelectLabel className="cs-select-group-label">{group.label}</SelectLabel>
-          {group.options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}
-        </SelectGroup>
-      ) : group.options.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>))}
-    </SelectContent>
-  );
-  if (compact) {
-    return (
-      <span className="csp-gn-opt">
-        <Select value={value} onValueChange={onChange}>
-          <SelectTrigger className="csp-pick" aria-label={label}><span><span className="csp-pick__prefix">{label}</span><SelectValue /></span></SelectTrigger>
-          {menu}
-        </Select>
-        {help && <OptHelp text={help} />}
-      </span>
-    );
-  }
-  return (
-    <Field label={label}>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="csp-pick csp-gn-pickfull">
-          <SelectValue />
-        </SelectTrigger>
-        {menu}
-      </Select>
-    </Field>
-  );
-}
-
-function SidebarNumber({ label, value, min, max, onChange, compact = false, help = null }) {
-  const change = (event) => onChange(Math.max(min, Math.min(max, Number(event.target.value) || min)));
-  if (compact) {
-    return (
-      <span className="csp-gn-opt">
-        <label className="csp-gn-num">
-          <span className="csp-pick__prefix">{label}</span>
-          <input type="number" min={min} max={max} value={value} onChange={change} />
-        </label>
-        {help && <OptHelp text={help} />}
-      </span>
-    );
-  }
-  return (
-    <Field label={label}>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        value={value}
-        onChange={change}
-        className="csp-input"
-      />
-    </Field>
-  );
-}
-
-function SidebarLoading({ label, compact = false }) {
-  if (compact) return <span className="csp-gn-num is-loading" role="status"><span className="csp-pick__prefix">{label}</span><Loader2 /></span>;
-  return (
-    <Field label={label}>
-      <div className="csp-input csp-gn-loadingfield">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
-      </div>
-    </Field>
-  );
-}
-
-function SidebarInput({ label, type, value, onChange, placeholder }) {
-  return (
-    <Field label={label}>
-      {type === "textarea" ? (
-        <textarea value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || ""} className="csp-textarea" />
-      ) : (
-        <input type={type === "number" ? "number" : "text"} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || ""} className="csp-input" />
-      )}
-    </Field>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <label className="csp-field">
-      <span className="csp-label">{label}</span>
-      {children}
-    </label>
-  );
-}
-
 // An ad and its edits. versions[0] is the original; each edit follows in order.
 /** Whether something was made by the job opened from the tracker (its run window). */
 const madeIn = (highlight, createdAt) => {
@@ -1320,8 +791,9 @@ const SHOT_PAPER = {
  * `dated` (paper look only) splits them under day headings. `pending` (paper
  * look only) is the run in progress: one entry per variation, each a list of
  * aspect ratios (two for a pair), drawn as placeholder tiles ahead of the rest.
+ * `details` ({ formatNames, productName }) adds two short lines under each image.
  */
-export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, pending = null }) {
+export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, pending = null, details = null }) {
   const [previewId, setPreviewId] = useState(null);
   const groups = new Map();
   for (const item of items) {
@@ -1352,7 +824,7 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
       <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
         onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)} isNew={versionsOf(item).some((version) => madeIn(highlight, version.createdAt))}
         pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
-
+      {details && <ShotDetails item={item} formatNames={details.formatNames} productName={details.productName} />}
     </div>)}
   </div>;
   const pendingGallery = pending?.length > 0 && (
@@ -1407,6 +879,17 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
     </Dialog></>
   );
 }
+
+/** Under an image: its format (after the product's name, when one is given), then the persona and the angle. Empty lines are left out. */
+function ShotDetails({ item, formatNames, productName = "" }) {
+  const lines = [
+    [productName, formatNames[item.formatSlug]].filter(Boolean).join(" · "),
+    [item.persona, item.angle].filter(Boolean).join(" · "),
+  ].filter(Boolean);
+  if (!lines.length) return null;
+  return <p className="csp-gn-shot__meta">{lines.map((line, index) => <span key={index} title={line}>{line}</span>)}</p>;
+}
+ShotDetails.propTypes = { item: PropTypes.object.isRequired, formatNames: PropTypes.object.isRequired, productName: PropTypes.string };
 
 function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio, isNew = false }) {
   const c = SHOT_PAPER;
@@ -1693,7 +1176,7 @@ function CopyIcon({ text, label = "Copy" }) {
   const copy = async (event) => {
     event.stopPropagation();
     try { await navigator.clipboard.writeText(String(text || "").trim()); setCopied(true); window.setTimeout(() => setCopied(false), 1400); toast.success("Copied"); }
-    catch { toast.error("Couldn't copy — select the text instead."); }
+    catch { toast.error("Couldn't copy. Select the text instead."); }
   };
   return (
     <button type="button" onClick={copy} className="csp-gn-copy" aria-label={copied ? "Copied" : label} title={copied ? "Copied" : label}>
@@ -1707,7 +1190,7 @@ function CopyButton({ text }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1600); toast.success("Copied"); }
-    catch { toast.error("Couldn't copy — select the text instead."); }
+    catch { toast.error("Couldn't copy. Select the text instead."); }
   };
   return <button type="button" onClick={copy} className="csp-btn is-raised is-small">{(copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />)}{copied ? "Copied" : "Copy brief"}</button>;
 }
@@ -1915,20 +1398,13 @@ function Tag({ children }) {
 }
 
 GenerateView.propTypes = { ctx: PropTypes.object.isRequired };
-GenerateWorkspace.propTypes = { sidebarFooter: PropTypes.node, sidebar: PropTypes.node.isRequired, children: PropTypes.node.isRequired, isStatics: PropTypes.bool, title: PropTypes.string, headActions: PropTypes.node, extras: PropTypes.node };
-OptHelp.propTypes = { text: PropTypes.string.isRequired };
-ModelsOpt.propTypes = { models: PropTypes.object.isRequired, operations: PropTypes.arrayOf(PropTypes.string).isRequired, children: PropTypes.node.isRequired };
-Hint.propTypes = { tone: PropTypes.string, loose: PropTypes.bool, children: PropTypes.node };
+GenerateWorkspace.propTypes = { action: PropTypes.node, children: PropTypes.node.isRequired, isStatics: PropTypes.bool, title: PropTypes.string, headActions: PropTypes.node };
 WorkspaceEmpty.propTypes = { icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, hint: PropTypes.string.isRequired };
 GenerateLoading.propTypes = { label: PropTypes.string.isRequired, skeleton: PropTypes.oneOf(["images", "briefs"]) };
 GeneratingNotice.propTypes = { label: PropTypes.string.isRequired };
-SidebarSelect.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, options: PropTypes.array.isRequired, compact: PropTypes.bool, help: PropTypes.string };
-SidebarNumber.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.number.isRequired, min: PropTypes.number.isRequired, max: PropTypes.number.isRequired, onChange: PropTypes.func.isRequired, compact: PropTypes.bool, help: PropTypes.string };
-SidebarLoading.propTypes = { label: PropTypes.string.isRequired, compact: PropTypes.bool };
-SidebarInput.propTypes = { label: PropTypes.string.isRequired, type: PropTypes.string, value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired, onChange: PropTypes.func.isRequired, placeholder: PropTypes.string };
-Field.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
 GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.instanceOf(Set).isRequired, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool,
-  pick: PropTypes.object.isRequired, setPick: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired, editing: PropTypes.instanceOf(Set).isRequired, highlight: PropTypes.object, dated: PropTypes.bool, pending: PropTypes.array };
+  pick: PropTypes.object.isRequired, setPick: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired, editing: PropTypes.instanceOf(Set).isRequired, highlight: PropTypes.object, dated: PropTypes.bool, pending: PropTypes.array,
+  details: PropTypes.shape({ formatNames: PropTypes.object.isRequired, productName: PropTypes.string }) };
 GeneratedImage.propTypes = { item: PropTypes.object.isRequired, current: PropTypes.shape({ id: PropTypes.string.isRequired, imageUrl: PropTypes.string, briefMeta: PropTypes.object, myRating: PropTypes.string }).isRequired,
   onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
 ResultSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
