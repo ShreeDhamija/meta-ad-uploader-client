@@ -56,7 +56,7 @@ export const LENGTH_HELP = "Auto follows the reference ad's length, or about 30 
 export const goalOptions = (defaults) => {
   const goals = defaults?.goals || [];
   const picked = goals.find((goal) => goal.key === defaults?.goal?.key);
-  return [{ key: AUTO, label: picked ? `Auto: ${picked.label}` : "Auto" }, ...goals.map((goal) => ({ key: goal.key, label: goal.label }))];
+  return [{ key: AUTO, label: picked ? `Suggested: ${picked.label}` : "Auto" }, ...goals.map((goal) => ({ key: goal.key, label: goal.label }))];
 };
 /** Why Auto lands on its goal, or what the picked goal does. */
 const goalLead = (defaults, goal) => (goal === AUTO ? defaults?.goal?.reason : (defaults?.goals || []).find((item) => item.key === goal)?.hint) || null;

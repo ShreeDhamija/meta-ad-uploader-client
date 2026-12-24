@@ -96,6 +96,8 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
   // Fields the user changed while the defaults were still loading keep their value.
   const touched = useRef({});
   const submitRef = useRef(null);
+  // The goal's reasoning shows while the pointer (or keyboard focus) is on its link.
+  const [whyOpen, setWhyOpen] = useState(false);
   const edit = (key, set) => (event) => { touched.current[key] = true; set(event.target.value); };
   // The same for a dropdown, which hands over the value itself.
   const pick = (key, set) => (value) => { touched.current[key] = true; set(value); };
@@ -150,8 +152,7 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
   const showRemake = shows("remake") && !showGoal && found.remakeModes.length > 0;
   const goalLines = showGoal ? goalHint(found, goal) : [];
   // "Why fix the middle?": the goal in play, named in the link that opens its reasoning.
-  const goalName = (goal === AUTO ? found.goal?.label : found.goals.find((item) => item.key === goal)?.label) || "";
-  const whyLabel = goalName ? `Why ${goalName.charAt(0).toLowerCase()}${goalName.slice(1)}?` : "Why this goal?";
+  const whyLabel = goal === AUTO && found.goal ? "Why this suggested goal?" : "What this goal does";
   // Each way of using an outside ad says what it does, in brackets, in the list itself.
   const remakeChoices = remakeOptions(found).map((option) => {
     const hint = remakeHint(found, option.key);
@@ -248,9 +249,13 @@ function InputsBody({ request, productId, onClose, onConfirm, contentRef }) {
                   <span className="csp-label">{FIELD_LABELS.goal}</span>
                   {select(FIELD_LABELS.goal, goal, pick("goal", setGoal), goalOptions(found))}
                   {goalLines.length > 0 && (
-                    <Popover>
-                      <PopoverTrigger asChild><button type="button" className="csp-gn-ask__why">{whyLabel}</button></PopoverTrigger>
-                      <PopoverContent side="bottom" align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-why" style={{ zIndex: 70 }}>
+                    <Popover open={whyOpen} onOpenChange={setWhyOpen}>
+                      <PopoverTrigger asChild>
+                        <button type="button" className="csp-gn-ask__why" onClick={(event) => event.preventDefault()}
+                          onMouseEnter={() => setWhyOpen(true)} onMouseLeave={() => setWhyOpen(false)} onFocus={() => setWhyOpen(true)} onBlur={() => setWhyOpen(false)}>{whyLabel}</button>
+                      </PopoverTrigger>
+                      <PopoverContent side="bottom" align="start" sideOffset={8} collisionPadding={12} className="csp-scope csp-gn-why" style={{ zIndex: 70, pointerEvents: "none" }}
+                        onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
                         {goalLines.map((line, index) => <p key={index}>{line}</p>)}
                       </PopoverContent>
                     </Popover>

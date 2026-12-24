@@ -2,6 +2,7 @@
 // its type, the idea and its reasoning, tags, the ad it builds on, then the
 // generate and review actions. Weekly Strategy and Summary both use it, so a
 // concept reads the same in both places.
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { CircleCheck, ClipboardList, FileText, ImagePlus, Loader2 } from "../icons";
 import { ConceptDecision } from "../views/weekly-parts";
@@ -17,6 +18,13 @@ const label = (value) => String(value).replace(/_/g, " ").replace(/^\w/, (letter
 
 export default function PaperConceptCard({ idea, brief, briefing, generatingStatics, updating, approve, updateStatus, makeBrief, makeStatic, openAnchor = null, openingAnchor = null, adAccountId = null, leaving = false, focused = false }) {
   const writing = briefing.has(idea.id);
+  // A written script or brief stays folded behind its button; one that has just been written opens itself.
+  const [showBrief, setShowBrief] = useState(false);
+  const wasWriting = useRef(writing);
+  useEffect(() => {
+    if (wasWriting.current && !writing && brief) setShowBrief(true);
+    wasWriting.current = writing;
+  }, [writing, brief]);
   const isStatic = idea.format === "static";
   const statics = idea.statics || [];
   const generatingStatic = generatingStatics.has(idea.id);
@@ -91,14 +99,19 @@ export default function PaperConceptCard({ idea, brief, briefing, generatingStat
             {writing ? <Loader2 className="animate-spin" /> : <ClipboardList />}
             {writing ? "Writing…" : isStatic ? (brief ? "Regenerate brief" : "Generate brief") : (brief ? "Regenerate script" : "Generate script")}
           </button>
+          {brief && (
+            <button type="button" className="csp-btn csp-cc__view" onClick={() => setShowBrief((open) => !open)} aria-expanded={showBrief}>
+              <FileText />{showBrief ? "Hide" : "View"} {isStatic ? "brief" : "script"}
+            </button>
+          )}
           <span className="csp-cc__spacer" />
           {/* Kept together so they wrap as a pair. */}
           <ConceptDecision idea={idea} updating={updating} approve={approve} updateStatus={updateStatus} className="csp-cc__review" />
         </div>
 
         {isStatic && (generatingStatic || statics.length > 0) && <ConceptStatics statics={statics} generating={generatingStatic} />}
-        {brief && <FactWarnings brief={brief} className="csp-concept__warnings" />}
-        {brief && (
+        {brief && showBrief && <FactWarnings brief={brief} className="csp-concept__warnings" />}
+        {brief && showBrief && (
           <section className="csp-cc__brief csp-band-orange">
             <header className="csp-band"><FileText aria-hidden="true" />Brief and script</header>
             <Brief brief={brief} />

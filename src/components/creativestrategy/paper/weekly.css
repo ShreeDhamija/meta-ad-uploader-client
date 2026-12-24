@@ -1,5 +1,16 @@
 /* Weekly Ideas (paper look). Loads after paper.css and overrides its section 6. */
 
+/* "View script" on a concept that already has one: the orange of the band it opens. */
+.csp-btn.csp-cc__view {
+  color: #30150a;
+  background: var(--csp-orange);
+  box-shadow: var(--csp-orange-sh);
+}
+
+.csp-btn.csp-cc__view:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+
 /* ── The week at a glance: a slim strip, half the old type sizes ──────────── */
 .csp-weekly .csp-week {
   gap: 8px 28px;
