@@ -563,7 +563,7 @@ function useGenerateFromAd(ad, clientId, productId) {
   const isImage = ad.mediaType === "image" || ad.mediaType === "carousel";
   // Restricted and catalog ads cannot be generated from.
   const options = isVideo
-    ? [{ kind: "script", label: "Script", hint: "Three hooks, the read-aloud script and a shot table" }, { kind: "video_brief", label: "Brief", hint: "Concept, three hooks, script and headlines" }]
+    ? [{ kind: "video_brief", label: "Brief", hint: "Concept, three hooks and a shot-by-shot script" }, { kind: "script", label: "Script", hint: "Only the lines to read aloud" }]
     : isImage ? [{ kind: "static", label: "Static", hint: "A finished image ad" }, { kind: "static_brief", label: "Brief", hint: "Concept, headlines and the on-image brief" }]
       : [];
   const blocked = !productId ? "Select a product to generate for." : ad.analysisStatus !== "analyzed" ? "Analyze this ad first." : null;
@@ -619,7 +619,7 @@ function CardGenerateButtons({ ad, clientId, productId = null }) {
   return (
     <div className="csp-is-card__actions">
       {options.map((o) => (
-        <button key={o.kind} type="button" className="csp-is-card__action" disabled={Boolean(blocked) || Boolean(busy)} onClick={() => choose(o)}
+        <button key={o.kind} type="button" className={`csp-is-card__action${o.label === "Brief" ? " is-dark" : ""}`} disabled={Boolean(blocked) || Boolean(busy)} onClick={() => choose(o)}
           title={blocked || `Generate a ${o.label.toLowerCase()} from this ad: ${o.hint.toLowerCase()}`}>
           {busy === o.kind ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}{o.label}
         </button>

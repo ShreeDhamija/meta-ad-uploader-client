@@ -697,6 +697,21 @@ button.csp-is-research:hover {
   background: var(--csp-accent-soft);
 }
 
+/* "Brief" on a competitor card: the dark of the ad panel's main button, with a white sparkle. */
+.csp-is-card__action.is-dark,
+.csp-is-card__action.is-dark:hover:not(:disabled) {
+  color: #fff;
+  background: #3f3e3e;
+}
+
+.csp-is-card__action.is-dark svg {
+  color: #fff;
+}
+
+.csp-is-card__action.is-dark:hover:not(:disabled) {
+  background: #2c2b2b;
+}
+
 .csp-is-card__action:disabled {
   cursor: not-allowed;
   opacity: 0.5;

@@ -24,7 +24,7 @@ const TYPES = [
 ];
 const TYPE_HELP = {
   video: "A brief for an editor: a concept, three opening hooks and a shot-by-shot script (what is seen, said and shown on screen), optionally built on a reference ad.",
-  script: "A script ready to film: three opening hooks, the read-aloud script and a shot table, optionally built on a reference ad.",
+  script: "Only the lines to read aloud, ready to film. No hooks list or shot table. Optionally built on a reference ad.",
   static: "A concept, headlines and on-image copy with visual direction, ready for a designer or Generate → Statics.",
   ugc: "A brief to hand an outside creator who will film new footage: who they're talking to, hook ideas, talking points with shots, your top videos and shoot requirements. Written for one persona.",
 };

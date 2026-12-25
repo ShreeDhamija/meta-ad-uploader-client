@@ -318,11 +318,11 @@ function AdDrawerActions({ ad, productId }) {
   return (
     <footer className="cs-ad-drawer__actions">
       {isVideo && <>
-        <button type="button" className="cs-primary-button" disabled={!canBrief || Boolean(fromAd.busy)} onClick={() => fromAd.ask(ad, "script")}>
-          {writing === "script" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Script
+        <button type="button" className="cs-primary-button" disabled={!canBrief || Boolean(fromAd.busy)} onClick={() => fromAd.ask(ad, "video")}>
+          {writing === "video" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Brief
         </button>
-        <button type="button" className="csp-btn is-outline" disabled={!canBrief || Boolean(fromAd.busy)} onClick={() => fromAd.ask(ad, "video")}>
-          {writing === "video" ? <Loader2 className="animate-spin" /> : <Sparkles />} Brief
+        <button type="button" className="csp-btn is-outline" disabled={!canBrief || Boolean(fromAd.busy)} onClick={() => fromAd.ask(ad, "script")}>
+          {writing === "script" ? <Loader2 className="animate-spin" /> : <Sparkles />} Script
         </button>
       </>}
       {isImage && <button type="button" className="cs-primary-button" disabled={!canStatic || busy != null} onClick={makeStatics}>
@@ -330,7 +330,7 @@ function AdDrawerActions({ ad, productId }) {
       </button>}
       <p className="text-xs text-stone-500">
         {isVideo
-          ? (canBrief ? "Script: three hooks, the read-aloud script and a shot table. Brief: the same, with the concept written up for an editor." : "Analyze this ad first (Run Insights) to build a script or brief on it.")
+          ? (canBrief ? "Brief: a concept, three hooks and a shot-by-shot script for an editor. Script: only the lines to read aloud." : "Analyze this ad first (Run Insights) to build a script or brief on it.")
           : (canStatic ? "Rebuilds this ad's layout with new copy for this product, 2 variations." : "This ad's image wasn't saved, so it can't be used as a layout reference.")}
       </p>
       {fromAd.dialog}
