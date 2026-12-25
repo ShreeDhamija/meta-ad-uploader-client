@@ -3708,6 +3708,18 @@ body[data-cs-theme="paper"] .cs-select-content.csp-menu-lg [role="option"][data-
   color: #fff;
 }
 
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-error,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-error:hover,
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-compact-control.cs-job-trigger.has-error[aria-expanded="true"] {
+  color: #fff;
+  background: #c8372d !important;
+  box-shadow: 0 1px 2px rgba(120, 28, 22, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-job-trigger.has-error svg {
+  color: #fff;
+}
+
 .creative-strategy[data-cs-theme="paper"] .csp-topbar .cs-job-trigger.is-announcing {
   color: var(--csp-ink);
   background: var(--csp-raised) !important;

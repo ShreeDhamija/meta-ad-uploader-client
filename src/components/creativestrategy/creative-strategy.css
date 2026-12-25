@@ -2746,6 +2746,12 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   background: #16a34a !important;
 }
 .cs-compact-control.cs-job-trigger.has-success svg { color: #fff; }
+.cs-compact-control.cs-job-trigger.has-error {
+  color: #fff;
+  border-color: #b91c1c !important;
+  background: #dc2626 !important;
+}
+.cs-compact-control.cs-job-trigger.has-error svg { color: #fff; }
 
 /* Job tracker: the label's width is set from its text (JobsIndicator), so a starting job glides the trigger wider and back. */
 .cs-job-trigger__label {

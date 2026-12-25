@@ -34,12 +34,12 @@ export const VISUAL_STYLES = [
 ];
 // How close each ad stays to the reference it is rebuilt from.
 const CREATIVITY = [
-  { key: "remix", label: "Same layout, new copy" },
-  { key: "inspired", label: "Same style, new layout" },
+  { key: "remix", label: "Copy the reference ad" },
+  { key: "inspired", label: "New ad, borrow its colours and mood" },
 ];
 const CREATIVITY_HELP = {
-  remix: "Keeps the reference's layout exactly and rewrites the text for your product.",
-  inspired: "Keeps the reference's look and feel but designs a new layout and visual.",
+  remix: "Your version of that ad: same layout, same kind of visual and art style, with your product, brand colours, fonts and new copy.",
+  inspired: "A different ad. Only the feel carries over: the colour mood, the kind of imagery (photo, illustration, 3D) and the type energy. The layout, headline and main visual are new.",
 };
 const VISUAL_HELP = "The brand example ads and product images every new ad is shown. They set the look, colours and product. Saved per product.";
 const ANGLE_KINDS = { working: "Working", research: "From research", untapped: "Untapped" };

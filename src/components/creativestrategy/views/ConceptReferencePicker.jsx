@@ -8,6 +8,7 @@
  * New images are added from the button in the heading or dropped on the area
  * fixed below the list; they are saved to the swipe file and picked.
  */
+import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Loader2, Upload, X } from "../icons";
@@ -39,7 +40,6 @@ export default function ConceptReferencePicker({ open, onClose, clientId, produc
   const [uploadError, setUploadError] = useState(null);
   // The starred ad being made into a reference (its id), if any.
   const [preparing, setPreparing] = useState(null);
-  const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -121,7 +121,7 @@ export default function ConceptReferencePicker({ open, onClose, clientId, produc
   const card = ({ key, name, imageUrl, checked, order, disabled, busy, title, onToggle }) => (
     <label key={key} className={cn("csp-gn-pick", checked && "is-selected", disabled && "is-disabled")} title={title}>
       <img src={imageUrl} alt={name} loading="lazy" />
-      <input type="checkbox" className="csp-gn-pick__box" aria-label={`Select ${name}`} checked={checked} disabled={disabled} onChange={onToggle} />
+      <Checkbox className="csp-gn-pick__box" aria-label={`Select ${name}`} checked={checked} disabled={disabled} onCheckedChange={onToggle} />
       {busy ? <span className="csp-gn-pick__order" role="status" aria-label="Getting this ad ready"><Loader2 className="h-3 w-3 animate-spin" /></span>
         : checked && <span className="csp-gn-pick__order" aria-label={`Reference ${order}`}>{order}</span>}
       <span className="csp-gn-pick__name" title={name}>{name}</span>
@@ -147,7 +147,7 @@ export default function ConceptReferencePicker({ open, onClose, clientId, produc
           <div className="csp-gn-refdlg__body">
             {state.loading && <p className="csp-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading your swipe file…</p>}
             {state.error && <p className="csp-banner is-error" role="alert">{state.error}</p>}
-            {empty && <p className="csp-muted">Your swipe file has no images yet. Add one above, drop one below, or star an image ad from a tracked brand.</p>}
+            {empty && <p className="csp-muted">Your swipe file has no images yet. Press Add reference above, or star an image ad from a tracked brand.</p>}
             {state.uploads.length > 0 && (
               <section className="csp-gn-concepts__group">
                 <h3 className="csp-subhead">Your references</h3>
@@ -177,14 +177,6 @@ export default function ConceptReferencePicker({ open, onClose, clientId, produc
           </div>
         </ScrollArea>
         <div className="csp-gn-refdlg__foot csp-gn-concepts__foot">
-          <button type="button" disabled={!clientId || working} onClick={() => fileRef.current?.click()}
-            onDragOver={(event) => { event.preventDefault(); if (!working) setDragging(true); }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => { event.preventDefault(); setDragging(false); upload(Array.from(event.dataTransfer.files || [])); }}
-            className={cn("csp-gn-drop is-row", dragging && "is-dragging")}>
-            {uploading ? <><Loader2 className="h-5 w-5 animate-spin" /><span><strong>Uploading…</strong> It is saved to your swipe file and picked for this run.</span></>
-              : <><Upload className="h-5 w-5" /><span><strong>Drop images here to add them</strong> PNG, JPG or WebP, up to 6 MB each. They are saved to your swipe file and picked for this run.</span></>}
-          </button>
           {uploadError && <p className="csp-hint csp-gn-error">{uploadError}</p>}
           <div className="csp-gn-visual__foot">
             <span>{value.length} / {max} picked{full && max < 8 ? ". Make more ads in this run to pick more." : ""}</span>
