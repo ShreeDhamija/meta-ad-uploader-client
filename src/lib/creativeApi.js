@@ -190,6 +190,10 @@ export const creativeApi = {
   listMixes: (productId) => request(`/generate/mixes?productId=${encodeURIComponent(productId)}`),
   // { mix, items }: the mix's ads in the gallery's item shape, each with its productId.
   getMix: (mixId) => request(`/generate/mixes/${encodeURIComponent(mixId)}`),
+  // Moves these ads out of the mix into their product's own gallery → { released }.
+  releaseMixAds: (mixId, adIds) => request(`/generate/mixes/${encodeURIComponent(mixId)}/release`, { method: "POST", body: { adIds } }),
+  // Angles to offer under the Angle box → { suggestions: [{ text, kind: "working" | "research" | "untapped" }] }. `persona` is a persona's name, or left out.
+  angleSuggestions: (productId, persona) => request(`/generate/angle-suggestions?productId=${encodeURIComponent(productId)}${persona ? `&persona=${encodeURIComponent(persona)}` : ""}`),
   generateVideoScripts: (body) => request("/generate/scripts", { method: "POST", body }),
   generateConceptBrief: (body) => request("/generate/brief", { method: "POST", body }),
   // { ads, uploads, competitors }: this product's analyzed video ads, earlier uploads, and the top video ads of the brands the account tracks.

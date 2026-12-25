@@ -1454,6 +1454,11 @@ html body #root .creative-strategy .csp-pr-edit button.cs-monthly-filter-button:
   flex: 1;
 }
 
+/* The button is as tall as the box beside it. */
+.csp-pr-addimgs__line > .csp-btn {
+  height: 44px;
+}
+
 /* A button (the file input beside it is hidden), so it needs its own full width. */
 .csp-pr-drop {
   display: flex;

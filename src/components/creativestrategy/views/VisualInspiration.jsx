@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { Upload, Loader2, X } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { ErrorBanner } from "../ui";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -252,6 +253,7 @@ export default function VisualInspiration({ productId, clientId, open, onOpenCha
         <div className={c.tabs} role="tablist" aria-label="Visual sources">
           {TABS.map(({ key, label }) => <button key={key} type="button" role="tab" id={`visual-tab-${key}`} aria-controls={`visual-panel-${key}`} aria-selected={tab === key} onClick={() => setTab(key)} className={cn("csp-pill", tab === key && "is-active")}>{label} <span>{selected[key].length}</span></button>)}
         </div>
+        <ScrollArea className="csp-gn-visual__scroll" viewportClassName="csp-gn-visual__view">
         <div role="tabpanel" id={`visual-panel-${tab}`} aria-labelledby={`visual-tab-${tab}`} className={c.panel}>
           <p className={c.help}>{HELP[tab]}</p>
           <ErrorBanner message={error} />
@@ -296,6 +298,7 @@ export default function VisualInspiration({ productId, clientId, open, onOpenCha
             })}
           </div>}
         </div>
+        </ScrollArea>
         <div className={c.footer}><span>{selected[tab].length} / {TABS.find((item) => item.key === tab).limit} selected</span><button type="button" className={c.done} onClick={() => onOpenChange(false)}>Done</button></div>
       </DialogContent>
     </Dialog>

@@ -29,6 +29,8 @@
 .csp-gn-opts {
   display: flex;
   flex-shrink: 0;
+  /* In a narrow window the buttons drop under the switcher instead of being cut. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -900,14 +902,36 @@
   flex-direction: column;
 }
 
+/* The pickers scroll (the app's scroll area); the heading, tabs and footer stay put. */
+.csp-gn-visual__scroll,
+.csp-gn-mix__scroll {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+}
+
+.csp-gn-visual__scroll {
+  min-height: 180px;
+  margin: 0 -4px;
+}
+
+.csp-gn-visual__scroll > .csp-gn-visual__view,
+.csp-gn-mix__scroll > .csp-gn-mix__view {
+  height: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.csp-gn-visual__view > div,
+.csp-gn-mix__view > div {
+  display: block !important;
+}
+
 .csp-gn-visual__panel {
   display: flex;
-  min-height: 180px;
   flex-direction: column;
   gap: 20px;
-  margin: 0 -4px;
   padding: 4px;
-  overflow-y: auto;
 }
 
 .csp-gn-visual__panel > * {
@@ -997,7 +1021,13 @@
 
 .csp-gn-row {
   display: flex;
+  align-items: stretch;
   gap: 10px;
+}
+
+/* The button is as tall as the box beside it. */
+.csp-gn-row > .csp-btn {
+  height: 44px;
 }
 
 .csp-gn-picks {
@@ -1306,6 +1336,12 @@
   width: 100%;
 }
 
+/* Cancel is the size of the button beside it, so its hover fill lines up. */
+.csp-gn-ask__actions > .csp-btn {
+  height: 44px;
+  border-radius: 18px;
+}
+
 .csp-gn-ask__actions > .csp-gn-ask__wait {
   grid-column: 1 / -1;
   margin: 0;
@@ -1608,6 +1644,29 @@
   padding: 8px 12px;
 }
 
+/* "How many": a number box that looks like the dropdown beside it. */
+.csp-gn-ask.is-inputs input.csp-input.csp-gn-ask__num {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0 !important;
+  border-radius: 999px;
+  background: rgba(var(--csp-surface-rgb), 0.78) !important;
+  box-shadow: var(--csp-card-sh) !important;
+  font-size: 13.5px;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.csp-gn-ask.is-inputs input.csp-input.csp-gn-ask__num:hover {
+  background: var(--csp-raised) !important;
+  box-shadow: var(--csp-raise) !important;
+}
+
+.csp-gn-ask.is-inputs input.csp-input.csp-gn-ask__num:focus-visible {
+  background: var(--csp-raised) !important;
+  box-shadow: 0 0 0 1.5px var(--csp-accent) !important;
+}
+
 /* A hint of several short lines (why this goal, then the ad's numbers). */
 .csp-gn-ask .csp-hint.is-lines {
   display: grid;
@@ -1628,6 +1687,8 @@
 /* The Generate popup, a little wider, with its fields grouped under short titles. */
 .cs-comp-addmodal.csp-gn-ask.is-start {
   width: min(640px, calc(100vw - 32px));
+  /* Tall, so the fields rarely need to scroll. */
+  max-height: 92vh;
   gap: 14px;
 }
 
@@ -1640,12 +1701,12 @@
 }
 
 .csp-gn-ask.is-start .csp-gn-ask__view {
-  max-height: calc(90vh - 250px);
+  max-height: calc(92vh - 220px);
 }
 
 /* With the tab switcher above the fields. */
 .csp-gn-ask.is-start.has-top .csp-gn-ask__view {
-  max-height: calc(90vh - 330px);
+  max-height: calc(92vh - 300px);
 }
 
 .csp-gn-ask.is-start .csp-gn-ask__fields {
@@ -1706,6 +1767,99 @@
 
 .csp-gn-start__row.is-toggle {
   cursor: pointer;
+}
+
+/* Auto-fill: a quiet hover (a light tint, no lift). */
+.csp-gn-ask .csp-btn.csp-gn-autofill,
+.csp-gn-ask .csp-btn.csp-gn-autofill:hover:not(:disabled) {
+  --csp-sh: var(--csp-raise);
+  box-shadow: var(--csp-raise);
+  transition: background-color 150ms ease;
+}
+
+.csp-gn-ask .csp-btn.csp-gn-autofill:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--csp-accent) 7%, var(--csp-raised));
+}
+
+.csp-gn-ask .csp-btn.csp-gn-autofill:active:not(:disabled) {
+  transform: none;
+}
+
+/* Suggested angles under the Angle box: small chips, each with what kind it is. */
+.csp-gn-angles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.csp-gn-angle {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-70);
+  background: rgba(var(--csp-ink-rgb), 0.06);
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-gn-angle:hover,
+.csp-gn-angle:focus-visible {
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.1);
+}
+
+.csp-gn-angle > span {
+  min-width: 0;
+  max-width: 230px;
+  overflow: hidden;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-gn-angle > small {
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+  font-size: 11px;
+}
+
+/* A label with its "i". */
+.csp-gn-start__labeltip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.csp-gn-info {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-45);
+  background: none;
+  cursor: help;
+}
+
+.csp-gn-info:hover,
+.csp-gn-info:focus-visible {
+  color: var(--csp-ink);
+}
+
+.csp-gn-info svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* Visual style: small chips, one chosen. */
@@ -1882,20 +2036,27 @@
 }
 
 /* ── Mixes: one batch of statics spread across a brand's products ─────────── */
-/* "Mix of 20" beside "Start new static": the same height, raised instead of solid. */
+/* "Create a mix" beside "Start new static": the same height, raised instead of solid. */
+/* The pair keeps its own width on one line; the small padding leaves room for the raised button's edge. */
 .csp-gn-opts__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  margin: -2px;
+  padding: 2px;
 }
 
 .csp-gn-opts__actions > .csp-btn {
+  min-width: max-content;
   height: 44px;
+  flex-shrink: 0;
   padding: 0 18px;
   border-radius: 18px;
   font-size: 14px;
+  line-height: 1.2;
 }
 
 /* The start popup: one row per product, with the ads it will get at the end. */
@@ -1924,11 +2085,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The tiles: a block of their own above the days, each the size of an ad card. */
-.csp-gn-mixes {
-  margin-bottom: 32px;
-}
-
+/* A mix's tile sits first in the day it was made, the size of an ad card. */
 /* Up to four of the mix's ads as a 2 by 2 collage; fewer fill the same square. */
 .csp-gn-shot.csp-gn-mixtile {
   position: relative;
@@ -2012,36 +2169,16 @@
 }
 
 /* Room around the ads, so a selected card's edge is not cut by the scroll box. */
-.csp-gn-mix__body {
+.csp-gn-mix__scroll {
   min-height: 160px;
-  flex: 0 1 auto;
   margin: 0 -6px -6px;
+}
+
+.csp-gn-mix__body {
   padding: 6px;
-  overflow-y: auto;
 }
 
 .csp-gn-mix__body > .csp-loading {
   padding: 48px 24px;
 }
 
-/* An ad's own download, launch and delete: a row beside the edit button. */
-.csp-gn-shot__acts {
-  position: absolute;
-  top: 10px;
-  right: 48px;
-  display: flex;
-  gap: 6px;
-}
-
-.csp-gn-shot__acts .csp-gn-fab:hover:not(:disabled) {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(0, 0, 0, 0.16);
-}
-
-.csp-gn-shot__acts .csp-gn-fab.is-delete:hover:not(:disabled) {
-  color: #c2410c;
-}
-
-.csp-gn-shot__acts .csp-gn-fab:disabled {
-  cursor: default;
-  opacity: 0.6;
-}

@@ -1,12 +1,12 @@
 // What can be done with a list of generated statics, wherever the list is shown (the Generate
-// gallery, a mix's popup): rate one, select several and launch, download or delete them, or do
-// one of those to a single ad. The list itself stays with the caller.
+// gallery, a mix's popup): rate one, or select several and launch, download or delete them (a mix's
+// popup can also move them to the gallery). The list itself stays with the caller.
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useNavigate } from "react-router-dom";
 import pLimit from "p-limit";
-import { Download, Loader2, Rocket, Trash2 } from "../icons";
+import { Download, Loader2, Plus, Rocket, Trash2 } from "../icons";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { creativeApi } from "@/lib/creativeApi";
@@ -26,10 +26,11 @@ export const shownVersion = (item, pick) => {
  * `items` / `setItems`: the list the actions work on. `versionPick`: which version each card shows.
  * `brand`: the account the launcher opens with. `names`: { brand, product, formatNames } for the
  * download file names; `productNameOf(item)` names an ad's own product when the list spans several.
- * `onDeleted(ids)` runs after ads were deleted (a Set of their ids). `onError(message | null)`
- * reports a failure. `resetKey`: when it changes, the selection and any work in progress are dropped.
+ * `onDeleted(ids)` runs after ads were deleted (a Set of their ids). `onRelease(chosen)`, when given,
+ * adds an "Add to gallery" action: it moves the chosen ads out of the list (a mix) and throws on failure.
+ * `onError(message | null)` reports a failure. `resetKey`: when it changes, the selection and any work in progress are dropped.
  */
-export function useStaticActions({ items, setItems, versionPick, brand = null, names, productNameOf = null, onDeleted = null, onError, resetKey }) {
+export function useStaticActions({ items, setItems, versionPick, brand = null, names, productNameOf = null, onDeleted = null, onRelease = null, onError, resetKey }) {
   const bulkSession = useRef(0);
   const [bulkAction, setBulkAction] = useState(null);
   const [selectedImages, setSelectedImages] = useState(new Set());
@@ -38,9 +39,8 @@ export function useStaticActions({ items, setItems, versionPick, brand = null, n
   const [bulkMessage, setBulkMessage] = useState("");
   // The download or delete in progress: { action, total }, for the status line.
   const [working, setWorking] = useState(null);
-  // Waiting for a yes: the ids of the ads to launch, and the one ad to delete.
+  // Waiting for a yes: the ids of the ads to launch.
   const [launching, setLaunching] = useState(null);
-  const [deleting, setDeleting] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -49,7 +49,6 @@ export function useStaticActions({ items, setItems, versionPick, brand = null, n
     setBulkBusy(false);
     setBulkMessage("");
     setLaunching(null);
-    setDeleting(null);
     return () => { bulkSession.current += 1; };
   }, [resetKey]);
 
@@ -89,8 +88,8 @@ export function useStaticActions({ items, setItems, versionPick, brand = null, n
     navigate("/", { state: { creativeImages, adAccountId: brand?.metaAdAccountId || undefined } });
   };
 
-  // Download or delete `chosen`. `single`: one ad's own button, so the selection is left alone.
-  const perform = async (action, chosen, single) => {
+  // Download or delete `chosen`.
+  const perform = async (action, chosen) => {
     if (!chosen.length || bulkBusy) return;
     const session = bulkSession.current;
     const isCurrent = () => session === bulkSession.current;
@@ -134,11 +133,11 @@ export function useStaticActions({ items, setItems, versionPick, brand = null, n
         }
       }
       if (!isCurrent()) return;
-      if (!single) setSelectedImages(new Set(failures.map((failure) => failure.id)));
+      setSelectedImages(new Set(failures.map((failure) => failure.id)));
       const completed = chosen.length - failures.length;
       setBulkMessage(`${completed} image${completed === 1 ? "" : "s"} ${action === "delete" ? "deleted" : "downloaded"}.`);
-      if (failures.length) onError(single ? failures[0].error : `${failures.length} image(s) failed and remain selected for retry. ${failures[0].error}`);
-      else if (!single) setBulkAction(null);
+      if (failures.length) onError(`${failures.length} image(s) failed and remain selected for retry. ${failures[0].error}`);
+      else setBulkAction(null);
     } catch (error) {
       if (isCurrent()) onError(error.message);
     } finally {
@@ -152,20 +151,29 @@ export function useStaticActions({ items, setItems, versionPick, brand = null, n
     if (!chosen.length || bulkBusy) return;
     // Launch: confirm first; the launcher then fetches the images itself.
     if (bulkAction === "launch") { setLaunching(chosen.map((item) => item.id)); return; }
-    perform(bulkAction, chosen, false);
+    if (bulkAction === "release") { release(chosen); return; }
+    perform(bulkAction, chosen);
   };
 
-  // One ad's own button: "download" starts at once, "launch" and "delete" ask first.
-  const act = (action, item) => {
-    if (bulkBusy) return;
-    if (action === "launch") setLaunching([item.id]);
-    else if (action === "delete") setDeleting(item);
-    else if (action === "download") perform("download", [item], true);
-  };
-  const confirmDelete = () => {
-    const item = deleting;
-    setDeleting(null);
-    if (item) perform("delete", [item], true);
+  // Move `chosen` out of this list (a mix) into the gallery. The caller does the move and says what happened.
+  const release = async (chosen) => {
+    if (!onRelease) return;
+    const session = bulkSession.current;
+    const isCurrent = () => session === bulkSession.current;
+    setBulkBusy(true);
+    setWorking({ action: "release", total: chosen.length });
+    setBulkMessage("");
+    onError(null);
+    try {
+      await onRelease(chosen);
+      if (!isCurrent()) return;
+      setSelectedImages(new Set());
+      setBulkAction(null);
+    } catch (error) {
+      if (isCurrent()) onError(error.message);
+    } finally {
+      if (isCurrent()) setBulkBusy(false);
+    }
   };
 
   const cancelBulk = () => { setBulkAction(null); setSelectedImages(new Set()); setBulkMessage(""); };
@@ -174,20 +182,23 @@ export function useStaticActions({ items, setItems, versionPick, brand = null, n
   return {
     rate, bulkSession, bulkAction, setBulkAction, selectedImages, setSelectedImages, toggleImage,
     bulkBusy, setBulkBusy, bulkProgress, bulkMessage, setBulkMessage, working,
-    runBulkAction, cancelBulk, beginBulk, act,
-    launching, setLaunching, launch, deleting, setDeleting, confirmDelete,
+    runBulkAction, cancelBulk, beginBulk, canRelease: Boolean(onRelease),
+    launching, setLaunching, launch,
   };
 }
 
 /**
- * Launch, download or delete several images at once: the three buttons, then (once one is
- * pressed) Select all, Cancel and the action itself. `actions` is what useStaticActions returned.
+ * Launch, download or delete several images at once (and, in a mix, add them to the gallery): the
+ * buttons, then (once one is pressed) Select all, Cancel and the action itself. `actions` is what useStaticActions returned.
  */
 export function StaticBulkBar({ actions, allChecked, onSelectAll, hasItems, loading = false }) {
-  const { bulkAction, bulkBusy, bulkMessage, bulkProgress, working, selectedImages, runBulkAction, cancelBulk, beginBulk } = actions;
-  const status = bulkBusy && !bulkMessage ? (working ? `${working.action === "delete" ? "Deleting" : "Downloading"} ${bulkProgress}/${working.total}…` : "") : bulkMessage;
-  const icon = bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : bulkAction === "delete" ? <Trash2 className="h-4 w-4" /> : bulkAction === "launch" ? <Rocket className="h-4 w-4" /> : <Download className="h-4 w-4" />;
-  const verb = bulkAction === "delete" ? "Delete" : bulkAction === "launch" ? "Launch" : "Download";
+  const { bulkAction, bulkBusy, bulkMessage, bulkProgress, working, selectedImages, runBulkAction, cancelBulk, beginBulk, canRelease } = actions;
+  const status = bulkBusy && !bulkMessage
+    ? (!working ? "" : working.action === "release" ? "Adding to the gallery…" : `${working.action === "delete" ? "Deleting" : "Downloading"} ${bulkProgress}/${working.total}…`)
+    : bulkMessage;
+  const icon = bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : bulkAction === "delete" ? <Trash2 className="h-4 w-4" /> : bulkAction === "launch" ? <Rocket className="h-4 w-4" />
+    : bulkAction === "release" ? <Plus className="h-4 w-4" /> : <Download className="h-4 w-4" />;
+  const verb = bulkAction === "delete" ? "Delete selected" : bulkAction === "launch" ? "Launch selected" : bulkAction === "release" ? "Add selected to gallery" : "Download selected";
   return (
     <div className="csp-gn-bulk">
       {bulkAction && <label className="csp-gn-bulk__all">
@@ -199,9 +210,10 @@ export function StaticBulkBar({ actions, allChecked, onSelectAll, hasItems, load
         <button type="button" className="csp-btn is-quiet is-small" disabled={bulkBusy} onClick={cancelBulk}>Cancel</button>
         <button type="button" className={cn("csp-btn is-small", bulkAction === "delete" ? "csp-gn-danger" : "is-accent")} disabled={bulkBusy || loading || selectedImages.size === 0} onClick={runBulkAction}>
           {icon}
-          {verb} selected ({selectedImages.size})
+          {verb} ({selectedImages.size})
         </button>
       </> : hasItems && <>
+        {canRelease && <button type="button" className="csp-btn is-raised is-small" disabled={loading || bulkBusy} onClick={() => beginBulk("release")}><Plus aria-hidden="true" /> Add to gallery</button>}
         <button type="button" className="csp-btn is-raised is-small" disabled={loading || bulkBusy} onClick={() => beginBulk("launch")}><Rocket aria-hidden="true" /> Launch</button>
         <button type="button" className="csp-btn is-raised is-small" disabled={loading || bulkBusy} onClick={() => beginBulk("download")}><Download aria-hidden="true" /> Download</button>
         <button type="button" className="csp-btn is-quiet is-small csp-gn-quiet-danger" disabled={loading || bulkBusy} onClick={() => beginBulk("delete")}><Trash2 aria-hidden="true" /> Delete</button>
@@ -214,9 +226,9 @@ StaticBulkBar.propTypes = {
   onSelectAll: PropTypes.func.isRequired, hasItems: PropTypes.bool, loading: PropTypes.bool,
 };
 
-/** The two questions asked before acting: launch these images, and delete this one ad. */
+/** The question asked before launching: go to the launcher with these images? */
 export function StaticActionDialogs({ actions, brandName = "" }) {
-  const { launching, setLaunching, launch, deleting, setDeleting, confirmDelete } = actions;
+  const { launching, setLaunching, launch } = actions;
   // Kept while the popup fades out, so its wording does not change on the way.
   const shownCount = useRef(1);
   if (launching?.length) shownCount.current = launching.length;
@@ -233,16 +245,6 @@ export function StaticActionDialogs({ actions, brandName = "" }) {
           <div className="csp-dialog__actions">
             <button type="button" className="csp-btn is-quiet" onClick={() => setLaunching(null)}>Cancel</button>
             <button type="button" className="cs-primary-button" onClick={launch}><Rocket className="h-4 w-4" />Go to launcher</button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={Boolean(deleting)} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
-        <DialogContent hideClose disableSlide aria-describedby={undefined} className="csp-scope csp-dialog max-w-md" overlayClassName="bg-black/40">
-          <DialogTitle className={undefined}>Delete this ad?</DialogTitle>
-          <p className={undefined}>The image and its edited versions are removed for good. This cannot be undone.</p>
-          <div className="csp-dialog__actions">
-            <button type="button" className="csp-btn is-quiet" onClick={() => setDeleting(null)}>Cancel</button>
-            <button type="button" className="csp-btn csp-gn-danger" onClick={confirmDelete}><Trash2 aria-hidden="true" />Delete</button>
           </div>
         </DialogContent>
       </Dialog>

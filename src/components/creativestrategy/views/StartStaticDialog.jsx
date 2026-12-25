@@ -13,14 +13,14 @@ import { creativeApi } from "@/lib/creativeApi";
 import { cn } from "@/lib/utils";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import ConceptReferencePicker from "./ConceptReferencePicker";
-import { StartAdvanced, StartDialog, StartField, StartNumber, StartSection, StartSelect, useProductPersonas } from "./StartDialog";
+import { InfoTip, StartDialog, StartField, StartNumber, StartSection, StartSelect, useProductPersonas } from "./StartDialog";
 
 const AUTO = "auto";
 const MODES = [
   { key: "strategist", label: "AI Strategist", hint: "Plans the formats and writes the copy for you." },
   { key: "manual", label: "Manual", hint: "You pick the format and the copy." },
 ];
-// Also the look chips of the "Mix of 20" popup (MixDialog).
+// Also the look chips of the "Create a mix" popup (MixDialog).
 export const VISUAL_STYLES = [
   { key: AUTO, label: "Auto", hint: "Best fit for each ad" },
   { key: "photo_real", label: "Real photo", hint: "Looks shot on a phone, natural and unpolished" },
@@ -32,14 +32,18 @@ export const VISUAL_STYLES = [
   { key: "clay", label: "Clay", hint: "Stop-motion clay models" },
   { key: "flat_graphic", label: "Bold graphic", hint: "Flat shapes, big type, strong colour" },
 ];
+// How close each ad stays to the reference it is rebuilt from.
 const CREATIVITY = [
-  { key: "inspired", label: "Inspired (new ad, same look)" },
-  { key: "remix", label: "Remix (same layout, new copy)" },
+  { key: "remix", label: "Same layout, new copy" },
+  { key: "inspired", label: "Same style, new layout" },
 ];
 const CREATIVITY_HELP = {
-  inspired: "Keeps the reference's look but changes the headline, layout and main visual, so each image is a different ad.",
-  remix: "Keeps the reference's layout and positions exactly and rewrites only the text for your product.",
+  remix: "Keeps the reference's layout exactly and rewrites the text for your product.",
+  inspired: "Keeps the reference's look and feel but designs a new layout and visual.",
 };
+const VISUAL_HELP = "The brand example ads and product images every new ad is shown. They set the look, colours and product. Saved per product.";
+const ANGLE_KINDS = { working: "Working", research: "From research", untapped: "Untapped" };
+const MAX_ANGLE_CHIPS = 3;
 const SIZES = [
   { key: AUTO, label: "Match layout reference" },
   { key: "1:1", label: "1:1" },
@@ -50,11 +54,23 @@ const ANGLE_MAX = 300;
 const NOTES_MAX = 1000;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
+/** "corner_pill" → "Corner pill". */
+const readable = (value) => {
+  const text = String(value ?? "").replace(/_/g, " ").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+};
+const OPTION_NAME = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+/** A copy field whose placeholder lists its allowed values ("corner_pill | banner_strip") is a choice: those values, else null. */
+const optionsOf = (field) => {
+  const parts = String(field?.placeholder || "").split("|").map((part) => part.trim());
+  return parts.length > 1 && parts.every((part) => OPTION_NAME.test(part)) ? parts : null;
+};
+
 /** One line saying where each ad's layout comes from. */
 function layoutLine(path, layout, format) {
   if (path === "concept") return "Each ad follows the layout of a concept reference.";
   if (path === "template") return format ? `Each ad uses the ${format.category} format, with your copy.` : "The strategist picks a format for each ad. Your brand examples guide the look.";
-  if (layout?.example) return `Each ad is rebuilt from ${layout.example.uploaded ? "your uploaded example" : "your top-spending brand example"} “${layout.example.name}”.`;
+  if (layout?.example) return `Layout comes from your first Visual inspiration pick, “${layout.example.name}”${layout.example.uploaded ? "" : " (your top-spending ad)"}. The other picks only guide the look.`;
   if (layout?.product) return `Each ad is rebuilt from your product image “${layout.product}”.`;
   return null;
 }
@@ -80,7 +96,10 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
   const [variationCount, setVariationCount] = useState(2);
   const [size, setSize] = useState(AUTO);
   const [withPortrait, setWithPortrait] = useState(false);
-  const [creativityMode, setCreativityMode] = useState("inspired");
+  // What was picked by hand; until then an ad made from a concept reference stays close to it.
+  const [creativityPick, setCreativityPick] = useState(null);
+  // Angles offered under the Angle box, kept with the product and persona they were asked for.
+  const [suggested, setSuggested] = useState({ key: null, list: [] });
   const [starting, setStarting] = useState(false);
   const [runError, setRunError] = useState(null);
   // Asked for the first time the popup opens for a product.
@@ -93,18 +112,40 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
     setPersona(""); setAngle(""); setNotes(""); setUserInputs({}); setConcepts([]);
   }, [productId]);
 
+  // Asked for when the popup opens and when the persona changes. A late answer for another persona is dropped; a failure shows no chips.
+  const suggestKey = `${productId || ""}|${persona}`;
+  useEffect(() => {
+    if (!open || !productId) return undefined;
+    let live = true;
+    creativeApi.angleSuggestions(productId, persona || undefined)
+      .then((response) => {
+        if (!live) return;
+        const list = (Array.isArray(response?.suggestions) ? response.suggestions : []).filter((item) => typeof item?.text === "string" && item.text.trim());
+        setSuggested({ key: suggestKey, list: list.slice(0, MAX_ANGLE_CHIPS) });
+      })
+      .catch(() => { if (live) setSuggested({ key: suggestKey, list: [] }); });
+    return () => { live = false; };
+  }, [open, productId, persona, suggestKey]);
+  const angleChips = suggested.key === suggestKey ? suggested.list : [];
+
   const manual = mode === "manual";
   // Formats written for software are offered only for a software product. A remembered format
-  // that is not offered for this product counts as no choice ("Match my examples").
+  // that is not offered for this product counts as no choice ("Auto").
   const offeredFormats = productType === "saas" ? formats : formats.filter((item) => !item.softwareOnly);
   const chosenFormat = offeredFormats.find((item) => item.slug === formatSlug) || null;
   const format = manual ? chosenFormat : null;
   const inputFields = format?.requiresUserInput || [];
-  const filled = (key) => userInputs[key] != null && userInputs[key] !== "";
+  // A typed field counts once it has text; a choice once one of its own values is picked.
+  const filled = (field) => {
+    const value = userInputs[field.key];
+    const options = optionsOf(field);
+    return options ? options.includes(value) : value != null && value !== "";
+  };
   // How the backend builds each image (see generate-ad.ts): a concept reference always wins; the
   // strategist and a manual format with filled copy use the format's template; otherwise the
   // layout reference is rebuilt.
-  const path = concepts.length ? "concept" : !manual || (format && inputFields.some((field) => filled(field.key))) ? "template" : "reference";
+  const path = concepts.length ? "concept" : !manual || (format && inputFields.some(filled)) ? "template" : "reference";
+  const creativityMode = creativityPick || (concepts.length ? "remix" : "inspired");
   const includePortrait = withPortrait && (size === "1:1" || size === "4:5");
   const ratio = size === AUTO ? null : size;
 
@@ -131,7 +172,17 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
         aiSelections: models.forRun(RUN_OPERATIONS.fillCopy),
       });
       models.reset(RUN_OPERATIONS.fillCopy);
-      setUserInputs((current) => ({ ...current, ...(response.user_inputs || {}) }));
+      const written = { ...(response.user_inputs || {}) };
+      // A choice comes back as one of its own values, however it was spelled.
+      for (const field of inputFields) {
+        const options = optionsOf(field);
+        if (!options || typeof written[field.key] !== "string") continue;
+        const value = written[field.key].trim().toLowerCase().replace(/[\s-]+/g, "_");
+        if (options.includes(value)) written[field.key] = value; else delete written[field.key];
+      }
+      setUserInputs((current) => ({ ...current, ...written }));
+      // Why a field was left blank (no matching review, a claim the brand's facts do not back, a compliance rule).
+      if (response.note) toast.info("Some fields were left blank", { description: String(response.note).replace(/_/g, " ") });
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -141,7 +192,13 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
 
   const submit = async () => {
     if (reason || starting) return;
-    const copy = Object.fromEntries(inputFields.filter((field) => filled(field.key)).map((field) => [field.key, userInputs[field.key]]));
+    const copy = Object.fromEntries(inputFields.filter(filled).map((field) => [field.key, userInputs[field.key]]));
+    // Once there is copy, a choice left on the default it shows is sent as that default.
+    if (Object.keys(copy).length) {
+      for (const field of inputFields) {
+        if (copy[field.key] === undefined && optionsOf(field)?.includes(field.default)) copy[field.key] = field.default;
+      }
+    }
     setStarting(true); setRunError(null);
     const error = await onRun({
       generationMode: mode,
@@ -183,9 +240,21 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
         <StartField label="Persona" hint={personas?.length === 0 ? "No personas yet for this product. Run Research to pick one here." : null}>
           <StartSelect label="Persona" value={persona || AUTO} onChange={(value) => setPersona(value === AUTO ? "" : value)} options={personaOptions} disabled={personas === null} />
         </StartField>
-        <StartField label="Angle" optional text>
-          <input type="text" className="csp-input" maxLength={ANGLE_MAX} value={angle} onChange={(event) => setAngle(event.target.value)} placeholder="For example: saves an hour a day" />
-        </StartField>
+        <div className="csp-field">
+          <StartField label="Angle" optional text>
+            <input type="text" className="csp-input" maxLength={ANGLE_MAX} value={angle} onChange={(event) => setAngle(event.target.value)} placeholder="For example: saves an hour a day" />
+          </StartField>
+          {angleChips.length > 0 && (
+            <div className="csp-gn-angles" role="group" aria-label="Suggested angles">
+              {angleChips.map((item) => (
+                <button key={`${item.kind}:${item.text}`} type="button" className="csp-gn-angle" title={item.text} onClick={() => setAngle(item.text.trim().slice(0, ANGLE_MAX))}>
+                  <span>{item.text}</span>
+                  {ANGLE_KINDS[item.kind] && <small>{ANGLE_KINDS[item.kind]}</small>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <StartField label="Notes" optional text count={notes ? `${notes.length}/${NOTES_MAX}` : null}>
           <textarea rows={2} className="csp-textarea" maxLength={NOTES_MAX} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Anything to steer it: an offer, a theme, a tone" />
         </StartField>
@@ -193,20 +262,38 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
 
       {manual && (
         <StartSection title="Format and copy">
-          <StartField label="Format" hint={!chosenFormat && !formatsLoading ? "Follows the layout of your brand examples or concept reference." : null}>
+          <StartField label="Format" hint={!chosenFormat && !formatsLoading ? "Follows your Visual inspiration and concept references, which you can select below." : null}>
             <StartSelect label="Format" value={chosenFormat ? chosenFormat.slug : AUTO} disabled={formatsLoading} onChange={(value) => { setFormatSlug(value === AUTO ? "" : value); setUserInputs({}); }}
-              options={[{ key: AUTO, label: formatsLoading ? "Loading formats…" : "Match my examples" }, ...offeredFormats.map((item) => ({ key: item.slug, label: item.category, group: item.groupLabel }))]} />
+              options={[{ key: AUTO, label: formatsLoading ? "Loading formats…" : "Auto" }, ...offeredFormats.map((item) => ({ key: item.slug, label: item.category, group: item.groupLabel }))]} />
           </StartField>
+          {/* Only where an ad is rebuilt from a layout or concept reference. */}
+          {path !== "template" && (
+            <StartField label="Creativity" hint={CREATIVITY_HELP[creativityMode]}>
+              <StartSelect label="Creativity" value={creativityMode} onChange={setCreativityPick} options={CREATIVITY} />
+            </StartField>
+          )}
           {inputFields.length > 0 && <>
             <div className="csp-gn-start__row">
               <span className="csp-hint">The copy for this format. Auto-fill writes it from your persona, angle and notes.</span>
-              <button type="button" onClick={autofill} disabled={filling} className="csp-btn is-outline is-small"><Sparkles aria-hidden="true" />{filling ? "Filling…" : "Auto-fill"}</button>
+              <button type="button" onClick={autofill} disabled={filling} className="csp-btn is-outline is-small csp-gn-autofill"><Sparkles aria-hidden="true" />{filling ? "Filling…" : "Auto-fill"}</button>
             </div>
             {inputFields.map((field) => {
+              const label = field.label || readable(field.key);
+              const options = optionsOf(field);
+              if (options) {
+                // Shows the field's default until one is picked; with no default, "Auto" leaves it to the format.
+                const fallback = options.includes(field.default) ? field.default : AUTO;
+                return (
+                  <StartField key={field.key} label={label}>
+                    <StartSelect label={label} value={filled(field) ? userInputs[field.key] : fallback} onChange={(value) => setUserInputs((current) => ({ ...current, [field.key]: value === AUTO ? "" : value }))}
+                      options={[...(fallback === AUTO ? [{ key: AUTO, label: "Auto" }] : []), ...options.filter((option) => option !== AUTO).map((option) => ({ key: option, label: readable(option) }))]} />
+                  </StartField>
+                );
+              }
               const change = (event) => setUserInputs((current) => ({ ...current, [field.key]: event.target.value }));
               const shared = { value: userInputs[field.key] ?? "", onChange: change, placeholder: field.placeholder || "" };
               return (
-                <StartField key={field.key} label={field.label || field.key} text>
+                <StartField key={field.key} label={label} text>
                   {field.type === "textarea" ? <textarea rows={2} className="csp-textarea" {...shared} /> : <input type={field.type === "number" ? "number" : "text"} className="csp-input" {...shared} />}
                 </StartField>
               );
@@ -231,10 +318,10 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
         )}
       </StartSection>
 
-      <StartSection title="Images">
+      <StartSection title="References and inspiration">
         <div className="csp-gn-start__row">
           <span className="csp-field">
-            <span className="csp-label">Visual inspiration</span>
+            <span className="csp-label csp-gn-start__labeltip">Visual inspiration<InfoTip label="What Visual inspiration is" text={VISUAL_HELP} /></span>
             <span className={cn("csp-hint", visual?.error && !visualKnown && "csp-gn-error")}>{visualSummary}</span>
           </span>
           <button type="button" className="csp-btn is-outline is-small" onClick={onOpenVisual}>Change</button>
@@ -258,7 +345,7 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
 
       <StartSection title="Output">
         <div className="csp-gn-ask__row">
-          <StartField label="How many ads">
+          <StartField label="How many ads" note="8 max">
             <StartNumber label="How many ads" value={variationCount} min={1} max={8} onChange={setVariationCount} />
           </StartField>
           <StartField label="Size">
@@ -273,13 +360,6 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
         )}
       </StartSection>
 
-      <StartAdvanced models={models} operations={RUN_OPERATIONS.statics} disabled={starting || filling}>
-        {path !== "template" && (
-          <StartField label="Creativity" hint={CREATIVITY_HELP[creativityMode]}>
-            <StartSelect label="Creativity" value={creativityMode} onChange={setCreativityMode} options={CREATIVITY} />
-          </StartField>
-        )}
-      </StartAdvanced>
     </StartDialog>
   );
 }

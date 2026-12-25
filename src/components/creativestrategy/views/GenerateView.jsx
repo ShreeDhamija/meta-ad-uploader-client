@@ -3,12 +3,12 @@
 // popup with its inputs (StartStaticDialog, StartBriefDialog); the results stay on the page.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { AlertTriangle, Box, Check, Rocket, ChevronLeft, ChevronRight, ClipboardList, Copy, Download, Flame, Layers, Loader2, Pencil, Plus, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "../icons";
+import { AlertTriangle, Box, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Flame, Layers, Loader2, Pencil, Plus, Sparkles, ThumbsDown, ThumbsUp, X } from "../icons";
 import VisualInspiration from "./VisualInspiration";
 import StartStaticDialog from "./StartStaticDialog";
 import StartBriefDialog from "./StartBriefDialog";
 import MixDialog from "./MixDialog";
-import { MixPopup, MixTiles, useMixes } from "./MixViewer";
+import { MixPopup, MixTile, useMixes } from "./MixViewer";
 import { StaticActionDialogs, StaticBulkBar, shownVersion, useStaticActions, versionsOf } from "./useStaticActions";
 import { creativeApi } from "@/lib/creativeApi";
 import { useRunModels } from "../useRunModels";
@@ -150,7 +150,7 @@ export default function GenerateView({ ctx }) {
   const [visualOpen, setVisualOpen] = useState(false);
   // The "Start new static" popup. Its choices live inside it and are kept while this page stays open.
   const [startOpen, setStartOpen] = useState(false);
-  // Mixes: one batch of statics across the brand's products, shown as one tile each ahead of the gallery.
+  // Mixes: one batch of statics across the brand's products, shown as one tile each in the day it was made.
   // Read (and kept fresh) only while Statics is showing.
   const { mixes, loading: mixesLoading, jobIds: mixJobIds, refresh: refreshMixes, start: startMix } = useMixes(mode === "statics" ? selectedProductId : null, ctx.selectedBrandId);
   const [mixStartOpen, setMixStartOpen] = useState(false);
@@ -427,9 +427,9 @@ export default function GenerateView({ ctx }) {
   ) : (
     <>
       {generationActive && <GeneratingNotice label={onlyMixRunning ? "Making your mix… new ads will appear in its tile." : "Generating static variations… new images will appear at the top."} />}
-      <MixTiles mixes={mixes} onOpen={(id) => setOpenMix({ productId: selectedProductId, id })} />
       <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy}
-        pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} dated={true} pending={pendingTiles} details={cardDetails} />
+        pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} dated={true} pending={pendingTiles} details={cardDetails}
+        extras={mixes.map((mix) => ({ key: mix.id, createdAt: mix.createdAt, node: <MixTile mix={mix} onOpen={() => setOpenMix({ productId: selectedProductId, id: mix.id })} /> }))} />
     </>
   );
   const launchDialog = <StaticActionDialogs actions={statics} brandName={ctx.selectedBrand?.name || ""} />;
@@ -452,14 +452,14 @@ export default function GenerateView({ ctx }) {
             headActions={showBulk && <StaticBulkBar actions={statics} allChecked={allChecked} onSelectAll={selectAllImages} hasItems={imageItems.length > 0} loading={generatedLoading} />}
             action={(
               <div className="csp-gn-opts__actions">
-                <button type="button" className="csp-btn is-raised" onClick={() => setMixStartOpen(true)} disabled={!selectedProductId}><Layers aria-hidden="true" />Mix of 20</button>
+                <button type="button" className="csp-btn is-raised" onClick={() => setMixStartOpen(true)} disabled={!selectedProductId}><Layers aria-hidden="true" />Create a mix</button>
                 <button type="button" className="cs-primary-button" onClick={() => setStartOpen(true)} disabled={!selectedProductId}><Plus className="h-4 w-4" />Start new static</button>
               </div>
             )}
           >
             {staticResults}
             {launchDialog}
-            {openMixId && <MixPopup key={openMixId} mixId={openMixId} summary={mixes.find((mix) => mix.id === openMixId) || null} onClose={() => setOpenMix(null)} onChanged={refreshMixes}
+            {openMixId && <MixPopup key={openMixId} mixId={openMixId} summary={mixes.find((mix) => mix.id === openMixId) || null} onClose={() => setOpenMix(null)} onChanged={refreshMixes} onReleased={() => load(selectedProductId)}
               Grid={GenerationGrid} brand={ctx.selectedBrand} brandId={ctx.selectedBrandId} formatNames={formatNames} />}
             {loadMoreStatics}
             {/* Mounted with the tab, so the saved image picks are ready before the popup opens. */}
@@ -630,9 +630,16 @@ const madeIn = (highlight, createdAt) => {
   return at >= highlight.since && at <= highlight.until;
 };
 export { versionsOf };
+// Kinds of image-check issue that are named ahead of their detail.
+const ISSUE_LABELS = { legibility: "Hard to read text", interface: "App screen looks wrong" };
+const issueLine = (issue) => {
+  const label = ISSUE_LABELS[issue?.type];
+  const detail = typeof issue?.detail === "string" ? issue.detail.trim() : "";
+  return label ? (detail ? `${label}: ${detail}` : label) : detail;
+};
 /** What the finished-image check and the claim check flagged, as plain lines. */
 const imageWarnings = (version) => [
-  ...(version.briefMeta?.image_check?.issues || []).map((issue) => issue.detail),
+  ...(version.briefMeta?.image_check?.issues || []).map(issueLine),
   ...(version.briefMeta?.fact_flags || []),
 ].filter((line) => typeof line === "string" && line);
 
@@ -646,6 +653,11 @@ const dayLabel = (createdAt) => {
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   return date.toLocaleDateString("en-US", { month: "long", day: "numeric", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+};
+/** The start of a date's day as a number, for putting days in order; 0 when there is no date. */
+const dayStart = (createdAt) => {
+  const date = new Date(createdAt);
+  return !createdAt || Number.isNaN(date.getTime()) ? 0 : new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 };
 /** A list of [label, entries] pairs in first-seen order (the lists arrive newest first). */
 const byDay = (list, dateOf) => {
@@ -662,7 +674,7 @@ const byDay = (list, dateOf) => {
 const SHOT_PAPER = {
   card: "csp-gn-shot", spinner: "text-[color:var(--csp-ink-45)]", missing: "text-[color:var(--csp-ink-60)]", editing: "csp-gn-editing",
   select: "csp-gn-select", checkbox: "csp-gn-checkbox", check: "csp-gn-badge is-check", version: "csp-gn-badge is-version",
-  fab: "csp-gn-fab", edit: "is-edit", acts: "csp-gn-shot__acts",
+  fab: "csp-gn-fab", edit: "is-edit",
   editNote: "csp-scope csp-gn-note", rateNote: "csp-scope csp-gn-note is-rating",
   foot: "csp-gn-note__foot", hint: "csp-gn-note__hint", cancel: "csp-btn is-quiet is-small", apply: "csp-btn is-primary is-small csp-gn-note__apply", undo: "csp-btn is-quiet is-small csp-gn-quiet-danger csp-gn-note__undo",
 };
@@ -674,9 +686,9 @@ const SHOT_PAPER = {
  * aspect ratios (two for a pair), drawn as placeholder tiles ahead of the rest.
  * `details` ({ formatNames, productName }) adds two short lines under each image;
  * `details.productNames` ({ productId: name }) names each ad's own product when the list spans several.
- * `onItemAction(action, item)` gives each ad its own download, launch and delete buttons.
+ * `extras` (with `dated`): other tiles ([{ key, createdAt, node }], a mix each) placed first in the day they were made.
  */
-export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, pending = null, details = null, onItemAction = null }) {
+export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, pending = null, details = null, extras = null }) {
   const [previewId, setPreviewId] = useState(null);
   const groups = new Map();
   for (const item of items) {
@@ -706,8 +718,7 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
     {group.sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16")).map((item) => <div key={item.id}>
       <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
         onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)} isNew={versionsOf(item).some((version) => madeIn(highlight, version.createdAt))}
-        pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)}
-        onAction={onItemAction ? (action) => onItemAction(action, item) : null} />
+        pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
       {details && <ShotDetails item={item} formatNames={details.formatNames} productName={details.productNames ? details.productNames[item.productId] || "" : details.productName} />}
     </div>)}
   </div>;
@@ -720,13 +731,28 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
       </div>)}
     </div>
   );
+  // The days, newest first: each day's ads, with any extra tiles (mixes) made that day ahead of them.
+  // A day with only extras still gets its section.
+  const days = new Map();
+  const dayOf = (createdAt) => {
+    const label = dayLabel(createdAt);
+    if (!days.has(label)) days.set(label, { label, at: dayStart(createdAt), groups: [], extras: [] });
+    return days.get(label);
+  };
+  if (dated) {
+    for (const entry of groups) dayOf(entry[1][0]?.createdAt).groups.push(entry);
+    for (const extra of extras || []) dayOf(extra.createdAt).extras.push(extra);
+  }
   const gallery = dated ? (
     <div className="csp-gn-days">
       {pendingGallery && <section><h3 className="csp-gn-day">Generating <span>({pending.reduce((count, ratios) => count + ratios.length, 0)})</span></h3>{pendingGallery}</section>}
-      {byDay(Array.from(groups), ([, group]) => group[0]?.createdAt).map(([label, dayGroups]) => (
-        <section key={label}>
-          <h3 className="csp-gn-day">{label} <span>({dayGroups.reduce((count, [, group]) => count + group.length, 0)})</span></h3>
-          <div className="csp-gn-gallery">{dayGroups.map(renderGroup)}</div>
+      {Array.from(days.values()).sort((a, b) => b.at - a.at).map((day) => (
+        <section key={day.label}>
+          <h3 className="csp-gn-day">{day.label} <span>({day.extras.length + day.groups.reduce((count, [, group]) => count + group.length, 0)})</span></h3>
+          <div className="csp-gn-gallery">
+            {day.extras.map((extra) => <div key={extra.key}>{extra.node}</div>)}
+            {day.groups.map(renderGroup)}
+          </div>
         </section>
       ))}
     </div>
@@ -764,18 +790,18 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
   );
 }
 
-/** Under an image: its format (after the product's name, when one is given), then the persona and the angle. Empty lines are left out. */
+/** Under an image: its format (after the product's name, when one is given), then the persona. Empty lines are left out. */
 function ShotDetails({ item, formatNames, productName = "" }) {
   const lines = [
     [productName, formatNames[item.formatSlug]].filter(Boolean).join(" · "),
-    [item.persona, item.angle].filter(Boolean).join(" · "),
+    item.persona,
   ].filter(Boolean);
   if (!lines.length) return null;
   return <p className="csp-gn-shot__meta">{lines.map((line, index) => <span key={index} title={line}>{line}</span>)}</p>;
 }
 ShotDetails.propTypes = { item: PropTypes.object.isRequired, formatNames: PropTypes.object.isRequired, productName: PropTypes.string };
 
-function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio, isNew = false, onAction = null }) {
+function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio, isNew = false }) {
   const c = SHOT_PAPER;
   const [loadedId, setLoadedId] = useState(null);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -843,12 +869,6 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
           </form>
         </PopoverContent>
       </Popover>}
-      {/* This ad's own download, launch and delete, beside the edit button (a mix's popup). */}
-      {!selecting && !editing && onAction && <div className={c.acts}>
-        <button type="button" className={c.fab} aria-label="Download this image" title="Download" disabled={disabled} onClick={() => onAction("download")}><Download className="h-3.5 w-3.5" /></button>
-        <button type="button" className={c.fab} aria-label="Launch this image" title="Launch" disabled={disabled} onClick={() => onAction("launch")}><Rocket className="h-3.5 w-3.5" /></button>
-        <button type="button" className={`${c.fab} is-delete`} aria-label="Delete this image" title="Delete" disabled={disabled} onClick={() => onAction("delete")}><Trash2 className="h-3.5 w-3.5" /></button>
-      </div>}
       {!selecting && versions.length > 1 && <span className={c.version} aria-label={`Version ${versions.indexOf(current) + 1} of ${versions.length}`}>{versions.indexOf(current) + 1}/{versions.length}</span>}
       {!selecting && <div className="absolute bottom-3 right-3 flex items-center gap-2 opacity-90 transition-opacity group-hover:opacity-100">
         <RatingButton version={current} rating="up" rate={rate} />
@@ -1294,9 +1314,9 @@ GenerateLoading.propTypes = { label: PropTypes.string.isRequired, skeleton: Prop
 GeneratingNotice.propTypes = { label: PropTypes.string.isRequired };
 GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.instanceOf(Set).isRequired, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool,
   pick: PropTypes.object.isRequired, setPick: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired, editing: PropTypes.instanceOf(Set).isRequired, highlight: PropTypes.object, dated: PropTypes.bool, pending: PropTypes.array,
-  details: PropTypes.shape({ formatNames: PropTypes.object.isRequired, productName: PropTypes.string, productNames: PropTypes.object }), onItemAction: PropTypes.func };
+  details: PropTypes.shape({ formatNames: PropTypes.object.isRequired, productName: PropTypes.string, productNames: PropTypes.object }), extras: PropTypes.array };
 GeneratedImage.propTypes = { item: PropTypes.object.isRequired, current: PropTypes.shape({ id: PropTypes.string.isRequired, imageUrl: PropTypes.string, briefMeta: PropTypes.object, myRating: PropTypes.string }).isRequired,
-  onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired, onAction: PropTypes.func };
+  onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };
 ResultSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
 TextResultsGrid.propTypes = { entries: PropTypes.array.isRequired, highlight: PropTypes.object, dated: PropTypes.bool, onGenerateStatic: PropTypes.func, productId: PropTypes.string, adAccountId: PropTypes.string };
 TextResultCard.propTypes = { entry: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired, isNew: PropTypes.bool };

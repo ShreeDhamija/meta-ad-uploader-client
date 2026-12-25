@@ -7,9 +7,10 @@ import PropTypes from "prop-types";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { creativeApi } from "@/lib/creativeApi";
 import { cn } from "@/lib/utils";
-import { ChevronDown, Loader2, Sparkles, X } from "../icons";
+import { ChevronDown, Info, Loader2, Sparkles, X } from "../icons";
 import RunModelControls from "../RunModelControls";
 import "../paper/generate.css";
 
@@ -66,13 +67,13 @@ export function StartSection({ title, children }) {
 }
 StartSection.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node };
 
-/** A labelled field. `text`: it holds a typed input, so the label focuses it. `optional` marks it so; `count` is how much of a text box is used. */
-export function StartField({ label, text = false, optional = false, count = null, hint = null, warn = false, children }) {
+/** A labelled field. `text`: it holds a typed input, so the label focuses it. `optional` marks it so; `note` is a quiet remark after the label ("8 max"); `count` is how much of a text box is used. */
+export function StartField({ label, text = false, optional = false, note = null, count = null, hint = null, warn = false, children }) {
   const Tag = text ? "label" : "div";
   return (
     <Tag className="csp-field">
       <span className="csp-gn-ask__labelrow">
-        <span className="csp-label">{label}{optional && <> <span className="csp-gn-ask__opt">(optional)</span></>}</span>
+        <span className="csp-label">{label}{optional && <> <span className="csp-gn-ask__opt">(optional)</span></>}{note && <> <span className="csp-gn-ask__opt">({note})</span></>}</span>
         {count && <span className="csp-hint csp-gn-ask__count">{count}</span>}
       </span>
       {children}
@@ -80,7 +81,22 @@ export function StartField({ label, text = false, optional = false, count = null
     </Tag>
   );
 }
-StartField.propTypes = { label: PropTypes.string.isRequired, text: PropTypes.bool, optional: PropTypes.bool, count: PropTypes.string, hint: PropTypes.node, warn: PropTypes.bool, children: PropTypes.node };
+StartField.propTypes = { label: PropTypes.string.isRequired, text: PropTypes.bool, optional: PropTypes.bool, note: PropTypes.string, count: PropTypes.string, hint: PropTypes.node, warn: PropTypes.bool, children: PropTypes.node };
+
+/** A small "i" beside a label; hovering or focusing it shows `text` in a white popup. `label` names the button for screen readers. */
+export function InfoTip({ label, text }) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="csp-gn-info" aria-label={label}><Info aria-hidden="true" /></button>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="z-[60] max-w-[280px] rounded-xl border border-black/5 bg-white px-3 py-2 text-[12.5px] font-normal leading-snug text-neutral-700 shadow-[0_8px_28px_rgba(38,33,28,0.16)]">{text}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+InfoTip.propTypes = { label: PropTypes.string.isRequired, text: PropTypes.string.isRequired };
 
 /** The app's own dropdown. Options carrying a `group` are listed under headed groups, in first-seen order. */
 export function StartSelect({ label, value, onChange, options, disabled = false }) {
@@ -107,9 +123,9 @@ export function StartSelect({ label, value, onChange, options, disabled = false 
 }
 StartSelect.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, options: PropTypes.array.isRequired, disabled: PropTypes.bool };
 
-/** How many to make: a whole number kept between `min` and `max`. */
+/** How many to make: a whole number kept between `min` and `max`. It looks like the dropdowns it sits beside. */
 export function StartNumber({ label, value, min, max, onChange }) {
-  return <input type="number" className="csp-input" aria-label={label} min={min} max={max} value={value} onChange={(event) => onChange(Math.max(min, Math.min(max, Math.round(Number(event.target.value)) || min)))} />;
+  return <input type="number" className="csp-input csp-gn-ask__num" aria-label={label} min={min} max={max} value={value} onChange={(event) => onChange(Math.max(min, Math.min(max, Math.round(Number(event.target.value)) || min)))} />;
 }
 StartNumber.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.number.isRequired, min: PropTypes.number.isRequired, max: PropTypes.number.isRequired, onChange: PropTypes.func.isRequired };
 

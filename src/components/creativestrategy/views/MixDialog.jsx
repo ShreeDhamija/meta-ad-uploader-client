@@ -1,5 +1,5 @@
 /**
- * "Mix of 20" (Generate → Statics): one batch of statics spread across the brand's products.
+ * "Create a mix" (Generate → Statics): one batch of statics spread across the brand's products.
  * The AI Strategist picks the formats, so the popup only asks which products, how many,
  * the look, any notes and the size. Every choice starts on a default.
  */
@@ -18,6 +18,8 @@ const SIZES = [
 ];
 const MIN_ADS = 2;
 const MAX_ADS = 20;
+// With a 9:16 version of each ad a mix makes two images per ad, so it holds half as many (the backend's own limit).
+const MAX_ADS_WITH_PORTRAIT = 10;
 const MAX_PRODUCTS = 10;
 const NOTES_MAX = 1000;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -60,11 +62,12 @@ export default function MixDialog({ open, onClose, brandId = null, products, cur
   const tickedIds = new Set(ticked.map((product) => product.id));
   // Each product gets at least one ad.
   const minAds = Math.max(MIN_ADS, ticked.length);
+  const includePortrait = withPortrait && size !== "9:16";
+  const maxAds = includePortrait ? MAX_ADS_WITH_PORTRAIT : MAX_ADS;
   const wanted = typing === null ? count : Math.round(Number(typing)) || 0;
-  const total = Math.min(MAX_ADS, Math.max(wanted, minAds));
+  const total = Math.min(maxAds, Math.max(wanted, minAds));
   const shares = mixShares(total, ticked.length);
   const shareOf = (productId) => shares[ticked.findIndex((product) => product.id === productId)];
-  const includePortrait = withPortrait && size !== "9:16";
 
   const toggle = (productId) => {
     const next = tickedIds.has(productId) ? ticked.filter((product) => product.id !== productId).map((product) => product.id) : [...tickedIds, productId];
@@ -97,7 +100,7 @@ export default function MixDialog({ open, onClose, brandId = null, products, cur
   );
 
   return (
-    <StartDialog open={open} onClose={onClose} title="Mix of 20 statics" top={intro} reason={reason} error={runError}
+    <StartDialog open={open} onClose={onClose} title="Create a mix" top={intro} reason={reason} error={runError}
       submitLabel={`Generate ${plural(total, "ad")}`} submitting={starting} onSubmit={submit}>
       {products.length > 1 && (
         <StartSection title="Products">
@@ -120,8 +123,8 @@ export default function MixDialog({ open, onClose, brandId = null, products, cur
 
       <StartSection title="Output">
         <div className="csp-gn-ask__row">
-          <StartField label="How many ads">
-            <input type="number" className="csp-input" aria-label="How many ads" min={minAds} max={MAX_ADS} value={typing ?? String(total)}
+          <StartField label="How many ads" note={includePortrait ? `${MAX_ADS_WITH_PORTRAIT} max with 9:16 versions` : `${MAX_ADS} max`}>
+            <input type="number" className="csp-input csp-gn-ask__num" aria-label="How many ads" min={minAds} max={maxAds} value={typing ?? String(total)}
               onChange={(event) => setTyping(event.target.value)} onBlur={() => { setCount(total); setTyping(null); }} />
           </StartField>
           <StartField label="Size">

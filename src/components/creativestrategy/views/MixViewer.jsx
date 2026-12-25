@@ -1,10 +1,12 @@
 // A mix (Generate → Statics): one batch of statics spread across a brand's products. The gallery
-// shows each mix as one poster tile; the tile opens a popup with the mix's ads, where each can be
-// previewed, edited, rated, downloaded, launched or deleted like any other static.
+// shows each mix as one poster tile, in the day it was made; the tile opens a popup with the mix's
+// ads, where each can be previewed, edited and rated, and several can be launched, downloaded,
+// deleted or moved to the gallery at once.
 /* eslint-disable react-refresh/only-export-components */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
 import { cn } from "@/lib/utils";
@@ -42,6 +44,9 @@ function keepLoaded(next, previous) {
 }
 
 const mixTitle = (mix) => `Mix of ${mix.requestedCount}`;
+/** The ad an image belongs to: a square and its 9:16 copy are one ad. */
+const adKey = (item) => item.briefMeta?.pair_id || item.id;
+const countAds = (items) => new Set(items.map(adKey)).size;
 /** One short line under a mix's title: how far along it is, or what it holds. */
 function mixLine(mix) {
   const ads = Number(mix.adCount) || 0;
@@ -139,22 +144,8 @@ export function useMixes(productId, brandId) {
   return { mixes, loading: Boolean(productId) && !known, jobIds, refresh, start };
 }
 
-/** The mixes as poster tiles, in a block of their own above the day-by-day gallery. */
-export function MixTiles({ mixes, onOpen }) {
-  if (!mixes.length) return null;
-  return (
-    <section className="csp-gn-mixes" aria-label="Mixes">
-      <h3 className="csp-gn-day">Mixes <span>({mixes.length})</span></h3>
-      <div className="csp-gn-gallery">
-        {mixes.map((mix) => <div key={mix.id}><MixTile mix={mix} onOpen={() => onOpen(mix.id)} /></div>)}
-      </div>
-    </section>
-  );
-}
-MixTiles.propTypes = { mixes: PropTypes.array.isRequired, onOpen: PropTypes.func.isRequired };
-
-/** One mix, the size of an ad card: up to four of its ads as a collage, then two short lines. */
-function MixTile({ mix, onOpen }) {
+/** One mix, the size of an ad card: up to four of its ads as a collage, then two short lines. The gallery puts it first in the day it was made. */
+export function MixTile({ mix, onOpen }) {
   const covers = (mix.covers || []).slice(0, 4);
   const title = mixTitle(mix);
   const line = mixLine(mix);
@@ -175,10 +166,11 @@ MixTile.propTypes = { mix: PropTypes.object.isRequired, onOpen: PropTypes.func.i
 /**
  * A mix's ads, opened from its tile. Mounted while it is open (key it by `mixId`).
  * `summary` is the mix's entry in the tiles list (null once it is gone): when its ad count or
- * running state changes, the ads here are read again. `onChanged` asks for the tiles again.
+ * running state changes, the ads here are read again. `onChanged` asks for the tiles again;
+ * `onReleased` runs after ads were moved to the gallery, so it can be read again.
  * `Grid` is the gallery's own grid (GenerationGrid), handed in because GenerateView imports this file.
  */
-export function MixPopup({ mixId, summary = null, onClose, onChanged, Grid, brand = null, brandId = null, formatNames }) {
+export function MixPopup({ mixId, summary = null, onClose, onChanged, onReleased = null, Grid, brand = null, brandId = null, formatNames }) {
   const { jobs, track } = useJobs();
   const [mix, setMix] = useState(null);
   const [items, setItems] = useState([]);
@@ -200,7 +192,7 @@ export function MixPopup({ mixId, summary = null, onClose, onChanged, Grid, bran
     }
   }, [mixId]);
 
-  // On opening, and again whenever the tile's numbers move (an ad finished, the mix ended, an ad was deleted).
+  // On opening, and again whenever the tile's numbers move (an ad finished, the mix ended, ads were deleted or moved out).
   const tileAds = summary?.adCount;
   const tileRunning = summary?.running;
   useEffect(() => { load(); }, [load, tileAds, tileRunning]);
@@ -216,24 +208,37 @@ export function MixPopup({ mixId, summary = null, onClose, onChanged, Grid, bran
   const pickVersion = useCallback((adId, versionId) => setVersionPick((current) => ({ ...current, [adId]: versionId })), []);
 
   // The gallery's own handlers, working on this mix's ads.
-  const deletedHere = useRef(false);
+  const removedHere = useRef(false);
+  // "Add to gallery": the chosen ads leave the mix for their product's own gallery. Both images of a pair go together.
+  const releaseAds = async (chosen) => {
+    const keys = new Set(chosen.map(adKey));
+    const moving = items.filter((item) => keys.has(adKey(item)));
+    const ids = new Set(moving.map((item) => item.id));
+    await creativeApi.releaseMixAds(mixId, [...ids]);
+    removedHere.current = true;
+    setItems((current) => current.filter((item) => !ids.has(item.id)));
+    onChanged();
+    onReleased?.();
+    toast.success(`Added ${plural(keys.size, "ad")} to the gallery`);
+  };
   const actions = useStaticActions({
     items, setItems, versionPick, brand,
     // File names carry each ad's own product; the zip is named for the mix when it spans several.
     names: { brand: brand?.name || "", product: several ? "mix" : products[0]?.name || "", formatNames },
     productNameOf: (item) => productNames[item.productId] || "",
-    onDeleted: () => { deletedHere.current = true; onChanged(); },
+    onDeleted: () => { removedHere.current = true; onChanged(); },
+    onRelease: releaseAds,
     onError: setErr,
     resetKey: mixId,
   });
 
-  // Nothing left to show: close. A mix still being made stays open until its first ads arrive, unless its ads were just deleted here.
+  // Nothing left to show: close. A mix still being made stays open until its first ads arrive, unless its ads were just deleted or moved out here.
   // Whether it is still being made is read from the same answer as the ads, never from the tile, which can be a step ahead.
   const loaded = Boolean(mix);
   const empty = loaded && items.length === 0;
   const stillMaking = Boolean(mix?.running);
   useEffect(() => {
-    if (empty && (deletedHere.current || !stillMaking)) onClose();
+    if (empty && (removedHere.current || !stillMaking)) onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [empty, stillMaking]);
 
@@ -276,14 +281,16 @@ export function MixPopup({ mixId, summary = null, onClose, onChanged, Grid, bran
   const selectAll = (checked) => setSelectedImages(checked ? new Set(items.map((item) => item.id)) : new Set());
   // As in the gallery: nothing is selected in bulk while ads are still arriving.
   const showBulk = !running && (items.length > 0 || Boolean(bulkMessage));
-  // A delete is finished before the popup closes, so the tile is asked for again with the right count.
-  const locked = bulkBusy && actions.working?.action === "delete";
+  // A delete or a move to the gallery is finished before the popup closes, so the tile is asked for again with the right count.
+  const locked = bulkBusy && (actions.working?.action === "delete" || actions.working?.action === "release");
+  // A square and its 9:16 copy count as one ad.
+  const adCount = countAds(items);
   const shown = mix || summary;
   const title = shown ? mixTitle(shown) : "Mix";
   const line = !loaded ? (summary ? mixLine(summary) : "Loading…")
-    : running ? mixLine({ ...mix, running: true, adCount: items.length })
-      : summary?.failed > 0 ? `${plural(items.length, "ad")} · some could not be made`
-        : `${several ? `${plural(products.length, "product")} · ` : ""}${plural(items.length, "ad")}`;
+    : running ? mixLine({ ...mix, running: true, adCount })
+      : summary?.failed > 0 ? `${plural(adCount, "ad")} · some could not be made`
+        : `${several ? `${plural(products.length, "product")} · ` : ""}${plural(adCount, "ad")}`;
   // Under each image: its format (after its product, when the mix has several) and who it is for.
   const details = { formatNames, productName: "", productNames: several ? productNames : undefined };
 
@@ -304,7 +311,8 @@ export function MixPopup({ mixId, summary = null, onClose, onChanged, Grid, bran
             <span>This mix is still being made. New ads appear here as they finish.</span>
           </div>
         )}
-        <div className="csp-gn-mix__body">
+        <ScrollArea className="csp-gn-mix__scroll" viewportClassName="csp-gn-mix__view">
+          <div className="csp-gn-mix__body">
           {loadError && !loaded ? (
             <div className="csp-loading" role="alert">
               <span>{loadError}</span>
@@ -318,15 +326,16 @@ export function MixPopup({ mixId, summary = null, onClose, onChanged, Grid, bran
             <div className="csp-loading" role="status"><Loader2 className="animate-spin" /><span>Making the first ads…</span></div>
           ) : (
             <Grid items={items} rate={actions.rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={actions.toggleImage} disabled={bulkBusy}
-              pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} details={details} onItemAction={actions.act} />
+              pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} details={details} />
           )}
-        </div>
+          </div>
+        </ScrollArea>
         <StaticActionDialogs actions={actions} brandName={brand?.name || ""} />
       </DialogContent>
     </Dialog>
   );
 }
 MixPopup.propTypes = {
-  mixId: PropTypes.string.isRequired, summary: PropTypes.object, onClose: PropTypes.func.isRequired, onChanged: PropTypes.func.isRequired,
+  mixId: PropTypes.string.isRequired, summary: PropTypes.object, onClose: PropTypes.func.isRequired, onChanged: PropTypes.func.isRequired, onReleased: PropTypes.func,
   Grid: PropTypes.elementType.isRequired, brand: PropTypes.object, brandId: PropTypes.string, formatNames: PropTypes.object.isRequired,
 };

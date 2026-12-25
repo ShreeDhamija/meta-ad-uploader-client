@@ -134,7 +134,7 @@ export default function ConceptReferencePicker({ open, onClose, clientId, produc
         <div className="csp-gn-refdlg__head">
           <div className={undefined}>
             <DialogTitle className={undefined}>Concept reference</DialogTitle>
-            <p className={undefined}>Pick ads from your swipe file whose layout you want to follow. Your product and copy replace theirs. Each ad follows one reference, in order. 3 references over 4 ads means the first is used twice.</p>
+            <p className={undefined}>Pick ads from your swipe file whose layout you want to follow. Your product and copy replace theirs. Each ad copies the layout of one reference. If you pick fewer references than ads, they repeat in order.</p>
           </div>
           <button type="button" className="csp-btn is-primary" onClick={() => fileRef.current?.click()} disabled={!clientId || working}
             title="Upload an image ad to keep in your swipe file and use for this run.">
