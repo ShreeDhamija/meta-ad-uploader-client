@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Sparkles, X } from "../icons";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
@@ -67,13 +68,9 @@ const optionsOf = (field) => {
 };
 
 /** One line saying where each ad's layout comes from. */
-function layoutLine(path, layout, format, copy) {
-  if (path === "concept") return "Each ad follows the layout of a concept reference.";
+function layoutLine(path, layout, format) {
+  if (path === "concept") return null;
   if (path === "template") return format ? `Each ad uses the ${format.category} format, with your copy.` : "The strategist picks a format for each ad. Your brand examples guide the look.";
-  if (layout?.example) {
-    const pick = `your first Visual inspiration pick, “${layout.example.name}”${layout.example.uploaded ? "" : " (your top-spending ad)"}`;
-    return copy ? `Each ad copies the layout of ${pick}. The other picks only guide the look.` : `Each ad is a new design that starts from the feel of ${pick}. The other picks also guide the look.`;
-  }
   if (layout?.product) return `Each ad is rebuilt from your product image “${layout.product}”.`;
   return null;
 }
@@ -101,6 +98,9 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
   const [withPortrait, setWithPortrait] = useState(false);
   // What was picked by hand; until then an ad made from a concept reference stays close to it.
   const [creativityPick, setCreativityPick] = useState(null);
+  // What a concept reference gives the new ad.
+  const [copyLayout, setCopyLayout] = useState(true);
+  const [copyStyle, setCopyStyle] = useState(true);
   // Angles offered under the Angle box, kept with the product and persona they were asked for.
   const [suggested, setSuggested] = useState({ key: null, list: [] });
   const [starting, setStarting] = useState(false);
@@ -148,7 +148,16 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
   // strategist and a manual format with filled copy use the format's template; otherwise the
   // layout reference is rebuilt.
   const path = concepts.length ? "concept" : !manual || (format && inputFields.some(filled)) ? "template" : "reference";
-  const creativityMode = creativityPick || (concepts.length ? "remix" : "inspired");
+  // With a concept reference the two tick boxes decide; without one, the Creativity choice does.
+  const creativityMode = concepts.length ? (copyLayout ? "remix" : "inspired") : (creativityPick || "inspired");
+  // One of the two always stays ticked: unticking the last one ticks the other.
+  const toggleCopy = (which) => {
+    if (which === "layout") { if (copyLayout && !copyStyle) setCopyStyle(true); setCopyLayout(!copyLayout); }
+    else { if (copyStyle && !copyLayout) setCopyLayout(true); setCopyStyle(!copyStyle); }
+  };
+  const copyHint = copyLayout && copyStyle ? "Your version of that ad: same layout, same kind of visual and art style, with your product, brand colours, fonts and new copy."
+    : copyLayout ? "Everything sits where it does in the reference. The look comes from your brand and Visual inspiration."
+      : "A new layout and visual in the reference's art style and mood (photo, illustration, 3D). Colours and fonts stay your brand's.";
   const includePortrait = withPortrait && (size === "1:1" || size === "4:5");
   const ratio = size === AUTO ? null : size;
 
@@ -159,7 +168,7 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
     : exampleCount + productCount === 0 ? "No images picked yet"
       : `${plural(exampleCount, "brand example")}, ${plural(productCount, "product image")}`;
 
-  const layoutHint = visualKnown ? layoutLine(path, visual.layout, format, creativityMode === "remix") : null;
+  const layoutHint = visualKnown ? layoutLine(path, visual.layout, format) : null;
 
   const reason = blocked
     || (!visualKnown ? (visual?.error ? `${visual.error} Open Visual inspiration to retry.` : "Loading your images…") : null)
@@ -213,6 +222,7 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
       formatSlug: format?.slug,
       userInputs: Object.keys(copy).length ? copy : undefined,
       creativityMode,
+      referenceStyle: concepts.length && copyLayout && !copyStyle ? false : undefined,
       aspectRatio: ratio || undefined,
       includePortrait,
       variationCount,
@@ -269,8 +279,8 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
             <StartSelect label="Format" value={chosenFormat ? chosenFormat.slug : AUTO} disabled={formatsLoading} onChange={(value) => { setFormatSlug(value === AUTO ? "" : value); setUserInputs({}); }}
               options={[{ key: AUTO, label: formatsLoading ? "Loading formats…" : "Auto" }, ...offeredFormats.map((item) => ({ key: item.slug, label: item.category, group: item.groupLabel }))]} />
           </StartField>
-          {/* Only where an ad is rebuilt from a layout or concept reference. */}
-          {path !== "template" && (
+          {/* Only where an ad is rebuilt from your first Visual inspiration pick. */}
+          {path === "reference" && (
             <StartField label="Creativity" hint={CREATIVITY_HELP[creativityMode]}>
               <StartSelect label="Creativity" value={creativityMode} onChange={setCreativityPick} options={CREATIVITY} />
             </StartField>
@@ -331,8 +341,8 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
         </div>
         <div className="csp-gn-start__row">
           <span className="csp-field">
-            <span className="csp-label">Layout to follow <span className="csp-gn-ask__opt">(optional, this run only)</span></span>
-            {concepts.length === 0 ? <span className="csp-hint">Pick an ad from your swipe file and each new ad copies its layout.</span> : (
+            <span className="csp-label">Concept reference <span className="csp-gn-ask__opt">(optional, this run only)</span></span>
+            {concepts.length === 0 ? <span className="csp-hint">Pick an ad from your swipe file to copy its layout, its style, or both.</span> : (
               <span className="csp-gn-start__thumbs" title={concepts.map((item) => item.name).join(", ")}>
                 {concepts.map((item) => <img key={item.id} src={item.imageUrl} alt={item.name || "Concept reference"} />)}
                 <span className="csp-hint">{plural(concepts.length, "reference")} picked</span>
@@ -342,6 +352,13 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
           </span>
           <button type="button" className="csp-btn is-outline is-small" onClick={() => setConceptsOpen(true)} disabled={!clientId}>Concept reference</button>
         </div>
+        {concepts.length > 0 && (
+          <div className="csp-gn-start__copy">
+            <label className="csp-gn-start__check"><Checkbox className="csp-gn-start__tick" checked={copyLayout} onCheckedChange={() => toggleCopy("layout")} /><span>Copy its layout</span></label>
+            <label className="csp-gn-start__check"><Checkbox className="csp-gn-start__tick" checked={copyStyle} onCheckedChange={() => toggleCopy("style")} /><span>Copy its style</span></label>
+            <p className="csp-hint">{copyHint}</p>
+          </div>
+        )}
         {layoutHint && <p className="csp-hint">{layoutHint}</p>}
         <ConceptReferencePicker open={conceptsOpen} onClose={() => setConceptsOpen(false)} clientId={clientId} productId={productId} max={variationCount} value={concepts} onChange={setConcepts} />
       </StartSection>

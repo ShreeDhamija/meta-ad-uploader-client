@@ -2212,3 +2212,37 @@ input.csp-gn-pick__box:checked {
   padding: 48px 24px;
 }
 
+
+/* Start new static: what a concept reference gives the new ad (two tick boxes and one line saying what they do). */
+.csp-gn-start__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+
+.csp-gn-start__copy .csp-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.csp-gn-start__tick {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid rgba(0, 0, 0, 0.32);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: none;
+  color: #fff;
+}
+
+.csp-gn-start__tick[data-state="checked"] {
+  border-color: var(--csp-accent);
+  background: var(--csp-accent);
+}
+
+.csp-gn-start__tick svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+}
