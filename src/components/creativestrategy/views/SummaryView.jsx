@@ -303,9 +303,9 @@ function SummaryBody({ ctx }) {
   const editJobs = Object.values(allJobs).filter((job) => (job.type || job.meta?.kind) === "edit_ad" && job.meta?.productId === productId);
   const adOfVersion = (versionId) => (statics.data || []).find((item) => versionsOf(item).some((version) => version.id === versionId))?.id;
   const editingAds = new Set(editJobs.filter(isActiveJob).map((job) => adOfVersion(job.adId)).filter(Boolean));
-  const requestEdit = async (item, version, note, includePair) => {
+  const requestEdit = async (item, version, note, includePair, marks = null) => {
     try {
-      const { jobId, twin } = await creativeApi.editGenerated(version.id, note, includePair);
+      const { jobId, twin } = await creativeApi.editGenerated(version.id, note, includePair, marks);
       const meta = { kind: "edit_ad", brandId: selectedBrandId, productId };
       track(jobId, meta, { adId: version.id });
       if (twin?.jobId) track(twin.jobId, meta, { adId: twin.adId });

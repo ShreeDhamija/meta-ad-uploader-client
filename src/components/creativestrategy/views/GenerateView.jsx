@@ -1,9 +1,11 @@
 // Generate workspace — statics, video scripts, and briefs share one shell while
 // retaining their existing API flows. Each starts from one button that opens a
 // popup with its inputs (StartStaticDialog, StartBriefDialog); the results stay on the page.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { AlertTriangle, Box, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Flame, Layers, Loader2, Pencil, Plus, Sparkles, ThumbsDown, ThumbsUp, X } from "../icons";
+import { Grid as GridIcon, LayoutDashboard } from "@mynaui/icons-react";
+import { AlertTriangle, Box, Calendar, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Flame, Layers, Loader2, Pencil, Plus, Sparkles, ThumbsDown, ThumbsUp, X } from "../icons";
+import MarkSurface, { marksForRequest } from "./MarkSurface";
 import VisualInspiration from "./VisualInspiration";
 import StartStaticDialog from "./StartStaticDialog";
 import StartBriefDialog from "./StartBriefDialog";
@@ -39,6 +41,38 @@ const MODES = [
   { key: "statics", label: "Statics" },
   { key: "briefs", label: "Briefs" },
 ];
+
+// How the statics gallery is laid out. One saved choice for the page, whatever the product.
+const GALLERY_LAYOUTS = [
+  { key: "masonry", label: "Masonry: one gallery, images packed by shape", Icon: LayoutDashboard },
+  { key: "rows", label: "Rows: one gallery in even rows", Icon: GridIcon },
+  { key: "calendar", label: "Calendar: grouped by day", Icon: Calendar },
+];
+const GALLERY_LAYOUT_KEY = "cs-generate-gallery-layout";
+
+/**
+ * How many columns fit an element, kept current as it resizes. `compute(width)` must be a
+ * stable function. Returns [ref for the element, columns].
+ */
+function useFitColumns(compute, initial) {
+  const ref = useRef(null);
+  const [columns, setColumns] = useState(initial);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+    const measure = () => { if (node.clientWidth > 0) setColumns(compute(node.clientWidth)); };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [compute]);
+  return [ref, columns];
+}
+// Image tiles: as many columns as fit at the card width (228px, 14px apart; see .csp-gn-gallery).
+const galleryColumns = (width) => Math.max(1, Math.floor((width + 14) / 242));
+// Brief cards: one column when narrow, else two, and one more each time every card can be 600px wide (16px apart).
+const briefColumns = (width) => (width < 612 ? 1 : Math.max(2, Math.floor((width + 16) / 616)));
 
 export function useGenerationHistory(productId, kind) {
   const [batches, setBatches] = useState([]);
@@ -136,6 +170,16 @@ export default function GenerateView({ ctx }) {
     if (!ctx.userId) return;
     try { localStorage.setItem(`cs-generate-mode:${ctx.userId}`, mode); } catch { /* Keep session state. */ }
   }, [ctx.userId, mode]);
+  const [galleryLayout, setGalleryLayout] = useState(() => {
+    try {
+      const saved = localStorage.getItem(GALLERY_LAYOUT_KEY);
+      return GALLERY_LAYOUTS.some((item) => item.key === saved) ? saved : "masonry";
+    } catch { return "masonry"; }
+  });
+  const chooseGalleryLayout = (key) => {
+    setGalleryLayout(key);
+    try { localStorage.setItem(GALLERY_LAYOUT_KEY, key); } catch { /* Keep session state. */ }
+  };
   const [formats, setFormats] = useState([]);
   const [formatsLoading, setFormatsLoading] = useState(true);
   const [items, setItems] = useState([]);
@@ -285,9 +329,9 @@ export default function GenerateView({ ctx }) {
   const adOfVersion = (versionId) => items.find((item) => versionsOf(item).some((version) => version.id === versionId))?.id;
   const editingAds = new Set(editJobs.filter(isActive).map((item) => adOfVersion(item.adId)).filter(Boolean));
 
-  const requestEdit = async (item, version, note, includePair) => {
+  const requestEdit = async (item, version, note, includePair, marks = null) => {
     try {
-      const { jobId, twin } = await creativeApi.editGenerated(version.id, note, includePair);
+      const { jobId, twin } = await creativeApi.editGenerated(version.id, note, includePair, marks);
       const meta = { kind: "edit_ad", brandId: ctx.selectedBrandId, productId: selectedProductId };
       track(jobId, meta, { adId: version.id });
       // The paired version (when ticked) gets the same edit as its own job.
@@ -416,19 +460,21 @@ export default function GenerateView({ ctx }) {
 
   // Launch, download or delete several images at once.
   const showBulk = !generationActive && (imageItems.length > 0 || bulkMessage);
+  // The layout choice shows whenever there is a gallery to lay out, a run in progress included.
+  const showLayouts = Boolean(selectedProductId) && (imageItems.length > 0 || mixes.length > 0 || generationActive);
   const allChecked = nextStaticOffset == null && items.length > 0 && items.every((item) => selectedImages.has(item.id)) ? true : selectedImages.size > 0 ? "indeterminate" : false;
 
   const staticResults = !selectedProductId ? (
     <WorkspaceEmpty icon={Box} title="Select a product" hint="Choose a brand and product above to configure and generate static ads." />
   ) : formatsLoading || mixesLoading || (generatedLoading && imageItems.length === 0) ? (
-    <GenerateLoading skeleton="images" label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
+    <GenerateLoading skeleton="images" dated={galleryLayout === "calendar"} label={formatsLoading ? "Loading generation options…" : "Loading previous images…"} />
   ) : imageItems.length === 0 && mixes.length === 0 && !generationActive ? (
     <WorkspaceEmpty icon={Flame} title="No generated ads yet" hint="Press Start new static to make your first ads." />
   ) : (
     <>
       {generationActive && <GeneratingNotice label={onlyMixRunning ? "Making your mix… new ads will appear in its tile." : "Generating static variations… new images will appear at the top."} />}
       <GenerationGrid items={imageItems} rate={rate} selecting={Boolean(bulkAction)} selected={selectedImages} toggle={toggleImage} disabled={bulkBusy}
-        pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} dated={true} pending={pendingTiles} details={cardDetails}
+        pick={versionPick} setPick={pickVersion} onEdit={requestEdit} editing={editingAds} highlight={highlight} dated={galleryLayout === "calendar"} flow={galleryLayout === "calendar" ? null : galleryLayout} pending={pendingTiles} details={cardDetails}
         extras={mixes.map((mix) => ({ key: mix.id, createdAt: mix.createdAt, node: <MixTile mix={mix} onOpen={() => setOpenMix({ productId: selectedProductId, id: mix.id })} /> }))} />
     </>
   );
@@ -448,8 +494,19 @@ export default function GenerateView({ ctx }) {
         {mode === "statics" && (
           <GenerateWorkspace
             isStatics
-            title="Generated ads"
-            headActions={showBulk && <StaticBulkBar actions={statics} allChecked={allChecked} onSelectAll={selectAllImages} hasItems={imageItems.length > 0} loading={generatedLoading} />}
+            title="Gallery"
+            headActions={(showLayouts || showBulk) && (
+              <div className="csp-gn-headacts">
+                {showLayouts && (
+                  <div className="csp-gn-layout" role="group" aria-label="Gallery layout">
+                    {GALLERY_LAYOUTS.map(({ key, label, Icon }) => (
+                      <button key={key} type="button" aria-pressed={galleryLayout === key} aria-label={label} title={label} onClick={() => chooseGalleryLayout(key)}><Icon /></button>
+                    ))}
+                  </div>
+                )}
+                {showBulk && <StaticBulkBar actions={statics} allChecked={allChecked} onSelectAll={selectAllImages} hasItems={imageItems.length > 0} loading={generatedLoading} />}
+              </div>
+            )}
             action={(
               <div className="csp-gn-opts__actions">
                 <button type="button" className="csp-btn is-raised" onClick={() => setMixStartOpen(true)} disabled={!selectedProductId}><Layers aria-hidden="true" />Create a mix</button>
@@ -582,12 +639,12 @@ function WorkspaceEmpty({ icon: Icon, title, hint }) {
 }
 
 // `skeleton` (paper): placeholder image tiles or brief cards instead of a spinner, for page load and product switch.
-function GenerateLoading({ label, skeleton = null }) {
+function GenerateLoading({ label, skeleton = null, dated = true }) {
   if (skeleton === "images") {
     return (
       <div className="csp-gn-days" role="status" aria-busy="true" aria-label={label}>
         <section>
-          <h3 className="csp-gn-day"><span className="csp-skel" style={{ width: 120, height: 16 }} /></h3>
+          {dated && <h3 className="csp-gn-day"><span className="csp-skel" style={{ width: 120, height: 16 }} /></h3>}
           <div className="csp-gn-gallery">
             {Array.from({ length: 8 }).map((_, index) => <div key={index}><span className="csp-skel csp-gn-skel-shot" /></div>)}
           </div>
@@ -675,7 +732,7 @@ const SHOT_PAPER = {
   card: "csp-gn-shot", spinner: "text-[color:var(--csp-ink-45)]", missing: "text-[color:var(--csp-ink-60)]", editing: "csp-gn-editing",
   select: "csp-gn-select", checkbox: "csp-gn-checkbox", check: "csp-gn-badge is-check", version: "csp-gn-badge is-version",
   fab: "csp-gn-fab", edit: "is-edit",
-  editNote: "csp-scope csp-gn-note", rateNote: "csp-scope csp-gn-note is-rating",
+  rateNote: "csp-scope csp-gn-note is-rating",
   foot: "csp-gn-note__foot", hint: "csp-gn-note__hint", cancel: "csp-btn is-quiet is-small", apply: "csp-btn is-primary is-small csp-gn-note__apply", undo: "csp-btn is-quiet is-small csp-gn-quiet-danger csp-gn-note__undo",
 };
 
@@ -686,9 +743,11 @@ const SHOT_PAPER = {
  * aspect ratios (two for a pair), drawn as placeholder tiles ahead of the rest.
  * `details` ({ formatNames, productName }) adds two short lines under each image;
  * `details.productNames` ({ productId: name }) names each ad's own product when the list spans several.
- * `extras` (with `dated`): other tiles ([{ key, createdAt, node }], a mix each) placed first in the day they were made.
+ * `extras` (with `dated` or `flow`): other tiles ([{ key, createdAt, node }], a mix each) placed first in the day they were made.
+ * `flow` ("rows" or "masonry") drops the day headings for one run of tiles, newest first, extras in date order with the ads:
+ * "rows" keeps the cards in even rows, "masonry" packs every image by its own shape into as many columns as fit.
  */
-export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, pending = null, details = null, extras = null }) {
+export function GenerationGrid({ items, rate, selecting, selected, toggle, disabled, pick, setPick, onEdit, editing, highlight = null, dated = false, flow = null, pending = null, details = null, extras = null }) {
   const [previewId, setPreviewId] = useState(null);
   const groups = new Map();
   for (const item of items) {
@@ -713,24 +772,23 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
   const current = preview ? shownVersion(preview, pick) : null;
   const warnings = current ? imageWarnings(current) : [];
   const hasBar = versions.length > 1 || warnings.length > 0;
+  const portraitLast = (group) => group.sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16"));
+  // One ad's card with its lines. `group` is the ad alone, or the ad and its paired copy.
+  const renderItem = (item, group) => <>
+    <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
+      onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)} isNew={versionsOf(item).some((version) => madeIn(highlight, version.createdAt))}
+      pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
+    {details && <ShotDetails item={item} formatNames={details.formatNames} productName={details.productNames ? details.productNames[item.productId] || "" : details.productName} />}
+  </>;
   // One ad, or a square and its portrait copy side by side.
   const renderGroup = ([key, group]) => <div key={key} className={group.length > 1 ? ("csp-gn-pair") : undefined}>
-    {group.sort((a, b) => Number(a.briefMeta?.aspect_ratio === "9:16") - Number(b.briefMeta?.aspect_ratio === "9:16")).map((item) => <div key={item.id}>
-      <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
-        onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)} isNew={versionsOf(item).some((version) => madeIn(highlight, version.createdAt))}
-        pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
-      {details && <ShotDetails item={item} formatNames={details.formatNames} productName={details.productNames ? details.productNames[item.productId] || "" : details.productName} />}
-    </div>)}
+    {portraitLast(group).map((item) => <div key={item.id}>{renderItem(item, group)}</div>)}
   </div>;
-  const pendingGallery = pending?.length > 0 && (
-    <div className="csp-gn-gallery">
-      {pending.map((ratios, index) => <div key={index} className={ratios.length > 1 ? "csp-gn-pair" : undefined}>
-        {ratios.map((ratio, ratioIndex) => <div key={ratioIndex}>
-          <div className="csp-gn-shot csp-gn-pending" style={{ aspectRatio: /^\d+:\d+$/.test(ratio || "") ? ratio.replace(":", " / ") : "1 / 1" }}><DiffusionLoader /></div>
-        </div>)}
-      </div>)}
-    </div>
-  );
+  const pendingTile = (ratio) => <div className="csp-gn-shot csp-gn-pending" style={{ aspectRatio: /^\d+:\d+$/.test(ratio || "") ? ratio.replace(":", " / ") : "1 / 1" }}><DiffusionLoader /></div>;
+  const pendingCells = pending?.length > 0 && pending.map((ratios, index) => <div key={`pending:${index}`} className={ratios.length > 1 ? "csp-gn-pair" : undefined}>
+    {ratios.map((ratio, ratioIndex) => <div key={ratioIndex}>{pendingTile(ratio)}</div>)}
+  </div>);
+  const pendingGallery = pendingCells && <div className="csp-gn-gallery">{pendingCells}</div>;
   // The days, newest first: each day's ads, with any extra tiles (mixes) made that day ahead of them.
   // A day with only extras still gets its section.
   const days = new Map();
@@ -739,11 +797,41 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
     if (!days.has(label)) days.set(label, { label, at: dayStart(createdAt), groups: [], extras: [] });
     return days.get(label);
   };
-  if (dated) {
+  const flat = flow === "rows" || flow === "masonry";
+  if (dated && !flat) {
     for (const entry of groups) dayOf(entry[1][0]?.createdAt).groups.push(entry);
     for (const extra of extras || []) dayOf(extra.createdAt).extras.push(extra);
   }
-  const gallery = dated ? (
+  // Rows and masonry: one run of tiles with no day headings, ads and extra tiles (mixes) together, newest first.
+  const timeOf = (createdAt) => { const at = new Date(createdAt).getTime(); return Number.isNaN(at) ? 0 : at; };
+  const flowEntries = flat ? [
+    ...Array.from(groups, (entry) => ({ at: timeOf(entry[1][0]?.createdAt), entry })),
+    ...(extras || []).map((extra) => ({ at: timeOf(extra.createdAt), extra })),
+  ].sort((a, b) => b.at - a.at) : [];
+  // Masonry: every image is its own tile (a pair's two stay next to each other in the order), sized by its own shape.
+  // `weight` is the tile's height over its width, plus room for the lines under it; it only balances the columns.
+  const metaWeight = details ? 0.16 : 0;
+  const shapeWeight = (item) => {
+    const version = shownVersion(item, pick);
+    const meta = version.briefMeta || item.briefMeta;
+    const [w, h] = (/^\d+:\d+$/.test(meta?.aspect_ratio || "") ? meta.aspect_ratio.split(":") : /^\d+x\d+$/.test(meta?.actual_size || "") ? meta.actual_size.split("x") : [1, 1]).map(Number);
+    return w > 0 && h > 0 ? h / w : 1;
+  };
+  const ratioWeight = (ratio) => { const [w, h] = /^\d+:\d+$/.test(ratio || "") ? ratio.split(":").map(Number) : [1, 1]; return w > 0 && h > 0 ? h / w : 1; };
+  const masonryTiles = flow === "masonry" ? [
+    ...(pending || []).flatMap((ratios, index) => ratios.map((ratio, ratioIndex) => ({ key: `pending:${index}:${ratioIndex}`, weight: ratioWeight(ratio), node: pendingTile(ratio) }))),
+    ...flowEntries.flatMap(({ entry, extra }) => (extra
+      ? [{ key: `extra:${extra.key}`, weight: 1.16, node: extra.node }]
+      : portraitLast(entry[1]).map((item) => ({ key: item.id, weight: shapeWeight(item) + metaWeight, node: renderItem(item, entry[1]) })))),
+  ] : [];
+  const gallery = flow === "masonry" ? (
+    <MasonryFlow tiles={masonryTiles} />
+  ) : flow === "rows" ? (
+    <div className="csp-gn-gallery">
+      {pendingCells}
+      {flowEntries.map(({ entry, extra }) => (extra ? <div key={`extra:${extra.key}`}>{extra.node}</div> : renderGroup(entry)))}
+    </div>
+  ) : dated ? (
     <div className="csp-gn-days">
       {pendingGallery && <section><h3 className="csp-gn-day">Generating <span>({pending.reduce((count, ratios) => count + ratios.length, 0)})</span></h3>{pendingGallery}</section>}
       {Array.from(days.values()).sort((a, b) => b.at - a.at).map((day) => (
@@ -790,6 +878,38 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
   );
 }
 
+/**
+ * Tiles ([{ key, weight, node }], newest first) in as many columns as fit. A new tile joins the
+ * shortest column and then stays in it, so the cards already showing keep their place (and whatever
+ * is open on them) while more arrive; only a change in the number of columns lays them out again.
+ */
+function MasonryFlow({ tiles }) {
+  const [ref, count] = useFitColumns(galleryColumns, 4);
+  const placed = useRef({ count: 0, columnOf: new Map() });
+  if (placed.current.count !== count) placed.current = { count, columnOf: new Map() };
+  const { columnOf } = placed.current;
+  const keys = new Set(tiles.map((tile) => tile.key));
+  for (const key of Array.from(columnOf.keys())) if (!keys.has(key)) columnOf.delete(key);
+  const columns = Array.from({ length: count }, () => ({ height: 0, tiles: [] }));
+  for (const tile of tiles) if (columnOf.has(tile.key)) columns[columnOf.get(tile.key)].height += tile.weight;
+  for (const tile of tiles) {
+    if (columnOf.has(tile.key)) continue;
+    let target = 0;
+    for (let index = 1; index < count; index += 1) if (columns[index].height < columns[target].height - 0.001) target = index;
+    columnOf.set(tile.key, target);
+    columns[target].height += tile.weight;
+  }
+  for (const tile of tiles) columns[columnOf.get(tile.key)].tiles.push(tile);
+  return (
+    <div ref={ref} className="csp-gn-masonry" style={{ "--csp-cols": count }}>
+      {columns.map((column, index) => <div key={index} className="csp-gn-masonry__col">
+        {column.tiles.map((tile) => <div key={tile.key}>{tile.node}</div>)}
+      </div>)}
+    </div>
+  );
+}
+MasonryFlow.propTypes = { tiles: PropTypes.array.isRequired };
+
 /** Under an image: its format (after the product's name, when one is given), then the persona. Empty lines are left out. */
 function ShotDetails({ item, formatNames, productName = "" }) {
   const lines = [
@@ -809,6 +929,9 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
   const [sending, setSending] = useState(false);
   // Paired ads (1:1 or 4:5 with a 9:16): whether the edit goes to the other one too.
   const [withPair, setWithPair] = useState(true);
+  // What the user drew on the image to show where the change goes. Lives only while the popup is open.
+  const [marks, setMarks] = useState([]);
+  const closeNote = () => { setNoteOpen(false); setMarks([]); };
   const loaded = loadedId === current.id;
   const versions = versionsOf(item);
   const warnings = imageWarnings(current);
@@ -817,9 +940,9 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
     event?.preventDefault();
     if (note.trim().length < 3 || sending) return;
     setSending(true);
-    const started = await onEdit(item, current, note.trim(), Boolean(pairRatio) && withPair);
+    const started = await onEdit(item, current, note.trim(), Boolean(pairRatio) && withPair, marksForRequest(marks));
     setSending(false);
-    if (started) { setNote(""); setNoteOpen(false); }
+    if (started) { setNote(""); closeNote(); }
   };
   return (
     <article className={`${c.card} group relative aspect-square ${isNew ? "is-new" : ""}`} style={meta?.aspect_ratio ? { aspectRatio: meta.aspect_ratio.replace(":", " / ") }
@@ -842,33 +965,41 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
       {!selecting && warnings.length > 0 && <span className={c.check} title={warnings.join("\n")} aria-label={`${warnings.length} thing${warnings.length === 1 ? "" : "s"} to check: ${warnings.join("; ")}`}>
         <AlertTriangle className="h-3 w-3" /> {warnings.length}
       </span>}
-      {/* The note opens as a popover beside the image, so it can be larger than
-          the card. Clicking anywhere else (another pencil included) closes it,
-          which also keeps it to one open at a time. */}
-      {!selecting && !editing && current.imageUrl && <Popover open={noteOpen} onOpenChange={(open) => { if (!sending) setNoteOpen(open); }}>
-        <PopoverTrigger asChild>
-          <button type="button" className={`${c.fab} ${c.edit} ${noteOpen ? "is-open" : ""}`} aria-label="Edit this image" title="Edit this image">
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent side="right" align="start" sideOffset={10} collisionPadding={12} className={c.editNote}>
-          <form onSubmit={submit}>
-            <textarea autoFocus rows={6} maxLength={500} value={note} disabled={sending} aria-label="What should change" placeholder="What should change? Everything else stays the same."
-              onChange={(event) => setNote(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) submit(event); }} />
-            <div className={c.foot}>
+      {/* The edit opens as a popup: the image (the version this card shows) to draw on, and the note beside it.
+          The marks are sent with the note as coordinates and kept nowhere else. */}
+      {!selecting && !editing && current.imageUrl && <>
+        <button type="button" className={`${c.fab} ${c.edit} ${noteOpen ? "is-open" : ""}`} aria-label="Edit this image" title="Edit this image" onClick={() => setNoteOpen(true)}>
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+        <Dialog open={noteOpen} onOpenChange={(open) => { if (sending) return; if (open) setNoteOpen(true); else closeNote(); }}>
+          <DialogContent hideClose disableSlide aria-describedby={undefined} className="csp-scope csp-dialog csp-gn-edit" overlayClassName="bg-black/40">
+            <div className="csp-gn-edit__image">
+              <MarkSurface src={current.imageUrl} alt={item.formatSlug || "Generated ad"} strokes={marks} onChange={setMarks} disabled={sending} />
+              <div className="csp-gn-edit__tools">
+                <p className="csp-gn-edit__hint">Optional: draw on the image to show where the change goes.</p>
+                <button type="button" className={c.cancel} onClick={() => setMarks((list) => list.slice(0, -1))} disabled={sending || marks.length === 0}>Undo</button>
+                <button type="button" className={c.cancel} onClick={() => setMarks([])} disabled={sending || marks.length === 0}>Clear</button>
+              </div>
+            </div>
+            <form className="csp-gn-edit__form" onSubmit={submit}>
+              <DialogTitle className={undefined}>Edit this image</DialogTitle>
+              <textarea autoFocus rows={6} maxLength={500} value={note} disabled={sending} aria-label="What should change" placeholder="What should change? Everything else stays the same."
+                onChange={(event) => setNote(event.target.value)}
+                onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) submit(event); }} />
               {pairRatio && <label className={c.hint}>
                 <input type="checkbox" checked={withPair} disabled={sending} onChange={(event) => setWithPair(event.target.checked)} />
                 Also edit the {pairRatio === "other" ? "paired" : pairRatio} version
               </label>}
-              <button type="button" className={c.cancel} onClick={() => setNoteOpen(false)} disabled={sending}>Cancel</button>
-              <button type="submit" className={c.apply} disabled={sending || note.trim().length < 3}>
-                {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Apply edit"}
-              </button>
-            </div>
-          </form>
-        </PopoverContent>
-      </Popover>}
+              <div className={c.foot}>
+                <button type="button" className={c.cancel} onClick={closeNote} disabled={sending}>Cancel</button>
+                <button type="submit" className={c.apply} disabled={sending || note.trim().length < 3}>
+                  {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Apply edit"}
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </>}
       {!selecting && versions.length > 1 && <span className={c.version} aria-label={`Version ${versions.indexOf(current) + 1} of ${versions.length}`}>{versions.indexOf(current) + 1}/{versions.length}</span>}
       {!selecting && <div className="absolute bottom-3 right-3 flex items-center gap-2 opacity-90 transition-opacity group-hover:opacity-100">
         <RatingButton version={current} rating="up" rate={rate} />
@@ -1106,7 +1237,7 @@ function CopyButton({ text }) {
 }
 
 /**
- * Two-column masonry of script/brief cards; a card opens the full piece.
+ * Masonry of script/brief cards, two columns or more as the width allows; a card opens the full piece.
  * `dated` (paper look only) splits them under day headings.
  */
 export function TextResultsGrid({ entries, highlight = null, dated = false, onGenerateStatic = null, productId = null, adAccountId = null }) {
@@ -1126,17 +1257,18 @@ export function TextResultsGrid({ entries, highlight = null, dated = false, onGe
       setOpeningReference(false);
     }
   };
-  // Alternate cards between two columns so the newest read left → right.
-  const masonry = (list) => (
-    <div className="csp-masonry csp-gn-briefs">
-      {[list.filter((_, index) => index % 2 === 0), list.filter((_, index) => index % 2 === 1)].map((column, columnIndex) => <div key={columnIndex} className="csp-masonry__col">
+  // As many columns as fit (see briefColumns); cards are dealt across them so the newest read left → right.
+  const [gridRef, columnCount] = useFitColumns(briefColumns, 2);
+  const masonry = (list, ref = null) => (
+    <div ref={ref} className="csp-masonry csp-gn-briefs" style={{ "--csp-cols": columnCount }}>
+      {Array.from({ length: columnCount }, (_, columnIndex) => list.filter((_, index) => index % columnCount === columnIndex)).map((column, columnIndex) => <div key={columnIndex} className="csp-masonry__col">
         {column.map((entry) => <TextResultCard key={entry.key} entry={entry} onOpen={() => setOpen(entry)} isNew={madeIn(highlight, entry.createdAt)} />)}
       </div>)}
     </div>
   );
   return <>
     {dated ? (
-      <div className="csp-gn-days">
+      <div ref={gridRef} className="csp-gn-days">
         {byDay(entries, (entry) => entry.createdAt).map(([label, dayEntries]) => (
           <section key={label}>
             <h3 className="csp-gn-day">{label} <span>({dayEntries.length})</span></h3>
@@ -1144,7 +1276,7 @@ export function TextResultsGrid({ entries, highlight = null, dated = false, onGe
           </section>
         ))}
       </div>
-    ) : masonry(entries)}
+    ) : masonry(entries, gridRef)}
     <TextResultDialog entry={open} onClose={() => setOpen(null)} onGenerateStatic={onGenerateStatic} onOpenReference={productId ? openReference : null} openingReference={openingReference} />
     <AdDetailDrawer ad={referenceAd} onClose={() => setReferenceAd(null)} productId={productId} sourceAd={referenceAd} adAccountId={adAccountId} />
   </>;
@@ -1310,10 +1442,10 @@ function Tag({ children }) {
 GenerateView.propTypes = { ctx: PropTypes.object.isRequired };
 GenerateWorkspace.propTypes = { action: PropTypes.node, children: PropTypes.node.isRequired, isStatics: PropTypes.bool, title: PropTypes.string, headActions: PropTypes.node };
 WorkspaceEmpty.propTypes = { icon: PropTypes.elementType.isRequired, title: PropTypes.string.isRequired, hint: PropTypes.string.isRequired };
-GenerateLoading.propTypes = { label: PropTypes.string.isRequired, skeleton: PropTypes.oneOf(["images", "briefs"]) };
+GenerateLoading.propTypes = { label: PropTypes.string.isRequired, skeleton: PropTypes.oneOf(["images", "briefs"]), dated: PropTypes.bool };
 GeneratingNotice.propTypes = { label: PropTypes.string.isRequired };
 GenerationGrid.propTypes = { items: PropTypes.array.isRequired, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.instanceOf(Set).isRequired, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool,
-  pick: PropTypes.object.isRequired, setPick: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired, editing: PropTypes.instanceOf(Set).isRequired, highlight: PropTypes.object, dated: PropTypes.bool, pending: PropTypes.array,
+  pick: PropTypes.object.isRequired, setPick: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired, editing: PropTypes.instanceOf(Set).isRequired, highlight: PropTypes.object, dated: PropTypes.bool, flow: PropTypes.oneOf(["rows", "masonry"]), pending: PropTypes.array,
   details: PropTypes.shape({ formatNames: PropTypes.object.isRequired, productName: PropTypes.string, productNames: PropTypes.object }), extras: PropTypes.array };
 GeneratedImage.propTypes = { item: PropTypes.object.isRequired, current: PropTypes.shape({ id: PropTypes.string.isRequired, imageUrl: PropTypes.string, briefMeta: PropTypes.object, myRating: PropTypes.string }).isRequired,
   onEdit: PropTypes.func.isRequired, editing: PropTypes.bool, pairRatio: PropTypes.string, rate: PropTypes.func.isRequired, selecting: PropTypes.bool, selected: PropTypes.bool, toggle: PropTypes.func.isRequired, disabled: PropTypes.bool, onPreview: PropTypes.func.isRequired };

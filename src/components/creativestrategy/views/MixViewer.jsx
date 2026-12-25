@@ -246,9 +246,9 @@ export function MixPopup({ mixId, summary = null, onClose, onChanged, onReleased
   const adOfVersion = (versionId) => items.find((item) => versionsOf(item).some((version) => version.id === versionId));
   const editJobs = Object.values(jobs).filter((job) => (job.type || job.meta?.kind) === "edit_ad" && productNames[job.meta?.productId] !== undefined);
   const editingAds = new Set(editJobs.filter(isActive).map((job) => adOfVersion(job.adId)?.id).filter(Boolean));
-  const requestEdit = async (item, version, note, includePair) => {
+  const requestEdit = async (item, version, note, includePair, marks = null) => {
     try {
-      const { jobId, twin } = await creativeApi.editGenerated(version.id, note, includePair);
+      const { jobId, twin } = await creativeApi.editGenerated(version.id, note, includePair, marks);
       const meta = { kind: "edit_ad", brandId, productId: item.productId };
       track(jobId, meta, { adId: version.id });
       // The paired version (when ticked) gets the same edit as its own job.

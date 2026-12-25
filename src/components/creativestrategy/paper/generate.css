@@ -208,6 +208,54 @@
   flex-shrink: 0;
 }
 
+/* The right of the results heading: the gallery's layout choice, then the bulk actions. */
+.csp-gn-headacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+
+/* Masonry, rows or calendar: the same small icon buttons as the chart types in Monthly review (.csp-ov-trend__type). */
+.csp-gn-layout {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-gn-layout button {
+  display: inline-flex;
+  width: 34px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink-60);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csp-gn-layout button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.csp-gn-layout button:hover {
+  color: var(--csp-ink);
+}
+
+.csp-gn-layout button[aria-pressed="true"] {
+  color: var(--csp-ink);
+  background: var(--csp-surface);
+  box-shadow: 0 1px 3px rgba(var(--csp-shadow-rgb), 0.14);
+}
+
 /* Launch, download or delete several images at once. */
 .csp-gn-bulk {
   display: flex;
@@ -330,26 +378,52 @@
 }
 
 /* ── 4. Image tiles ───────────────────────────────────────────────────────── */
-/* Whole groups wrap, so a square and its portrait copy always stay together. */
+/* As many columns as fit at the card width. A square and its portrait copy take two columns, so they always stay together. */
 .csp-gn-gallery {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(228px, 100%), 1fr));
+  align-items: start;
   gap: 14px;
 }
 
 .csp-gn-gallery > div {
   min-width: 0;
-  max-width: 100%;
-  flex: 0 1 228px;
 }
 
 .csp-gn-gallery > .csp-gn-pair {
   display: grid;
-  flex-basis: 464px;
+  grid-column: span 2;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 8px;
+}
+
+/* Too narrow for two columns: a pair takes the one row there is. (The results card, then a popup on a small screen.) */
+@container (max-width: 526px) {
+  .csp-gn-gallery > .csp-gn-pair {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .csp-gn-gallery > .csp-gn-pair {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Masonry: every image in its own shape, in as many columns as fit (GenerateView sets --csp-cols). */
+.csp-gn-masonry {
+  display: grid;
+  grid-template-columns: repeat(var(--csp-cols, 4), minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.csp-gn-masonry__col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .csp-gn-shot {
@@ -586,6 +660,145 @@
   min-width: 96px;
 }
 
+/* The edit popup: the image to draw on, and beside it what should change. */
+.csp-dialog.csp-gn-edit {
+  display: flex;
+  width: min(880px, calc(100vw - 32px));
+  max-width: none;
+  align-items: flex-start;
+  gap: 20px 24px;
+  padding: 24px;
+}
+
+.csp-gn-edit__image {
+  display: flex;
+  max-width: 100%;
+  flex: 0 0 auto;
+  flex-direction: column;
+}
+
+/* The image at its own shape, with the drawing layer exactly over it. */
+.csp-gn-marks {
+  position: relative;
+  width: fit-content;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgba(var(--csp-ink-rgb), 0.06);
+  line-height: 0;
+}
+
+.csp-gn-marks img {
+  display: block;
+  width: auto;
+  max-width: min(460px, calc(100vw - 80px));
+  height: auto;
+  max-height: min(62dvh, 560px);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.csp-gn-marks svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.csp-gn-marks svg.is-off {
+  cursor: default;
+}
+
+.csp-gn-marks polyline {
+  fill: none;
+  stroke: #e5271c;
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* As wide as the image above it, whatever the hint's length. */
+.csp-gn-edit__tools {
+  display: flex;
+  width: 0;
+  min-width: 100%;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.csp-gn-edit__hint {
+  min-width: 0;
+  flex: 1;
+  margin-right: 4px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.csp-gn-edit__form {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.csp-gn-edit__form textarea {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  padding: 12px 14px;
+  resize: none;
+  border: 0;
+  border-radius: 14px;
+  color: var(--csp-ink);
+  background: var(--csp-box-bg);
+  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.csp-gn-edit__form textarea:focus {
+  box-shadow: inset 0 0 0 1.5px var(--csp-accent);
+}
+
+.csp-gn-edit__form textarea::placeholder {
+  color: var(--csp-ink-45);
+}
+
+.csp-gn-edit__form .csp-gn-note__foot {
+  margin-top: 0;
+}
+
+/* A small screen: the image above the note, kept short enough that both fit without scrolling. */
+@media (max-width: 720px) {
+  .csp-dialog.csp-gn-edit {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .csp-gn-edit__image {
+    align-items: center;
+  }
+
+  .csp-gn-marks img {
+    max-height: 38dvh;
+  }
+
+  .csp-gn-edit__form {
+    flex: 0 0 auto;
+  }
+
+  .csp-gn-edit__form textarea {
+    min-height: 96px;
+  }
+}
+
 /* ── 5. Brief cards and the full brief ────────────────────────────────────── */
 /* White on a canvas; set --csp-gn-card on a wrapper to tint them on a white card. */
 .csp-gn-brief {
@@ -679,13 +892,6 @@
   margin-left: auto;
   color: var(--csp-accent);
   font-weight: 600;
-}
-
-/* In a narrow results panel the two columns become one. */
-@container (max-width: 620px) {
-  .csp-masonry.csp-gn-briefs {
-    --csp-cols: 1;
-  }
 }
 
 /* The full brief, opened from a card. */

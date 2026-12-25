@@ -208,7 +208,8 @@ export const creativeApi = {
   getGenerated: (productId, offset = 0) => request(`/generate?productId=${encodeURIComponent(productId)}&offset=${offset}`),
   getGenerationHistory: (productId, kind, offset = 0) => request(`/generate/history?productId=${encodeURIComponent(productId)}&kind=${encodeURIComponent(kind)}&offset=${offset}`),
   getGeneratedOne: (productId, id) => request(`/generate?productId=${encodeURIComponent(productId)}&id=${encodeURIComponent(id)}`),
-  editGenerated: (id, note, includePair = false) => request(`/generate/${encodeURIComponent(id)}/edit`, { method: "POST", body: { note, includePair } }),
+  // `marks` (optional): what the user drew on the image, as strokes of [x, y] points in fractions of its width and height.
+  editGenerated: (id, note, includePair = false, marks = null) => request(`/generate/${encodeURIComponent(id)}/edit`, { method: "POST", body: { note, includePair, ...(marks?.length ? { marks } : {}) } }),
   rateGenerated: (id, rating, note) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "POST", body: { rating, ...(note !== undefined ? { note } : {}) } }),
   unrateGenerated: (id) => request(`/generate/${encodeURIComponent(id)}/feedback`, { method: "DELETE" }),
   // Thumbs on one script or brief of a saved batch (itemIndex = its place in the batch, 0 for a single brief).
