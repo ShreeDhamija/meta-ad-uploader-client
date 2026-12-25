@@ -449,12 +449,6 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   margin-left: auto;
 }
 
-/* Generate is a workspace: it uses the whole window. */
-.creative-strategy[data-cs-tab="generate"] .csp-main.is-native .csp-topbar,
-.creative-strategy[data-cs-tab="generate"] .csp-main.is-native .csp-page {
-  max-width: none;
-}
-
 .csp-page.is-fixed > .csp-fill {
   display: flex;
   min-height: 0;
