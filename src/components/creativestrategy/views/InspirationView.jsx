@@ -403,7 +403,7 @@ export default function InspirationView({ ctx }) {
     ? (allTime.loading ? "Fetching from the Ad Library…" : `${activeFilterCount > 0 ? `${gridAds.length} of ${allTime.items.length}` : gridAds.length} all-time top ads by impressions, stopped ones included.${analyzedOnly ? " Analyzed ads only." : ""}`)
     : gridLoading ? "Loading ads…"
     : swipe
-      ? <>{ads.total} starred {ads.total === 1 ? "ad" : "ads"} and {uploads.length} uploaded {uploads.length === 1 ? "reference" : "references"}{analyzedOnly && " · analyzed ads only"}. Starred ads count 30% more when the app ranks competitor ads for research and weekly strategy.</>
+      ? <>{analyzedOnly && "Analyzed ads only. "}Starred ads count 30% more when the app ranks competitor ads for research and weekly strategy.</>
       : <>{ads.total} {ads.total === 1 ? "ad" : "ads"} from {selectedBrandRow ? selectedBrandRow.name : "tracked brands"}{starredOnly && " · starred only"}{analyzedOnly && " · analyzed ads only"}</>;
   const nothingToShow = !gridLoading && gridAds.length === 0 && uploads.length === 0;
   const emptyGridState = activeFilterCount > 0
