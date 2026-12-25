@@ -224,9 +224,9 @@ export const creativeApi = {
   getFormats: () => request("/generate/formats"),
   fillCopy: (body) => request("/generate/fill-copy", { method: "POST", body }),
   // Reference files. An image goes in one request, a video in parts: both through lib/referenceUpload.js.
-  uploadInspo: (body) => request("/inspo/upload", { method: "POST", body }),
-  startInspoUpload: (body) => request("/inspo/uploads", { method: "POST", body }),
-  signInspoParts: (body) => request("/inspo/uploads/parts", { method: "POST", body }),
+  uploadInspo: (body, signal) => request("/inspo/upload", { method: "POST", body, signal }),
+  startInspoUpload: (body, signal) => request("/inspo/uploads", { method: "POST", body, signal }),
+  signInspoParts: (body, signal) => request("/inspo/uploads/parts", { method: "POST", body, signal }),
   putInspoPart: (params, raw, signal) => request(`/inspo/uploads/part?${new URLSearchParams(params)}`, { method: "PUT", raw, signal }),
   completeInspoUpload: (body) => request("/inspo/uploads/complete", { method: "POST", body }),
   abortInspoUpload: (body) => request("/inspo/uploads/abort", { method: "POST", body }),

@@ -13,7 +13,7 @@ import TimedTranscript, { timedLines } from "./TimedTranscript";
 import "../paper/insights.css";
 import "../paper/inspiration.css";
 
-/** `item`: a row of GET /inspo, or null when the panel is closed. `onRetried` gets the job of a repeated analysis. */
+/** `item`: a row of GET /inspo, or null when the panel is closed. `onRetried` gets the id of a file being analyzed again. */
 export default function UploadedReferenceDrawer({ item, clientId, onClose, onRetried }) {
   return (
     <DialogPrimitive.Root open={Boolean(item)} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -36,8 +36,8 @@ function ReferencePanel({ item, clientId, onRetried }) {
   const analyzeAgain = async () => {
     setRetry({ busy: true, error: null });
     try {
-      const { jobId } = await creativeApi.analyzeInspoFile(clientId, item.id);
-      onRetried(jobId);
+      await creativeApi.analyzeInspoFile(clientId, item.id);
+      onRetried(item.id);
       setRetry({ busy: false, error: null });
     } catch (error) { setRetry({ busy: false, error: error.message }); }
   };

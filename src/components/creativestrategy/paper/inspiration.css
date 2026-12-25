@@ -192,7 +192,7 @@
 .csp-is-brand .cs-comp-logo,
 .csp-is-panel .cs-comp-logo,
 .csp-is-results .cs-comp-logo {
-  border: 0;
+  border: 1px solid rgba(var(--csp-ink-rgb), 0.16);
   color: var(--csp-ink-60);
   background: var(--csp-wash);
   font-size: 14px;
@@ -441,12 +441,130 @@ button.csp-is-research:hover {
   border-radius: 999px;
 }
 
-/* How large an upload may be, beside its button. */
+/* How large an upload may be, under its button and never wider than it. */
+.csp-is-upload {
+  display: inline-grid;
+  gap: 5px;
+}
+
 .csp-is-limits {
-  margin-right: 6px;
+  width: 0;
+  min-width: 100%;
+  color: var(--csp-ink-60);
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* That note makes the first item taller, so the row lines up on the buttons' tops. */
+.csp-toolbar.csp-is-toolbar.is-swipe {
+  align-items: flex-start;
+}
+
+/* Files on their way up, above the ads. */
+.csp-is-upbar {
+  display: grid;
+  gap: 10px;
+  padding: 16px 20px;
+}
+
+.csp-is-upbar__head {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 10px;
+}
+
+.csp-is-upbar__head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--csp-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.csp-is-upbar__head h3 svg {
+  width: 16px;
+  height: 16px;
+}
+
+.csp-is-upbar__pct {
+  color: var(--csp-ink-60);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-is-upbar__head .csp-btn {
+  margin-left: auto;
+}
+
+.csp-is-upbar__list {
+  display: grid;
+  gap: 10px;
+}
+
+.csp-is-upbar__row {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.csp-is-upbar__name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-is-upbar__state {
   color: var(--csp-ink-60);
   font-size: 12.5px;
-  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-is-upbar__list .is-failed .csp-is-upbar__state {
+  color: #b0400e;
+}
+
+[data-cs-dark="true"] .csp-is-upbar__list .is-failed .csp-is-upbar__state {
+  color: #f0a27c;
+}
+
+.csp-is-upbar__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(var(--csp-ink-rgb), 0.08);
+}
+
+.csp-is-upbar__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--csp-accent);
+  transition: width 300ms var(--csp-ease);
+}
+
+.csp-is-upbar__track.is-unknown > span {
+  width: 35%;
+  animation: csp-is-upbar-slide 1.3s ease-in-out infinite;
+}
+
+@keyframes csp-is-upbar-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csp-is-upbar__track.is-unknown > span {
+    animation: none;
+  }
 }
 
 .csp-is-toolbar__end {
@@ -569,10 +687,6 @@ button.csp-is-research:hover {
   color: var(--csp-ink-60);
   font-size: 14px;
   line-height: 1.4;
-}
-
-.csp-is-summary > span {
-  max-width: 96ch;
 }
 
 /* ── 5. Ad cards ──────────────────────────────────────────────────────────── */
@@ -727,7 +841,7 @@ button.csp-is-research:hover {
 }
 
 .csp-is-card__brand .cs-comp-logo {
-  border: 0;
+  border: 1px solid rgba(var(--csp-ink-rgb), 0.16);
   color: var(--csp-ink-60);
   background: var(--csp-wash);
   font-size: 11px;

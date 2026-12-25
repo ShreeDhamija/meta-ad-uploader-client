@@ -90,7 +90,7 @@ function ReferenceAdDialog({ open, onClose, productId, clientId, selectedId, onS
     if (!clientId) { setUploadError("Select an account first."); return; }
     setSent(0);
     try {
-      const response = await uploadReference(file, { clientId, productId, source: "generate_brief" }, (share) => { if (mounted.current) setSent(Math.min(share, 0.99)); });
+      const response = await uploadReference(file, { clientId, productId, source: "generate_brief" }, { onProgress: (share) => { if (mounted.current) setSent(Math.min(share, 0.99)); } });
       if (response.error) throw new Error(response.error);
       if (!mounted.current) return;
       setSent(1);

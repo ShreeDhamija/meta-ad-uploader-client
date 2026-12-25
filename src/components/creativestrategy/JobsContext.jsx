@@ -20,8 +20,9 @@ const millis = (value) => value ? new Date(value).getTime() : 0;
 // Steps the backend runs on its own between user-visible jobs (e.g. refreshing
 // brand learnings between ad analysis and weekly strategy). They're still
 // polled, so the jobs chained after them are picked up, but never shown or
-// counted as unread.
-const BACKGROUND_KINDS = new Set(["learning_truths"]);
+// counted as unread. An uploaded reference's analysis is one too: its card in
+// the swipe file says when it is analyzing and when that failed.
+const BACKGROUND_KINDS = new Set(["learning_truths", "inspo_analyze"]);
 const isVisible = (job) => !BACKGROUND_KINDS.has(job.type || job.meta?.kind);
 
 export function jobOutcome(job) {

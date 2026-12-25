@@ -16,7 +16,6 @@ import { toast } from "@/components/ui/toast";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { creativeApi } from "@/lib/creativeApi";
-import { useJobs } from "../JobsContext";
 import { cn } from "@/lib/utils";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -34,7 +33,6 @@ const adName = (ad) => [ad.brandName || "A tracked brand", ad.firstOverlayHeadli
 
 /** `value` and `onChange` carry the picks as [{ id (reference file), name, imageUrl, adId (a starred ad's own id) }]. */
 export default function ConceptReferencePicker({ open, onClose, clientId, productId, max, value, onChange }) {
-  const { track } = useJobs();
   const [state, setState] = useState({ loading: false, error: null, uploads: [], ads: [] });
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
@@ -104,7 +102,6 @@ export default function ConceptReferencePicker({ open, onClose, clientId, produc
         const dataBase64 = await readFile(file);
         // The same call as the Swipe file tab's "Add reference"; the image is analyzed in the background.
         const response = await creativeApi.uploadInspo({ clientId, productId: productId || undefined, fileName: file.name, fileType: "image", dataBase64 });
-        if (response.jobId) track(response.jobId, { kind: "inspo_analyze", brandId: clientId });
         if (!mounted.current) return;
         const added = { id: response.fileId, productId, fileName: file.name, fileType: "image", imageUrl: dataBase64 };
         setState((current) => ({ ...current, uploads: [added, ...current.uploads] }));
