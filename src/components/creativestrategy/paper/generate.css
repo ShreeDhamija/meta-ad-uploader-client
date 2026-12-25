@@ -34,6 +34,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  /* Room for the raised buttons' edge and shadow: this row sits at the very top of a clipped area. */
+  padding: 5px 3px 3px;
 }
 
 .csp-gn-results {
@@ -2075,8 +2077,6 @@ input.csp-gn-pick__box:checked {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin: -2px;
-  padding: 2px;
 }
 
 .csp-gn-opts__actions > .csp-btn {
