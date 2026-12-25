@@ -80,7 +80,10 @@ export default function MarkSurface({ src, alt = "", strokes, onChange, disabled
       <svg viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="Draw here to mark where the change goes"
         className={disabled || full ? "is-off" : undefined}
         onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}>
-        {[...strokes, ...(live ? [live] : [])].map((stroke, index) => <polyline key={index} points={pathOf(stroke)} vectorEffect="non-scaling-stroke" />)}
+        {[...strokes, ...(live ? [live] : [])].flatMap((stroke, index) => [
+          <polyline key={`halo-${index}`} className="is-halo" points={pathOf(stroke)} vectorEffect="non-scaling-stroke" />,
+          <polyline key={index} points={pathOf(stroke)} vectorEffect="non-scaling-stroke" />,
+        ])}
       </svg>
     </div>
   );

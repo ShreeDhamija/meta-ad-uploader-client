@@ -894,8 +894,11 @@ function MasonryFlow({ tiles }) {
   for (const tile of tiles) if (columnOf.has(tile.key)) columns[columnOf.get(tile.key)].height += tile.weight;
   for (const tile of tiles) {
     if (columnOf.has(tile.key)) continue;
-    let target = 0;
-    for (let index = 1; index < count; index += 1) if (columns[index].height < columns[target].height - 0.001) target = index;
+    // The leftmost column that is about as short as the shortest one (within half a tile), so
+    // the gallery reads left to right and a slightly shorter column further along does not pull a tile out of order.
+    const shortest = Math.min(...columns.map((column) => column.height));
+    let target = columns.findIndex((column) => column.height <= shortest + 0.5);
+    if (target < 0) target = 0;
     columnOf.set(tile.key, target);
     columns[target].height += tile.weight;
   }
@@ -976,16 +979,16 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
             <div className="csp-gn-edit__image">
               <MarkSurface src={current.imageUrl} alt={item.formatSlug || "Generated ad"} strokes={marks} onChange={setMarks} disabled={sending} />
               <div className="csp-gn-edit__tools">
-                <p className="csp-gn-edit__hint">Optional: draw on the image to show where the change goes.</p>
                 <button type="button" className={c.cancel} onClick={() => setMarks((list) => list.slice(0, -1))} disabled={sending || marks.length === 0}>Undo</button>
                 <button type="button" className={c.cancel} onClick={() => setMarks([])} disabled={sending || marks.length === 0}>Clear</button>
               </div>
             </div>
             <form className="csp-gn-edit__form" onSubmit={submit}>
               <DialogTitle className={undefined}>Edit this image</DialogTitle>
-              <textarea autoFocus rows={6} maxLength={500} value={note} disabled={sending} aria-label="What should change" placeholder="What should change? Everything else stays the same."
+              <textarea autoFocus rows={9} maxLength={500} value={note} disabled={sending} aria-label="What should change" placeholder="What should change? Everything else stays the same."
                 onChange={(event) => setNote(event.target.value)}
                 onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) submit(event); }} />
+              <p className="csp-gn-edit__hint"><Pencil aria-hidden="true" /><span><strong>Tip:</strong> You can draw on the image to mark where you need edits.</span></p>
               {pairRatio && <label className={c.hint}>
                 <input type="checkbox" checked={withPair} disabled={sending} onChange={(event) => setWithPair(event.target.checked)} />
                 Also edit the {pairRatio === "other" ? "paired" : pairRatio} version

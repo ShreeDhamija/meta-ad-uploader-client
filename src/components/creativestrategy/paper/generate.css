@@ -383,7 +383,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(228px, 100%), 1fr));
   align-items: start;
-  gap: 14px;
+  gap: 15px;
 }
 
 .csp-gn-gallery > div {
@@ -416,21 +416,33 @@
   display: grid;
   grid-template-columns: repeat(var(--csp-cols, 4), minmax(0, 1fr));
   align-items: start;
-  gap: 14px;
+  gap: 15px;
 }
 
 .csp-gn-masonry__col {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 15px;
 }
 
 .csp-gn-shot {
+  position: relative;
   width: 100%;
   overflow: hidden;
   border-radius: 16px;
   background: rgba(var(--csp-ink-rgb), 0.06);
+}
+
+/* A thin light line round every image, drawn over it so a white ad still has an edge. */
+.csp-gn-shot::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid rgba(var(--csp-ink-rgb), 0.12);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
 }
 
 /* What the job opened from the tracker made. */
@@ -702,7 +714,8 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+  /* A pencil whose tip is the drawing point. */
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l1.2-4.6L16.6 4a2.1 2.1 0 0 1 3 0l.4.4a2.1 2.1 0 0 1 0 3L7.6 19.8z' fill='%23fff' stroke='%23201c18' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M14.8 5.8l3.4 3.4' stroke='%23201c18' stroke-width='1.6'/%3E%3Cpath d='M3 21l1.2-4.6 3.4 3.4z' fill='%23201c18'/%3E%3C/svg%3E") 3 21, crosshair;
   touch-action: none;
 }
 
@@ -718,23 +731,41 @@
   stroke-linejoin: round;
 }
 
-/* As wide as the image above it, whatever the hint's length. */
+/* A white line under each mark, so it shows on a red ad too. */
+.csp-gn-marks polyline.is-halo {
+  stroke: #fff;
+  stroke-width: 7px;
+}
+
 .csp-gn-edit__tools {
   display: flex;
-  width: 0;
-  min-width: 100%;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
   margin-top: 10px;
 }
 
 .csp-gn-edit__hint {
-  min-width: 0;
-  flex: 1;
-  margin-right: 4px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: -2px 0 0;
   color: var(--csp-ink-60);
   font-size: 12.5px;
-  line-height: 1.35;
+  line-height: 1.4;
+}
+
+.csp-gn-edit__hint svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-top: 1.5px;
+  color: var(--csp-accent);
+}
+
+.csp-gn-edit__hint strong {
+  color: var(--csp-ink);
+  font-weight: 600;
 }
 
 .csp-gn-edit__form {
@@ -748,7 +779,7 @@
 .csp-gn-edit__form textarea {
   display: block;
   width: 100%;
-  min-height: 150px;
+  min-height: 220px;
   padding: 12px 14px;
   resize: none;
   border: 0;
