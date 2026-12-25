@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Grid as GridIcon, LayoutDashboard } from "@mynaui/icons-react";
-import { AlertTriangle, Box, Calendar, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Flame, Layers, Loader2, Pencil, Plus, Sparkles, ThumbsDown, ThumbsUp, X } from "../icons";
+import { AlertTriangle, Box, Calendar, Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Flame, Layers, Loader2, Pencil, Plus, RotateCcw, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from "../icons";
 import MarkSurface, { marksForRequest } from "./MarkSurface";
 import VisualInspiration from "./VisualInspiration";
 import StartStaticDialog from "./StartStaticDialog";
@@ -976,8 +976,8 @@ function GeneratedImage({ item, current, rate, selecting, selected, toggle, disa
             <div className="csp-gn-edit__image">
               <MarkSurface src={current.imageUrl} alt={item.formatSlug || "Generated ad"} strokes={marks} onChange={setMarks} disabled={sending} />
               <div className="csp-gn-edit__tools">
-                <button type="button" className={c.cancel} onClick={() => setMarks((list) => list.slice(0, -1))} disabled={sending || marks.length === 0}>Undo</button>
-                <button type="button" className={c.cancel} onClick={() => setMarks([])} disabled={sending || marks.length === 0}>Clear</button>
+                <button type="button" className={c.cancel} onClick={() => setMarks((list) => list.slice(0, -1))} disabled={sending || marks.length === 0}><RotateCcw aria-hidden="true" />Undo</button>
+                <button type="button" className={c.cancel} onClick={() => setMarks([])} disabled={sending || marks.length === 0}><Trash2 aria-hidden="true" />Clear</button>
               </div>
             </div>
             <form className="csp-gn-edit__form" onSubmit={submit}>

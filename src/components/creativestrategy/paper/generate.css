@@ -745,6 +745,16 @@
   margin-top: 10px;
 }
 
+.csp-gn-edit__tools .csp-btn {
+  gap: 5px;
+}
+
+.csp-gn-edit__tools .csp-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
 .csp-gn-edit__hint {
   display: flex;
   align-items: flex-start;
