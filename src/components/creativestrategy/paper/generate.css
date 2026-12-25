@@ -467,6 +467,26 @@
   white-space: nowrap;
 }
 
+/* The first line: the format, with the day it was made at the right end. */
+.csp-gn-shot__row {
+  display: flex !important;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.csp-gn-shot__row > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csp-gn-shot__row > time {
+  flex-shrink: 0;
+  color: var(--csp-ink-45);
+  font-weight: 400;
+}
+
 .csp-gn-shot__meta > span:first-child {
   color: var(--csp-ink);
   font-weight: 500;

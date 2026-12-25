@@ -44,6 +44,12 @@ function keepLoaded(next, previous) {
 }
 
 const mixTitle = (mix) => `Mix of ${mix.requestedCount}`;
+// The day under a tile, as the gallery's own tiles show it (GenerateView imports this file, so it is not shared from there).
+const shortDay = (value) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, date.getFullYear() === new Date().getFullYear() ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+};
 /** The ad an image belongs to: a square and its 9:16 copy are one ad. */
 const adKey = (item) => item.briefMeta?.pair_id || item.id;
 const countAds = (items) => new Set(items.map(adKey)).size;
@@ -149,6 +155,7 @@ export function MixTile({ mix, onOpen }) {
   const covers = (mix.covers || []).slice(0, 4);
   const title = mixTitle(mix);
   const line = mixLine(mix);
+  const day = shortDay(mix.createdAt);
   const waiting = covers.length === 0 && mix.running;
   return (
     <>
@@ -157,7 +164,7 @@ export function MixTile({ mix, onOpen }) {
         {covers.length === 0 && (waiting ? <DiffusionLoader label="Making this mix" /> : <Layers aria-hidden="true" />)}
         {mix.running && covers.length > 0 && <span className="csp-gn-badge is-busy" aria-hidden="true"><Loader2 className="h-3.5 w-3.5 animate-spin" /></span>}
       </button>
-      <p className="csp-gn-shot__meta"><span title={title}>{title}</span><span title={line}>{line}</span></p>
+      <p className="csp-gn-shot__meta"><span className="csp-gn-shot__row"><span title={title}>{title}</span>{day && <time dateTime={mix.createdAt}>{day}</time>}</span><span title={line}>{line}</span></p>
     </>
   );
 }

@@ -778,7 +778,7 @@ export function GenerationGrid({ items, rate, selecting, selected, toggle, disab
     <GeneratedImage item={item} current={shownVersion(item, pick)} rate={rate} selecting={selecting} selected={selected.has(item.id)} toggle={toggle} disabled={disabled}
       onPreview={() => setPreviewId(item.id)} onEdit={onEdit} editing={editing.has(item.id)} isNew={versionsOf(item).some((version) => madeIn(highlight, version.createdAt))}
       pairRatio={group.find((other) => other.id !== item.id)?.briefMeta?.aspect_ratio || (group.length > 1 ? "other" : null)} />
-    {details && <ShotDetails item={item} formatNames={details.formatNames} productName={details.productNames ? details.productNames[item.productId] || "" : details.productName} />}
+    {details && <ShotDetails item={item} formatNames={details.formatNames} productName={details.productNames ? details.productNames[item.productId] || "" : details.productName} showDate={Boolean(flow)} />}
   </>;
   // One ad, or a square and its portrait copy side by side.
   const renderGroup = ([key, group]) => <div key={key} className={group.length > 1 ? ("csp-gn-pair") : undefined}>
@@ -910,16 +910,33 @@ function MasonryFlow({ tiles }) {
 }
 MasonryFlow.propTypes = { tiles: PropTypes.array.isRequired };
 
-/** Under an image: its format (after the product's name, when one is given), then the persona. Empty lines are left out. */
-function ShotDetails({ item, formatNames, productName = "" }) {
-  const lines = [
-    [productName, formatNames[item.formatSlug]].filter(Boolean).join(" · "),
-    item.persona,
-  ].filter(Boolean);
-  if (!lines.length) return null;
-  return <p className="csp-gn-shot__meta">{lines.map((line, index) => <span key={index} title={line}>{line}</span>)}</p>;
+// What an ad with no format template was built from (brief_meta.based_on, saved with new ads).
+const BASED_ON = { ad: "From a reference ad", concept: "From a concept reference", example: "From your Visual inspiration", product: "From your product image" };
+/** A short day for under a tile: "Dec 25", with the year only when it is not this year. */
+const shortDay = (value) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, date.getFullYear() === new Date().getFullYear() ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+};
+
+/**
+ * Under an image: its format (after the product's name, when one is given) with the day it was made at the
+ * right end (`showDate`), then the persona. Both lines are always there: an ad with no format says what it was
+ * built from, and one with no persona says so.
+ */
+function ShotDetails({ item, formatNames, productName = "", showDate = false }) {
+  const format = formatNames[item.formatSlug] || BASED_ON[item.briefMeta?.based_on] || (item.source === "strategist" ? "AI Strategist" : "Custom layout");
+  const first = [productName, format].filter(Boolean).join(" · ");
+  const persona = item.persona || "No persona set";
+  const day = showDate ? shortDay(item.createdAt) : "";
+  return (
+    <p className="csp-gn-shot__meta">
+      <span className="csp-gn-shot__row"><span title={first}>{first}</span>{day && <time dateTime={item.createdAt}>{day}</time>}</span>
+      <span title={persona}>{persona}</span>
+    </p>
+  );
 }
-ShotDetails.propTypes = { item: PropTypes.object.isRequired, formatNames: PropTypes.object.isRequired, productName: PropTypes.string };
+ShotDetails.propTypes = { item: PropTypes.object.isRequired, formatNames: PropTypes.object.isRequired, productName: PropTypes.string, showDate: PropTypes.bool };
 
 function GeneratedImage({ item, current, rate, selecting, selected, toggle, disabled, onPreview, onEdit, editing, pairRatio, isNew = false }) {
   const c = SHOT_PAPER;
