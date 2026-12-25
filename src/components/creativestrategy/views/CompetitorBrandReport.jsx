@@ -198,7 +198,7 @@ export default function CompetitorBrandReport({ brand, open, onOpenChange, onOpe
                   <section className="cs-rep-section">
                     <header>
                       <h3>What the analyzed ads show</h3>
-                      <p>{hasInsights ? `From the ${analyzed} ${analyzed === 1 ? "ad" : "ads"} analyzed so far, mostly the brand's top ads.` : "None of this brand's ads have been analyzed yet. Its top ads are analyzed automatically after each refresh; open any ad to analyze it yourself."}</p>
+                      <p>{hasInsights ? `From analyzing the brand's top ${analyzed === 1 ? "performing ad" : `${analyzed} performing ads`}.` : "None of this brand's ads have been analyzed yet. Its top ads are analyzed automatically after each refresh; open any ad to analyze it yourself."}</p>
                     </header>
                     {hasInsights && (
                       <>

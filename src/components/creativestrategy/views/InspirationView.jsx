@@ -4,36 +4,30 @@
 //   Swipe file       the tracked-brand ads you starred, plus the ads you upload
 //                    yourself (uploading lives here). Uploaded images are also
 //                    offered as concept references in Generate → Start new static.
-// Uploaded images analyze in a background job (JobStatus polls); uploaded videos
-// analyze inline and are never stored.
-import { plainTranscript } from "./TimedTranscript";
+// Uploads, images and videos, are stored and analyzed in a background job.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Flame, Heart, Loader2, SlidersHorizontal, Star, Upload, X } from "../icons";
+import { Box, Flame, Heart, Loader2, Play, SlidersHorizontal, Star, Upload, X } from "../icons";
 import { creativeApi } from "@/lib/creativeApi";
+import { UPLOAD_LIMITS, VIDEO_ACCEPT, checkReferenceFile, uploadReference } from "@/lib/referenceUpload";
 import RunModelControls from "../RunModelControls";
 import { useRunModels } from "../useRunModels";
 import { RUN_OPERATIONS } from "../run-model-operations";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState, ErrorBanner } from "../ui";
 import { useJobRunner } from "../JobsContext";
-import { humanize } from "../JsonView";
 import { FilterChips } from "../paper/parts";
 import { AddCompetitorDialog, CompetitorAdCard, CompetitorAdDrawer, CompetitorRow, FilterDropdown, MEDIA_ICON, SignalInfo, WARM_VIDEO_COUNT } from "./CompetitorAds";
 import CompetitorBrandPanel from "./CompetitorBrandPanel";
+import UploadedReferenceDrawer from "./UploadedReferenceDrawer";
 import { MEDIA_LABEL, TIER_LABEL } from "../competitor-labels";
 import "../paper/inspiration.css";
 
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 const PAGE_SIZE = 48;
+/** How many files upload at once; a video also sends a few parts at a time. */
+const UPLOADS_AT_ONCE = 2;
+/** An upload still unanalyzed after this long is stuck, so the page stops checking on it. */
+const ANALYSIS_WAIT_MS = 15 * 60_000;
 
 /** Placeholder cards while a grid loads, so the page keeps its shape. */
 function PaperGridSkeleton({ count = 8 }) {
@@ -102,6 +96,8 @@ const VIEWS = [{ value: "tracked", label: "Tracked brands" }, { value: "swipe", 
 const SORTS = [{ value: "score", label: "Strongest signals" }, { value: "newest", label: "Newest" }, { value: "longest", label: "Longest running" }, { value: "rank", label: "Top by impressions" }];
 // Only analyzed ads have these, so choosing one narrows the grid to analyzed ads.
 const ANALYSIS_FILTERS = ["format", "hook", "awareness"];
+// The field of an ad each dropdown reads, for the all-time list, which is filtered here and not by the server.
+const FILTER_FIELDS = { media: "mediaType", format: "conceptClassification", hook: "hookStyle", awareness: "awarenessStage", tier: "winnerTier" };
 
 export default function InspirationView({ ctx }) {
   const { selectedBrandId, selectedProductId, renderHeaderStatus } = ctx;
@@ -113,7 +109,9 @@ export default function InspirationView({ ctx }) {
 
   // Uploaded references.
   const [items, setItems] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(null); // null | { done, total, percent }
+  const busy = Boolean(uploading);
+  const [openUploadId, setOpenUploadId] = useState(null);
   const fileRef = useRef(null);
 
   // Tracked brands and their ads.
@@ -138,9 +136,16 @@ export default function InspirationView({ ctx }) {
   // Brands worth tracking that are not tracked yet (built once per product, so the first answer can be "pending").
   const [suggestions, setSuggestions] = useState(null);
 
+  // Uploads can outlast a change of account or product: an answer for the one left behind is dropped.
+  const scope = `${selectedBrandId}:${selectedProductId}`;
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
   const load = async (cid) => {
-    try { const r = await creativeApi.getInspo(cid, selectedProductId || undefined); setItems(r.items); }
-    catch (e) { setErr(e.message); } finally { setUploadsLoaded(true); }
+    try {
+      const r = await creativeApi.getInspo(cid, selectedProductId || undefined);
+      if (scopeRef.current === scope) setItems(r.items);
+    } catch (e) { if (scopeRef.current === scope) setErr(e.message); }
+    finally { if (scopeRef.current === scope) setUploadsLoaded(true); }
   };
 
   const loadBrands = useCallback(async () => {
@@ -151,10 +156,11 @@ export default function InspirationView({ ctx }) {
   // The swipe file is the same grid showing only starred ads, from every tracked brand.
   const swipe = view === "swipe";
   const [starredOnly, setStarredOnly] = useState(false);
+  const [swipeBrands, setSwipeBrands] = useState([]);
   const adQuery = useMemo(() => ({
-    ...filters, brandId: swipe ? undefined : brandFilter || undefined, q: search || undefined, sort,
+    ...filters, brandId: swipe ? swipeBrands : brandFilter || undefined, q: search || undefined, sort,
     starred: swipe || starredOnly ? 1 : undefined,
-  }), [filters, brandFilter, search, sort, swipe, starredOnly]);
+  }), [filters, brandFilter, swipeBrands, search, sort, swipe, starredOnly]);
 
   const loadAds = useCallback(async (offset = 0) => {
     if (!selectedBrandId || !selectedProductId) return;
@@ -173,7 +179,7 @@ export default function InspirationView({ ctx }) {
   }, [selectedBrandId, selectedProductId, adQuery]);
 
   useEffect(() => {
-    setBrandFilter(null); setFilters(EMPTY_FILTERS); setQuery(""); setSearch(""); setOpenAdId(null);
+    setBrandFilter(null); setFilters(EMPTY_FILTERS); setQuery(""); setSearch(""); setOpenAdId(null); setOpenUploadId(null); setSwipeBrands([]);
     setTracked({ brands: [], used: 0, limit: 10 }); setAds({ items: [], total: 0, nextOffset: null }); setFacets(null);
     setBrandsLoaded(false); setUploadsLoaded(false); setErr(null);
     // Nothing is fetched until a product is chosen: references belong to a product, and what you
@@ -213,6 +219,11 @@ export default function InspirationView({ ctx }) {
     if ((id || null) !== brandFilter && !swipe) emptyGrid();
     setBrandFilter(id || null);
   };
+  const changeStarred = (next) => {
+    if (next === starredOnly) return;
+    emptyGrid();
+    setStarredOnly(next);
+  };
   // A new sort reorders the whole grid: placeholders until the reordered first page arrives.
   const changeSort = (next) => {
     if (next === sort) return;
@@ -234,6 +245,15 @@ export default function InspirationView({ ctx }) {
     kind: "inspo_analyze", brandId: selectedBrandId, onComplete: () => load(selectedBrandId),
   });
 
+  // Several files can be analyzing at once: look again until none is.
+  const analyzing = items.some((it) => !["analyzed", "failed"].includes(it.analysisStatus) && Date.now() - new Date(it.createdAt).getTime() < ANALYSIS_WAIT_MS);
+  useEffect(() => {
+    if (!analyzing) return undefined;
+    const timer = setInterval(() => load(selectedBrandId), 6000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analyzing, selectedBrandId, selectedProductId]);
+
   // Top right of the page: which view.
   // Paper: on the left, under the page title, like the other big switchers.
   const headerAction = (renderHeaderStatus)((
@@ -246,11 +266,11 @@ export default function InspirationView({ ctx }) {
       ))}
     </div>
   ));
-  // Swipe file only: add an image or video ad of your own.
+  // Swipe file only: add image and video ads of your own, several at a time.
   const uploadButton = (
     <button type="button" className="csp-btn is-primary" onClick={() => fileRef.current?.click()} disabled={!selectedBrandId || busy}
-      title="Upload an image or video ad to keep as a reference. Its concept, hook, angle and awareness stage are analyzed.">
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}{busy ? "Uploading…" : "Add reference"}
+      title={`Upload image or video ads to keep as references. ${UPLOAD_LIMITS}. You can pick several. Their concept, hook, angle and awareness stage are analyzed.`}>
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}{!busy ? "Add references" : `Uploading${uploading.total > 1 ? ` ${uploading.done + 1} of ${uploading.total}` : ""}… ${uploading.percent}%`}
     </button>
   );
 
@@ -259,27 +279,43 @@ export default function InspirationView({ ctx }) {
   }
 
   const onPick = async (e) => {
-    const file = e.target.files?.[0];
-    if (file) e.target.value = "";
-    if (!file) return;
+    const picked = [...(e.target.files || [])];
+    e.target.value = "";
+    if (!picked.length) return;
     setErr(null);
-    setBusy(true);
-    try {
-      const dataUrl = await fileToDataUrl(file);
-      const fileType = file.type.startsWith("video") ? "video" : "image";
-      const r = await creativeApi.uploadInspo({
-        clientId: selectedBrandId,
-        aiSelections: models.forRun(RUN_OPERATIONS.inspiration),
-        productId: selectedProductId || undefined,
-        fileName: file.name,
-        fileType,
-        dataBase64: dataUrl,
-      });
-      models.reset(RUN_OPERATIONS.inspiration);
-      if (r.jobId) start(r.jobId);    // image → background job
-      await load(selectedBrandId);    // video → already analyzed
-    } catch (e2) { setErr(e2.message); }
-    finally { setBusy(false); }
+    // One file that cannot be used never holds up the rest; they are named together at the end.
+    const problems = [];
+    const queue = picked.filter((file) => {
+      const { problem } = checkReferenceFile(file);
+      if (problem) problems.push(`${file.name} (${problem})`);
+      return !problem;
+    });
+    const aiSelections = models.forRun(RUN_OPERATIONS.inspiration);
+    const total = queue.length;
+    const allBytes = queue.reduce((sum, file) => sum + file.size, 0);
+    const sent = new Map(); // file → bytes
+    const showSent = (file, bytes) => {
+      sent.set(file, bytes);
+      const percent = Math.floor((100 * [...sent.values()].reduce((sum, n) => sum + n, 0)) / allBytes);
+      setUploading((current) => (current ? { ...current, percent } : current));
+    };
+    if (total) setUploading({ done: 0, total, percent: 0 });
+    const uploadNext = async () => {
+      for (let file = queue.shift(); file; file = queue.shift()) {
+        try {
+          const r = await uploadReference(file, { clientId: selectedBrandId, productId: selectedProductId || undefined, aiSelections },
+            (share) => showSent(file, share * file.size));
+          if (r.jobId) start(r.jobId);
+          if (r.error) problems.push(`${file.name} (${r.error})`);
+        } catch (e2) { problems.push(`${file.name} (${e2?.message || "could not be read"})`); }
+        showSent(file, file.size);
+        setUploading((current) => (current ? { ...current, done: Math.min(current.done + 1, total - 1) } : current));
+        await load(selectedBrandId);
+      }
+    };
+    await Promise.all(Array.from({ length: UPLOADS_AT_ONCE }, uploadNext));
+    if (total) { models.reset(RUN_OPERATIONS.inspiration); setUploading(null); }
+    if (problems.length && scopeRef.current === scope) setErr(`Some uploads had a problem: ${problems.join(", ")}`);
   };
 
   const openAdd = (name = "") => { setAddQuery(name); setAddOpen(true); };
@@ -296,6 +332,7 @@ export default function InspirationView({ ctx }) {
       if (!next && (swipe || starredOnly)) loadAds(0);
     } catch (e) {
       setAds((prev) => ({ ...prev, items: apply(!next)(prev.items) }));
+      setAllTime((prev) => (prev?.items ? { ...prev, items: apply(!next)(prev.items) } : prev));
       setErr(e.message);
     }
   };
@@ -306,17 +343,22 @@ export default function InspirationView({ ctx }) {
 
   // ── Tracked brands and swipe file views ──
   const setFilter = (key) => (value) => setFilters((prev) => ({ ...prev, [key]: value }));
-  const options = (key, labels) => (facets?.[key] || []).map((o) => ({ ...o, label: labels?.[o.value] }));
-  const dropdownFilters = Object.values(filters).some((list) => list.length > 0);
-  const activeFilterCount = Object.values(filters).reduce((n, list) => n + list.length, 0) + (search ? 1 : 0) + (starredOnly && !swipe ? 1 : 0);
-  const analyzedOnly = ANALYSIS_FILTERS.some((key) => filters[key].length > 0);
-  const clearFilters = () => { setFilters(EMPTY_FILTERS); setQuery(""); setSearch(""); setStarredOnly(false); };
+  // The filters and the sort describe tracked-brand ads: a swipe file with none starred has nothing for them to act on.
+  const filtersApply = !swipe || (facets?.starredTotal ?? ads.total) > 0;
+  const pickedCount = filtersApply ? Object.values(filters).reduce((n, list) => n + list.length, 0) + (swipe ? swipeBrands.length : 0) : 0;
+  const dropdownFilters = pickedCount > 0;
+  const activeFilterCount = pickedCount + (search ? 1 : 0) + (starredOnly && !swipe ? 1 : 0);
+  const analyzedOnly = filtersApply && ANALYSIS_FILTERS.some((key) => filters[key].length > 0);
+  const clearFilters = () => { setFilters(EMPTY_FILTERS); setSwipeBrands([]); setQuery(""); setSearch(""); changeStarred(false); };
   // Paper: every filter that is on, as a removable pill under the toolbar.
+  const brandNames = Object.fromEntries(tracked.brands.map((b) => [b.brandId, b.name]));
+  const brandLogos = Object.fromEntries(tracked.brands.map((b) => [b.brandId, b.logoUrl]));
   const FILTER_NAMES = { media: "Media", format: "Format", hook: "Hook", awareness: "Awareness", tier: "Tier", status: "Status" };
   const chipText = (key, value) => (key === "media" ? MEDIA_LABEL[value] : key === "tier" ? TIER_LABEL[value] : null) || (key === "format" ? value : String(value).replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase()));
   const filterChips = [
-    ...(starredOnly && !swipe ? [{ key: "starred", label: "Starred", onRemove: () => setStarredOnly(false) }] : []),
-    ...Object.entries(filters).flatMap(([key, list]) => list.map((value) => ({
+    ...(starredOnly && !swipe ? [{ key: "starred", label: "Starred", onRemove: () => changeStarred(false) }] : []),
+    ...(swipe && filtersApply ? swipeBrands.map((id) => ({ key: `brand:${id}`, label: `Brand: ${brandNames[id] || "Unknown"}`, onRemove: () => setSwipeBrands((prev) => prev.filter((item) => item !== id)) })) : []),
+    ...(!filtersApply ? [] : Object.entries(filters)).flatMap(([key, list]) => list.map((value) => ({
       key: `${key}:${value}`, label: `${FILTER_NAMES[key] || key}: ${chipText(key, value)}`,
       onRemove: () => setFilters((prev) => ({ ...prev, [key]: prev[key].filter((item) => item !== value) })),
     }))),
@@ -337,9 +379,18 @@ export default function InspirationView({ ctx }) {
       setAllTime({ items: r.items, fetchedAt: r.fetchedAt });
     } catch (e) { setAllTime(null); setErr(e.message); }
   };
-  // In the all-time view the grid is that one list: no paging, and the filters stay in place but switched off.
+  // In the all-time view the grid is that one list, in its own order: no paging and no sort. It arrives
+  // whole, so the filters are applied to it here, and each option counts what the other filters leave.
   const allTimeOn = Boolean(allTime) && Boolean(selectedBrandRow);
-  const gridAds = allTimeOn ? (allTime.items || []) : ads.items;
+  const allTimeAds = (skip) => (allTime?.items || []).filter((ad) => (!starredOnly || ad.starred)
+    && Object.entries(FILTER_FIELDS).every(([key, field]) => key === skip || !filters[key].length || filters[key].includes(ad[field])));
+  const allTimeOptions = (key) => {
+    const counts = new Map();
+    for (const ad of allTimeAds(key)) { const value = ad[FILTER_FIELDS[key]]; if (value) counts.set(value, (counts.get(value) || 0) + 1); }
+    return [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
+  };
+  const options = (key, labels) => ((allTimeOn ? allTimeOptions(key) : facets?.[key]) || []).map((o) => ({ ...o, label: labels?.[o.value] }));
+  const gridAds = allTimeOn ? allTimeAds() : ads.items;
   // The swipe file also holds your uploads, first. The search box narrows them;
   // the dropdowns describe tracked-brand ads only, so choosing one hides them.
   const needle = search.toLowerCase();
@@ -351,13 +402,15 @@ export default function InspirationView({ ctx }) {
   const noAdsOnPage = selectedBrandRow && selectedBrandRow.syncState === "ok" && selectedBrandRow.storedAds === 0;
 
   // Pieces both looks share.
+  const allTimeLoading = allTimeOn && Boolean(allTime.loading);
   const dropdowns = (
     <>
-      <FilterDropdown label="Media" options={options("media", MEDIA_LABEL)} selected={filters.media} onChange={setFilter("media")} disabled={allTimeOn} icons={MEDIA_ICON} />
-      <FilterDropdown label="Format" options={options("format")} selected={filters.format} onChange={setFilter("format")} disabled={allTimeOn} format={(v) => v} />
-      <FilterDropdown label="Hook" options={options("hook")} selected={filters.hook} onChange={setFilter("hook")} disabled={allTimeOn} />
-      <FilterDropdown label="Awareness" options={options("awareness")} selected={filters.awareness} onChange={setFilter("awareness")} disabled={allTimeOn} />
-      <FilterDropdown label="Tier" options={options("tier", TIER_LABEL)} selected={filters.tier} onChange={setFilter("tier")} disabled={allTimeOn} />
+      {swipe && <FilterDropdown label="Brand" options={options("brand", brandNames)} logos={brandLogos} selected={swipeBrands} onChange={setSwipeBrands} />}
+      <FilterDropdown label="Media" options={options("media", MEDIA_LABEL)} selected={filters.media} onChange={setFilter("media")} disabled={allTimeLoading} icons={MEDIA_ICON} />
+      <FilterDropdown label="Format" options={options("format")} selected={filters.format} onChange={setFilter("format")} disabled={allTimeLoading} format={(v) => v} />
+      <FilterDropdown label="Hook" options={options("hook")} selected={filters.hook} onChange={setFilter("hook")} disabled={allTimeLoading} />
+      <FilterDropdown label="Awareness" options={options("awareness")} selected={filters.awareness} onChange={setFilter("awareness")} disabled={allTimeLoading} />
+      <FilterDropdown label="Tier" options={options("tier", TIER_LABEL)} selected={filters.tier} onChange={setFilter("tier")} disabled={allTimeLoading} />
     </>
   );
   const sortSelect = (
@@ -370,22 +423,22 @@ export default function InspirationView({ ctx }) {
   );
   const allTimeHint = "This brand's best ads ever by impressions, including ones it has stopped running. Fetched from the Ad Library when you turn it on.";
   const summaryLine = allTimeOn
-    ? (allTime.loading ? "Fetching from the Ad Library…" : `${gridAds.length} all-time top ads by impressions, stopped ones included. The other filters are off while this is on.`)
+    ? (allTime.loading ? "Fetching from the Ad Library…" : `${activeFilterCount > 0 ? `${gridAds.length} of ${allTime.items.length}` : gridAds.length} all-time top ads by impressions, stopped ones included.${analyzedOnly ? " Analyzed ads only." : ""}`)
     : gridLoading ? "Loading ads…"
     : swipe
       ? <>{ads.total} starred {ads.total === 1 ? "ad" : "ads"}{!dropdownFilters && <> and {uploads.length} uploaded {uploads.length === 1 ? "reference" : "references"}</>}{analyzedOnly && " · analyzed ads only"}. Starred ads count 30% more when the app ranks competitor ads for research and weekly strategy.</>
       : <>{ads.total} {ads.total === 1 ? "ad" : "ads"} from {selectedBrandRow ? selectedBrandRow.name : "tracked brands"}{starredOnly && " · starred only"}{analyzedOnly && " · analyzed ads only"}</>;
   const nothingToShow = !gridLoading && gridAds.length === 0 && uploads.length === 0;
-  const emptyGridState = activeFilterCount > 0 && !allTimeOn
+  const emptyGridState = activeFilterCount > 0
     ? <EmptyState icon={Heart} title="Nothing matches these filters" hint="Clear a filter to see more ads." />
     : swipe || starredOnly
-      ? <EmptyState icon={Star} title="Your swipe file is empty" hint="Star an ad from a tracked brand, on its card or in its expanded view, or add a reference of your own: an image or video ad whose concept, hook, angle and awareness stage get analyzed. Images analyze in the background; videos analyze as they upload and are not stored."
+      ? <EmptyState icon={Star} title="Your swipe file is empty" hint="Star an ad from a tracked brand, on its card or in its expanded view, or add a reference of your own: an image or video ad whose concept, hook, angle and awareness stage get analyzed."
         action={swipe ? <div className="mt-3">{uploadButton}</div> : undefined} />
       : <EmptyState icon={Heart} title="No ads yet" hint={fetching ? "Fetching ads for the brands you track. This takes a minute or two." : "Nothing to show here yet."} />;
   // The first few videos in the grid start buffering before anyone hovers; a new filter or sort picks a new set.
   const warmIds = new Set(gridAds.filter((ad) => ad.mediaType === "video").slice(0, WARM_VIDEO_COUNT).map((ad) => ad.id));
   const cards = [
-    ...uploads.map((it) => <UploadedReferenceCard key={it.id} item={it} />),
+    ...uploads.map((it) => <UploadedReferenceCard key={it.id} item={it} onOpen={() => setOpenUploadId(it.id)} />),
     ...gridAds.map((ad) => <CompetitorAdCard key={ad.id} ad={ad} onOpen={(a) => setOpenAdId(a.id)} onToggleStar={toggleStar} clientId={selectedBrandId} productId={selectedProductId || null} warm={warmIds.has(ad.id)} />),
   ];
   const moreLabel = adsLoading ? "Loading…" : `Show more (${ads.total - ads.items.length} left)`;
@@ -397,6 +450,8 @@ export default function InspirationView({ ctx }) {
       <AddCompetitorDialog open={addOpen} onOpenChange={setAddOpen} clientId={selectedBrandId} productId={selectedProductId || undefined} initialQuery={addQuery} suggestions={openSuggestions}
         onAdded={() => { loadBrands(); loadAds(0); }} />
       <CompetitorAdDrawer adId={openAdId} clientId={selectedBrandId} productId={selectedProductId || null} onClose={() => setOpenAdId(null)} onChanged={() => loadAds(0)} />
+      <UploadedReferenceDrawer item={items.find((it) => it.id === openUploadId) || null} clientId={selectedBrandId} onClose={() => setOpenUploadId(null)}
+        onRetried={(jobId) => { if (jobId) start(jobId); load(selectedBrandId); }} />
     </>
   );
 
@@ -420,7 +475,7 @@ export default function InspirationView({ ctx }) {
   return (
     <div className="csp-is">
       {headerAction}
-      <input ref={fileRef} type="file" accept="image/*,video/*" onChange={onPick} className="hidden" />
+      <input ref={fileRef} type="file" accept={`image/*,${VIDEO_ACCEPT}`} multiple onChange={onPick} className="hidden" />
       <ErrorBanner message={err} />
 
       {!swipe && (
@@ -437,39 +492,40 @@ export default function InspirationView({ ctx }) {
         <section className="csp-is-ads">
           <div ref={toolbarRef} className={`csp-toolbar csp-is-toolbar ${toolbarWrapped ? "is-end-wrapped" : ""}`}>
             {swipe && uploadButton}
+            {swipe && <span className="csp-is-limits">{UPLOAD_LIMITS}</span>}
             {selectedBrandRow && (
               <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-flame ${allTimeOn ? "is-active is-on" : ""}`} aria-pressed={allTimeOn} onClick={toggleAllTime} disabled={Boolean(allTime?.loading)}
                 title={allTimeOn && !allTime?.loading ? "Clear this and go back to the brand's current ads" : allTimeHint}>
                 {allTime?.loading ? <Loader2 className="animate-spin" /> : <Flame fill={allTimeOn ? "currentColor" : "none"} />}<span>All-time top ads</span>
-                {allTimeOn && !allTime?.loading && <X className="csp-is-toggle__clear" aria-hidden="true" />}
+                {allTimeOn && !allTime?.loading && <span className="csp-is-toggle__clear" aria-hidden="true"><X /></span>}
               </button>
             )}
             {!swipe && (
-              <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-star ${starredOnly && !allTimeOn ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => setStarredOnly((v) => !v)}
-                disabled={allTimeOn} title="Show only the ads in your swipe file">
-                <Star fill={starredOnly && !allTimeOn ? "currentColor" : "none"} /><span>Starred</span>
+              <button type="button" className={`csp-pick csp-is-filter csp-is-toggle is-star ${starredOnly ? "is-active" : ""}`} aria-pressed={starredOnly} onClick={() => changeStarred(!starredOnly)}
+                disabled={allTimeLoading} title="Show only the ads in your swipe file">
+                <Star fill={starredOnly ? "currentColor" : "none"} /><span>Starred</span>
               </button>
             )}
-            {sortSelect}
-            {dropdowns}
+            {filtersApply && sortSelect}
+            {filtersApply && dropdowns}
             <div className="csp-is-toolbar__end">
               {swipe && (
                 <button type="button" className={`csp-btn is-quiet ${showModels ? "is-on" : ""}`} aria-expanded={showModels} onClick={() => setShowModels((v) => !v)}
-                  title="Models for the next uploaded reference">
+                  title="Models for the next uploaded references">
                   <SlidersHorizontal />Models
                 </button>
               )}
-              <SignalInfo />
+              {filtersApply && <SignalInfo />}
             </div>
           </div>
 
           {swipe && showModels && (
             <div className="csp-card csp-models">
-              <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next uploaded reference" disabled={busy} />
+              <RunModelControls models={models} operations={RUN_OPERATIONS.inspiration} title="Models for the next uploaded references" disabled={busy} />
             </div>
           )}
 
-          {!allTimeOn && <FilterChips chips={filterChips} onClear={clearFilters} />}
+          <FilterChips chips={filterChips} onClear={clearFilters} />
 
           <div className="csp-is-summary">
             <span>{summaryLine}</span>
@@ -494,48 +550,35 @@ export default function InspirationView({ ctx }) {
   );
 }
 
-/** An ad you uploaded yourself, in the swipe file. Details open in place once it is analyzed. */
-function UploadedReferenceCard({ item: it }) {
-  const [open, setOpen] = useState(false);
-  const details = (
-    <>
-      <Row k="Format" v={it.formatDescription} />
-      <Row k="Visual" v={it.visualStyle} />
-      <Row k="Hook" v={it.hookStyle && humanize(it.hookStyle)} />
-      <Row k="Awareness" v={it.awarenessStage && humanize(it.awarenessStage)} />
-      <Row k="Blocks" v={(it.buildingBlocks || []).join(" → ")} />
-      {it.mediaDescription && <p>{it.mediaDescription}</p>}
-      {it.transcript && <p className="line-clamp-4 whitespace-pre-wrap">{plainTranscript(it.transcript)}</p>}
-    </>
-  );
+/** An ad you uploaded yourself, in the swipe file. Clicking it opens its details in the panel. */
+function UploadedReferenceCard({ item: it, onOpen }) {
+  const isVideo = it.fileType === "video";
+  // Every reload of the list signs new links; the card keeps its first, so the frame is not fetched again.
+  const [videoUrl] = useState(it.videoUrl);
   return (
     <div className="csp-is-card">
-      <span className="csp-is-card__media">
-        {it.imageUrl ? <img src={it.imageUrl} alt={it.fileName} loading="lazy" /> : it.fileType === "video" ? "Video (not stored)" : "No preview"}
-      </span>
-      <div className="csp-is-card__body">
-        <span className="csp-tagrow">
-          <span className="csp-tag is-accent">Uploaded</span>
-          <span className={`csp-tag ${it.fileType === "video" ? "is-video" : "is-static"}`}>{it.fileType === "video" ? "Video" : "Image"}</span>
-          {it.analysisStatus !== "analyzed" && <span className={`csp-tag ${it.analysisStatus === "failed" ? "is-hot" : "is-warn"}`}>{it.analysisStatus === "failed" ? "Analysis failed" : "Analyzing"}</span>}
-          {it.conceptClassification && <span className="csp-tag">{it.conceptClassification}</span>}
+      <button type="button" className="csp-is-card__open" onClick={onOpen}>
+        <span className="csp-is-card__media">
+          {it.imageUrl ? <img src={it.imageUrl} alt={it.fileName} loading="lazy" />
+            : videoUrl ? <video src={`${videoUrl}#t=0.1`} preload="metadata" muted playsInline aria-label={it.fileName} />
+            : isVideo ? "Video (not stored)" : "No preview"}
+          {videoUrl && <span className="csp-is-card__play"><Play className="h-3 w-3 fill-current" /></span>}
         </span>
-        {it.primaryAngle && <span className="csp-is-card__hook">{it.primaryAngle}</span>}
-        <span className="csp-is-card__source" title={it.fileName}>{it.fileName}</span>
-        {it.analysisStatus === "analyzed" && (
-          <button type="button" className="csp-is-card__link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "Details"}</button>
-        )}
-        {open && <div className="csp-is-card__details">{details}</div>}
-      </div>
+        <span className="csp-is-card__body">
+          <span className="csp-tagrow">
+            <span className="csp-tag is-accent">Uploaded</span>
+            <span className={`csp-tag ${isVideo ? "is-video" : "is-static"}`}>{isVideo ? "Video" : "Image"}</span>
+            {it.analysisStatus !== "analyzed" && <span className={`csp-tag ${it.analysisStatus === "failed" ? "is-hot" : "is-warn"}`}>{it.analysisStatus === "failed" ? "Analysis failed" : "Analyzing"}</span>}
+            {it.conceptClassification && <span className="csp-tag">{it.conceptClassification}</span>}
+          </span>
+          {it.primaryAngle && <span className="csp-is-card__hook">{it.primaryAngle}</span>}
+          <span className="csp-is-card__source" title={it.fileName}>{it.fileName}</span>
+          <span className="csp-is-card__link">Details</span>
+        </span>
+      </button>
     </div>
   );
 }
-UploadedReferenceCard.propTypes = { item: PropTypes.object.isRequired };
-
-function Row({ k, v }) {
-  if (!v) return null;
-  return <div><span>{k}:</span> {v}</div>;
-}
-Row.propTypes = { k: PropTypes.string.isRequired, v: PropTypes.string };
+UploadedReferenceCard.propTypes = { item: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired };
 
 InspirationView.propTypes = { ctx: PropTypes.object.isRequired };

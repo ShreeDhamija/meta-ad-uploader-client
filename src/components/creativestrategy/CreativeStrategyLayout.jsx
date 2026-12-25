@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { creativeApi } from "@/lib/creativeApi";
 import { saveSettings } from "@/lib/saveSettings";
 import useGlobalSettings from "@/lib/useGlobalSettings";
+import { useIntercom } from "@/lib/useIntercom";
 import { cn } from "@/lib/utils";
 import { BookOpen, Box, CalendarRange, FlaskConical, LayoutDashboard, SearchCheck, Sparkles, Zap } from "./icons";
 import { Binoculars, Lamp } from "@mynaui/icons-react";
@@ -86,6 +87,8 @@ const DESCRIPTIONS = {
 
 export default function CreativeStrategyLayout() {
   const navigate = useNavigate();
+  // The support chat bubble, shown here as on the Settings page.
+  useIntercom(true);
   // The open tab lives in the URL (?tab=), so the browser's Back returns to the previous tab.
   const [searchParams] = useSearchParams();
   const urlTab = searchParams.get("tab");

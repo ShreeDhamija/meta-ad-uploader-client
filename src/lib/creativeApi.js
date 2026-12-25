@@ -39,10 +39,11 @@ export function peekCached(call) {
   return hit.data;
 }
 
-async function request(path, { method = "GET", body, binary = false } = {}) {
+// `raw`: bytes to send as they are, in place of a JSON body.
+async function request(path, { method = "GET", body, binary = false, raw, signal } = {}) {
   // peekCached only wants to know which path the call asks for.
   if (peeking) { peekedPath = method === "GET" && !binary ? path : null; return undefined; }
-  const headers = { "Content-Type": "application/json" };
+  const headers = { "Content-Type": raw ? "application/octet-stream" : "application/json" };
   // Dev-only identity stub — hardcoded to the owner's Facebook user id so the
   // worker finds the matching Meta token in Firestore. In production the shared
   // .withblip.com session cookie supplies the user instead (this header is
@@ -54,7 +55,8 @@ async function request(path, { method = "GET", body, binary = false } = {}) {
     method,
     headers,
     credentials: "include",
-    body: body ? JSON.stringify(body) : undefined,
+    body: raw ?? (body ? JSON.stringify(body) : undefined),
+    signal,
   });
   if (binary && res.ok) return res.blob();
   const data = await res.json().catch(() => ({}));
@@ -62,7 +64,7 @@ async function request(path, { method = "GET", body, binary = false } = {}) {
     const message = /^client not found$/i.test(data.error || "")
       ? "This account is unavailable. Please select an account again."
       : data.error || `HTTP ${res.status}`;
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: res.status });
   }
   if (method === "GET") remember(path, data);
   return data;
@@ -221,7 +223,15 @@ export const creativeApi = {
   deleteGenerated: (id) => request(`/generate/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getFormats: () => request("/generate/formats"),
   fillCopy: (body) => request("/generate/fill-copy", { method: "POST", body }),
+  // Reference files. An image goes in one request, a video in parts: both through lib/referenceUpload.js.
   uploadInspo: (body) => request("/inspo/upload", { method: "POST", body }),
+  startInspoUpload: (body) => request("/inspo/uploads", { method: "POST", body }),
+  signInspoParts: (body) => request("/inspo/uploads/parts", { method: "POST", body }),
+  putInspoPart: (params, raw, signal) => request(`/inspo/uploads/part?${new URLSearchParams(params)}`, { method: "PUT", raw, signal }),
+  completeInspoUpload: (body) => request("/inspo/uploads/complete", { method: "POST", body }),
+  abortInspoUpload: (body) => request("/inspo/uploads/abort", { method: "POST", body }),
+  getInspoFile: (clientId, id) => request(`/inspo/${encodeURIComponent(id)}?clientId=${encodeURIComponent(clientId)}`),
+  analyzeInspoFile: (clientId, id) => request(`/inspo/${encodeURIComponent(id)}/analyze`, { method: "POST", body: { clientId } }),
   runInspo: (clientId) => request("/inspo/run", { method: "POST", body: { clientId } }),
   getInspo: (clientId, productId) =>
     request(`/inspo?clientId=${encodeURIComponent(clientId)}${productId ? `&productId=${encodeURIComponent(productId)}` : ""}`),

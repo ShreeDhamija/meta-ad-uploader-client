@@ -2252,6 +2252,11 @@ html body #root .creative-strategy .csp-section button.cs-weekly-switcher__item.
   background: rgba(var(--csp-shadow-rgb), 0.36);
 }
 
+/* The support chat bubble floats over everything in the bottom right corner, where the panel has its own buttons. */
+body:has(.csp-adp) :is(.intercom-lightweight-app-launcher, .intercom-launcher, .intercom-launcher-frame) {
+  display: none !important;
+}
+
 .csp-adp-overlay[data-state="open"],
 .csp-adp[data-state="open"] {
   animation: csp-fade 180ms ease-out;

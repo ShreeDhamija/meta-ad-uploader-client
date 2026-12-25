@@ -157,6 +157,9 @@ export function CompetitorRow({ brands, used, limit, selectedBrandId, onSelect, 
                   <span className="csp-is-brand__foot"><BrandFoot brand={b} /></span>
                 </span>
               </button>
+              {selected && (
+                <button type="button" className="csp-is-brand__close" onClick={() => onSelect(null)} title="Show every brand" aria-label={`Close ${b.name} and show every brand`}><X /></button>
+              )}
               {menu(b)}
             </div>
           );
@@ -394,7 +397,7 @@ AddCompetitorDialog.propTypes = {
 export const MEDIA_ICON = { video: Video, image: ImageIcon, carousel: GalleryHorizontal, catalog: ShoppingBag };
 
 /** Multi-select dropdown; each option shows how many ads it would leave. `icons` maps a value to an icon. */
-export function FilterDropdown({ label, options, selected, onChange, format = humanize, icons = null, disabled = false }) {
+export function FilterDropdown({ label, options, selected, onChange, format = humanize, icons = null, logos = null, disabled = false }) {
   const toggle = (value) => onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
   const empty = options.length === 0 && selected.length === 0;
   return (
@@ -414,6 +417,7 @@ export function FilterDropdown({ label, options, selected, onChange, format = hu
             <DropdownMenuItem key={o.value} className="cs-comp-option" role="menuitemcheckbox" aria-checked={on} onSelect={(e) => { e.preventDefault(); toggle(o.value); }}>
               <span className="csp-checkbox" aria-hidden="true">{on && <Check />}</span>
               {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+              {logos && <BrandLogo url={logos[o.value]} name={o.label} size={20} />}
               <span className="flex-1">{o.label || format(o.value)}</span>
               {o.count != null && <span className="cs-comp-option__count">{o.count}</span>}
             </DropdownMenuItem>
@@ -427,7 +431,7 @@ export function FilterDropdown({ label, options, selected, onChange, format = hu
 }
 FilterDropdown.propTypes = {
   label: PropTypes.string.isRequired, options: PropTypes.array.isRequired, selected: PropTypes.array.isRequired,
-  onChange: PropTypes.func.isRequired, format: PropTypes.func, icons: PropTypes.object, disabled: PropTypes.bool,
+  onChange: PropTypes.func.isRequired, format: PropTypes.func, icons: PropTypes.object, logos: PropTypes.object, disabled: PropTypes.bool,
 };
 
 // ── Ad card and detail drawer ───────────────────────────────────────────────
@@ -531,9 +535,10 @@ export function CompetitorAdCard({ ad, onOpen, onToggleStar = null, clientId = n
             {ad.collationCount > 1 && <span className="csp-tag" title={variantsHint}>{ad.collationCount} variants</span>}
           </span>
           {adHook(ad) && <span className="csp-is-card__hook">{adHook(ad)}</span>}
-          <span className="csp-is-card__source">
-            {ad.brandName}
-            {ad.daysRunning != null && <span title={`${ad.isActive === false ? "Ran for" : "Running for"} ${ad.daysRunning} days`}> · {ad.daysRunning}d</span>}
+          <span className="csp-is-card__brand">
+            <BrandLogo url={ad.brandLogoUrl} name={ad.brandName} size={22} />
+            <span className="csp-is-card__brand-name" title={ad.brandName}>{ad.brandName}</span>
+            {ad.daysRunning != null && <span className="csp-is-card__days" title={`${ad.isActive === false ? "Ran for" : "Running for"} ${ad.daysRunning} days`}>· {ad.daysRunning}d</span>}
           </span>
           {analysisLine && <span className="csp-is-card__meta">{analysisLine}</span>}
         </span>
@@ -564,7 +569,7 @@ function useGenerateFromAd(ad, clientId, productId) {
   // Restricted and catalog ads cannot be generated from.
   const options = isVideo
     ? [{ kind: "video_brief", label: "Brief", hint: "Concept, three hooks and a shot-by-shot script" }, { kind: "script", label: "Script", hint: "Only the lines to read aloud" }]
-    : isImage ? [{ kind: "static", label: "Static", hint: "A finished image ad" }, { kind: "static_brief", label: "Brief", hint: "Concept, headlines and the on-image brief" }]
+    : isImage ? [{ kind: "static_brief", label: "Brief", hint: "Concept, headlines and the on-image brief" }, { kind: "static", label: "Static", hint: "A finished image ad" }]
       : [];
   const blocked = !productId ? "Select a product to generate for." : ad.analysisStatus !== "analyzed" ? "Analyze this ad first." : null;
 
@@ -673,7 +678,7 @@ function AdMedia({ ad, clientId }) {
 AdMedia.propTypes = { ad: PropTypes.object.isRequired, clientId: PropTypes.string.isRequired };
 
 /** Paper look: a labelled paragraph of the ad panel; nothing when it has no text. */
-function PaperField({ label, children }) {
+export function PaperField({ label, children }) {
   if (!children || (Array.isArray(children) && !children.length)) return null;
   return <div><small>{label}</small><p>{children}</p></div>;
 }

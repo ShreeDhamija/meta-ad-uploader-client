@@ -155,6 +155,39 @@
   right: 8px;
 }
 
+/* The selected brand: an X in a circle in its corner, with the menu moved below it. */
+.csp-is-brand.is-selected .csp-is-brand__menu {
+  top: auto;
+  bottom: 6px;
+}
+
+.csp-is-brand__close {
+  position: absolute;
+  top: 9px;
+  right: 14px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--csp-ink);
+  background: rgba(var(--csp-ink-rgb), 0.12);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.csp-is-brand__close:hover {
+  background: rgba(var(--csp-ink-rgb), 0.2);
+}
+
+.csp-is-brand__close svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+
 /* Logos lose their outline on white cards. */
 .csp-is-brand .cs-comp-logo,
 .csp-is-panel .cs-comp-logo,
@@ -250,11 +283,26 @@
   letter-spacing: -0.025em;
 }
 
+/* Every link sits in one centred row, so icon and text line up whatever their sizes. */
 .csp-is-panel__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
   margin-top: 2px;
   color: var(--csp-ink-60);
   font-size: 14px;
   line-height: 1.4;
+}
+
+.csp-is-panel__sub > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.csp-is-panel__sub i {
+  font-style: normal;
 }
 
 .csp-is-panel__sub a {
@@ -391,6 +439,14 @@ button.csp-is-research:hover {
 .csp-is-toolbar .csp-btn {
   height: 36px;
   border-radius: 999px;
+}
+
+/* How large an upload may be, beside its button. */
+.csp-is-limits {
+  margin-right: 6px;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+  line-height: 1.3;
 }
 
 .csp-is-toolbar__end {
@@ -660,6 +716,38 @@ button.csp-is-research:hover {
   color: var(--csp-ink-45);
 }
 
+/* Whose ad it is: the brand's logo and name in ink, then how long it has run. */
+.csp-is-card__brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  line-height: 22px;
+}
+
+.csp-is-card__brand .cs-comp-logo {
+  border: 0;
+  color: var(--csp-ink-60);
+  background: var(--csp-wash);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.csp-is-card__brand-name {
+  overflow: hidden;
+  color: var(--csp-ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csp-is-card__days {
+  flex-shrink: 0;
+  color: var(--csp-ink-60);
+  font-size: 12.5px;
+}
+
 .csp-is-card__actions {
   display: flex;
   gap: 6px;
@@ -751,40 +839,18 @@ button.csp-is-research:hover {
   color: #d98a12;
 }
 
-/* An uploaded reference: the same card, with details that open in place. */
+/* An uploaded reference: the same card, with a line that says it opens. */
 .csp-is-card__link {
-  --csp-bc: transparent;
   align-self: flex-start;
   margin-top: 2px;
-  padding: 0;
-  border: 0;
   color: var(--csp-accent);
-  background: transparent;
   font-size: 13px;
   font-weight: 600;
-  cursor: pointer;
 }
 
-.csp-is-card__link:hover {
+.csp-is-card__open:hover .csp-is-card__link {
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-
-.csp-is-card__details {
-  display: grid;
-  gap: 6px;
-  margin-top: 4px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  color: var(--csp-ink-70);
-  background: var(--csp-wash);
-  font-size: 13px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.csp-is-card__details span {
-  color: var(--csp-ink-45);
 }
 
 .csp-is-more {
@@ -1219,21 +1285,34 @@ body[data-cs-theme="paper"] .cs-select-content.csp-is-menu .cs-comp-option.is-cl
   font-size: 10px;
 }
 
-/* ── 10. All-time top ads: on = orange outline and an X; the other filters stay, switched off ── */
+/* ── 10. All-time top ads: on = orange outline and an X in an orange circle; only the sort is switched off ── */
 .creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-is-toggle.is-flame.is-on {
   padding-right: 11px;
   box-shadow: inset 0 0 0 1.5px #f97316 !important;
 }
 
 .creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-is-toggle .csp-is-toggle__clear {
-  width: 14px;
-  height: 14px;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  place-items: center;
   margin-left: 2px;
-  color: var(--csp-ink-60);
+  border-radius: 999px;
+  color: #f97316;
+  box-shadow: inset 0 0 0 1.5px #f97316;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.csp-is-toggle__clear svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.5;
 }
 
 .creative-strategy[data-cs-theme="paper"] button.csp-pick.csp-is-toggle:hover .csp-is-toggle__clear {
-  color: var(--csp-ink);
+  color: #fff;
+  background: #f97316;
 }
 
 .creative-strategy[data-cs-theme="paper"] .csp-is-toolbar button.csp-pick:disabled {

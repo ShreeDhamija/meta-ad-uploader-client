@@ -9,7 +9,7 @@
 // Data: GET /competitors/:linkId/overview. Styles: the "Inspiration" block.
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { BadgeCheck, ExternalLink, FileText, Loader2, Sparkles, X } from "../icons";
+import { BadgeCheck, FileText, Globe, Loader2, Sparkles, X } from "../icons";
 import { Facebook, Instagram } from "@mynaui/icons-react";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
@@ -87,7 +87,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   ].filter(Boolean).join(" · ");
   const siteLink = site && (
     <a key="site" href={`https://${site.replace(/^https?:\/\//, "")}`} target="_blank" rel="noopener noreferrer" title={`Open ${site}`}>
-      {site.replace(/^https?:\/\//, "").replace(/^www\./, "")}<ExternalLink className="h-3 w-3" />
+      <Globe aria-hidden="true" />{site.replace(/^https?:\/\//, "").replace(/^www\./, "")}
     </a>
   );
   const igLink = brand.igUsername && (
@@ -100,7 +100,7 @@ export default function CompetitorBrandPanel({ brand, clientId, productId = null
   ).filter(Boolean);
   const subline = (
     <>
-      {sublineParts.map((part, index) => <span key={part.key}>{index > 0 && " · "}{part}</span>)}
+      {sublineParts.map((part, index) => <span key={part.key}>{index > 0 && <i aria-hidden="true">·</i>}{part}</span>)}
     </>
   );
   const summary = text(data.summary) || text(data.patterns_and_takeaways) || "Research summary";

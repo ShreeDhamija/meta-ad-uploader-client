@@ -4,8 +4,8 @@
  * The popup has three lists, one tab each: this product's analyzed video ads
  * (highest spend first), the brand's earlier uploaded videos, and the top
  * video ads of the brands the account tracks. A fixed upload area sits below
- * for a new video. An upload is analyzed on the spot (transcript + visual
- * breakdown) and selected; the video itself is not stored. A tracked brand's
+ * for a new video. An upload is stored, analyzed (transcript + visual
+ * breakdown) and then selected; closing is held until then. A tracked brand's
  * ad is prepared the same way when it is picked, and from then on it is an
  * upload-kind reference like any other.
  */
@@ -18,20 +18,9 @@ import { toast } from "@/components/ui/toast";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { creativeApi } from "@/lib/creativeApi";
-
-// The upload route takes base64 JSON up to 60 MB, so the file must stay under ~44 MB.
-const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
+import { VIDEO_ACCEPT, checkReferenceFile, uploadReference, waitForReference } from "@/lib/referenceUpload";
 
 const money = (value, currency) => (value == null ? null : formatMoney(value, currency));
-
-function readFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Couldn't read that file"));
-    reader.readAsDataURL(file);
-  });
-}
 
 /** The chosen reference, or the button that opens the picker. */
 export function ReferenceAdField({ value, onChange, productId, clientId, disabled = false }) {
@@ -73,7 +62,9 @@ function ReferenceAdDialog({ open, onClose, productId, clientId, selectedId, onS
   const [tab, setTab] = useState("ads");
   // The tracked brand's ad being prepared as a reference (its id), if any.
   const [preparing, setPreparing] = useState(null);
-  const [uploading, setUploading] = useState(false);
+  // Share of the file sent (0 to 1; 1 = it is being analyzed), or null.
+  const [sent, setSent] = useState(null);
+  const uploading = sent !== null;
   const [uploadError, setUploadError] = useState(null);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
@@ -93,19 +84,23 @@ function ReferenceAdDialog({ open, onClose, productId, clientId, selectedId, onS
   const upload = async (file) => {
     if (!file || uploading) return;
     setUploadError(null);
-    if (!file.type.startsWith("video/")) { setUploadError("Upload a video file (MP4 or MOV)."); return; }
-    if (file.size > MAX_VIDEO_BYTES) { setUploadError("Keep the video under 40 MB."); return; }
+    const { fileType, problem } = checkReferenceFile(file);
+    if (fileType !== "video") { setUploadError("Upload a video file (MP4, MOV or WebM)."); return; }
+    if (problem) { setUploadError(`That video can't be used: ${problem}.`); return; }
     if (!clientId) { setUploadError("Select an account first."); return; }
-    setUploading(true);
+    setSent(0);
     try {
-      const dataBase64 = await readFile(file);
-      const response = await creativeApi.uploadInspo({ clientId, productId, dataBase64, fileName: file.name, fileType: "video", source: "generate_brief" });
+      const response = await uploadReference(file, { clientId, productId, source: "generate_brief" }, (share) => { if (mounted.current) setSent(Math.min(share, 0.99)); });
+      if (response.error) throw new Error(response.error);
+      if (!mounted.current) return;
+      setSent(1);
+      await waitForReference(clientId, response.fileId, () => mounted.current);
       if (!mounted.current) return;
       onSelect({ kind: "upload", id: response.fileId, name: file.name, imageUrl: null, spend: null });
     } catch (error) {
       if (mounted.current) setUploadError(error.message);
     } finally {
-      if (mounted.current) setUploading(false);
+      if (mounted.current) setSent(null);
     }
   };
 
@@ -161,7 +156,7 @@ function ReferenceAdDialog({ open, onClose, productId, clientId, selectedId, onS
           </div>
         </ScrollArea>
         <div className="csp-gn-refdlg__foot">
-          <input ref={fileRef} type="file" accept="video/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; upload(file); }} />
+          <input ref={fileRef} type="file" accept={VIDEO_ACCEPT} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; upload(file); }} />
           <button
             type="button"
             disabled={working}
@@ -171,8 +166,8 @@ function ReferenceAdDialog({ open, onClose, productId, clientId, selectedId, onS
             onDrop={(event) => { event.preventDefault(); setDragging(false); upload(event.dataTransfer.files?.[0]); }}
             className={`${"csp-gn-drop is-row"} ${dragging ? "is-dragging" : ""}`}
           >
-            {uploading ? <><Loader2 className="h-5 w-5 animate-spin" /><span><strong>Analyzing the video…</strong> This takes about a minute.</span></>
-              : <><Upload className="h-5 w-5" /><span><strong>Upload a video to use for this run</strong> MP4 or MOV, up to 40 MB. It’s transcribed and analyzed, then remade for this brand. The video itself isn’t stored.</span></>}
+            {uploading ? <><Loader2 className="h-5 w-5 animate-spin" />{sent < 1 ? <span><strong>Uploading the video… {Math.floor(sent * 100)}%</strong> It is analyzed next.</span> : <span><strong>Analyzing the video…</strong> This takes about a minute.</span>}</>
+              : <><Upload className="h-5 w-5" /><span><strong>Upload a video to use for this run</strong> MP4, MOV or WebM, up to 100 MB. It’s transcribed and analyzed, then remade for this brand. It’s also kept in your swipe file.</span></>}
           </button>
           {uploadError && <p className="csp-hint csp-gn-error mt-2">{uploadError}</p>}
         </div>
