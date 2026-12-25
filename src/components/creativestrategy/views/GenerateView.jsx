@@ -894,11 +894,8 @@ function MasonryFlow({ tiles }) {
   for (const tile of tiles) if (columnOf.has(tile.key)) columns[columnOf.get(tile.key)].height += tile.weight;
   for (const tile of tiles) {
     if (columnOf.has(tile.key)) continue;
-    // The leftmost column that is about as short as the shortest one (within half a tile), so
-    // the gallery reads left to right and a slightly shorter column further along does not pull a tile out of order.
-    const shortest = Math.min(...columns.map((column) => column.height));
-    let target = columns.findIndex((column) => column.height <= shortest + 0.5);
-    if (target < 0) target = 0;
+    let target = 0;
+    for (let index = 1; index < count; index += 1) if (columns[index].height < columns[target].height - 0.001) target = index;
     columnOf.set(tile.key, target);
     columns[target].height += tile.weight;
   }
