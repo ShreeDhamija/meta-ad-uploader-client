@@ -67,10 +67,13 @@ const optionsOf = (field) => {
 };
 
 /** One line saying where each ad's layout comes from. */
-function layoutLine(path, layout, format) {
+function layoutLine(path, layout, format, copy) {
   if (path === "concept") return "Each ad follows the layout of a concept reference.";
   if (path === "template") return format ? `Each ad uses the ${format.category} format, with your copy.` : "The strategist picks a format for each ad. Your brand examples guide the look.";
-  if (layout?.example) return `Layout comes from your first Visual inspiration pick, “${layout.example.name}”${layout.example.uploaded ? "" : " (your top-spending ad)"}. The other picks only guide the look.`;
+  if (layout?.example) {
+    const pick = `your first Visual inspiration pick, “${layout.example.name}”${layout.example.uploaded ? "" : " (your top-spending ad)"}`;
+    return copy ? `Each ad copies the layout of ${pick}. The other picks only guide the look.` : `Each ad is a new design that starts from the feel of ${pick}. The other picks also guide the look.`;
+  }
   if (layout?.product) return `Each ad is rebuilt from your product image “${layout.product}”.`;
   return null;
 }
@@ -156,7 +159,7 @@ export default function StartStaticDialog({ open, onClose, productId, productTyp
     : exampleCount + productCount === 0 ? "No images picked yet"
       : `${plural(exampleCount, "brand example")}, ${plural(productCount, "product image")}`;
 
-  const layoutHint = visualKnown ? layoutLine(path, visual.layout, format) : null;
+  const layoutHint = visualKnown ? layoutLine(path, visual.layout, format, creativityMode === "remix") : null;
 
   const reason = blocked
     || (!visualKnown ? (visual?.error ? `${visual.error} Open Visual inspiration to retry.` : "Loading your images…") : null)
