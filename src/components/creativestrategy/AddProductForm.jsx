@@ -123,8 +123,8 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
     if (!createBrand || !form.name.trim() || !urlValid) return;
     if (stepKey === "product") readBrand();
     if (!isLastStep) { setErr(null); setStepIndex(step); return; }
-    // Font files chosen but not saved would be lost when this popup closes.
-    if (hasVisualsStep && visuals.fontsPending) { setErr('You chose font files but have not saved them. Press "Save fonts", or take them off the list.'); return; }
+    // A font still being saved would be lost when this popup closes.
+    if (hasVisualsStep && visuals.fontsPending) { setErr("Your fonts are still being saved. Try again in a moment."); return; }
     setErr(null);
     setCreating(true);
     // The setup popup is a one-time explainer for the user's very first product

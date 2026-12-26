@@ -5,10 +5,9 @@
 // product ends on the real Add a product form and finishes by creating one;
 // a user who already has a product finishes with "Continue to app".
 //
-// To add artwork later, set `image` on a screen to an imported asset or URL,
-// e.g. `import stagesImg from "@/assets/cs-onboarding-stages.webp"` then
-// `image: stagesImg`. The frame is a fixed 4:3 box, so images never shift the
-// layout (they are `object-cover`ed into it).
+// The first screen is a picture of how it all works; every other one has its text
+// on the left and a small animated stand-in for a real screen (OnboardingMocks)
+// on the right.
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, History } from "./icons";
@@ -17,6 +16,7 @@ import { cn } from "@/lib/utils";
 import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "./AddProductForm";
 import BrandPreviewCard from "./BrandPreviewCard";
 import OnboardingFlow from "./OnboardingFlow";
+import { GenerateMock, InsightsMock, ProductsMock, ResearchMock, SetupMock, WeeklyMock } from "./OnboardingMocks";
 import { CsScrollArea, ViewLoading } from "./ui";
 import "./paper/onboarding.css";
 
@@ -49,8 +49,7 @@ function buildScreens(runTime) {
       id: "welcome",
       title: "Your creative strategist, on autopilot",
       intro: "Generate ad ideas, video scripts and static ads. Get creative insights. All in one place.",
-      footnote: "This quick tour takes about two minutes, and you'll only see it once.",
-      // Centered title and text, then the flow visual across the full width (no image frame).
+      // Centered title and text, then the flow visual across the full width.
       flow: true,
     },
     {
@@ -66,7 +65,7 @@ function buildScreens(runTime) {
         { label: "Upload your brand guidelines", text: "Add your messaging guidelines and brand assets so everything we make sounds and looks like you.", tabs: ["products"] },
         { label: "More ads, better insights", text: "Ads with real spend behind them give us much more to learn from." },
       ],
-      image: null,
+      mock: ProductsMock,
     },
     {
       id: "stages",
@@ -77,7 +76,7 @@ function buildScreens(runTime) {
         { label: "Insights", text: "Your top Meta ads broken down one by one, then reviewed together as a strategy audit.", tabs: ["intelligence"] },
         { label: "Copy and concepts", text: "Your copy Library and your first Weekly Ideas concepts, written side by side.", tabs: ["library", "weekly"] },
       ],
-      image: null,
+      mock: ResearchMock,
     },
     {
       id: "weekly-refresh",
@@ -90,7 +89,7 @@ function buildScreens(runTime) {
         { text: "Your Monthly Review is rebuilt: each month's new concepts, the winners, and what the winners had in common.", tabs: ["monthly"] },
       ],
       footnote: "Research does not refresh on its own. Run it again when your product, positioning or reviews change.",
-      image: null,
+      mock: WeeklyMock,
     },
     {
       id: "data",
@@ -101,7 +100,7 @@ function buildScreens(runTime) {
         { label: "New ideas", text: "Weekly concepts in five types: Iterations, Format Flips, Inspired, Big Swings and Net-new.", tabs: ["weekly"] },
         { label: "Ready to use", text: "Static ads, video scripts, ad copy, and full creative briefs.", tabs: ["library", "generate"] },
       ],
-      image: null,
+      mock: GenerateMock,
     },
     {
       // No tab is highlighted here: this one is about the tool as a whole.
@@ -114,7 +113,7 @@ function buildScreens(runTime) {
         },
         { label: "Keep research current", text: "Run Research again whenever your product, positioning or reviews change." },
       ],
-      image: null,
+      mock: InsightsMock,
     },
   ];
 }
@@ -305,10 +304,10 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="cs-onboarding-title"
-        className="cs-onboarding relative flex max-h-[calc(100vh-32px)] w-[920px] max-w-full flex-col overflow-hidden"
+        className="cs-onboarding relative flex max-w-full flex-col overflow-hidden"
       >
         {/* Step count + progress */}
-        <div className="cs-onboarding__top flex items-center justify-between gap-4 px-8 pt-7 max-md:px-5 max-md:pt-5">
+        <div className="cs-onboarding__top flex items-center justify-between gap-4">
           <span className="cs-onboarding__step" aria-live="polite">
             Step {current + 1} of {total}
           </span>
@@ -322,43 +321,42 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
           </div>
         </div>
 
-        {/* The shadcn scroll area, capped to what the popup leaves between its top bar and footer. */}
-        <CsScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[calc(100dvh-200px)]">
-        <div className="cs-onboarding__body px-8 py-6 max-md:px-5">
-          {screen.product ? (
-            <div key={screen.id} className="cs-onboarding__swap mx-auto flex w-full max-w-[480px] flex-col md:min-h-[420px]">
-              {created ? (
-                <SetupStarted created={created} />
-              ) : askProduct === null ? (
-                <ViewLoading label="Loading your accounts…" />
-              ) : (
-                <>
-                  <AddProductForm
-                    ctx={productSetup}
-                    initialBrandId={productSetup.selectedBrandId || null}
-                    onCreated={setCreated}
-                    renderHeader={({ stepKey, step, stepCount, brand, productType }) => (
-                      <div className="text-center">
-                        {stepCount > 1 && <p className="cs-onboarding__step mb-1">Part {step} of {stepCount}</p>}
-                        <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
-                          {stepKey === "product" ? screen.title : addProductStepText(stepKey, brand, productType).title}
-                        </h2>
-                        <p className="cs-onboarding__intro mt-2 text-[15px] leading-relaxed text-neutral-600">
-                          {stepKey !== "product"
-                            ? addProductStepText(stepKey, brand, productType).description
-                            : "Pick the ad account it runs in and paste the product page. We'll build its research, insights and first concepts from it."}
-                        </p>
-                      </div>
-                    )}
-                  />
-                  <button type="button" onClick={() => setLinkAccountsOpen(true)} className="cs-onboarding__link mt-auto self-center pt-6">
-                    Don&apos;t see your account? Connect more accounts
-                  </button>
-                </>
-              )}
+        {/* The popup has a fixed height, so steps never resize it; the body is centered in it and scrolls when it is taller. */}
+        <CsScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:!grid [&>div]:min-h-full">
+        <div className="cs-onboarding__body">
+          {screen.product && (created || askProduct === null) ? (
+            <div key={created ? "created" : "loading"} className="cs-onboarding__swap mx-auto w-full max-w-[480px]">
+              {created ? <SetupStarted created={created} /> : <ViewLoading label="Loading your accounts…" />}
+            </div>
+          ) : screen.product ? (
+            <div key={screen.id} className="cs-onboarding__swap cs-onboarding__split is-form">
+              <div className="flex min-w-0 flex-col">
+                <AddProductForm
+                  ctx={productSetup}
+                  initialBrandId={productSetup.selectedBrandId || null}
+                  onCreated={setCreated}
+                  renderHeader={({ stepKey, step, stepCount, brand, productType }) => (
+                    <div>
+                      {stepCount > 1 && <p className="cs-onboarding__step mb-1">Part {step} of {stepCount}</p>}
+                      <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
+                        {stepKey === "product" ? screen.title : addProductStepText(stepKey, brand, productType).title}
+                      </h2>
+                      <p className="cs-onboarding__intro mt-2 text-[15px] leading-relaxed text-neutral-600">
+                        {stepKey !== "product"
+                          ? addProductStepText(stepKey, brand, productType).description
+                          : "Pick the ad account it runs in and paste the product page. We'll build its research, insights and first concepts from it."}
+                      </p>
+                    </div>
+                  )}
+                />
+                <button type="button" onClick={() => setLinkAccountsOpen(true)} className="cs-onboarding__link self-start pt-5">
+                  Don&apos;t see your account? Connect more accounts
+                </button>
+              </div>
+              <SetupMock />
             </div>
           ) : screen.flow ? (
-            <div key={screen.id} className="cs-onboarding__swap flex flex-col items-center gap-5 md:min-h-[420px] md:justify-center">
+            <div key={screen.id} className="cs-onboarding__swap flex flex-col items-center gap-8 max-md:gap-5">
               <div className="max-w-[620px] text-center">
                 <h2 id="cs-onboarding-title" className="cs-onboarding__title is-hero text-[28px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
                   {screen.title}
@@ -366,26 +364,25 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
                 {screen.intro && <p className="cs-onboarding__intro mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
               </div>
               <OnboardingFlow />
-              {screen.footnote && <p className="cs-onboarding__note">{screen.footnote}</p>}
             </div>
           ) : (
-            /* Body: text left, image right (stacked on small screens) */
-            <div key={screen.id} className={cn("cs-onboarding__swap grid items-center gap-8 md:min-h-[420px]", !screen.image ? "cs-onboarding__text-only" : "md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]")}>
-              <div className="min-w-0 max-md:order-2">
+            /* Text left, mock screen right (stacked when there is no room). */
+            <div key={screen.id} className="cs-onboarding__swap cs-onboarding__split">
+              <div className="min-w-0">
                 <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
                   {screen.title}
                 </h2>
                 {screen.intro && <p className="cs-onboarding__intro mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
                 {screen.items?.length > 0 && (
-                  <ul className={cn("cs-onboarding__items mt-4 space-y-2.5", screen.items.length > 3 && "is-many")}>
+                  <ul className="cs-onboarding__items">
                     {screen.items.map((item, i) => (
                       <li
                         key={i}
                         onMouseEnter={() => item.tabs && setHoveredItem(item)}
                         onMouseLeave={() => setHoveredItem(null)}
-                        className={cn("cs-onboarding__item flex gap-2.5 text-[14px] leading-snug text-neutral-700", item.tabs && "cs-onboarding__linked-item")}
+                        className={cn("cs-onboarding__item", item.tabs && "is-linked")}
                       >
-                        <span className="cs-onboarding__bullet mt-[7px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[var(--cs-orange-ink)]" aria-hidden="true">{i + 1}</span>
+                        <span className="cs-onboarding__bullet" aria-hidden="true">{i + 1}</span>
                         <span>
                           {item.label && <span className="cs-onboarding__label font-semibold text-[var(--cs-ink)]">{item.label}. </span>}
                           {item.text}
@@ -397,19 +394,14 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
                 {screen.footnote && <p className="cs-onboarding__note mt-5">{screen.footnote}</p>}
               </div>
 
-              {/* Fixed 4:3 image frame — set `image` on the screen to fill it. Paper shows it only when there is an image. */}
-              {(screen.image) && (
-                <div className="cs-onboarding__media aspect-[4/3] w-full max-md:order-1" data-screen={screen.id}>
-                  {screen.image && <img src={screen.image} alt="" className="h-full w-full object-cover" />}
-                </div>
-              )}
+              <screen.mock />
             </div>
           )}
         </div>
         </CsScrollArea>
 
         {/* Navigation. On Add a product, creating it is the way forward. */}
-        <div className="cs-onboarding__foot flex items-center justify-between gap-3 border-t border-[rgba(108,52,3,0.16)] px-8 py-5 max-md:px-5">
+        <div className="cs-onboarding__foot flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={goBack}
@@ -442,7 +434,7 @@ function SetupStarted({ created }) {
       <BrandPreviewCard preview={created.brandPreview} />
       {created.started && (
         <div className="cs-setup-tracker-note text-left">
-          <History className="h-5 w-5 shrink-0 text-[#854413]" />
+          <History className="h-5 w-5 shrink-0" />
           <p>
             <strong>Follow along in the job tracker at the top right.</strong> Every step shows up there as it runs. When a step finishes, click <strong>View results</strong> on it to jump straight to what it made.
           </p>

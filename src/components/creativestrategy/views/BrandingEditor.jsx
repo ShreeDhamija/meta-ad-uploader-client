@@ -256,7 +256,7 @@ export default function BrandingEditor({ clientId, productId, productType, image
 
       <GuidelineCard title="Typography" description="Font families, weights and where each should appear." action={cardSave(["fonts"])}>
         <FontRows rows={g.fonts} onChange={set("fonts")} />
-        <BrandFontUpload clientId={clientId} fontRoles={fontRoles} onRoleChange={setFontRole} />
+        <BrandFontUpload key={clientId} clientId={clientId} fontRoles={fontRoles} onRoleChange={setFontRole} />
       </GuidelineCard>
 
       <GuidelineCard title="Tone of voice" description="How the brand sounds and how its copy is built." action={cardSave(["toneOfVoice", "writingStyle"])}>
@@ -466,9 +466,9 @@ SnippetRows.propTypes = { rows: PropTypes.array.isRequired, onChange: PropTypes.
 const FONT_EXTENSIONS = ["ttf", "otf", "woff", "woff2"];
 const MAX_FONT_BYTES = 6 * 1024 * 1024;
 const FONT_ROLES = [
-  { key: "headline", label: "Headline", unset: "Upload the headline weight, for example the Bold file" },
-  { key: "subhead", label: "Subhead", unset: "Uses the headline font when not set" },
-  { key: "body", label: "Body", unset: "Uses the headline font when not set" },
+  { key: "headline", label: "Headline" },
+  { key: "subhead", label: "Subhead" },
+  { key: "body", label: "Body" },
 ];
 const NO_ROLE = "none";
 const SPECIMEN_LINES = [["ABCDEFGHIJKLM", 120], ["NOPQRSTUVWXYZ", 120], ["abcdefghijklm", 120], ["nopqrstuvwxyz", 120], ["0123456789 &?!%$.,'", 110], ["Real results, every day.", 96]];
@@ -521,28 +521,38 @@ async function drawSpecimen(file) {
   }
 }
 
+/** What a file in the list should be saved as: its role, with the font file or as a picture only. Empty when not used. */
+const wantedSave = (item, licensed) => (item.role === NO_ROLE ? "" : `${item.role}:${licensed && !item.file.type.startsWith("image/") ? "file" : "picture"}`);
+
 // Also on the Add Product popup's photos screen (ProductVisualsFields).
 // The saved fonts come in as `fontRoles` ({ headline, subhead, body }) and each
 // change goes out as `onRoleChange(role, font or null)`. A parent that only
 // keeps the headline font can pass `font` and `onChange` instead.
+// There is no save button: adding a file, changing its role or ticking the
+// licence box saves it. Give it a `key` per account, so its list starts fresh.
 export function BrandFontUpload({ clientId, font = null, onChange, fontRoles, onRoleChange, onPendingChange }) {
   const [licensed, setLicensed] = useState(false);
-  const [chosen, setChosen] = useState([]); // [{ id, file, role, error }]: files picked and not saved yet
-  const [busy, setBusy] = useState(null); // "save", or the role being removed
-  const [progress, setProgress] = useState(null);
+  // Files added here: { id, file, role, held: the role it is saved under, tried: the last save attempted, error, removing }.
+  const [items, setItems] = useState([]);
+  const [busy, setBusy] = useState(null); // the id of the file being saved, or the role being removed
   const [error, setError] = useState(null);
   const [own, setOwn] = useState({}); // subhead and body, when the parent only keeps the headline font
   const fileInput = useRef(null);
-  // Tells the Add Product popup that files with a role are waiting for "Save fonts".
-  const pending = chosen.some((item) => item.role !== NO_ROLE);
-  const reportPending = useRef(onPendingChange);
-  reportPending.current = onPendingChange;
-  useEffect(() => { reportPending.current?.(pending); }, [pending]);
   const saved = fontRoles || { headline: font, ...own };
   const report = (role, value) => {
     onRoleChange?.(role, value);
     if (role === "headline") onChange?.(value); else setOwn((current) => ({ ...current, [role]: value }));
   };
+  // Fonts saved on an earlier visit. One that a file in the list is taking over is not listed twice.
+  const stored = FONT_ROLES.filter(({ key }) => isSaved(saved[key]) && !items.some((item) => item.held === key || (item.role === key && !item.error)));
+
+  // The next file whose saved state is behind what the list says.
+  const next = items.find((item) => item.removing || wantedSave(item, licensed) !== item.tried);
+  // Tells the Add Product popup to wait for the last save.
+  const pending = Boolean(busy || next);
+  const reportPending = useRef(onPendingChange);
+  reportPending.current = onPendingChange;
+  useEffect(() => { reportPending.current?.(pending); }, [pending]);
 
   const onPick = (e) => {
     const files = Array.from(e.target.files || []);
@@ -550,24 +560,22 @@ export function BrandFontUpload({ clientId, font = null, onChange, fontRoles, on
     if (!files.length) return;
     const usable = files.filter((file) => (file.type.startsWith("image/") || FONT_EXTENSIONS.includes(extensionOf(file.name))) && file.size <= MAX_FONT_BYTES);
     setError(usable.length < files.length ? "Choose TTF, OTF or WOFF font files, or a picture of the letters, each under 6 MB." : null);
-    setChosen((current) => {
-      const fresh = usable.filter((file) => !current.some((item) => item.id === fontFileId(file)));
-      const taken = new Set(current.map((item) => item.role));
-      // One file on its own is the headline. Several are guessed from their names, each role once; the rest wait as "Don't use".
-      const alone = current.length === 0 && fresh.length === 1;
-      return [...current, ...fresh.map((file) => {
-        let role = alone ? "headline" : roleFromName(file.name);
-        if (!role || taken.has(role)) role = NO_ROLE; else taken.add(role);
-        return { id: fontFileId(file), file, role, error: null };
-      })];
-    });
+    const fresh = usable.filter((file) => !items.some((item) => item.id === fontFileId(file)));
+    // Roles are guessed from the file names, each once. A guess never replaces a font that is already set: picking the role does.
+    const taken = new Set([...items.map((item) => item.role), ...stored.map(({ key }) => key)]);
+    const alone = !items.length && !stored.length && fresh.length === 1;
+    setItems([...items, ...fresh.map((file) => {
+      let role = alone ? "headline" : roleFromName(file.name);
+      if (!role || taken.has(role)) role = NO_ROLE; else taken.add(role);
+      return { id: fontFileId(file), file, role, held: null, tried: "", error: null };
+    })]);
   };
   // A role belongs to one file: picking it here frees it on the file that had it.
-  const setRole = (id, role) => setChosen((current) => current.map((item) => {
+  const setRole = (id, role) => setItems((current) => current.map((item) => {
     if (item.id === id) return { ...item, role, error: null };
-    return role !== NO_ROLE && item.role === role ? { ...item, role: NO_ROLE } : item;
+    return role !== NO_ROLE && item.role === role ? { ...item, role: NO_ROLE, error: null } : item;
   }));
-  const unpick = (id) => setChosen((current) => current.filter((item) => item.id !== id));
+  const patchItem = (id, patch) => setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
 
   const upload = async ({ file, role }) => {
     const isImage = file.type.startsWith("image/");
@@ -576,91 +584,73 @@ export function BrandFontUpload({ clientId, font = null, onChange, fontRoles, on
     const specimenBase64 = isImage ? await readAsDataUrl(file) : await drawSpecimen(file);
     return creativeApi.uploadBrandFont({ clientId, role, specimenBase64, ...(isImage ? {} : { fileName: file.name }), ...(sendFont ? { fontBase64: await readAsDataUrl(file) } : {}) });
   };
-  // One request per file that has a role, one after another.
-  const save = async () => {
-    const todo = chosen.filter((item) => item.role !== NO_ROLE);
-    if (!todo.length || busy) return;
-    setBusy("save"); setError(null);
-    const failed = new Map();
-    for (const [index, item] of todo.entries()) {
-      setProgress(`Saving ${index + 1} of ${todo.length}…`);
-      try { report(item.role, await upload(item)); }
-      catch (err) { failed.set(item.id, err.message || "Upload failed"); }
-    }
-    // Saved files leave the list. Ones that failed stay, with the reason, to try again; so do files not given a role yet.
-    setChosen((current) => current.filter((item) => failed.has(item.id) || item.role === NO_ROLE).map((item) => ({ ...item, error: failed.get(item.id) ?? null })));
-    setBusy(null); setProgress(null);
+  // Saves one file, then takes it out of the role it had before, unless another file now has that role.
+  const sync = async (item) => {
+    const role = item.removing || item.role === NO_ROLE ? null : item.role;
+    const done = { tried: wantedSave(item, licensed), held: item.held, error: null, ...(item.removing ? { removing: false } : {}) };
+    setBusy(item.id);
+    try {
+      if (role) { report(role, await upload(item)); done.held = role; }
+      if (item.held && item.held !== role) {
+        if (!items.some((other) => other.id !== item.id && other.role === item.held)) { await creativeApi.deleteBrandFont(clientId, item.held); report(item.held, null); }
+        if (!role) done.held = null;
+      }
+    } catch (err) { done.error = err.message || "Upload failed"; }
+    setItems((current) => current
+      .filter((row) => !(row.id === item.id && item.removing && !done.error))
+      .map((row) => (row.id === item.id ? { ...row, ...done } : row.held && row.held === done.held ? { ...row, held: null } : row)));
+    setBusy(null);
   };
-  const remove = async (role) => {
+  // One save at a time, until the list and what is saved agree.
+  useEffect(() => { if (next && !busy) sync(next); }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const removeStored = async (role) => {
     setBusy(role); setError(null);
     try { await creativeApi.deleteBrandFont(clientId, role); report(role, null); }
     catch (err) { setError(err.message); } finally { setBusy(null); }
   };
 
-  const ready = chosen.some((item) => item.role !== NO_ROLE);
   return (
     <div className="csp-field csp-pr-fonts">
       <span className="csp-label">Fonts for statics</span>
       <span className="csp-hint">Headline is used for headlines, Subhead for labels and buttons, Body for longer text. With only one font, it is used for everything.</span>
-      <div className="csp-pr-fontslots">
-        {FONT_ROLES.map(({ key, label, unset }) => {
-          const slot = saved[key];
-          const has = isSaved(slot);
-          return (
-            <div key={key} className={`csp-pr-fontslot ${has ? "" : "is-empty"}`}>
-              <div className="csp-pr-fontslot__head">
-                <strong>{label}</strong>
-                {has && <button type="button" onClick={() => remove(key)} disabled={Boolean(busy)} className="csp-btn is-quiet is-small">{busy === key ? "Removing…" : "Remove"}</button>}
-              </div>
-              {has && slot.specimenPreviewUrl && <img src={slot.specimenPreviewUrl} alt={`${label} font specimen`} />}
-              {has
-                ? <p><b title={slot.name || undefined}>{slot.name || "Unnamed font"}</b>{slot.hasFile ? "Font file stored" : "Picture only, no font file"}</p>
-                : <p><b>Not set</b>{unset}</p>}
-            </div>
-          );
-        })}
-      </div>
-      <span className="csp-hint">A stored font file sets the text in the exact font on formats that support it. With a picture only, the AI uses the picture as a guide.</span>
-      <label className="flex items-start gap-2 text-xs leading-relaxed text-neutral-600">
-        <input type="checkbox" checked={licensed} onChange={(e) => setLicensed(e.target.checked)} disabled={Boolean(busy)} className="mt-0.5" />
-        <span>My licence for this font allows uploading it to a web service, or it&apos;s a free font (for example from Google Fonts). Without this, only a picture of the letters is uploaded and the font file stays on your computer.</span>
-      </label>
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Hidden and opened from the button: a focusable off-screen input makes the page's scroll area jump. */}
-        <input ref={fileInput} type="file" multiple accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onPick} className="hidden" disabled={Boolean(busy)} />
-        <button type="button" onClick={() => fileInput.current?.click()} disabled={Boolean(busy)} className={`csp-btn is-raised cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
-          <Upload className="h-4 w-4" />{chosen.length ? "Add more files" : "Choose font files"}
-        </button>
-        <span className="csp-hint">You can choose several at once. A photo or screenshot of the letters also works as a guide.</span>
-      </div>
-      {chosen.length > 0 && (
+      {(stored.length > 0 || items.length > 0) && (
         <div className="csp-pr-fontpicks">
-          <span className="csp-hint">Not saved yet. Check the role of each file, then save.</span>
-          {chosen.map((item) => (
+          {stored.map(({ key, label }) => (
+            <div key={key} className="csp-pr-fontpick">
+              <span className="csp-pr-fontpick__name" title={saved[key].name || undefined}>{saved[key].name || "Unnamed font"}</span>
+              <span className="csp-pr-fontpick__role">{label}</span>
+              <button type="button" onClick={() => removeStored(key)} disabled={Boolean(busy)} aria-label={`Remove the ${key} font`} className="csp-icon-btn">{busy === key ? <Loader2 className="animate-spin" /> : <X aria-hidden="true" />}</button>
+            </div>
+          ))}
+          {items.map((item) => (
             <div key={item.id} className="csp-pr-fontpick">
               <span className="csp-pr-fontpick__name" title={item.file.name}>{item.file.name}</span>
-              <Select value={item.role} onValueChange={(role) => setRole(item.id, role)} disabled={Boolean(busy)}>
+              <Select value={item.role} onValueChange={(role) => setRole(item.id, role)} disabled={item.removing}>
                 <SelectTrigger className="csp-pick is-sm" aria-label={`Role of ${item.file.name}`}><SelectValue /></SelectTrigger>
                 <SelectContent className="cs-select-content bg-white">
                   {FONT_ROLES.map(({ key, label }) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
                   <SelectItem value={NO_ROLE}>Don&apos;t use</SelectItem>
                 </SelectContent>
               </Select>
-              <button type="button" onClick={() => unpick(item.id)} disabled={Boolean(busy)} aria-label={`Take ${item.file.name} off the list`} className="csp-icon-btn"><X aria-hidden="true" /></button>
-              {item.error
-                ? <span className="csp-hint csp-pr-error" role="alert">{item.error}</span>
-                : isSaved(saved[item.role]) && <span className="csp-hint">Replaces the current {item.role} font.</span>}
+              <button type="button" onClick={() => patchItem(item.id, { removing: true, error: null })} disabled={item.removing} aria-label={`Remove ${item.file.name}`} className="csp-icon-btn">{busy === item.id ? <Loader2 className="animate-spin" /> : <X aria-hidden="true" />}</button>
+              {item.error && <span className="csp-hint csp-pr-error" role="alert">{item.error} <button type="button" onClick={() => patchItem(item.id, { tried: null, error: null })} className="underline">Try again</button></span>}
             </div>
           ))}
-          <div className="csp-pr-fontpicks__foot">
-            <button type="button" onClick={save} disabled={!ready || Boolean(busy)} className="csp-btn is-primary is-small">
-              {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" />}{busy === "save" ? progress || "Saving…" : "Save fonts"}
-            </button>
-            {!ready && <span className="csp-hint">Give at least one file a role.</span>}
-          </div>
         </div>
       )}
+      <div>
+        {/* Hidden and opened from the button: a focusable off-screen input makes the page's scroll area jump. */}
+        <input ref={fileInput} type="file" multiple accept=".ttf,.otf,.woff,.woff2,image/png,image/jpeg,image/webp" onChange={onPick} className="hidden" />
+        <button type="button" onClick={() => fileInput.current?.click()} className="csp-btn is-raised cursor-pointer">
+          <Upload className="h-4 w-4" />{stored.length || items.length ? "Add more files" : "Choose font files"}
+        </button>
+      </div>
       {error && <span className="csp-hint csp-pr-error" role="alert">{error}</span>}
+      <label className="flex items-start gap-2 text-xs leading-relaxed text-neutral-600">
+        <input type="checkbox" checked={licensed} onChange={(e) => setLicensed(e.target.checked)} className="mt-0.5" />
+        <span>My licence for this font allows uploading it to a web service, or it&apos;s a free font (for example from Google Fonts). Without this, only a picture of the letters is uploaded and the font file stays on your computer.</span>
+      </label>
     </div>
   );
 }

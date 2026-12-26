@@ -898,27 +898,6 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
 }
 
-[data-cs-dark="true"] .csp-root .cs-onboarding__step {
-  border-color: rgba(227, 168, 119, 0.3);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding__dot:not(.is-active) {
-  background: rgba(245, 239, 230, 0.18);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding__dot.is-done {
-  background: rgba(227, 168, 119, 0.5);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding__note {
-  background: rgba(227, 168, 119, 0.12);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding__media {
-  border-color: rgba(227, 168, 119, 0.3);
-  background: rgba(227, 168, 119, 0.08);
-}
-
 [data-cs-dark="true"] .csp-root .cs-onboarding__back {
   border-color: rgba(245, 239, 230, 0.16);
   background: var(--csp-raised);
@@ -931,7 +910,6 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
 
 [data-cs-dark="true"] .csp-root .cs-onboarding__link {
   color: var(--csp-ink-60);
-  text-decoration-color: rgba(227, 168, 119, 0.6);
 }
 
 [data-cs-dark="true"] .csp-root .cs-onboarding .cs-setup-tracker-note {

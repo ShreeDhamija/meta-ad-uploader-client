@@ -9,7 +9,7 @@
 //   • Images from the account's other products can be reused (copied over).
 //   • The packaging description (physical products only) is the pack in words
 //     (colours, cap, the exact label lines), read next to the photo.
-//   • The fonts are the account's, saved with their own "Save fonts" button.
+//   • The fonts are the account's, saved as soon as they are added.
 //
 // The photos and description wait in the form until the product exists;
 // saveProductVisuals() stores them right after it is created.
@@ -73,7 +73,7 @@ export default function ProductVisualsFields({ brandId, productType = "physical"
   const photoInput = useRef(null);
   // The account's other products' images, for reuse.
   const [brandAssets, setBrandAssets] = useState(null);
-  // The account's fonts by role (saved by BrandFontUpload's own button).
+  // The account's fonts by role (BrandFontUpload saves them itself).
   const [fontRoles, setFontRoles] = useState(NO_FONTS);
 
   useEffect(() => {
@@ -175,7 +175,7 @@ export default function ProductVisualsFields({ brandId, productType = "physical"
       </section>
       {!isApp && <section className="csp-pr-group">{packaging}</section>}
       <section className="csp-pr-group">
-        <BrandFontUpload clientId={brandId} fontRoles={fontRoles} onRoleChange={(role, font) => setFontRoles((current) => ({ ...current, [role]: font }))} onPendingChange={(fontsPending) => { if (Boolean(value.fontsPending) !== fontsPending) set({ fontsPending }); }} />
+        <BrandFontUpload key={brandId} clientId={brandId} fontRoles={fontRoles} onRoleChange={(role, font) => setFontRoles((current) => ({ ...current, [role]: font }))} onPendingChange={(fontsPending) => { if (Boolean(value.fontsPending) !== fontsPending) set({ fontsPending }); }} />
         <span className="csp-hint">Optional. Fonts are shared by every product in this account.</span>
       </section>
     </div>

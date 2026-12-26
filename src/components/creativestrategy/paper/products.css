@@ -1732,87 +1732,19 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
   object-fit: cover;
 }
 
-/* ── Brand fonts (BrandFontUpload): one slot per role, then the files waiting to be saved.
-   Also in the Add Product popup, so every colour has a fallback. */
-.csp-pr-fontslots {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.csp-pr-fontslot {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: 6px;
-  padding: 8px 10px 10px;
-  border-radius: 14px;
-  background: var(--csp-wash, #f6f5f1);
-}
-
-/* The popup's groups are already tinted. */
-.csp-pr-group .csp-pr-fontslot,
-.csp-pr-group .csp-pr-fontpicks {
-  background: var(--csp-surface, #fff);
-}
-
-.csp-pr-fontslot__head {
-  display: flex;
-  min-height: 26px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.csp-pr-fontslot__head strong {
-  color: var(--csp-ink, #26211c);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.csp-pr-fontslot__head .csp-btn {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 12px;
-}
-
-.csp-pr-fontslot img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border: 1px solid var(--csp-box-line, rgba(38, 33, 28, 0.07));
-  border-radius: 10px;
-  background: #fff;
-  object-fit: contain;
-}
-
-.csp-pr-fontslot p {
-  display: grid;
-  gap: 1px;
-  color: var(--csp-ink-60, #6b6b6b);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-.csp-pr-fontslot p b {
-  overflow: hidden;
-  color: var(--csp-ink, #26211c);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.csp-pr-fontslot.is-empty p b {
-  color: var(--csp-ink-45, #8a8a8a);
-  font-weight: 500;
-}
-
+/* ── Brand fonts (BrandFontUpload): one row per font. Also in the Add Product
+   popup, so every colour has a fallback. */
 .csp-pr-fontpicks {
   display: grid;
   gap: 8px;
   padding: 12px;
   border-radius: 14px;
   background: var(--csp-wash, #f6f5f1);
+}
+
+/* The popup's groups are already tinted. */
+.csp-pr-group .csp-pr-fontpicks {
+  background: var(--csp-surface, #fff);
 }
 
 /* File name, its role, a button to take it off the list; a note or error on the line under. */
@@ -1835,17 +1767,11 @@ html body #root .creative-strategy .csp-pr-images button.cs-brand-tile:focus-vis
   grid-column: 1 / -1;
 }
 
-.csp-pr-fontpicks__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-@media (max-width: 560px) {
-  .csp-pr-fontslots {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* A font saved earlier: its role as plain text, lined up with the menus. */
+.csp-pr-fontpick__role {
+  padding-right: 14px;
+  color: var(--csp-ink-60, #6b6b6b);
+  font-size: 13px;
 }
 
 /* ── Narrower windows ─────────────────────────────────────────────────────── */

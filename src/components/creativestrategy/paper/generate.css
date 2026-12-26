@@ -100,6 +100,11 @@
   background: var(--csp-wash);
 }
 
+/* The ad picked in a popup's field: a thin outline sets it apart from the white popup. */
+.csp-field > .csp-gn-ref {
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.16);
+}
+
 .csp-gn-ref img,
 .csp-gn-ref__icon {
   width: 40px;

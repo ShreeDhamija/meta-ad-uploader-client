@@ -2266,13 +2266,6 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   line-height: 1.45;
 }
 
-.cs-onboarding__media {
-  overflow: hidden;
-  border: 1.5px dashed rgba(108, 52, 3, 0.28);
-  border-radius: 22px;
-  background: rgba(255, 233, 214, 0.45);
-}
-
 .cs-onboarding__back {
   display: inline-flex;
   align-items: center;
@@ -2488,7 +2481,7 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
 .cs-onboarding-spotlight__hole,
 .cs-onboarding-spotlight__ring { transition: x 260ms ease, y 260ms ease, width 260ms ease, height 260ms ease; }
 .cs-onboarding-spotlight__ring { stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.5; }
-.cs-onboarding-spotlight__ring.is-focused { stroke: #ffbe85; stroke-width: 2.5; }
+.cs-onboarding-spotlight__ring.is-focused { stroke: #fff; stroke-width: 2.5; }
 .cs-onboarding-arrow {
   position: fixed;
   z-index: 1;
@@ -2498,8 +2491,8 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  color: var(--cs-orange-ink);
-  background: #ffbe85;
+  color: #26211c;
+  background: #fff;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
   transform: translateY(-50%);
   transition: left 260ms ease, top 260ms ease;
@@ -2511,13 +2504,23 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
   50% { margin-left: -7px; }
 }
 @media (prefers-reduced-motion: reduce) { .cs-onboarding-arrow { animation: none; } }
-/* Keep the dialog clear of the lit sidebar and its arrow. */
-/* The popup stays centered on every step. On wide screens it narrows so the
-   highlighted sidebar tabs and their arrows stay visible beside it. */
-@media (min-width: 1024px) { .cs-onboarding-backdrop > .cs-onboarding { width: min(920px, max(680px, calc(100vw - 660px))); } }
-.cs-onboarding-backdrop > .cs-onboarding { z-index: 1; }
-.cs-onboarding__linked-item { margin-inline: -8px; padding: 4px 8px; border-radius: 10px; cursor: default; transition: background 150ms ease; }
-.cs-onboarding__linked-item:hover { background: rgba(255, 190, 133, 0.22); }
+/* The popup is centered in the window, except that it never covers the lit
+   sidebar tabs and their arrows: --ob-side is the room those need. */
+.cs-onboarding-backdrop {
+  --ob-side: 16px;
+  --ob-w: min(1120px, calc(100vw - var(--ob-side) - 16px));
+  --ob-h: min(740px, calc(100dvh - 32px));
+}
+@media (min-width: 768px) { .cs-onboarding-backdrop { --ob-side: 146px; } }
+@media (min-width: 1024px) { .creative-strategy:has(.csp-nav:not(.is-compact)) .cs-onboarding-backdrop { --ob-side: 338px; } }
+.cs-onboarding-backdrop > .cs-onboarding {
+  position: absolute;
+  z-index: 1;
+  top: calc((100dvh - var(--ob-h)) / 2);
+  left: max(var(--ob-side), calc((100vw - var(--ob-w)) / 2));
+  width: var(--ob-w);
+  height: var(--ob-h);
+}
 
 /* Top performers: trending tag (spend rising week over week). */
 .cs-top-card__trend {

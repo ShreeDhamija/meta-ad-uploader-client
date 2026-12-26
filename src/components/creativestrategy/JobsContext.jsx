@@ -125,6 +125,30 @@ export function JobsProvider({ children, userId, activeTab, resultTabFor }) {
     try { localStorage.setItem(seenKey, JSON.stringify(saved)); } catch { /* Keep session state. */ }
   }, [historyLoading, historyError, newestByTab, activeTab, tabSeen, seenKey]);
 
+  const markRead = useCallback((list) => {
+    setReadResults((current) => {
+      const next = new Set(current);
+      for (const job of list) if (jobOutcome(job)) next.add(`${job.id}:${jobOutcome(job)}`);
+      if (next.size === current.size) return current;
+      try { localStorage.setItem(`cs-read-jobs:${userId}`, JSON.stringify([...next])); } catch { /* Keep session state. */ }
+      return next;
+    });
+  }, [userId]);
+  const markResultsRead = useCallback(() => markRead(Object.values(jobs)), [jobs, markRead]);
+  // Opening a tab clears its red dot, and its finished jobs from the tracker's
+  // "Job success" with it. Results on other tabs keep the message up, and errors
+  // stay until the tracker is opened. Finished jobs that have no tab of their own
+  // go with the last one that does, or nothing would ever clear them.
+  const openedTab = useRef(activeTab);
+  useEffect(() => {
+    if (openedTab.current === activeTab) return;
+    openedTab.current = activeTab;
+    const done = unreadResults.filter((job) => jobOutcome(job) === "completed");
+    const here = done.filter((job) => resultTabFor?.(job) === activeTab);
+    const elsewhere = done.some((job) => ![null, undefined, activeTab].includes(resultTabFor?.(job)));
+    if (here.length) markRead(elsewhere ? here : done);
+  }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The tracker registers how a result opens ({ resultTabFor, onOpenResult }), for the toast's View button.
   const resultOpener = useRef(null);
   const setResultOpener = useCallback((opener) => { resultOpener.current = opener; }, []);
@@ -142,23 +166,11 @@ export function JobsProvider({ children, userId, activeTab, resultTabFor }) {
         const tab = resultOpener.current?.resultTabFor?.(job);
         toast.success(`${jobTitle(job)} finished`, {
           description: where,
-          ...(tab ? { action: { label: "View", onClick: () => resultOpener.current?.onOpenResult?.(job, tab) } } : {}),
+          ...(tab ? { action: { label: "View", onClick: () => { markRead([job]); resultOpener.current?.onOpenResult?.(job, tab); } } } : {}),
         });
       }
     }
   });
-  const markResultsRead = useCallback(() => {
-    setReadResults((current) => {
-      const next = new Set(current);
-      for (const job of Object.values(jobs)) {
-        if (jobOutcome(job)) next.add(`${job.id}:${jobOutcome(job)}`);
-      }
-      if (next.size === current.size) return current;
-      try { localStorage.setItem(`cs-read-jobs:${userId}`, JSON.stringify([...next])); } catch { /* Keep session state. */ }
-      return next;
-    });
-  }, [jobs, userId]);
-
   const mergeJobs = useCallback((rows) => {
     for (const row of rows) if (ACTIVE(row.status)) sessionJobs.current.add(row.id);
     setJobs((previous) => {
