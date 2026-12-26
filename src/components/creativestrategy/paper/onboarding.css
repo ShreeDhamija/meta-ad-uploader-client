@@ -97,7 +97,43 @@
 }
 
 .csp-root .cs-onboarding__title.is-hero {
-  font-size: 36px;
+  font-size: 40px;
+}
+
+@media (max-width: 767px) {
+  .csp-root .cs-onboarding__title.is-hero {
+    font-size: 28px;
+  }
+}
+
+/* A crayon line behind the lower edge of the words, drawn from left to right. */
+.csp-root .cs-onboarding__mark {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+  white-space: nowrap;
+}
+
+.csp-root .cs-onboarding__mark::after {
+  position: absolute;
+  z-index: -1;
+  right: -0.12em;
+  bottom: -0.16em;
+  left: -0.12em;
+  height: 0.5em;
+  background: url("../../../assets/crayon-underline.svg") center / 100% 100% no-repeat;
+  content: "";
+  animation: cs-ob-draw 550ms cubic-bezier(0.5, 0, 0.2, 1) 250ms both;
+}
+
+/* Light text needs a quieter line under it. */
+[data-cs-dark="true"] .csp-root .cs-onboarding__mark::after {
+  opacity: 0.5;
+}
+
+@keyframes cs-ob-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
 }
 
 .csp-root .cs-onboarding__intro {
@@ -172,9 +208,9 @@
 .csp-root .cs-ob-flow {
   display: grid;
   width: 100%;
-  max-width: 960px;
+  max-width: 1056px;
   height: var(--ob-height);
-  grid-template-columns: minmax(168px, 1fr) minmax(30px, 0.66fr) minmax(176px, 0.95fr) minmax(30px, 0.66fr) minmax(202px, 1.08fr);
+  grid-template-columns: minmax(196px, 1fr) minmax(30px, 0.58fr) minmax(224px, 1.04fr) minmax(30px, 0.58fr) minmax(236px, 1.1fr);
 }
 
 .csp-root .cs-ob-flow__col {
@@ -191,7 +227,7 @@
   height: var(--ob-label);
   padding-left: 3px;
   color: var(--csp-ink-60);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 16px;
 }
@@ -205,14 +241,14 @@
   display: flex;
   height: var(--ob-row);
   align-items: center;
-  gap: 8px;
-  padding: 0 10px 0 5px;
-  border-radius: 11px;
+  gap: 10px;
+  padding: 0 12px 0 7px;
+  border-radius: 13px;
   color: var(--csp-ink);
   background: var(--csp-raised);
   /* The top bar's account picker. */
   box-shadow: var(--csp-card-sh);
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -220,22 +256,22 @@
 
 .csp-root .cs-ob-flow__icon {
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 7px;
+  border-radius: 8px;
   color: rgb(var(--tone));
   background: rgba(var(--tone), 0.12);
 }
 
 .csp-root .cs-ob-flow__icon svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .csp-root .cs-ob-flow__icon img {
-  width: 17px;
+  width: 20px;
   height: auto;
 }
 
@@ -302,16 +338,17 @@
   85%, 100% { opacity: 0.55; }
 }
 
-/* The one highlighted card: tinted light blue, above the ends of the curves. */
+/* The one highlighted card, above the ends of the curves. Plain itself: the light
+   blue is only in the glow behind it. */
 .csp-root .cs-ob-flow__hub {
   position: relative;
   z-index: 1;
   align-self: center;
-  padding: 18px 20px;
-  border-radius: 24px;
+  padding: 24px 26px;
+  border-radius: 28px;
   color: var(--csp-ink);
-  background: linear-gradient(170deg, rgba(var(--ob-blue), 0.2), rgba(var(--ob-blue), 0.05) 70%), var(--csp-raised);
-  box-shadow: 0 0 0 1.5px rgba(var(--ob-blue), 0.5);
+  background: var(--csp-raised);
+  box-shadow: 0 0 0 1px rgba(var(--ob-blue), 0.4);
 }
 
 /* The glow around it. */
@@ -326,41 +363,40 @@
 }
 
 .csp-root .cs-ob-flow__tile {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  border-radius: 15px;
-  background: var(--csp-raised);
+  display: block;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 16px;
   box-shadow: var(--csp-card-sh);
 }
 
 .csp-root .cs-ob-flow__tile img {
-  width: 42px;
-  height: 42px;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .csp-root .cs-ob-flow__find {
-  margin: 12px 0 7px;
+  margin: 15px 0 8px;
   font-family: var(--csp-font-head);
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  line-height: 20px;
+  line-height: 24px;
 }
 
 .csp-root .cs-ob-flow__hub li {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   color: var(--csp-ink-70);
-  font-size: 13px;
-  line-height: 23px;
+  font-size: 14.5px;
+  line-height: 27px;
   white-space: nowrap;
 }
 
 .csp-root .cs-ob-flow__hub li b {
-  width: 9px;
+  width: 10px;
   flex-shrink: 0;
   color: rgb(59, 130, 246);
   font-weight: 700;
@@ -372,7 +408,7 @@
 }
 
 /* Narrow popup: the three parts stack, joined by a short line with its own pulse. */
-@container cs-ob (max-width: 610px) {
+@container cs-ob (max-width: 730px) {
   .csp-root .cs-ob-flow {
     height: auto;
     grid-template-columns: minmax(0, 1fr);
@@ -454,6 +490,10 @@
 
 .csp-root .cs-onboarding .cs-onboarding__back:hover {
   background: var(--csp-raised);
+  box-shadow: 0 1px 3px rgba(var(--csp-ink-rgb), 0.13), 0 0 0 1px rgba(var(--csp-ink-rgb), 0.13);
+}
+
+[data-cs-dark="true"] .csp-root .cs-onboarding .cs-onboarding__back:hover {
   box-shadow: var(--csp-raise-hover);
 }
 

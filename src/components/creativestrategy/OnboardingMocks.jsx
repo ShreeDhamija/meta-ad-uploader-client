@@ -6,7 +6,7 @@
 import PropTypes from "prop-types";
 import rocket from "@/assets/rocket2.webp";
 import { cn } from "@/lib/utils";
-import { BookOpen, Box, CalendarRange, Check, FileSearch, Globe, LayoutDashboard, Lightbulb, Loader2, MessageCircle, SearchCheck, Sparkles, Star, ThumbsUp, Zap } from "./icons";
+import { BookOpen, Box, CalendarRange, Check, FileSearch, Globe, LayoutDashboard, Lightbulb, Loader2, MessageCircle, Play, Plus, SearchCheck, Sparkles, Star, ThumbsUp, Zap } from "./icons";
 import "./paper/onboarding-mocks.css";
 
 const at = (i) => ({ "--i": i });
@@ -78,7 +78,7 @@ export function ProductsMock() {
   );
 }
 
-// ── Research: personas, then what people say, in turn ────────────────────────
+// ── Research: personas, and what people say under them ───────────────────────
 const PERSONAS = [
   { name: "The Sensitive-Skin Skeptic", share: "38% of ad spend", text: "Has tried everything and expects the next one to sting.", angles: ["No sting, no tightness", "Fragrance-free", "Three weeks to calm skin"] },
   { name: "The Two-Minute Minimalist", share: "24% of ad spend", text: "Wants one bottle that does the job before work.", angles: ["One step, done", "Travel-size habit", "Fewer bottles"] },
@@ -91,25 +91,24 @@ const QUOTES = [
 export function ResearchMock() {
   return (
     <Screen tab="research" title="Research" action="Run Research">
-      <div className="cs-mock-tabs"><span className="is-a">Personas</span><span className="is-b">Customer quotes</span><span>Competitors</span><span>Brand deep dive</span></div>
-      <div className="cs-mock-swap">
-        <div className="cs-mock-cols is-a">
-          {PERSONAS.map((persona, n) => (
-            <div key={persona.name} className="cs-mock-card is-flush cs-mock-in" style={at(2 + n * 2)}>
-              <div className={cn("cs-mock-band", n === 1 && "is-light")}><b>{persona.name}</b><span className="cs-mock-chips"><em>{persona.share}</em></span></div>
-              <p>{persona.text}</p>
-              <div className="cs-mock-box">
-                <b>Angles</b>
-                {persona.angles.map((angle, i) => <span key={angle} className="cs-mock-point cs-mock-in" style={at(6 + n * 2 + i * 2)}>{angle}</span>)}
-              </div>
+      <div className="cs-mock-tabs"><span className="is-on">Personas</span><span>Customer quotes</span><span>Competitors</span><span>Brand deep dive</span></div>
+      <div className="cs-mock-cols">
+        {PERSONAS.map((persona, n) => (
+          <div key={persona.name} className="cs-mock-card is-flush cs-mock-in" style={at(2 + n * 2)}>
+            <div className={cn("cs-mock-band", n === 1 && "is-light")}><b>{persona.name}</b><span className="cs-mock-chips"><em>{persona.share}</em></span></div>
+            <p>{persona.text}</p>
+            <div className="cs-mock-box">
+              <b>Angles</b>
+              {persona.angles.map((angle, i) => <span key={angle} className="cs-mock-point cs-mock-in" style={at(6 + n * 2 + i * 2)}>{angle}</span>)}
             </div>
-          ))}
-        </div>
-        <div className="cs-mock-stack is-b">
-          {QUOTES.map((quote) => (
-            <div key={quote.source} className="cs-mock-card is-quote"><b>“{quote.text}”</b><span className="cs-mock-muted"><quote.icon />{quote.source}</span></div>
-          ))}
-        </div>
+          </div>
+        ))}
+      </div>
+      <b className="cs-mock-sub cs-mock-in" style={at(13)}>Customer quotes</b>
+      <div className="cs-mock-stack is-quotes">
+        {QUOTES.map((quote, i) => (
+          <div key={quote.source} className="cs-mock-card is-quote cs-mock-in" style={at(14 + i * 2)}><b>“{quote.text}”</b><span className="cs-mock-muted"><quote.icon />{quote.source}</span></div>
+        ))}
       </div>
     </Screen>
   );
@@ -146,25 +145,42 @@ export function WeeklyMock() {
   );
 }
 
-// ── Generate: statics appear in the gallery one after another ────────────────
-const stars = <span className="cs-mock-stars">{[0, 1, 2, 3, 4].map((i) => <Star key={i} />)}</span>;
-const STATICS = [
-  { name: "Headline", look: "is-blue", art: <><b>Soft skin.<br />No sting.</b><Bottle /></> },
-  { name: "Review", look: "is-sand", art: <>{stars}<b className="is-serif">“Calm in a week.”</b><Bottle /></> },
-  { name: "Notes", look: "is-paper", art: <><b>Things I stopped buying</b><span>- toner</span><span>- the other toner</span><span>- anything “fresh”</span></> },
-  { name: "Comparison", look: "is-sage", art: <><b>Us and them</b><span className="cs-mock-vs"><i>Gentle</i><Check /><i>-</i><i>No scent</i><Check /><i>-</i><i>One step</i><Check /><i>-</i></span></> },
-  { name: "Big number", look: "is-ink", art: <><b className="is-huge">94%</b><span>felt calmer skin<br />in two weeks</span></> },
-  { name: "Offer", look: "is-lilac", art: <><b>First bottle<br />20% off</b><span className="cs-mock-cta">Try it</span><Bottle /></> },
+// ── Competitors: tracked brands, and the ads they run ────────────────────────
+const BRANDS = [
+  { name: "Fernwell", ads: "412", change: "+38", look: "is-sage" },
+  { name: "Halden", ads: "186", change: "+12", look: "is-ink" },
+  { name: "Oat & Alder", ads: "95", change: "-7", look: "is-sand" },
 ];
-export function GenerateMock() {
+const RIVAL_ADS = [
+  { brand: 0, days: "196d", title: "Your barrier called. It wants a break.", format: "Video", look: "is-sage", art: <b>Barrier<br />repair, daily</b> },
+  { brand: 1, days: "103d", title: "One bar. Thirty nights.", format: "Static", look: "is-ink", art: <b>30 nights,<br />one bar</b>, starred: true },
+  { brand: 2, days: "50d", title: "Made with five things you can say.", format: "Video", look: "is-sand", art: <b>Five<br />ingredients</b> },
+];
+export function CompetitorsMock() {
   return (
-    <Screen tab="generate" title="Generate" action="Start new static">
-      <div className="cs-mock-tabs is-solid"><span className="is-on">Statics</span><span>Briefs</span></div>
-      <div className="cs-mock-card cs-mock-gallery">
-        {STATICS.map((item, i) => (
-          <div key={item.name}>
-            <div className="cs-mock-tile"><div className={cn("cs-mock-art", item.look)} style={at(i)}>{item.art}</div></div>
-            <span>{item.name}</span>
+    <Screen tab="inspiration" title="Competitors">
+      <div className="cs-mock-tabs is-solid"><span className="is-on">Tracked brands</span><span>Swipe file</span></div>
+      <div className="cs-mock-brands">
+        <div className="cs-mock-track"><b><Plus />Track a brand</b><span className="cs-mock-muted">3 suggested</span></div>
+        {BRANDS.map((brand, i) => (
+          <div key={brand.name} className="cs-mock-card is-tight cs-mock-in" style={at(2 + i * 3)}>
+            <span className="cs-mock-brand"><i className={cn("cs-mock-avatar", brand.look)}>{brand.name[0]}</i><b>{brand.name}</b></span>
+            <span className="cs-mock-muted"><b>{brand.ads}</b> ads <em className={cn(brand.change[0] === "-" && "is-down")}>{brand.change}</em></span>
+          </div>
+        ))}
+      </div>
+      <div className="cs-mock-ads">
+        {RIVAL_ADS.map((ad, i) => (
+          <div key={ad.title} className="cs-mock-card is-ad cs-mock-in" style={at(11 + i * 3)}>
+            <div className={cn("cs-mock-art", ad.look)}>
+              {ad.art}<Bottle />
+              <span className="cs-mock-star"><Star />{ad.starred && <i className="cs-mock-pop" style={at(24)}><Star /></i>}</span>
+              {ad.format === "Video" && <span className="cs-mock-play"><Play /></span>}
+            </div>
+            <span className="cs-mock-chips"><em className="is-good">Proven</em><em>{ad.format}</em></span>
+            <b>{ad.title}</b>
+            <span className="cs-mock-muted">{BRANDS[ad.brand].name} · {ad.days}</span>
+            <span className="cs-mock-make"><i>Brief</i><i>Script</i></span>
           </div>
         ))}
       </div>

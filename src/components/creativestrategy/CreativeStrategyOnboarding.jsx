@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "./AddProductForm";
 import BrandPreviewCard from "./BrandPreviewCard";
 import OnboardingFlow from "./OnboardingFlow";
-import { GenerateMock, InsightsMock, ProductsMock, ResearchMock, SetupMock, WeeklyMock } from "./OnboardingMocks";
+import { CompetitorsMock, InsightsMock, ProductsMock, ResearchMock, SetupMock, WeeklyMock } from "./OnboardingMocks";
 import { CsScrollArea, ViewLoading } from "./ui";
 import "./paper/onboarding.css";
 
@@ -43,11 +43,13 @@ function localRunTime() {
   }
 }
 
+// `mark` is the part of the title that gets the crayon underline.
 function buildScreens(runTime) {
   return [
     {
       id: "welcome",
       title: "Your creative strategist, on autopilot",
+      mark: "autopilot",
       intro: "Generate ad ideas, video scripts and static ads. Get creative insights. All in one place.",
       // Centered title and text, then the flow visual across the full width.
       flow: true,
@@ -55,6 +57,7 @@ function buildScreens(runTime) {
     {
       id: "start",
       title: "Two things to set up first",
+      mark: "Two things",
       intro: "Everything else is built from these, so start here.",
       items: [
         {
@@ -70,6 +73,7 @@ function buildScreens(runTime) {
     {
       id: "stages",
       title: "What happens after you add a product",
+      mark: "add a product",
       intro: "It all runs on its own in about 20 minutes, and you can leave the page while it works. Here's what we generate for you:",
       items: [
         { label: "Research", text: "Market analysis, customer personas, real reviews, Reddit and forum threads, and a look at your competitors.", tabs: ["research"] },
@@ -81,12 +85,13 @@ function buildScreens(runTime) {
     {
       id: "weekly-refresh",
       title: "Fresh work lands each week",
+      mark: "each week",
       intro: `Every ${runTime} (your time), things update on their own:`,
       items: [
-        { text: "Your ads are analyzed again.", tabs: ["intelligence"] },
-        { text: "Insights is refreshed.", tabs: ["intelligence"] },
+        { text: "Your ads are analyzed again." },
+        { text: "Insights is refreshed." },
         { text: "A new set of Weekly Ideas concepts is generated.", tabs: ["weekly"] },
-        { text: "Your Monthly Review is rebuilt: each month's new concepts, the winners, and what the winners had in common.", tabs: ["monthly"] },
+        { text: "Your Monthly Review is rebuilt: each month's new concepts, the winners, and what the winners had in common." },
       ],
       footnote: "Research does not refresh on its own. Run it again when your product, positioning or reviews change.",
       mock: WeeklyMock,
@@ -94,32 +99,33 @@ function buildScreens(runTime) {
     {
       id: "data",
       title: "What you get",
+      mark: "you get",
       items: [
         { label: "Your customers and market", text: "Personas, real customer quotes and the phrases they actually use, plus your competitors and how you compare.", tabs: ["research"] },
         { label: "Executive-level creative insights", text: "Every ad graded and broken down by hook, angle and persona, then a strategy audit across all of them: top hooks, winning patterns and where your spend goes.", tabs: ["intelligence"] },
         { label: "New ideas", text: "Weekly concepts in five types: Iterations, Format Flips, Inspired, Big Swings and Net-new.", tabs: ["weekly"] },
         { label: "Ready to use", text: "Static ads, video scripts, ad copy, and full creative briefs.", tabs: ["library", "generate"] },
       ],
-      mock: GenerateMock,
+      mock: InsightsMock,
     },
     {
-      // No tab is highlighted here: this one is about the tool as a whole.
-      id: "compound",
-      title: "It gets smarter over time",
+      id: "competitors",
+      title: "Keep an eye on competitors",
+      mark: "competitors",
+      intro: "See what other brands are running, and put it to work for yours.",
       items: [
-        {
-          label: "Brand learnings build up",
-          text: "Once you have about 8 or more ads with $250+ spend that have run for 7+ days, we start learning what works for your brand. Results keep improving from there.",
-        },
-        { label: "Keep research current", text: "Run Research again whenever your product, positioning or reviews change." },
+        { label: "Track up to 10 brands", text: "Pick from our suggestions or search for any brand, and see how many ads it has running.", tabs: ["inspiration"] },
+        { label: "See what's working for them", text: "Their top ads are analyzed and feed your Research and Weekly Ideas.", tabs: ["inspiration"] },
+        { label: "Make your own version", text: "Turn an ad you like into a brief or script for your product in one click.", tabs: ["inspiration"] },
+        { label: "Keep a swipe file", text: "Star the ads you like and upload your own references.", tabs: ["inspiration"] },
       ],
-      mock: InsightsMock,
+      mock: CompetitorsMock,
     },
   ];
 }
 
 // Last screen for users without a product: the real Add a product form.
-const PRODUCT_SCREEN = { id: "product", title: "Add your first product", product: true };
+const PRODUCT_SCREEN = { id: "product", title: "Add your first product", mark: "first product", product: true };
 
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 // Popups opened from the onboarding (dropdowns, the account search, the Meta
@@ -227,6 +233,13 @@ function Spotlight({ rects, focusTabs }) {
   );
 }
 Spotlight.propTypes = { rects: PropTypes.array.isRequired, focusTabs: PropTypes.array.isRequired };
+
+/** A screen's title with its `mark` underlined. */
+function MarkedTitle({ screen }) {
+  const [before, after] = screen.title.split(screen.mark);
+  return <>{before}<span className="cs-onboarding__mark">{screen.mark}</span>{after}</>;
+}
+MarkedTitle.propTypes = { screen: PropTypes.shape({ title: PropTypes.string, mark: PropTypes.string }).isRequired };
 
 export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
   const runTime = useMemo(localRunTime, []);
@@ -339,7 +352,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
                     <div>
                       {stepCount > 1 && <p className="cs-onboarding__step mb-1">Part {step} of {stepCount}</p>}
                       <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
-                        {stepKey === "product" ? screen.title : addProductStepText(stepKey, brand, productType).title}
+                        {stepKey === "product" ? <MarkedTitle screen={screen} /> : addProductStepText(stepKey, brand, productType).title}
                       </h2>
                       <p className="cs-onboarding__intro mt-2 text-[15px] leading-relaxed text-neutral-600">
                         {stepKey !== "product"
@@ -357,9 +370,9 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
             </div>
           ) : screen.flow ? (
             <div key={screen.id} className="cs-onboarding__swap flex flex-col items-center gap-8 max-md:gap-5">
-              <div className="max-w-[620px] text-center">
+              <div className="text-center">
                 <h2 id="cs-onboarding-title" className="cs-onboarding__title is-hero text-[28px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
-                  {screen.title}
+                  <MarkedTitle screen={screen} />
                 </h2>
                 {screen.intro && <p className="cs-onboarding__intro mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
               </div>
@@ -370,7 +383,7 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
             <div key={screen.id} className="cs-onboarding__swap cs-onboarding__split">
               <div className="min-w-0">
                 <h2 id="cs-onboarding-title" className="cs-onboarding__title text-[26px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
-                  {screen.title}
+                  <MarkedTitle screen={screen} />
                 </h2>
                 {screen.intro && <p className="cs-onboarding__intro mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
                 {screen.items?.length > 0 && (

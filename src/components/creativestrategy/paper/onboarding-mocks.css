@@ -7,7 +7,7 @@
   position: relative;
   display: flex;
   min-width: 0;
-  height: 460px;
+  height: clamp(420px, calc(100dvh - 210px), 520px);
   overflow: hidden;
   border-radius: 22px;
   color: var(--csp-ink);
@@ -17,15 +17,6 @@
   letter-spacing: -0.01em;
   line-height: 1.4;
   user-select: none;
-}
-
-/* The page carries on below the frame. */
-.cs-mock::after {
-  position: absolute;
-  inset: auto 0 0;
-  height: 36px;
-  background: linear-gradient(transparent, var(--csp-canvas));
-  content: "";
 }
 
 .cs-mock b,
@@ -82,6 +73,11 @@
   flex-direction: column;
   gap: 10px;
   padding: 16px 16px 0;
+}
+
+/* A page taller than the frame is cut off by it, never squeezed. */
+.cs-mock__page > * {
+  flex-shrink: 0;
 }
 
 .cs-mock__head {
@@ -194,7 +190,9 @@
   gap: 5px;
   padding: 9px 10px;
   border-radius: 11px;
-  background: #3b3f46;
+  /* The app's own card headers. */
+  background: var(--csp-brown);
+  box-shadow: var(--csp-brown-sh);
 }
 
 .cs-mock-band b {
@@ -209,16 +207,17 @@
 }
 
 .cs-mock-band.is-light {
-  background: #dfe4ea;
+  background: var(--csp-orange);
+  box-shadow: var(--csp-orange-sh);
 }
 
 .cs-mock-band.is-light b,
 .cs-mock-band.is-light em {
-  color: #262b33;
+  color: #310b00;
 }
 
 .cs-mock-band.is-light em {
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .cs-mock-box {
@@ -264,6 +263,11 @@
   white-space: nowrap;
 }
 
+.cs-mock-tabs span.is-on {
+  background: var(--csp-raised);
+  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.12);
+}
+
 .cs-mock-tabs.is-solid span {
   background: var(--csp-tint-strong);
 }
@@ -271,6 +275,7 @@
 .cs-mock-tabs.is-solid span.is-on {
   color: var(--csp-on-ink);
   background: var(--csp-ink);
+  box-shadow: none;
 }
 
 .cs-mock-photo {
@@ -394,50 +399,10 @@
   box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
 }
 
-/* ── Research: two tabs take turns, each lit while its own panel shows ─────── */
-.cs-mock-swap {
-  display: grid;
-}
-
-.cs-mock-swap > * {
-  grid-area: 1 / 1;
-}
-
-.cs-mock-swap > .is-a {
-  animation: cs-mock-first 12s ease-in-out infinite;
-}
-
-.cs-mock-swap > .is-b {
-  gap: 9px;
-  animation: cs-mock-second 12s ease-in-out infinite;
-}
-
-.cs-mock-tabs .is-a::before,
-.cs-mock-tabs .is-b::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--csp-raised);
-  box-shadow: inset 0 0 0 1px rgba(var(--csp-ink-rgb), 0.12);
-  content: "";
-  animation: cs-mock-first 12s ease-in-out infinite;
-}
-
-.cs-mock-tabs .is-b::before {
-  animation-name: cs-mock-second;
-}
-
-@keyframes cs-mock-first {
-  0%, 52% { opacity: 1; }
-  56%, 96% { opacity: 0; }
-  100% { opacity: 1; }
-}
-
-@keyframes cs-mock-second {
-  0%, 52% { opacity: 0; }
-  56%, 96% { opacity: 1; }
-  100% { opacity: 0; }
+/* ── Research ──────────────────────────────────────────────────────────────── */
+.cs-mock-sub {
+  margin-top: 4px;
+  font-size: 13px;
 }
 
 .cs-mock-card.is-quote {
@@ -509,47 +474,102 @@
   padding-right: 20px;
 }
 
-/* ── Generate: each tile pulses, then its ad fades in ──────────────────────── */
-.cs-mock-gallery {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.cs-mock-gallery > div {
+/* ── Competitors ───────────────────────────────────────────────────────────── */
+.cs-mock-brands {
   display: grid;
-  min-width: 0;
-  gap: 4px;
-  color: var(--csp-ink-60);
-  font-size: 10px;
+  grid-template-columns: 0.9fr repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.cs-mock-tile {
-  aspect-ratio: 1;
+.cs-mock-track {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  border: 1px dashed rgba(var(--csp-ink-rgb), 0.3);
+  border-radius: 15px;
+  background: var(--csp-tint);
+  white-space: nowrap;
+}
+
+.cs-mock-track b {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+}
+
+.cs-mock-track svg {
+  width: 10px;
+  height: 10px;
+}
+
+.cs-mock-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.cs-mock-brand b {
   overflow: hidden;
-  border-radius: 12px;
-  background: var(--csp-tint-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-mock-avatar {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  color: #1e293b;
+  font-family: Georgia, serif;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.cs-mock-brands em {
+  color: var(--csp-good-ink);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.cs-mock-brands em.is-down {
+  color: var(--csp-bad-ink);
+}
+
+.cs-mock-ads {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 9px;
+}
+
+.cs-mock-card.is-ad {
+  gap: 6px;
+  padding: 5px 5px 8px;
+}
+
+.cs-mock-card.is-ad > :not(.cs-mock-art) {
+  margin-inline: 4px;
+}
+
+.cs-mock-card.is-ad > b {
+  line-height: 1.3;
+}
+
+.cs-mock-chips em.is-good {
+  color: var(--csp-good-ink);
+  background: var(--csp-good-bg);
 }
 
 .cs-mock-art {
   position: relative;
-  display: flex;
-  width: 100%;
-  height: 100%;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 11px;
-  color: #475569;
-  font-size: 9.5px;
-  line-height: 1.3;
-  animation: cs-mock-art 13s ease-in-out calc(var(--i) * 650ms) infinite both;
-}
-
-/* Waiting, revealed, and gone again so the set can be made once more. */
-@keyframes cs-mock-art {
-  0%, 4% { opacity: 0; transform: scale(1.05); }
-  9%, 92% { opacity: 1; transform: none; }
-  97%, 100% { opacity: 0; transform: none; }
+  height: 158px;
+  overflow: hidden;
+  padding: 12px;
+  border-radius: 11px;
 }
 
 .cs-mock-art b {
@@ -557,74 +577,88 @@
   font-size: 13.5px;
   font-weight: 750;
   letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-
-.cs-mock-art b.is-serif {
-  font-family: Georgia, serif;
-  font-weight: 600;
-}
-
-.cs-mock-art b.is-huge {
-  margin-top: auto;
-  font-size: 34px;
+  line-height: 1.12;
 }
 
 .cs-mock-art > .cs-mock-bottle {
   position: absolute;
-  right: 11px;
-  bottom: -7px;
-  height: 56%;
+  right: 14px;
+  bottom: -9px;
+  height: 60%;
 }
 
-.cs-mock-art.is-blue { background: linear-gradient(160deg, #dbeafe, #a9cbf3); }
-.cs-mock-art.is-sand { background: linear-gradient(160deg, #f1eee8, #d9d3c8); }
-.cs-mock-art.is-paper { background: #fbfbfa; }
-.cs-mock-art.is-sage { background: linear-gradient(160deg, #e6eee7, #c3d3c6); }
-.cs-mock-art.is-ink { color: #cbd5e1; background: linear-gradient(160deg, #334155, #1e293b); }
-.cs-mock-art.is-ink b { color: #fff; }
-.cs-mock-art.is-lilac { background: linear-gradient(160deg, #e9e8f5, #c9c9e4); }
+.cs-mock-art.is-sand,
+.cs-mock-avatar.is-sand { background: linear-gradient(160deg, #f1eee8, #d9d3c8); }
+.cs-mock-art.is-sage,
+.cs-mock-avatar.is-sage { background: linear-gradient(160deg, #e6eee7, #b9cdbd); }
+.cs-mock-art.is-ink,
+.cs-mock-avatar.is-ink { background: linear-gradient(160deg, #3f4f66, #1e293b); }
+.cs-mock-art.is-ink b,
+.cs-mock-avatar.is-ink { color: #fff; }
 
-.cs-mock-stars {
-  display: flex;
-  gap: 1px;
-  color: #64748b;
+.cs-mock-star,
+.cs-mock-play {
+  position: absolute;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
 }
 
-.cs-mock-stars svg {
-  width: 9px;
-  height: 9px;
+.cs-mock-star {
+  top: 7px;
+  right: 7px;
+  color: #26211c;
+  background: #fff;
+}
+
+/* The filled star lands on top of the empty one. */
+.cs-mock-star i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #e5a50a;
+}
+
+.cs-mock-star i svg {
   fill: currentColor;
 }
 
-.cs-mock-vs {
-  display: grid;
-  width: 100%;
-  grid-template-columns: minmax(0, 1fr) 20px 20px;
-  align-items: center;
-  gap: 5px 2px;
-  margin-top: 5px;
-  padding: 7px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.75);
+.cs-mock-play {
+  bottom: 7px;
+  left: 7px;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.6);
 }
 
-.cs-mock-vs i {
-  font-style: normal;
-}
-
-.cs-mock-vs svg {
+.cs-mock-star svg,
+.cs-mock-play svg {
   width: 11px;
   height: 11px;
-  color: #1c8a4c;
 }
 
-.cs-mock-cta {
-  padding: 3px 9px;
-  border-radius: 999px;
-  color: #fff;
-  background: #1e293b;
+.cs-mock-make {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.cs-mock-make i {
+  padding: 3px 0;
+  border-radius: 8px;
+  color: var(--csp-ink);
+  background: var(--csp-tint-strong);
+  font-size: 10px;
+  font-style: normal;
   font-weight: 600;
+  text-align: center;
+}
+
+.cs-mock-make i:first-child {
+  color: var(--csp-on-ink);
+  background: var(--csp-ink);
 }
 
 /* ── Insights: grey cells turn into results, empty ones into queued ideas ──── */

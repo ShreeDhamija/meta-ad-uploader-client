@@ -7,7 +7,7 @@
 // transforms, so no script runs per frame. On small screens the three parts stack
 // and a short line joins them.
 import PropTypes from "prop-types";
-import rocket from "@/assets/rocket2.webp";
+import logo from "@/assets/logo.webp";
 import metaLogo from "@/assets/icons/MetaTag.svg";
 import { Clapperboard, FileSearch, Globe, Image, Lightbulb, MessageCircle, Star, Target, Type, Users } from "./icons";
 import { cn } from "@/lib/utils";
@@ -39,12 +39,12 @@ const OUTPUTS = [
 ];
 
 // Pixels; onboarding.css reads the same numbers through the variables set below.
-const ROW = 34;
-const GAP = 6;
-const LABEL = 24;
-const GROUP_GAP = 14;
+const ROW = 42;
+const GAP = 8;
+const LABEL = 26;
+const GROUP_GAP = 18;
 // How far apart the curves are where they meet the middle card.
-const PORT = 9;
+const PORT = 11;
 
 const columnHeight = (groups) => groups.reduce((sum, group) => sum + LABEL + group.rows.length * ROW + (group.rows.length - 1) * GAP, (groups.length - 1) * GROUP_GAP);
 const HEIGHT = Math.max(columnHeight(INPUTS), columnHeight(OUTPUTS));
@@ -123,7 +123,7 @@ export default function OnboardingFlow() {
       <Wires lines={IN_CURVES} />
       <span className="cs-ob-flow__down" />
       <div className="cs-ob-flow__hub">
-        <span className="cs-ob-flow__tile"><img src={rocket} alt="" /></span>
+        <span className="cs-ob-flow__tile"><img src={logo} alt="" /></span>
         <p className="cs-ob-flow__find">What Blip finds</p>
         <ol>{FINDS.map((find, i) => <li key={find}><b>{i + 1}</b>{find}</li>)}</ol>
       </div>
