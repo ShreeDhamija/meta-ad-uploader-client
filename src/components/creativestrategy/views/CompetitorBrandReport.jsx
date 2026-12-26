@@ -93,7 +93,7 @@ function ReportSkeleton() {
       {[0, 1].map((row) => (
         <div key={row} className="cs-rep-section">
           <div className={`${skel} cs-rep-skel is-title`} />
-          <div className="cs-rep-ads">{[0, 1, 2, 3, 4].map((i) => <div key={i} className={`${skel} cs-rep-skel is-ad`} />)}</div>
+          <div className="cs-rep-ads">{[0, 1, 2, 3, 4].map((i) => <div key={i} className={`${skel} cs-rep-skel is-tile`} />)}</div>
         </div>
       ))}
     </div>

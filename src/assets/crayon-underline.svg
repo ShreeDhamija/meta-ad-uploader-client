@@ -6,7 +6,7 @@
     <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -9 6.1" result="grain"/>
     <feComposite in="stroke" in2="grain" operator="in"/>
   </filter>
-  <g filter="url(#crayon)" fill="none" stroke="#ffc821" stroke-linecap="round" stroke-width="13">
+  <g filter="url(#crayon)" fill="none" stroke="#ffb01f" stroke-linecap="round" stroke-width="13">
     <path d="M14 27C130 17 330 15 584 20"/>
     <path d="M30 38C190 30 400 28 572 33"/>
   </g>
