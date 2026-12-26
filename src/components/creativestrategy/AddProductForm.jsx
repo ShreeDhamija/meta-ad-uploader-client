@@ -1,8 +1,9 @@
-// The "Add a new product" form, in up to three screens:
-//   1. account, name, product URL, type, optional ad filter and, for an
-//      account's first product, its brand type;
-//   2. for an account's first product, the rest of the one-time account setup;
-//   3. for a physical product, optional packaging photos (or images reused from the
+// The "Add a new product" form, in up to four screens:
+//   1. account, name, product URL, type and, for an account's first product,
+//      its brand type;
+//   2. which of the account's ads are this product's (can be left empty);
+//   3. for an account's first product, the rest of the one-time account setup;
+//   4. for a physical product, optional packaging photos (or images reused from the
 //      account's other products), packaging description and fonts; for software
 //      or an app, optional app screenshots and fonts.
 // Creating the product starts its setup cascade in the job tracker.
@@ -12,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { creativeApi } from "@/lib/creativeApi";
-import { ArrowLeft, Check, ChevronDown, Filter } from "./icons";
+import { ArrowLeft, Check, ChevronDown, Info, Layers } from "./icons";
 import PropTypes from "prop-types";
 import { useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -20,7 +21,9 @@ import { useJobs } from "./JobsContext";
 import ProductUrlField, { isValidProductUrl, normalizeProductUrl } from "./ProductUrlField";
 import { ErrorBanner } from "./ui";
 import { AccountSetupFields, BrandTypeField, ComboList, comboScrollProps, useAccountSetupForm } from "./AccountSetup";
-import { AdScopeFields, EMPTY_AD_SCOPE, adScopePayload } from "./AdScopeFields";
+import { AdScopeFields, EMPTY_AD_SCOPE, adScopeIsEmpty, adScopePayload } from "./AdScopeFields";
+import { startBrandPreview } from "./BrandPreviewCard";
+import { CurrencyContext, currencyOfBrand } from "./currency";
 import ProductVisualsFields, { EMPTY_VISUALS, hasVisuals, saveProductVisuals } from "./ProductVisualsFields";
 import "./paper/products.css";
 
@@ -40,6 +43,12 @@ const IMPLIED_BRAND_TYPE = { saas: "saas_b2b", service: "local_services", info: 
 // Shared by the two places that show this form (Products and the onboarding).
 /** Title and description for each screen. */
 export function addProductStepText(stepKey, brand, productType) {
+  if (stepKey === "ads") {
+    return {
+      title: "Which ads are for this product?",
+      description: "Filter by the names of your ads. It applies to every run, and you can change it any time.",
+    };
+  }
   if (stepKey === "account") {
     return {
       title: "One-time account setup",
@@ -64,8 +73,9 @@ export const SETUP_NOT_STARTED_TEXT = "The product was created, but its automati
  * setSelectedProductId, reloadBrands, reloadProducts, showSetupPopup, markSetupPopupSeen.
  * `lockedBrandId` creates in that account (no picker); otherwise the account is the
  * first dropdown, starting on `initialBrandId`. `renderHeader({ stepKey, step, stepCount, onSetupStep, needsAccountSetup, brand, productType })`
- * draws the title above the form; `stepKey` is "product", "account" or "visuals".
- * `onCreated({ name, started, firstProduct })` runs once it exists.
+ * draws the title above the form; `stepKey` is "product", "ads", "account" or "visuals".
+ * `onCreated({ name, started, firstProduct, brandPreview })` runs once it exists;
+ * `brandPreview` is a promise for BrandPreviewCard (or null).
  */
 export default function AddProductForm({ ctx, lockedBrandId = null, initialBrandId = null, renderHeader = null, onCreated }) {
   const { brands, brandsLoading, selectedBrandId } = ctx;
@@ -91,16 +101,27 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   const setupForm = useAccountSetupForm(createBrand, needsAccountSetup);
   // Physical products get the photos and packaging screen; software gets it for app screenshots.
   const hasVisualsStep = form.productType === "physical" || form.productType === "saas";
-  const steps = ["product", needsAccountSetup && "account", hasVisualsStep && "visuals"].filter(Boolean);
+  const steps = ["product", "ads", needsAccountSetup && "account", hasVisualsStep && "visuals"].filter(Boolean);
   const stepKey = steps[Math.min(stepIndex, steps.length - 1)];
   const step = steps.indexOf(stepKey) + 1;
   const isLastStep = step === steps.length;
   const onSetupStep = stepKey === "account";
+  const otherProducts = Number(createBrand?.productCount) || 0;
+  // The brand's logo, colours and fonts for the last screen: read from the
+  // product page while the user goes through the other screens. Read again only
+  // if the page or the account changed.
+  const brandPreview = useRef(null);
+  const readBrand = () => {
+    const url = normalizeProductUrl(form.url);
+    const key = `${createBrandId} ${url}`;
+    if (brandPreview.current?.key !== key) brandPreview.current = { key, promise: startBrandPreview(createBrandId, url) };
+  };
   const goBack = () => { setErr(null); setStepIndex(Math.max(0, step - 2)); };
 
   const add = async (e) => {
     e.preventDefault();
     if (!createBrand || !form.name.trim() || !urlValid) return;
+    if (stepKey === "product") readBrand();
     if (!isLastStep) { setErr(null); setStepIndex(step); return; }
     // Font files chosen but not saved would be lost when this popup closes.
     if (hasVisualsStep && visuals.fontsPending) { setErr('You chose font files but have not saved them. Press "Save fonts", or take them off the list.'); return; }
@@ -142,7 +163,8 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
       }
       const started = Boolean(response.cascade?.jobId);
       if (firstProduct && started) ctx.markSetupPopupSeen?.();
-      onCreated({ name: response.product?.name || form.name.trim(), started, firstProduct });
+      onCreated({ name: response.product?.name || form.name.trim(), started, firstProduct, brandPreview: brandPreview.current?.promise ?? null });
+      brandPreview.current = null;
       // Point at the job tracker in the top bar, where setup now runs.
       window.dispatchEvent(new CustomEvent("cs-jobs-attention"));
       setForm(EMPTY_FORM);
@@ -162,8 +184,28 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
   const visibleBrands = brands.filter((brand) => `${brand.name} ${brand.metaAdAccountId}`.toLowerCase().includes(accountQuery.trim().toLowerCase()));
   const pickBrand = (brand) => { setFormBrandId(brand.id); setAccountOpen(false); setAccountQuery(""); setStepIndex(0); };
   const accountLabel = createBrand?.name || (brandsLoading ? "Loading accounts…" : "Select account");
-  const submitLabel = !isLastStep ? "Next" : creating ? "Creating & starting setup…" : "Create product and start setup";
-  const scopeNote = <>Use this when the ad account runs more than one product, or to ignore small tests. It is applied to every run, so other products&apos; ads are never mixed in. Leave it empty to use every ad.</>;
+  const submitLabel = !isLastStep ? (stepKey === "ads" && adScopeIsEmpty(adScope) ? "Continue with all ads" : "Next") : creating ? "Creating & starting setup…" : "Create product and start setup";
+  // Why the ad filter matters, and when it can be left empty. Louder once the account already has a product.
+  const productName = form.name.trim() || "this product";
+  const scopeNote = otherProducts > 0 ? (
+    <div className="csp-pr-why is-strong">
+      <Layers aria-hidden="true" />
+      <div>
+        <p className="csp-pr-why__title">{createBrand.name} already has {otherProducts === 1 ? "another product" : `${otherProducts} other products`}</p>
+        <p>Tell us which ads are for {productName}. Without a filter, we also learn from your other products&apos; ads, so the insights, ad ideas and statics get mixed up between them.</p>
+        <p className="csp-pr-why__skip">If every ad in the account is for {productName}, leave this empty and continue.</p>
+      </div>
+    </div>
+  ) : (
+    <div className="csp-pr-why">
+      <Info aria-hidden="true" />
+      <div>
+        <p className="csp-pr-why__title">Does this ad account run 2 or more products?</p>
+        <p>Then filter by ad name. It&apos;s how each product gets its own accurate insights, ad ideas and statics, instead of a mix of everything you run.</p>
+        <p className="csp-pr-why__skip"><strong>Only one product?</strong> Leave this empty and continue. We&apos;ll use every ad.</p>
+      </div>
+    </div>
+  );
   const typeOptions = TYPES.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>);
   // The brand type the product type last filled in: only that one (or an empty field) is replaced, never the user's own pick.
   const impliedBrandType = useRef("");
@@ -233,17 +275,13 @@ export default function AddProductForm({ ctx, lockedBrandId = null, initialBrand
               </Select>
             </div>
             {needsAccountSetup && <BrandTypeField form={setupForm} disabled={creating} />}
-            <details className="csp-pr-more">
-              <summary>
-                <Filter aria-hidden="true" />
-                <span>Filter ads <em>optional</em></span>
-                <ChevronDown aria-hidden="true" className="csp-pr-more__chevron" />
-              </summary>
-              <div className="csp-pr-more__body">
-                <p className="csp-hint">{scopeNote}</p>
-                <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
-              </div>
-            </details>
+          </>}
+          {stepKey === "ads" && <>
+            {scopeNote}
+            {/* The minimum spend is in the picked account's currency, which may not be the one selected at the top of the page. */}
+            <CurrencyContext.Provider value={currencyOfBrand(createBrand)}>
+              <AdScopeFields value={adScope} onChange={setAdScope} disabled={creating} />
+            </CurrencyContext.Provider>
           </>}
           {onSetupStep && <AccountSetupFields form={setupForm} disabled={creating} hideBrandType />}
           {stepKey === "visuals" && visualsFields}

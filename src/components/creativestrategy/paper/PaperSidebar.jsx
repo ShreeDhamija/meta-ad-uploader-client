@@ -7,6 +7,7 @@ import { ArrowLeft, LogOut, PanelLeftClose, PanelLeftOpen } from "../icons";
 import rocket from "@/assets/rocket2.webp";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useJobs } from "../JobsContext";
 
 /** Tooltip to the right of an icon-only control; the plain control otherwise. */
 function Tip({ label, show, children }) {
@@ -35,6 +36,8 @@ export default function PaperSidebar({
   nav, activeTab, onSelect, staleTabs = {}, compact = false, canCollapse = true, collapsed = false, onToggleCollapsed,
   onLauncher, userName, profilePicUrl, onLogout,
 }) {
+  // Tabs with new results the user has not opened yet.
+  const { unreadTabs } = useJobs();
   // The hover highlight: one element that moves to the hovered tab. `jump`
   // places it without sliding the first time the pointer enters the list.
   const [glide, setGlide] = useState({ top: 0, height: 36, on: false, jump: true });
@@ -77,8 +80,9 @@ export default function PaperSidebar({
               {!compact && group.label && <p className="csp-nav__heading">{group.label}</p>}
               {group.items.map(({ key, label, icon: Icon }) => {
                 const stale = Boolean(staleTabs[key]);
+                const unread = Boolean(unreadTabs[key]);
                 return (
-                  <Tip key={key} label={stale ? `${label} (out of date, re-run it)` : label} show={compact}>
+                  <Tip key={key} label={stale ? `${label} (out of date, re-run it)` : unread ? `${label} (new results)` : label} show={compact}>
                     <button
                       type="button"
                       data-cs-nav={key}
@@ -86,17 +90,18 @@ export default function PaperSidebar({
                       onMouseEnter={moveGlide}
                       onFocus={moveGlide}
                       onBlur={hideGlide}
-                      aria-label={compact ? label : undefined}
+                      aria-label={unread ? `${label}, new results` : compact ? label : undefined}
                       aria-current={activeTab === key ? "page" : undefined}
                       title={!compact && stale ? `${label} is out of date. Open it to re-run.` : undefined}
                       className={cn("csp-nav__item", activeTab === key && "is-active")}
                     >
                       <span className="csp-nav__icon">
                         <Icon />
-                        {stale && <span className="csp-nav__dot" aria-hidden="true" />}
+                        {(stale || (compact && unread)) && <span className="csp-nav__dot" aria-hidden="true" />}
                       </span>
                       {!compact && <span className="csp-nav__label">{label}</span>}
                       {!compact && stale && <span className="csp-nav__tag">Stale</span>}
+                      {!compact && unread && <span className="csp-nav__dot is-end" aria-hidden="true" />}
                     </button>
                   </Tip>
                 );

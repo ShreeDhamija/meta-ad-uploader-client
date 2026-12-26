@@ -111,8 +111,11 @@ export const creativeApi = {
   getContext: (productId) => request(`/context?productId=${encodeURIComponent(productId)}`),
   saveContext: (productId, intelType, contentText) => request("/context", { method: "PUT", body: { productId, intelType, contentText } }),
   runIngest: (productId, aiSelections) => request("/context/ingest", { method: "POST", body: { productId, aiSelections } }),
-  getBranding: (clientId) => request(`/branding?clientId=${encodeURIComponent(clientId)}`),
+  // With a product, the colors are that product's own; the rest is shared by the account.
+  getBranding: (clientId, productId) => request(`/branding?clientId=${encodeURIComponent(clientId)}${productId ? `&productId=${encodeURIComponent(productId)}` : ""}`),
   saveBranding: (body) => request("/branding", { method: "PUT", body }),
+  // A quick read of a product page, nothing saved: { name, logoUrl, colors: [hex], fonts: [name], imageUrl }.
+  previewBrand: (clientId, url) => request("/branding/preview", { method: "POST", body: { clientId, url } }),
   // Upload a logo file: { logoUrl (storage key, saved with the guidelines), logoPreviewUrl }.
   uploadBrandLogo: (clientId, dataBase64) => request("/branding/logo", { method: "POST", body: { clientId, dataBase64 } }),
   // Brand font: { name, hasFile, specimenPreviewUrl, role }. The font file (fontBase64) is sent only with licence consent.

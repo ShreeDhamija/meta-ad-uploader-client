@@ -100,7 +100,8 @@ export default function BrandingEditor({ clientId, productId, productType, image
     setLoading(true);
     setErr(null);
     try {
-      const r = await creativeApi.getBranding(clientId);
+      const r = await creativeApi.getBranding(clientId, productId);
+      if (shownProduct.current !== productId) return;
       const gd = r.guidelines || {};
       const next = {
         primaryColors: colorRows(gd.primaryColors), secondaryColors: colorRows(gd.secondaryColors), accentColors: colorRows(gd.accentColors),
@@ -114,12 +115,12 @@ export default function BrandingEditor({ clientId, productId, productType, image
       if (gd.logoUrl && r.logoPreviewUrl) setLogoPreviews((current) => ({ ...current, [gd.logoUrl]: r.logoPreviewUrl }));
       setG(next);
       setLoadedGuidelines(next);
-      announceBrandColors(clientId, next.primaryColors);
+      announceBrandColors(productId, next.primaryColors);
       tellParent.current?.({ clientId, sourceNotes: next.copyDocText });
       setRefreshPending(false);
       setIsHumanEdited(Boolean(gd.isHumanEdited));
-    } catch (e) { setErr(e.message); } finally { setLoading(false); }
-  }, [clientId]);
+    } catch (e) { if (shownProduct.current === productId) setErr(e.message); } finally { if (shownProduct.current === productId) setLoading(false); }
+  }, [clientId, productId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -153,10 +154,11 @@ export default function BrandingEditor({ clientId, productId, productType, image
   const save = async () => {
     setErr(null); setSaving(true);
     try {
-      await creativeApi.saveBranding({ clientId, ...g });
+      // The colors are saved on this product, the rest on the account.
+      await creativeApi.saveBranding({ clientId, productId, ...g });
       setIsHumanEdited(true);
       setLoadedGuidelines(g);
-      announceBrandColors(clientId, g.primaryColors);
+      announceBrandColors(productId, g.primaryColors);
       tellParent.current?.({ clientId, sourceNotes: g.copyDocText });
       setJustSaved(true);
     } catch (e) { setErr(e.message); } finally { setSaving(false); }
@@ -229,7 +231,7 @@ export default function BrandingEditor({ clientId, productId, productType, image
       <header className="csp-pr-ctx__head csp-pr-brandtop__head">
         <div className="min-w-0">
           <h3>Logo and colors</h3>
-          <p className="csp-hint">The mark and palette every ad uses. Hover a color to edit or remove it.</p>
+          <p className="csp-hint">The logo is shared by every product in the account. The colors are this product&apos;s own: hover one to edit or remove it.</p>
         </div>
         {cardSave(["primaryColors", "secondaryColors", "accentColors", "logoUrl", "logoUsageRules"])}
       </header>

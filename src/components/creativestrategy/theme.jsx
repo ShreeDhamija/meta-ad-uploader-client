@@ -129,30 +129,30 @@ const glowOf = (primaryColors) => {
 
 const BRAND_COLORS_EVENT = "cs-brand-colors";
 /** The brand editor reports the colors it loaded or saved, so the glow follows without a reload. */
-export const announceBrandColors = (clientId, primaryColors) =>
-  window.dispatchEvent(new CustomEvent(BRAND_COLORS_EVENT, { detail: { clientId, primaryColors } }));
+export const announceBrandColors = (productId, primaryColors) =>
+  window.dispatchEvent(new CustomEvent(BRAND_COLORS_EVENT, { detail: { productId, primaryColors } }));
 
-/** The selected product's primary brand color for the backdrop glow, or null for the default (colors are saved per account).
+/** The selected product's primary brand color for the backdrop glow, or null for the default (colors are saved per product).
  * Switching accounts keeps the last glow until the new one is known (`settling`: its products are
  * still loading, so one may be about to be selected), so it never flashes the default in between. */
 export function useCsGlow(clientId, productId, settling) {
   const [glow, setGlow] = useState(null);
   const waiting = settling && !productId;
   const current = useRef(null);
-  current.current = productId ? clientId : null;
+  current.current = productId;
   useEffect(() => {
     if (!clientId || !productId) {
       if (!clientId || !waiting) setGlow(null);
       return undefined;
     }
     let stale = false;
-    creativeApi.getBranding(clientId)
+    creativeApi.getBranding(clientId, productId)
       .then((r) => { if (!stale) setGlow(glowOf(r.guidelines?.primaryColors)); })
       .catch(() => { if (!stale) setGlow(null); });
     return () => { stale = true; };
   }, [clientId, productId, waiting]);
   useEffect(() => {
-    const onColors = ({ detail }) => { if (detail.clientId === current.current) setGlow(glowOf(detail.primaryColors)); };
+    const onColors = ({ detail }) => { if (detail.productId === current.current) setGlow(glowOf(detail.primaryColors)); };
     window.addEventListener(BRAND_COLORS_EVENT, onColors);
     return () => window.removeEventListener(BRAND_COLORS_EVENT, onColors);
   }, []);

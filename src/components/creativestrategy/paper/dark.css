@@ -934,34 +934,6 @@ body[data-cs-theme="paper"][data-cs-dark="true"] .cs-select-content.csp-is-menu 
   text-decoration-color: rgba(227, 168, 119, 0.6);
 }
 
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box {
-  border-color: rgba(245, 239, 230, 0.2);
-  background: var(--csp-surface);
-  box-shadow: none;
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-find {
-  background: rgba(227, 168, 119, 0.12);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out {
-  border-color: #e3a877;
-  background: rgba(227, 168, 119, 0.2);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box h3 {
-  color: var(--csp-ink);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box li {
-  border-color: rgba(227, 168, 119, 0.3);
-  color: #e3a877;
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out li {
-  background: rgba(245, 239, 230, 0.08);
-}
-
 [data-cs-dark="true"] .csp-root .cs-onboarding .cs-setup-tracker-note {
   border-color: var(--csp-line);
   color: var(--csp-ink-70);

@@ -11,6 +11,7 @@ import { ArrowLeft, ArrowRight, Box, Brain, Calendar, Check, ExternalLink, Histo
 import PropTypes from "prop-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useJobRunner, useJobs } from "../JobsContext";
+import BrandPreviewCard from "../BrandPreviewCard";
 import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "../AddProductForm";
 import { EmptyState, ErrorBanner, ModalScroll, ViewLoading } from "../ui";
 import BrandingEditor, { PaperTextarea, SnippetRows, snippetRows } from "./BrandingEditor";
@@ -197,6 +198,7 @@ export default function ProductsView({ ctx }) {
                 <DialogTitle>{setupDoneTitle(created)}</DialogTitle>
                 <DialogDescription>{createdText}</DialogDescription>
               </DialogHeader>
+              <BrandPreviewCard preview={created.brandPreview} />
               {created.started && (
                 <div className="csp-pr-note">
                   <History aria-hidden="true" />

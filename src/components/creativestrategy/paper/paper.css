@@ -318,6 +318,14 @@ html body #root .creative-strategy button[class*="csp-"]:focus-visible {
   box-shadow: 0 0 0 2px var(--csp-panel);
 }
 
+/* New results in this tab: at the end of the row when the label shows. */
+.csp-nav__dot.is-end {
+  position: static;
+  flex-shrink: 0;
+  margin-right: 3px;
+  box-shadow: none;
+}
+
 .csp-nav__tag {
   flex-shrink: 0;
   padding: 1px 7px;

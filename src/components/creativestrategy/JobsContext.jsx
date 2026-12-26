@@ -10,6 +10,7 @@ import PropTypes from "prop-types";
 import { Loader2 } from "./icons";
 import { toast } from "@/components/ui/toast";
 import { creativeApi } from "@/lib/creativeApi";
+import { setFaviconDot } from "@/lib/faviconDot";
 import { isCurrentSessionResult } from "./job-notifications";
 import { timeProgress } from "./job-estimates";
 
@@ -48,7 +49,7 @@ function normalizeJob(job) {
       accountName: job.accountName, productName: job.productName } };
 }
 
-export function JobsProvider({ children, userId }) {
+export function JobsProvider({ children, userId, activeTab, resultTabFor }) {
   // The database is the source of truth, including after a browser refresh.
   const [jobs, setJobs] = useState({});
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -84,6 +85,46 @@ export function JobsProvider({ children, userId }) {
   const activeRuns = new Set(Object.values(jobs).filter((job) => ACTIVE(job.status) && job.run?.id).map((job) => job.run.id));
   const unreadSuccess = unreadResults.some((job) => jobOutcome(job) === "completed" && !(job.run?.id && activeRuns.has(job.run.id)));
   const unreadStatus = unreadResults.some((job) => jobOutcome(job) === "failed") ? "failed" : unreadSuccess ? "completed" : null;
+  // A result that lands while the user is in another window or tab puts a red dot on
+  // the browser tab's icon until they come back.
+  const news = unreadResults.filter((job) => jobOutcome(job) === "failed" || !(job.run?.id && activeRuns.has(job.run.id))).map(resultKey).sort().join();
+  useEffect(() => { if (news && !document.hasFocus()) setFaviconDot(true); }, [news]);
+  useEffect(() => {
+    const clear = () => setFaviconDot(false);
+    window.addEventListener("focus", clear);
+    return () => { window.removeEventListener("focus", clear); clear(); };
+  }, []);
+
+  // Tabs with results the user has not looked at yet get a red dot in the sidebar.
+  // Saved per browser as the finish time of the newest result each tab has shown,
+  // so work that finished while they were away counts too. `base` is the newest
+  // result there was the first time: everything before it is history, not news.
+  const seenKey = `cs-tab-seen:${userId}`;
+  const [tabSeen, setTabSeen] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(seenKey)) || null; } catch { return null; }
+  });
+  const newestByTab = useMemo(() => {
+    const newest = {};
+    for (const job of Object.values(jobs)) {
+      const tab = job.status === "completed" && isVisible(job) ? resultTabFor?.(job) : null;
+      if (tab) newest[tab] = Math.max(newest[tab] || 0, job.finishedAt || 0);
+    }
+    return newest;
+  }, [jobs, resultTabFor]);
+  const unreadTabs = useMemo(() => (tabSeen
+    ? Object.fromEntries(Object.entries(newestByTab).filter(([tab, at]) => tab !== activeTab && at > (tabSeen[tab] ?? tabSeen.base)).map(([tab]) => [tab, true]))
+    : {}), [tabSeen, newestByTab, activeTab]);
+  // Opening a tab, from the sidebar or a job's results, shows its latest results.
+  useEffect(() => {
+    if (historyLoading || historyError) return;
+    const next = tabSeen || { base: Math.max(0, ...Object.values(newestByTab)) };
+    const at = newestByTab[activeTab] || 0;
+    if (tabSeen && at <= (tabSeen[activeTab] ?? tabSeen.base)) return;
+    const saved = at ? { ...next, [activeTab]: at } : next;
+    setTabSeen(saved);
+    try { localStorage.setItem(seenKey, JSON.stringify(saved)); } catch { /* Keep session state. */ }
+  }, [historyLoading, historyError, newestByTab, activeTab, tabSeen, seenKey]);
+
   // The tracker registers how a result opens ({ resultTabFor, onOpenResult }), for the toast's View button.
   const resultOpener = useRef(null);
   const setResultOpener = useCallback((opener) => { resultOpener.current = opener; }, []);
@@ -236,10 +277,10 @@ export function JobsProvider({ children, userId }) {
   const trackerJobs = useMemo(() => ({ ...Object.fromEntries(Object.entries(visibleJobs).filter(([, job]) =>
     ACTIVE(job.status) || Math.max(job.finishedAt || 0, job.startedAt || 0) > clearedAt)), ...waitingJobs }), [visibleJobs, waitingJobs, clearedAt]);
   const unreadErrors = unreadResults.filter((job) => jobOutcome(job) === "failed").length;
-  const value = useMemo(() => ({ jobs: visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead, setResultOpener }), [setResultOpener, visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead]);
+  const value = useMemo(() => ({ jobs: visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, unreadTabs, markResultsRead, setResultOpener }), [setResultOpener, unreadTabs, visibleJobs, trackerJobs, clearHistory, track, cancel, historyLoading, historyError, nextOffset, loadMore, refreshHistory, unreadStatus, unreadErrors, markResultsRead]);
   return <JobsContext.Provider value={value}>{children}</JobsContext.Provider>;
 }
-JobsProvider.propTypes = { children: PropTypes.node, userId: PropTypes.string };
+JobsProvider.propTypes = { children: PropTypes.node, userId: PropTypes.string, activeTab: PropTypes.string, resultTabFor: PropTypes.func };
 
 export function useJobs() {
   const ctx = useContext(JobsContext);

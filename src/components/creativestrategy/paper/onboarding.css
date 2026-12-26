@@ -139,60 +139,198 @@
   font-size: 13px;
 }
 
-/* Welcome flow: three cards, the last one carrying the orange band colour. */
-.csp-root .cs-onboarding-flow {
-  gap: 8px;
+/* Welcome flow (OnboardingFlow.jsx): what we read, Blip, what you get. The
+   fixed sizes come from the component, which draws the curves from them. */
+.csp-root .cs-ob-flow {
+  display: grid;
+  width: 100%;
+  max-width: 800px;
+  height: var(--ob-height);
+  grid-template-columns: minmax(152px, 1fr) minmax(40px, 0.62fr) minmax(148px, 0.9fr) minmax(40px, 0.62fr) minmax(190px, 1.05fr);
 }
 
-.csp-root .cs-onboarding-flow__arrow {
-  color: var(--csp-ink-45);
+.csp-root .cs-ob-flow__col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--ob-group);
 }
 
-.csp-root .cs-onboarding-flow__box {
-  padding: 8px 8px 16px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--csp-box-bg);
-  box-shadow: inset 0 0 0 1px var(--csp-box-line);
+.csp-root .cs-ob-flow__label {
+  height: var(--ob-label);
+  padding-left: 3px;
+  color: var(--csp-ink-60);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
 }
 
-.csp-root .cs-onboarding-flow__box.is-find,
-.csp-root .cs-onboarding-flow__box.is-out {
-  border: 0;
-  background: var(--csp-box-bg);
+.csp-root .cs-ob-flow__group ul {
+  display: grid;
+  gap: var(--ob-gap);
 }
 
-.csp-root .cs-onboarding-flow__box h3 {
-  margin-bottom: 12px;
-  padding: 9px 12px;
-  border-radius: 15px;
+.csp-root .cs-ob-flow__group li {
+  display: flex;
+  height: var(--ob-row);
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 4px;
+  border-radius: 10px;
+  color: var(--csp-ink);
+  background: var(--csp-raised);
+  box-shadow: 0 0 0 1px rgba(var(--csp-ink-rgb), 0.1);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.csp-root .cs-ob-flow__icon {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--csp-ink-70);
+  background: rgba(var(--csp-ink-rgb), 0.06);
+}
+
+.csp-root .cs-ob-flow__icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.csp-root .cs-ob-flow__wires {
+  display: block;
+  width: 100%;
+  height: var(--ob-height);
+  overflow: visible;
+}
+
+.csp-root .cs-ob-flow__wire {
+  fill: none;
+  stroke: rgba(var(--csp-ink-rgb), 0.18);
+  stroke-width: 1px;
+}
+
+.csp-root .cs-ob-flow__dot {
+  fill: none;
+  stroke: var(--csp-accent);
+  stroke-linecap: round;
+  stroke-width: 5px;
+}
+
+/* Above the curves, so a dot slips under its edge as it arrives. */
+.csp-root .cs-ob-flow__hub {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  padding: 14px 10px 12px;
+  border-radius: 24px;
   color: #fff;
   background: var(--csp-brown);
   box-shadow: var(--csp-brown-sh);
+  text-align: center;
+}
+
+.csp-root .cs-ob-flow__tile {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border-radius: 17px;
+  background: var(--csp-orange);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.csp-root .cs-ob-flow__tile img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+}
+
+.csp-root .cs-ob-flow__find {
+  margin: 9px 0 4px;
   font-family: var(--csp-font-head);
   font-size: 14px;
+  font-weight: 700;
   letter-spacing: -0.01em;
+  line-height: 18px;
 }
 
-.csp-root .cs-onboarding-flow__box.is-out h3 {
-  color: var(--csp-brown);
-  background: var(--csp-orange);
-  box-shadow: var(--csp-orange-sh);
-}
-
-.csp-root .cs-onboarding-flow__box ul {
-  padding: 0 8px;
-}
-
-.csp-root .cs-onboarding-flow__box li,
-.csp-root .cs-onboarding-flow__box.is-out li {
-  padding: 4px 10px;
-  border: 0;
-  color: var(--csp-ink);
-  background: var(--csp-raised);
-  box-shadow: var(--csp-card-ring, 0 0 0 1px rgba(var(--csp-ink-rgb), 0.08));
+.csp-root .cs-ob-flow__hub li {
+  color: rgba(255, 255, 255, 0.78);
   font-size: 12px;
-  font-weight: 500;
+  line-height: 17px;
+}
+
+.csp-root .cs-ob-flow__down {
+  display: none;
+}
+
+/* Small screens: the three parts stack, joined by a short line with one dot. */
+@media (max-width: 767px) {
+  .csp-root .cs-ob-flow {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .csp-root .cs-ob-flow__wires {
+    display: none;
+  }
+
+  .csp-root .cs-ob-flow__down {
+    position: relative;
+    display: block;
+    width: 1px;
+    height: 30px;
+    justify-self: center;
+    background: rgba(var(--csp-ink-rgb), 0.18);
+  }
+
+  .csp-root .cs-ob-flow__down::after {
+    position: absolute;
+    top: 0;
+    left: -2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--csp-accent);
+    content: "";
+    animation: cs-ob-flow-down 1.6s linear infinite;
+  }
+
+  .csp-root .cs-ob-flow__group ul,
+  .csp-root .cs-ob-flow__hub ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .csp-root .cs-ob-flow__hub {
+    align-self: auto;
+  }
+
+  .csp-root .cs-ob-flow__hub ul {
+    display: grid;
+    width: 100%;
+  }
+
+  .csp-root .cs-ob-flow__group li {
+    height: auto;
+    min-height: var(--ob-row);
+    padding-block: 4px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+}
+
+@keyframes cs-ob-flow-down {
+  to { transform: translateY(25px); }
 }
 
 /* Footer: a hairline, a raised Back button beside the main button. */
@@ -240,30 +378,6 @@
 
 .csp-root .cs-onboarding .cs-setup-tracker-note strong {
   color: var(--csp-ink);
-}
-
-/* Dark: the flow cards keep the paper build instead of the older outlined one. */
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box,
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-find,
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out {
-  border: 0;
-  background: var(--csp-box-bg);
-  box-shadow: inset 0 0 0 1px var(--csp-box-line);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box h3 {
-  color: #fff;
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out h3 {
-  color: var(--csp-brown);
-}
-
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box li,
-[data-cs-dark="true"] .csp-root .cs-onboarding-flow__box.is-out li {
-  border: 0;
-  color: var(--csp-ink);
-  background: var(--csp-raised);
 }
 
 [data-cs-dark="true"] .csp-root .cs-onboarding .cs-onboarding__back {

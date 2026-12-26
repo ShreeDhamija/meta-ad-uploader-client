@@ -93,9 +93,9 @@ export default function ResearchView({ ctx }) {
   useEffect(() => {
     let active = true;
     setGuidelines(null);
-    if (ctx.selectedBrandId) creativeApi.getBranding(ctx.selectedBrandId).then((r) => { if (active) setGuidelines(r.guidelines || null); }).catch(() => {});
+    if (ctx.selectedBrandId) creativeApi.getBranding(ctx.selectedBrandId, selectedProductId).then((r) => { if (active) setGuidelines(r.guidelines || null); }).catch(() => {});
     return () => { active = false; };
-  }, [ctx.selectedBrandId]);
+  }, [ctx.selectedBrandId, selectedProductId]);
   const models = useRunModels(selectedProductId);
   const [intel, setIntel] = useState({});
   const [lastRunBy, setLastRunBy] = useState(null);

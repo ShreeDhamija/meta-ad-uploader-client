@@ -10,11 +10,13 @@
 // `image: stagesImg`. The frame is a fixed 4:3 box, so images never shift the
 // layout (they are `object-cover`ed into it).
 import PropTypes from "prop-types";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, History, Inbox, ScanSearch, Sparkles } from "./icons";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Check, History } from "./icons";
 import FacebookReauthDialog from "@/components/FacebookReauthDialog";
 import { cn } from "@/lib/utils";
 import AddProductForm, { SETUP_NOT_STARTED_TEXT, SETUP_STARTED_TEXT, addProductStepText, setupDoneTitle } from "./AddProductForm";
+import BrandPreviewCard from "./BrandPreviewCard";
+import OnboardingFlow from "./OnboardingFlow";
 import { CsScrollArea, ViewLoading } from "./ui";
 import "./paper/onboarding.css";
 
@@ -48,7 +50,7 @@ function buildScreens(runTime) {
       title: "Your creative strategist, on autopilot",
       intro: "Generate ad ideas, video scripts and static ads. Get creative insights. All in one place.",
       footnote: "This quick tour takes about two minutes, and you'll only see it once.",
-      // Centered title and text, then the flowchart across the full width (no image frame).
+      // Centered title and text, then the flow visual across the full width (no image frame).
       flow: true,
     },
     {
@@ -115,30 +117,6 @@ function buildScreens(runTime) {
       image: null,
     },
   ];
-}
-
-// Welcome screen flowchart: what we read, what we find in it, what you get.
-const FLOW = [
-  { key: "in", title: "What we read", icon: Inbox, items: ["Your product page", "Your Meta ads", "Ad comments", "Customer reviews", "Reddit and forums", "Competitor ads"] },
-  { key: "find", title: "What we find", icon: ScanSearch, items: ["Customer personas", "Ad angles", "Hooks that work", "Messaging themes", "Winning patterns", "Customer language"] },
-  { key: "out", title: "What you get", icon: Sparkles, items: ["New ad ideas every week", "Static ads", "Video scripts and briefs", "Ad copy", "Gaps to target, from the audit"] },
-];
-
-/** Three boxes left to right (stacked on small screens), joined by arrows. */
-function FlowChart() {
-  return (
-    <div className="cs-onboarding-flow" role="img" aria-label="We read your product page, Meta ads, ad comments, reviews, Reddit and competitor ads; find personas, angles, hooks, messaging themes, patterns and customer language; and give you weekly ad ideas, statics, scripts, briefs, ad copy and gaps to target.">
-      {FLOW.map((column, index) => (
-        <Fragment key={column.key}>
-          {index > 0 && <span className="cs-onboarding-flow__arrow" aria-hidden="true"><ArrowRight className="h-5 w-5" strokeWidth={2.5} /></span>}
-          <div className={`cs-onboarding-flow__box is-${column.key}`}>
-            <h3><column.icon className="h-4 w-4" aria-hidden="true" />{column.title}</h3>
-            <ul>{column.items.map((item) => <li key={item}>{item}</li>)}</ul>
-          </div>
-        </Fragment>
-      ))}
-    </div>
-  );
 }
 
 // Last screen for users without a product: the real Add a product form.
@@ -380,14 +358,14 @@ export default function CreativeStrategyOnboarding({ onFinish, productSetup }) {
               )}
             </div>
           ) : screen.flow ? (
-            <div key={screen.id} className="cs-onboarding__swap flex flex-col items-center gap-7 md:min-h-[420px] md:justify-center">
+            <div key={screen.id} className="cs-onboarding__swap flex flex-col items-center gap-5 md:min-h-[420px] md:justify-center">
               <div className="max-w-[620px] text-center">
                 <h2 id="cs-onboarding-title" className="cs-onboarding__title is-hero text-[28px] font-bold leading-tight tracking-[-0.03em] text-[var(--cs-ink)] max-md:text-[22px]">
                   {screen.title}
                 </h2>
                 {screen.intro && <p className="cs-onboarding__intro mt-3 text-[15px] leading-relaxed text-neutral-600">{screen.intro}</p>}
               </div>
-              <FlowChart />
+              <OnboardingFlow />
               {screen.footnote && <p className="cs-onboarding__note">{screen.footnote}</p>}
             </div>
           ) : (
@@ -461,6 +439,7 @@ function SetupStarted({ created }) {
       <p className="cs-onboarding__intro max-w-sm text-sm text-neutral-500">
         {created.started ? SETUP_STARTED_TEXT : SETUP_NOT_STARTED_TEXT}
       </p>
+      <BrandPreviewCard preview={created.brandPreview} />
       {created.started && (
         <div className="cs-setup-tracker-note text-left">
           <History className="h-5 w-5 shrink-0 text-[#854413]" />
@@ -472,7 +451,7 @@ function SetupStarted({ created }) {
     </div>
   );
 }
-SetupStarted.propTypes = { created: PropTypes.shape({ name: PropTypes.string.isRequired, started: PropTypes.bool }).isRequired };
+SetupStarted.propTypes = { created: PropTypes.shape({ name: PropTypes.string.isRequired, started: PropTypes.bool, brandPreview: PropTypes.object }).isRequired };
 
 CreativeStrategyOnboarding.propTypes = {
   onFinish: PropTypes.func.isRequired,

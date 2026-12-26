@@ -2689,20 +2689,6 @@ html body #root .creative-strategy button.cs-monthly-filter-button:hover { borde
 /* Onboarding, last screen: "Connect more accounts" under the Add a product form. */
 .cs-onboarding__link { color: #6d605a; font-size: 13px; text-decoration: underline dotted rgba(108, 52, 3, 0.55); text-underline-offset: 4px; }
 .cs-onboarding__link:hover { color: var(--cs-ink); }
-/* Onboarding, welcome screen: inputs → what we find → outputs, across the popup. */
-.cs-onboarding-flow { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; }
-.cs-onboarding-flow__arrow { display: grid; place-items: center; color: var(--cs-orange-ink, #6c3403); }
-.cs-onboarding-flow__box { padding: 16px 16px 18px; border: 1.5px solid rgba(59, 23, 11, 0.55); border-radius: 22px; background: #fff; box-shadow: 0 4px 10px rgba(59, 23, 11, 0.08); }
-.cs-onboarding-flow__box.is-find { background: var(--cs-peach, #ffe9d6); }
-.cs-onboarding-flow__box.is-out { border-color: var(--cs-orange-ink, #6c3403); background: #fff3e6; box-shadow: 0 6px 16px rgba(108, 52, 3, 0.16); }
-.cs-onboarding-flow__box h3 { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; color: #3b170b; font-size: 14px; font-weight: 700; }
-.cs-onboarding-flow__box ul { display: flex; flex-wrap: wrap; gap: 6px; }
-.cs-onboarding-flow__box li { padding: 4px 10px; border: 1px solid rgba(108, 52, 3, 0.24); border-radius: 999px; color: #6c3403; background: var(--cs-cream, #fffaf4); font-size: 12px; line-height: 1.35; }
-.cs-onboarding-flow__box.is-out li { border-color: rgba(108, 52, 3, 0.4); background: #fff; font-weight: 600; }
-@media (max-width: 767px) {
-  .cs-onboarding-flow { grid-template-columns: minmax(0, 1fr); }
-  .cs-onboarding-flow__arrow { transform: rotate(90deg); }
-}
 
 /* ── Job tracker, round 4 ───────────────────────────────────────────────── */
 /* Finished job: a solid green disc with a white check. */

@@ -535,7 +535,7 @@ export default function CreativeStrategyLayout() {
   );
 
   return (
-    <JobsProvider key={userId} userId={userId}>
+    <JobsProvider key={userId} userId={userId} activeTab={activeTab} resultTabFor={resultTabFor}>
       <Toaster position="top-center" />
       <div className="creative-strategy csp-root flex min-h-screen" data-cs-theme="paper" data-cs-dark={dark ? "true" : undefined} data-cs-backdrop={tint ? "tint" : undefined} data-cs-tab={activeTab} style={glow ? { "--csp-glow": glow } : undefined}>
         {/* The first-run product setup sits outside the view, so it gets the account's currency here. */}
